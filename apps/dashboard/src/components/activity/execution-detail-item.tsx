@@ -1,6 +1,7 @@
 import { IExecutionDetail } from '@novu/shared';
 import { format } from 'date-fns';
 import { useMemo } from 'react';
+import { JsonWithHiddenValues } from '@/components/data-privacy/json-with-hidden-values';
 import { formatJSONString } from '../../utils/string';
 import { ActivityDetailCard } from './activity-detail-card';
 
@@ -28,7 +29,7 @@ export function ExecutionDetailItem(props: ExecutionDetailItemProps) {
       >
         {detail.raw && (
           <pre className="min-w-0 max-w-full font-mono" style={{ width: '1px' }}>
-            {formatJSONString(detail.raw)}
+            <JsonWithHiddenValues text={formatJSONString(detail.raw)} />
           </pre>
         )}
       </ActivityDetailCard>

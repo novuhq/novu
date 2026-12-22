@@ -21,6 +21,7 @@ export * from './calculate-delay';
 export * from './content.service';
 export * from './control-value-sanitizer.service';
 export * from './cron';
+export * from './data-privacy';
 export * from './feature-flags';
 export * from './helper-service';
 export * from './http-client';

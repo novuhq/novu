@@ -335,7 +335,17 @@ type CommonNovuOptions = {
 
 export type StandardNovuOptions = CommonNovuOptions & {
   applicationIdentifier: string;
+  /**
+   * HMAC-SHA256 of the subscriber id, signed with your environment secret key.
+   * @deprecated Sign in with subscriber tokens (`tokenEndpoint` or `getToken`) instead.
+   * See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
+   */
   subscriberHash?: string;
+  /**
+   * HMAC-SHA256 of the canonicalized `context`, signed with your environment secret key.
+   * @deprecated Sign in with subscriber tokens (`tokenEndpoint` or `getToken`) instead; the token signs the context.
+   * See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
+   */
   contextHash?: string;
   context?: Context;
   /** Pass `tokenEndpoint` or `getToken` to sign in with subscriber tokens; then drop `subscriberHash`. */
@@ -437,9 +447,9 @@ export type TokenNovuOptions = CommonNovuOptions &
      * with a warning. To switch context, call `novu.changeContext()` (in React, change this prop).
      */
     context?: ContextIdsInput;
-    /** Not allowed with a token source: the token replaces HMAC hashes. Remove `subscriberHash`. */
+    /** @deprecated Not allowed with a token source: the token replaces HMAC hashes. Remove `subscriberHash`. */
     subscriberHash?: never;
-    /** Not allowed with a token source: the token replaces HMAC hashes. Remove `contextHash`. */
+    /** @deprecated Not allowed with a token source: the token replaces HMAC hashes. Remove `contextHash`. */
     contextHash?: never;
   };
 

@@ -169,6 +169,22 @@ export class IntegrationRepository extends BaseRepository<IntegrationDBModel, In
     };
   }
 
+  /** The identifiers that exist in the environment, counting deleted integrations too. */
+  async findIdentifiersIncludingDeleted(
+    environmentId: string,
+    organizationId: string,
+    identifiers: string[]
+  ): Promise<Set<string>> {
+    const rows: Array<{ identifier: string }> = await this.integration
+      .findWithDeleted(
+        { _environmentId: environmentId, _organizationId: organizationId, identifier: { $in: identifiers } },
+        { identifier: 1 }
+      )
+      .lean();
+
+    return new Set(rows.map((row) => row.identifier));
+  }
+
   async findDeleted(query: IntegrationQuery): Promise<IntegrationEntity> {
     const res: IntegrationEntity = await this.integration.findDeleted(query);
 

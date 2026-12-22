@@ -1,6 +1,7 @@
-import type { IAuditEvent, IEnvironment } from '@novu/shared';
+import type { IAuditEventSummary, IEnvironment } from '@novu/shared';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/primitives/table';
+import TruncatedText from '@/components/truncated-text';
 import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
 import { cn } from '@/utils/ui';
 import { ActorCell, EnvironmentCell, EventChip, ResourceCell } from './audit-log-cells';
@@ -20,17 +21,19 @@ const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
   hour12: false,
 });
 
-const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Environment', 'IP address'];
+const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Scope', 'IP address'];
 const CELL = 'h-11 px-3 py-0 border-b border-stroke-weak';
 
 type AuditLogsTableProps = {
-  events: IAuditEvent[];
+  events: IAuditEventSummary[];
   environments: IEnvironment[];
   isLoading: boolean;
   selectedEventId: string | null;
-  onSelect: (event: IAuditEvent) => void;
+  onSelect: (event: IAuditEventSummary) => void;
   /** Narrows the log from a hover card's "Filter by event" or "Filter by actor". */
   onFilter: (patch: Partial<AuditLogFilters>) => void;
+  /** Shows a resource's whole history from its card's "View history", in place of the filters. */
+  onViewHistory: (resourceId: string) => void;
   footer?: React.ReactNode;
 };
 
@@ -41,6 +44,7 @@ export function AuditLogsTable({
   selectedEventId,
   onSelect,
   onFilter,
+  onViewHistory,
   footer,
 }: AuditLogsTableProps) {
   return (
@@ -69,6 +73,7 @@ export function AuditLogsTable({
               isSelected={event.id === selectedEventId}
               onSelect={onSelect}
               onFilter={onFilter}
+              onViewHistory={onViewHistory}
             />
           ))}
           {footer}
@@ -84,22 +89,37 @@ function AuditLogRow({
   isSelected,
   onSelect,
   onFilter,
+  onViewHistory,
 }: {
-  event: IAuditEvent;
+  event: IAuditEventSummary;
   environments: IEnvironment[];
   isSelected: boolean;
-  onSelect: (event: IAuditEvent) => void;
+  onSelect: (event: IAuditEventSummary) => void;
   onFilter: (patch: Partial<AuditLogFilters>) => void;
+  onViewHistory: (resourceId: string) => void;
 }) {
   const occurredAt = new Date(event.occurredAt);
 
   return (
+    // A row takes keyboard focus and opens with Enter or Space, as it opens on a click.
     <TableRow
+      tabIndex={0}
+      data-audit-event-row={event.id}
+      aria-current={isSelected ? 'true' : undefined}
       className={cn(
-        'group cursor-pointer transition-colors duration-150 ease-out hover:bg-neutral-50',
+        'group cursor-pointer outline-none transition-colors duration-150 ease-out hover:bg-neutral-50',
+        // outline-none leaves Tailwind's outline style at none, so the focus outline names its style again.
+        'focus-visible:bg-neutral-50 focus-visible:outline-1 focus-visible:outline-solid focus-visible:-outline-offset-1 focus-visible:outline-stroke-strong',
         isSelected && 'bg-bg-weak'
       )}
       onClick={() => onSelect(event)}
+      onKeyDown={(keyEvent) => {
+        // Keys pressed in the row's cards stay theirs.
+        if (keyEvent.target === keyEvent.currentTarget && (keyEvent.key === 'Enter' || keyEvent.key === ' ')) {
+          keyEvent.preventDefault();
+          onSelect(event);
+        }
+      }}
     >
       <TableCell className={cn(CELL, 'whitespace-nowrap')}>
         <AuditTimeHoverCard date={occurredAt}>
@@ -120,7 +140,7 @@ function AuditLogRow({
         </AuditEventHoverCard>
       </TableCell>
       <TableCell className={CELL}>
-        <AuditResourceHoverCard event={event} environments={environments} onFilter={onFilter}>
+        <AuditResourceHoverCard event={event} environments={environments} onViewHistory={onViewHistory}>
           <ResourceCell resource={event.resource} />
         </AuditResourceHoverCard>
       </TableCell>
@@ -133,7 +153,12 @@ function AuditLogRow({
       </TableCell>
       <TableCell className={cn(CELL, 'whitespace-nowrap')}>
         {event.ip ? (
-          <span className="text-text-sub font-code text-label-xs tracking-[-0.24px]">{event.ip}</span>
+          // Gives way, like the Resource cell, down to any IPv4 address in full; a cut IPv6 address shows on hover.
+          <div className="grid min-w-[108px] grid-cols-[minmax(0,max-content)] justify-start">
+            <TruncatedText className="text-text-sub font-code text-label-xs tracking-[-0.24px]">
+              {event.ip}
+            </TruncatedText>
+          </div>
         ) : (
           <span className="text-text-soft text-paragraph-xs">—</span>
         )}

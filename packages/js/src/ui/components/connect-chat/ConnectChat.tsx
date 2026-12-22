@@ -16,6 +16,8 @@ export type ConnectChatProps = {
   /**
    * Ignored with a token source (`tokenEndpoint`/`getToken`), with a console warning: the token decides the
    * context.
+   * @deprecated Sign in with subscriber tokens and set `context` on `NovuProvider` instead; the connection then uses
+   * the session's context. See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
    */
   context?: Context;
   scope?: string[];
@@ -40,7 +42,10 @@ export const ConnectChat = (props: ConnectChatProps) => {
     loading: connectionLoading,
     generateConnectOAuthUrl: connect,
     disconnect,
-  } = useChannelConnection(() => props.connectionIdentifier);
+  } = useChannelConnection(
+    () => props.connectionIdentifier,
+    () => props.integrationIdentifier
+  );
 
   const loading = () => isSigningIn() || connectionLoading();
   const isConnected = () => !!connection();

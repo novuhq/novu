@@ -1,6 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
@@ -10,6 +10,10 @@ import { UserSession } from '../shared/framework/user.decorator';
 import { canReadRawTraces } from '../shared/utils/auth.utils';
 import { ActivitiesRequestDto } from './dtos/activities-request.dto';
 import { ActivitiesResponseDto, ActivityNotificationResponseDto } from './dtos/activities-response.dto';
+import {
+  ActivitiesResponseDtoRedactor,
+  ActivityNotificationResponseDtoRedactor,
+} from './dtos/activities-response.dto.redactor';
 import { ActivityGraphStatesResponse } from './dtos/activity-graph-states-response.dto';
 import { ActivityStatsResponseDto } from './dtos/activity-stats-response.dto';
 import { GetActivityCommand } from './usecases/get-activity/get-activity.command';
@@ -33,6 +37,7 @@ export class NotificationsController {
   ) {}
 
   @Get('')
+  @SensitiveResource(ActivitiesResponseDtoRedactor)
   @OAuthAccessible()
   @ApiOkResponse({
     type: ActivitiesResponseDto,
@@ -128,6 +133,7 @@ export class NotificationsController {
   }
 
   @Get('/:notificationId')
+  @SensitiveResource(ActivityNotificationResponseDtoRedactor)
   @OAuthAccessible()
   @ApiResponse(ActivityNotificationResponseDto)
   @ApiOperation({

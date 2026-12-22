@@ -152,14 +152,6 @@ export class Session {
     return this.#identity.kind === 'subscriber' ? this.#identity.contextHash : undefined;
   }
 
-  public get subscriberHash() {
-    return this.#identity.kind === 'subscriber' ? this.#identity.subscriberHash : undefined;
-  }
-
-  public get subscriber() {
-    return this.#identity.kind === 'subscriber' ? this.#identity.subscriber : undefined;
-  }
-
   /**
    * The latest session the server returned for the current subscriber and context, or `undefined` until one has
    * resolved. Lets code that starts after `session.initialize.resolved` has fired read what it missed.

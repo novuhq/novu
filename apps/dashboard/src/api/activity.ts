@@ -1,16 +1,6 @@
-import {
-  ChannelCTATypeEnum,
-  type IActivity,
-  type IActivityJob,
-  type IEnvironment,
-  type IExecutionDetail,
-  JobStatusEnum,
-  SeverityLevelEnum,
-  StepTypeEnum,
-  TriggerTypeEnum,
-} from '@novu/shared';
+import { type IActivity, type IEnvironment, SeverityLevelEnum } from '@novu/shared';
 import { type ActivityDateRange, parseActivityTransactionIds, resolveActivityDateRange } from '@/utils/activityFilters';
-import { get } from './api.client';
+import { get, post } from './api.client';
 
 export type ActivityFilters = {
   channels?: string[];
@@ -29,167 +19,6 @@ export interface ActivityResponse {
   data: IActivity[];
   hasMore: boolean;
   pageSize: number;
-  next?: string | null;
-  previous?: string | null;
-}
-
-export interface StepRunDto {
-  stepRunId: string;
-  stepId: string;
-  stepType: StepTypeEnum;
-  providerId?: string;
-  status: StepRunStatus;
-  createdAt: Date;
-  updatedAt: Date;
-  executionDetails: IExecutionDetail[];
-  digest?: IActivityJob['digest'];
-  scheduleExtensionsCount?: number;
-}
-
-export interface GetWorkflowRunsDto {
-  id: string;
-  workflowRunId: string;
-  workflowId: string;
-  workflowName: string;
-  organizationId: string;
-  environmentId: string;
-  internalSubscriberId: string;
-  subscriberId?: string;
-  status: 'success' | 'error' | 'pending' | 'skipped' | 'canceled' | 'merged';
-  triggerIdentifier: string;
-  transactionId: string;
-  createdAt: string;
-  updatedAt: string;
-  steps: StepRunDto[];
-  severity: SeverityLevelEnum;
-  critical: boolean;
-  contextKeys?: string[];
-  topics?: { _topicId: string; topicKey: string }[];
-  digestedWorkflowRunId?: string;
-}
-
-export type GetWorkflowRunResponse = GetWorkflowRunsDto & {
-  payload: Record<string, unknown>;
-  overrides?: Record<string, unknown>;
-};
-
-export interface GetWorkflowRunsResponseDto {
-  data: GetWorkflowRunsDto[];
-  next: string | null;
-  previous: string | null;
-}
-
-function mapWorkflowRunToActivity(workflowRun: GetWorkflowRunResponse | GetWorkflowRunsDto): IActivity {
-  const resolvedOverrides = ('overrides' in workflowRun ? (workflowRun.overrides ?? {}) : {}) as Record<
-    string,
-    Record<string, unknown>
-  >;
-
-  return {
-    _id: workflowRun.id,
-    severity: workflowRun.severity,
-    critical: workflowRun.critical,
-    _templateId: workflowRun.workflowId,
-    _environmentId: workflowRun.environmentId,
-    _organizationId: workflowRun.organizationId,
-    _subscriberId: workflowRun.internalSubscriberId,
-    _digestedNotificationId: workflowRun.digestedWorkflowRunId,
-    transactionId: workflowRun.transactionId,
-    channels: [], // Not available in workflow runs, empty array for compatibility
-    to: {
-      subscriberId: workflowRun.subscriberId || workflowRun.internalSubscriberId,
-    },
-    payload: 'payload' in workflowRun ? workflowRun.payload : {},
-    overrides: 'overrides' in workflowRun ? resolvedOverrides : undefined,
-    tags: [], // Not available in workflow runs, empty array for compatibility
-    createdAt: workflowRun.createdAt,
-    updatedAt: workflowRun.updatedAt,
-    contextKeys: workflowRun.contextKeys || [],
-    topics: workflowRun.topics || [],
-    template: {
-      _id: workflowRun.workflowId,
-      name: workflowRun.workflowName,
-      triggers: [
-        {
-          type: TriggerTypeEnum.EVENT,
-          identifier: workflowRun.triggerIdentifier,
-          variables: [],
-        },
-      ],
-      origin: undefined,
-    },
-    subscriber: workflowRun.subscriberId
-      ? {
-          _id: workflowRun.internalSubscriberId,
-          subscriberId: workflowRun.subscriberId,
-          firstName: '',
-          lastName: '',
-        }
-      : undefined,
-    jobs: workflowRun.steps.map((step: StepRunDto) => ({
-      _id: step.stepRunId,
-      identifier: step.stepRunId,
-      subscriberId: workflowRun.subscriberId || workflowRun.internalSubscriberId,
-      _subscriberId: workflowRun.internalSubscriberId,
-      type: step.stepType,
-      digest: step.digest,
-      executionDetails: step.executionDetails || [],
-      step: {
-        _id: step.stepRunId,
-        active: true,
-        shouldStopOnFail: false,
-        template: {
-          _environmentId: workflowRun.environmentId,
-          _organizationId: workflowRun.organizationId,
-          _creatorId: '',
-          type: step.stepType,
-          content: '',
-          variables: [],
-          name: step.stepType,
-          subject: '',
-          title: step.stepType,
-          preheader: '',
-          senderName: '',
-          _feedId: '',
-          cta: {
-            type: ChannelCTATypeEnum.REDIRECT,
-            data: { url: '' },
-          },
-          _layoutId: null,
-          active: true,
-        },
-        filters: [],
-        _templateId: workflowRun.workflowId,
-        _parentId: '',
-      },
-      _organizationId: workflowRun.organizationId,
-      _environmentId: workflowRun.environmentId,
-      _userId: '',
-      // delay: step.delay,
-      _notificationId: workflowRun.id,
-      status: STEP_RUN_STATUS_TO_JOB_STATUS[step.status],
-      _templateId: workflowRun.workflowId,
-      payload: 'payload' in workflowRun ? workflowRun.payload : {},
-      providerId: step.providerId,
-      overrides: resolvedOverrides,
-      transactionId: workflowRun.transactionId,
-      createdAt: workflowRun.createdAt,
-      updatedAt: workflowRun.updatedAt,
-      scheduleExtensionsCount: step.scheduleExtensionsCount,
-    })),
-  };
-}
-
-// Mapping function to convert workflow runs to activities (legacy format)
-function mapWorkflowRunsToActivity(workflowRun: GetWorkflowRunsDto): IActivity {
-  // Override the job _id to use the legacy step.id field
-  const activity = mapWorkflowRunToActivity(workflowRun);
-  activity.jobs = activity.jobs.map((job, index) => ({
-    ...job,
-    _id: workflowRun.steps[index].stepId,
-  }));
-
-  return activity;
 }
 
 function appendEach(searchParams: URLSearchParams, key: string, values?: string[]) {
@@ -261,88 +90,6 @@ export function getActivityList({
   });
 }
 
-// Types for the new workflow run endpoint
-export type StepRunStatus =
-  | 'pending'
-  | 'queued'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'delayed'
-  | 'canceled'
-  | 'merged'
-  | 'skipped';
-
-/** The legacy activity feed has no queued state, so queued step runs surface as pending. */
-const STEP_RUN_STATUS_TO_JOB_STATUS: Record<StepRunStatus, JobStatusEnum> = {
-  pending: JobStatusEnum.PENDING,
-  queued: JobStatusEnum.PENDING,
-  running: JobStatusEnum.RUNNING,
-  completed: JobStatusEnum.COMPLETED,
-  failed: JobStatusEnum.FAILED,
-  delayed: JobStatusEnum.DELAYED,
-  canceled: JobStatusEnum.CANCELED,
-  merged: JobStatusEnum.MERGED,
-  skipped: JobStatusEnum.SKIPPED,
-};
-
-export type GetWorkflowRunResponseDto = {
-  data: GetWorkflowRunResponse;
-};
-
-export async function getWorkflowRunsList({
-  environment,
-  page,
-  limit,
-  filters,
-  signal,
-  cursor,
-}: {
-  environment: IEnvironment;
-  page?: number;
-  limit: number;
-  filters?: ActivityFilters;
-  signal?: AbortSignal;
-  cursor?: string | null;
-}): Promise<ActivityResponse> {
-  const searchParams = new URLSearchParams();
-  searchParams.append('limit', limit.toString());
-
-  appendEach(searchParams, 'channels', filters?.channels);
-  appendIfPresent(searchParams, 'topicKey', filters?.topicKey);
-  appendIfPresent(searchParams, 'subscriptionId', filters?.subscriptionId);
-
-  // Use cursor if provided, otherwise fall back to page-based
-  if (cursor) {
-    searchParams.append('cursor', cursor);
-  } else if (page && page > 0) {
-    // For backward compatibility, convert page to cursor
-    searchParams.append('cursor', `page_${page}`);
-  }
-
-  appendEach(searchParams, 'workflowIds', filters?.workflows);
-  appendIfPresent(searchParams, 'subscriberIds', filters?.subscriberId);
-  appendTransactionIds(searchParams, 'transactionIds', filters?.transactionId);
-  appendDateRange(searchParams, filters, { after: 'createdGte', before: 'createdLte' });
-  appendEach(searchParams, 'severity', filters?.severity);
-  appendEach(searchParams, 'contextKeys', filters?.contextKeys);
-
-  const response = await get<GetWorkflowRunsResponseDto>(`/activity/workflow-runs?${searchParams.toString()}`, {
-    environment,
-    signal,
-  });
-
-  const mappedData = response.data.map(mapWorkflowRunsToActivity);
-
-  return {
-    data: mappedData,
-    hasMore: !!response.next, // Convert cursor-based to boolean
-    pageSize: response.data.length,
-    next: response.next,
-    previous: response.previous,
-  };
-}
-
 export async function getNotification(notificationId: string, environment: IEnvironment): Promise<IActivity> {
   const { data } = await get<{ data: IActivity }>(`/notifications/${notificationId}`, {
     environment,
@@ -351,12 +98,11 @@ export async function getNotification(notificationId: string, environment: IEnvi
   return data;
 }
 
-export async function getWorkflowRun(workflowRunId: string, environment: IEnvironment): Promise<IActivity> {
-  const data = await get<GetWorkflowRunResponseDto>(`/activity/workflow-runs/${workflowRunId}`, {
+/** The server triggers the run again from what it stored; the dashboard may only hold values Hide replaced. */
+export function resendWorkflowRun(workflowRunId: string, environment: IEnvironment) {
+  return post<{ data: { transactionId?: string } }>(`/activity/workflow-runs/${workflowRunId}/resend`, {
     environment,
   });
-
-  return mapWorkflowRunToActivity(data.data);
 }
 
 export type WorkflowRunsCountPeriod = {

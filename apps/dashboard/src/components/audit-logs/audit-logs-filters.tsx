@@ -2,10 +2,22 @@ import { AUDIT_ACTION_GROUPS, AuditActionGroupEnum, AuditSourceEnum, type IEnvir
 import { useMemo } from 'react';
 import { RiStackLine } from 'react-icons/ri';
 import type { AuditActorsQuery } from '@/api/audit-logs';
-import type { FilterOption } from '@/components/primitives/form/faceted-filter/facated-form-filter';
+import type {
+  FilterGroupSelection,
+  FilterOption,
+} from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
-import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
+import { type AuditLogFilters, environmentQueryOf } from '@/hooks/use-audit-logs-url-state';
 import { useFetchAuditActors } from '@/hooks/use-fetch-audit-events';
+import { checkedEnvironmentsOf, nextEnvironmentsOf, scopeOptionsOf } from './audit-environment-filter';
+import {
+  checkedActionsOf,
+  eventFilterLabelsOf,
+  groupOfLabel,
+  groupStateOf,
+  nextEventFilterOf,
+  toggleGroup,
+} from './audit-event-filter';
 import {
   AUDIT_ACTION_GROUP_LABELS,
   AUDIT_SOURCE_LABELS,
@@ -14,8 +26,6 @@ import {
   formatAuditActorName,
 } from './audit-log-format';
 import { AuditLogsTimeRangeFilter } from './audit-logs-time-range-filter';
-
-const ALL_ENVIRONMENTS = 'all';
 
 const EVENT_OPTIONS: FilterOption[] = (Object.keys(AUDIT_ACTION_GROUPS) as AuditActionGroupEnum[]).flatMap((group) =>
   AUDIT_ACTION_GROUPS[group].map((action) => ({
@@ -48,21 +58,35 @@ export function AuditLogsFilters({
   environments,
   occurredRange,
 }: AuditLogsFiltersProps) {
-  const environmentIds = filters.environmentId ? [filters.environmentId] : undefined;
   const {
     data: actors,
     isLoading: isLoadingActors,
     isError: hasActorsError,
     isFetching: isFetchingActors,
     refetch: refetchActors,
-  } = useFetchAuditActors({ ...occurredRange, environmentIds });
+  } = useFetchAuditActors({ ...occurredRange, ...environmentQueryOf(filters.environments) });
 
-  const environmentOptions = useMemo<FilterOption[]>(
-    () => [
-      { value: ALL_ENVIRONMENTS, label: 'All environments' },
-      ...environments.map((environment) => ({ value: environment._id, label: environment.name })),
-    ],
-    [environments]
+  // Scope: the organization's own events, such as members and billing, and each environment's; several can be picked.
+  const scopeOptions = useMemo(() => scopeOptionsOf(environments), [environments]);
+
+  // A group's heading picks every action of its kinds, such as `integration.*`, so events added later are included.
+  const checkedEvents = useMemo(() => checkedActionsOf(filters.actions), [filters.actions]);
+  const eventGroupSelection = useMemo<FilterGroupSelection>(
+    () => ({
+      stateOf: (label) => {
+        const group = groupOfLabel(label);
+
+        return group ? groupStateOf(group, filters.actions) : false;
+      },
+      onToggle: (label) => {
+        const group = groupOfLabel(label);
+
+        if (group) {
+          onFiltersChange({ actions: toggleGroup(group, filters.actions) });
+        }
+      },
+    }),
+    [filters.actions, onFiltersChange]
   );
 
   const actorOptions = useMemo<FilterOption[]>(() => {
@@ -79,8 +103,9 @@ export function AuditLogsFilters({
     return options;
   }, [actors, filters.actor]);
 
+  // 2 px above and below: the first line of 28 px chips keeps the centre of the 32 px buttons beside it.
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 py-0.5">
       <div className="flex items-center">
         <AuditLogsTimeRangeFilter
           value={{ dateRange: filters.dateRange, from: filters.from, to: filters.to }}
@@ -89,14 +114,14 @@ export function AuditLogsFilters({
         />
         <FacetedFormFilter
           size="small"
-          type="single"
+          type="multi"
           hideClear
           hideSearch
           hideTitle
-          title="Environment"
-          options={environmentOptions}
-          selected={[filters.environmentId || ALL_ENVIRONMENTS]}
-          onSelect={([value]) => onFiltersChange({ environmentId: value === ALL_ENVIRONMENTS ? '' : value })}
+          title="Scope"
+          options={scopeOptions}
+          selected={checkedEnvironmentsOf(filters.environments)}
+          onSelect={(checked) => onFiltersChange({ environments: nextEnvironmentsOf(filters.environments, checked) })}
           icon={RiStackLine}
           className="-ml-px rounded-l-none"
         />
@@ -123,8 +148,10 @@ export function AuditLogsFilters({
         placeholder="Search events..."
         options={EVENT_OPTIONS}
         optionLabelClassName="font-code tracking-[-0.24px]"
-        selected={filters.actions}
-        onSelect={(actions) => onFiltersChange({ actions })}
+        selected={checkedEvents}
+        selectedLabels={eventFilterLabelsOf(filters.actions)}
+        onSelect={(checked) => onFiltersChange({ actions: nextEventFilterOf(filters.actions, checked) })}
+        groupSelection={eventGroupSelection}
       />
       <FacetedFormFilter
         size="small"

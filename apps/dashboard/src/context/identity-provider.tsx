@@ -3,7 +3,7 @@ import { useLDClient } from 'launchdarkly-react-client-sdk';
 import { useEffect, useRef } from 'react';
 import { identifyTelemetry } from '@/api/telemetry';
 import { getRegionConfig, useRegion } from '@/context/region';
-import { beginLaunchDarklyIdentify } from '@/hooks/use-feature-flag';
+import { beginLaunchDarklyIdentify, beginLaunchDarklyUserIdentify } from '@/hooks/use-feature-flag';
 import { readPersistedCliOnboardingSessionId } from '@/utils/cli-onboarding-identity';
 import { useAuth } from './auth/hooks';
 import { useCustomerIo } from './customer-io/hooks';
@@ -41,8 +41,36 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
     void identifyTelemetry(cliOnboardingSessionId).catch(() => undefined);
   }, [currentUser?._id, segment]);
 
+  // Signed in with no organization yet (the create organization page): identify the user alone, so flags targeted by
+  // user apply there instead of the anonymous context's values. Once an organization is active the effect below
+  // identifies both.
   useEffect(() => {
-    if (!currentOrganization || !currentUser) return;
+    if (!ldClient || !currentUser?._id || currentOrganization) return;
+
+    const regionConfig = getRegionConfig(selectedRegion);
+    const awsRegion = regionConfig?.awsRegion || '';
+    const markIdentified = beginLaunchDarklyUserIdentify(currentUser._id);
+
+    // Settled on failure too, so a failed identify never holds the page on its spinner.
+    ldClient
+      .identify({
+        kind: 'multi',
+        user: {
+          key: currentUser._id,
+          firstName: currentUser.firstName,
+          lastName: currentUser.lastName,
+          email: currentUser.email,
+        },
+        region: {
+          key: awsRegion || 'unknown',
+          awsRegion: awsRegion,
+        },
+      })
+      .then(markIdentified, markIdentified);
+  }, [ldClient, currentUser, currentOrganization, selectedRegion]);
+
+  useEffect(() => {
+    if (!currentOrganization?._id || !currentUser?._id) return;
 
     const hasExternalId = currentUser._id;
     const hasOrganization = currentOrganization._id;

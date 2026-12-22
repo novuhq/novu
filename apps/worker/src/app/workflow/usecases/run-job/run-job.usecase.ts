@@ -4,6 +4,7 @@ import {
   CreateExecutionDetailsCommand,
   DetailEnum,
   FeatureFlagsService,
+  FilterRunIfDone,
   GetSubscriberSchedule,
   GetSubscriberScheduleCommand,
   getEffectiveJobOverrides,
@@ -16,7 +17,6 @@ import {
   isRetryableWebhookFilterError,
   NotificationPayloadService,
   PinoLogger,
-  StepRunRepository,
   StepRunV2Writer,
   StepTemplateHydrationService,
   StepTemplateHydrationStatus,
@@ -48,8 +48,9 @@ import { setUser } from '@sentry/node';
 import { differenceInMilliseconds } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 import { PlatformException, shouldHaltOnStepFailure } from '../../../shared/utils';
-import { AddJob } from '../add-job';
+import { AddJob, mayHaveEndedRun } from '../add-job';
 import { PartialNotificationEntity } from '../add-job/add-job.command';
+import { CancelPendingSteps } from '../cancel-pending-steps';
 import { ExecuteBridgeJob, ExecuteBridgeJobCommand } from '../execute-bridge-job';
 import { ProcessUnsnoozeJob, ProcessUnsnoozeJobCommand } from '../process-unsnooze-job';
 import { SendMessage, SendMessageCommand } from '../send-message';
@@ -79,7 +80,6 @@ export class RunJob {
     private notificationTemplateRepository: NotificationTemplateRepository,
     private stepTemplateHydrationService: StepTemplateHydrationService,
     private processUnsnoozeJob: ProcessUnsnoozeJob,
-    private stepRunRepository: StepRunRepository,
     private workflowRunService: WorkflowRunService,
     private createExecutionDetails: CreateExecutionDetails,
     private getSubscriberSchedule: GetSubscriberSchedule,
@@ -90,7 +90,9 @@ export class RunJob {
     private inMemoryLRUCacheService: InMemoryLRUCacheService,
     private notificationPayloadService: NotificationPayloadService,
     private stepRunV2Writer: StepRunV2Writer,
-    private triggerAttachmentsService: TriggerAttachmentsService
+    private triggerAttachmentsService: TriggerAttachmentsService,
+    private cancelPendingSteps: CancelPendingSteps,
+    private filterRunIfDone: FilterRunIfDone
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -116,9 +118,6 @@ export class RunJob {
 
     if (canceled && !activeDigestFollower) {
       this.logger.trace({ nv: { canceled } }, `Job ${job._id} that had been delayed has been cancelled`);
-      await this.stepRunRepository.create(job, {
-        status: JobStatusEnum.CANCELED,
-      });
       this.stepRunV2Writer.write(job);
 
       // Update workflow run delivery lifecycle after job cancellation
@@ -145,9 +144,6 @@ export class RunJob {
     }
     job = claimed;
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.RUNNING,
-    });
     this.stepRunV2Writer.write(claimed);
 
     nr.addCustomAttributes({
@@ -193,6 +189,8 @@ export class RunJob {
       );
       // Overrides-dedup: hydrated in memory only, never written back to the job.
       job.overrides = getEffectiveJobOverrides(job, notification);
+      // Same for the run's sensitive fields: the job schema has no such field, so it never reaches Mongo.
+      job.sensitiveFields = notification.sensitiveFields;
 
       // Purely stateless jobs have no persisted workflow id. Synced workflows
       // triggered with an override `bridgeUrl` still have `_templateId`, but
@@ -277,9 +275,6 @@ export class RunJob {
           JobStatusEnum.CANCELED
         );
 
-        await this.stepRunRepository.create(job, {
-          status: JobStatusEnum.CANCELED,
-        });
         this.stepRunV2Writer.write(outsideScheduleCanceledJob);
 
         await this.createExecutionDetails.execute(
@@ -366,9 +361,6 @@ export class RunJob {
           JobStatusEnum.COMPLETED
         );
 
-        await this.stepRunRepository.create(job, {
-          status: JobStatusEnum.COMPLETED,
-        });
         this.stepRunV2Writer.write(completedJob);
 
         // Update workflow run delivery lifecycle after successful step completion
@@ -388,11 +380,6 @@ export class RunJob {
           { new: true }
         );
 
-        await this.stepRunRepository.create(job, {
-          status: JobStatusEnum.FAILED,
-          errorCode: 'send_message_failed',
-          errorMessage: sendMessageResult.errorMessage,
-        });
         this.stepRunV2Writer.write(failedJob);
 
         // Update delivery lifecycle only — use PROCESSING so the workflow status trace
@@ -401,25 +388,7 @@ export class RunJob {
 
         if (shouldHaltOnStepFailure(job) || sendMessageResult.shouldHalt) {
           shouldQueueNextJob = false;
-          try {
-            const cancelledJobs = await this.jobRepository.cancelPendingJobs({
-              transactionId: job.transactionId,
-              _environmentId: job._environmentId,
-              _subscriberId: job._subscriberId,
-              _templateId: job._templateId,
-            });
-
-            if (cancelledJobs.length > 0) {
-              await this.stepRunRepository.createMany(cancelledJobs, { status: JobStatusEnum.CANCELED });
-              this.writeCanceledJobs(cancelledJobs);
-              await this.createCanceledExecutionDetails(cancelledJobs);
-            }
-          } catch (cancellationError: unknown) {
-            this.logger.error(
-              { err: cancellationError, nv: { jobId: job._id, transactionId: job.transactionId } },
-              'Failed to cancel pending jobs after step failure'
-            );
-          }
+          await this.cancelPendingSteps.execute(job, 'Failed to cancel pending jobs after step failure');
         }
       } else if (sendMessageResult.status === SendMessageStatus.SKIPPED) {
         const skippedSendJob = await this.jobRepository.updateStatus(
@@ -428,9 +397,6 @@ export class RunJob {
           JobStatusEnum.CANCELED,
           sendMessageResult.deliveryLifecycleState
         );
-        await this.stepRunRepository.create(job, {
-          status: JobStatusEnum.CANCELED,
-        });
         this.stepRunV2Writer.write(skippedSendJob);
 
         // Update workflow run delivery lifecycle after step skip/cancellation
@@ -438,32 +404,9 @@ export class RunJob {
       }
     } catch (caughtError: unknown) {
       error = caughtError as Error;
-      await this.stepRunRepository.create(job, {
-        status: JobStatusEnum.FAILED,
-        errorCode: 'execution_error',
-        errorMessage: error.message,
-      });
 
       if (shouldHaltOnStepFailure(job) && !this.shouldBackoff(error)) {
-        try {
-          const cancelledJobs = await this.jobRepository.cancelPendingJobs({
-            transactionId: job.transactionId,
-            _environmentId: job._environmentId,
-            _subscriberId: job._subscriberId,
-            _templateId: job._templateId,
-          });
-
-          if (cancelledJobs.length > 0) {
-            await this.stepRunRepository.createMany(cancelledJobs, { status: JobStatusEnum.CANCELED });
-            this.writeCanceledJobs(cancelledJobs);
-            await this.createCanceledExecutionDetails(cancelledJobs);
-          }
-        } catch (cancellationError: unknown) {
-          this.logger.error(
-            { err: cancellationError, nv: { jobId: job._id, transactionId: job.transactionId } },
-            'Failed to cancel pending jobs after step execution error'
-          );
-        }
+        await this.cancelPendingSteps.execute(job, 'Failed to cancel pending jobs after step execution error');
       }
 
       if (shouldHaltOnStepFailure(job) || this.shouldBackoff(error)) {
@@ -495,6 +438,7 @@ export class RunJob {
         });
         // Remove the attachments if the job should not be queued
         await this.deleteChainAttachments(job, notification);
+        await this.filterSensitiveFieldsAtRunEnd(job, notification);
       }
     }
   }
@@ -525,6 +469,7 @@ export class RunJob {
         critical: 1,
         contextKeys: 1,
         tags: 1,
+        sensitiveFields: 1,
       }
     );
   }
@@ -631,8 +576,8 @@ export class RunJob {
     );
   }
 
-  private isUnsnoozeJob(job: JobEntity) {
-    return job.type === StepTypeEnum.IN_APP && job.delay && job.payload?.unsnooze;
+  public isUnsnoozeJob(job: JobEntity): boolean {
+    return job.type === StepTypeEnum.IN_APP && !!job.delay && !!job.payload?.unsnooze;
   }
 
   /**
@@ -688,6 +633,7 @@ export class RunJob {
              * retries still find the files.
              */
             await this.deleteChainAttachments(job, notification);
+            await this.filterSensitiveFieldsAtRunEnd(job, notification);
           }
 
           return;
@@ -713,9 +659,6 @@ export class RunJob {
             { new: true }
           );
 
-          await this.stepRunRepository.create(nextJob, {
-            status: JobStatusEnum.SKIPPED,
-          });
           this.stepRunV2Writer.write(skippedJob);
 
           await this.createExecutionDetails.execute(
@@ -752,6 +695,13 @@ export class RunJob {
             notification,
             currentJob: { type: nextJob.type, _id: nextJob._id },
           });
+        }
+
+        if (addJobResult.workflowStatus === WorkflowRunStatusEnum.ERROR) {
+          // AddJob failed the next step and nothing queues the steps after it, so the chain ends here.
+          await this.endChainAfterFailedStep(job, nextJob, notification);
+        } else if (mayHaveEndedRun(addJobResult)) {
+          await this.filterSensitiveFieldsAtRunEnd(job, notification);
         }
       } catch (error: unknown) {
         if (!nextJob) {
@@ -792,31 +742,9 @@ export class RunJob {
           error as Error
         );
 
+        // The retryable case keeps the chain, and its attachments, for the retry.
         if (isHaltingWorkflow) {
-          try {
-            const cancelledJobs = await this.jobRepository.cancelPendingJobs({
-              transactionId: nextJob.transactionId,
-              _environmentId: nextJob._environmentId,
-              _subscriberId: nextJob._subscriberId,
-              _templateId: nextJob._templateId,
-            });
-
-            if (cancelledJobs.length > 0) {
-              await this.stepRunRepository.createMany(cancelledJobs, { status: JobStatusEnum.CANCELED });
-              this.writeCanceledJobs(cancelledJobs);
-              await this.createCanceledExecutionDetails(cancelledJobs);
-            }
-          } catch (cancellationError: unknown) {
-            this.logger.error(
-              { err: cancellationError, nv: { jobId: nextJob._id, transactionId: nextJob.transactionId } },
-              'Failed to cancel pending jobs after next job failure'
-            );
-          }
-
-          // The remaining steps were just cancelled, so this chain is over and
-          // nothing will read the attachments again. The retryable case below
-          // deliberately keeps them for the retry.
-          await this.deleteChainAttachments(job, notification);
+          await this.endChainAfterFailedStep(job, nextJob, notification);
         }
 
         if (shouldHaltOnStepFailure(nextJob) || this.shouldBackoff(error as Error)) {
@@ -862,29 +790,39 @@ export class RunJob {
     }
   }
 
-  private writeCanceledJobs(cancelledJobs: JobEntity[]): void {
-    const [firstJob] = cancelledJobs;
+  /**
+   * Sets the run's sensitive fields to `[filtered]` in its notification and jobs once its chain is over. Called after
+   * the last job's final status is stored, since the filter does nothing while a job of the run is pending, queued,
+   * running or delayed. Runs without sensitive fields skip it, so they pay nothing. Never fails the job.
+   */
+  private async filterSensitiveFieldsAtRunEnd(
+    job: JobEntity,
+    notification?: PartialNotificationEntity | null
+  ): Promise<void> {
+    if (!notification?.sensitiveFields?.length) {
+      return;
+    }
 
-    this.stepRunV2Writer.writeByIds({
-      environmentId: firstJob._environmentId,
-      organizationId: firstJob._organizationId,
-      jobIds: cancelledJobs.map((cancelledJob) => cancelledJob._id),
+    await this.filterRunIfDone.execute({
+      notificationId: job._notificationId,
+      environmentId: job._environmentId,
+      organizationId: job._organizationId,
+      sensitiveFields: notification.sensitiveFields,
     });
   }
 
-  private async createCanceledExecutionDetails(cancelledJobs: JobEntity[]): Promise<void> {
-    for (const cancelledJob of cancelledJobs) {
-      await this.createExecutionDetails.execute(
-        CreateExecutionDetailsCommand.create({
-          ...CreateExecutionDetailsCommand.getDetailsFromJob(cancelledJob),
-          detail: DetailEnum.STEP_CANCELED,
-          source: ExecutionDetailsSourceEnum.INTERNAL,
-          status: ExecutionDetailsStatusEnum.FAILED,
-          isTest: false,
-          isRetry: false,
-        })
-      );
-    }
+  /**
+   * Ends the chain after `failedJob`, a step queued after `job`, failed and the steps after it won't run: cancels them,
+   * then releases the attachments and filters the run, which waits while a step is pending.
+   */
+  private async endChainAfterFailedStep(
+    job: JobEntity,
+    failedJob: JobEntity,
+    notification?: PartialNotificationEntity | null
+  ): Promise<void> {
+    await this.cancelPendingSteps.execute(failedJob, 'Failed to cancel pending jobs after next job failure');
+    await this.deleteChainAttachments(job, notification);
+    await this.filterSensitiveFieldsAtRunEnd(job, notification);
   }
 
   private assignLogger(job: JobEntity) {
@@ -1039,7 +977,10 @@ export class RunJob {
     workflow?: NotificationTemplateEntity,
     notification?: PartialNotificationEntity | null
   ): Promise<void> {
-    this.logger.debug({ nv: { job } }, 'Conditionally updating delivery lifecycle');
+    this.logger.debug(
+      { nv: { jobId: job._id, stepId: job.step?._id, jobType: job.type } },
+      'Conditionally updating delivery lifecycle'
+    );
 
     if (
       job.type === StepTypeEnum.TRIGGER ||
@@ -1240,9 +1181,6 @@ export class RunJob {
       throw new PlatformException(`Job with id ${job._id} not found`);
     }
 
-    await this.stepRunRepository.create(updatedJob, {
-      status: JobStatusEnum.DELAYED,
-    });
     this.stepRunV2Writer.write(updatedJob);
 
     await this.createExecutionDetails.execute(

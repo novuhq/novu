@@ -14,7 +14,7 @@ Plan limits use the shared inbound-turn `PlanLimitGateService` (same as other ch
 
 | Capability | Support |
 | --- | --- |
-| Inbound `handleWebhook` | Yes — inbox JWT via `verifySession`; `processMessage` then `201` |
+| Inbound `handleWebhook` | Yes — the caller passes the session it verified as `options.verifiedSession` (none → `401`); `processMessage` then `201` |
 | Outbound `postMessage` | Yes — injected `deliverMessage` (Nest: persist then best-effort live WS) |
 | `editMessage` / `deleteMessage` | Yes — injected Nest callbacks (persist ledger then live fan-out) |
 | Reactions | `NotImplementedError` |
@@ -30,7 +30,6 @@ Plan limits use the shared inbound-turn `PlanLimitGateService` (same as other ch
 Nest owns implementations; this package stays pure (same pattern as
 `@novu/chat-adapter-email` / `sendEmail`):
 
-- `verifySession(request)` → session or `null` (401/400 before dispatch)
 - `authorizeResume({ conversationId, session })` → ACL for resume
 - `deliverMessage({ threadId, content, messageId?, ... })` → `{ id, threadId }` (Nest emits live WS; delivery facts flow back through the Nest-side `OutboundDeliveryInfo` collector, not this package)
 - `editMessage` / `deleteMessage` → same: live fan-out, durable persist stays in Nest

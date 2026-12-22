@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { WorkflowRunService } from '@novu/application-generic';
+import { StorageHelperService, WorkflowRunService } from '@novu/application-generic';
+import { ParseEventRequest } from '../events/usecases/parse-event-request';
 import { SharedModule } from '../shared/shared.module';
 import { ActivityController } from './activity.controller';
 import { BuildActiveSubscribersChart } from './usecases/build-active-subscribers-chart/build-active-subscribers-chart.usecase';
@@ -17,13 +18,10 @@ import { BuildWorkflowRunsTrendChart } from './usecases/build-workflow-runs-tren
 import { GetCharts } from './usecases/get-charts/get-charts.usecase';
 import { GetRequest } from './usecases/get-request/get-request.usecase';
 import { GetRequests } from './usecases/get-requests/get-requests.usecase';
-import { GetWorkflowRun } from './usecases/get-workflow-run/get-workflow-run.usecase';
-import { GetWorkflowRuns } from './usecases/get-workflow-runs/get-workflow-runs.usecase';
+import { ResendWorkflowRun } from './usecases/resend-workflow-run/resend-workflow-run.usecase';
 
 const USE_CASES = [
   GetRequests,
-  GetWorkflowRuns,
-  GetWorkflowRun,
   GetCharts,
   BuildDeliveryTrendChart,
   BuildInteractionTrendChart,
@@ -38,7 +36,15 @@ const USE_CASES = [
   BuildTotalInteractionsChart,
   BuildWorkflowRunsTrendChart,
   GetRequest,
+  ResendWorkflowRun,
   WorkflowRunService,
+  /*
+   * Provided here, as InboxModule does, rather than by importing EventsModule: activity.module loads first in
+   * app.module, and importing events.module from it enters the auth → agents → connect file cycle at auth.module,
+   * where connect.module reads AuthModule before it is defined and the app fails to boot.
+   */
+  ParseEventRequest,
+  StorageHelperService,
 ];
 
 @Module({

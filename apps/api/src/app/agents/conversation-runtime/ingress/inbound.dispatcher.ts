@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from '@novu/application-generic';
+import type { WebChatSession, WebChatWebhookOptions } from '@novu/chat-adapter-web-chat';
 import type { Chat } from 'chat';
 import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
 import { AgentConfigResolver, AgentConfigResolveSource } from '../../channels/agent-config-resolver.service';
@@ -32,6 +33,26 @@ export class AgentActionPreDispatchError extends Error {
   }
 }
 
+type WebChatDispatch = { agentId: string; integrationIdentifier: string; verifiedSession: WebChatSession };
+
+function assertWebChatCameThroughController(platform: AgentPlatformEnum, verifiedSession?: WebChatSession): void {
+  if (platform === AgentPlatformEnum.WEB_CHAT && !verifiedSession) {
+    throw new NotFoundException('Web Chat messages are accepted only at POST /v1/web-chat/conversations');
+  }
+}
+
+function assertSessionInAgentScope(
+  config: Pick<WebChatSession, 'environmentId' | 'organizationId'>,
+  verifiedSession?: WebChatSession
+): void {
+  if (
+    verifiedSession &&
+    (verifiedSession.environmentId !== config.environmentId || verifiedSession.organizationId !== config.organizationId)
+  ) {
+    throw new HttpException({ message: 'Unauthorized' }, HttpStatus.UNAUTHORIZED);
+  }
+}
+
 @Injectable()
 export class InboundDispatcher {
   constructor(
@@ -58,11 +79,15 @@ export class InboundDispatcher {
     res: ExpressResponse,
     options: { source: AgentConfigResolveSource }
   ) {
-    return this.dispatch(agentId, integrationIdentifier, req, res, { ...options, webChat: false });
+    return this.dispatch(agentId, integrationIdentifier, req, res, options);
   }
 
-  handleWebChat(agentId: string, integrationIdentifier: string, req: ExpressRequest, res: ExpressResponse) {
-    return this.dispatch(agentId, integrationIdentifier, req, res, { source: 'webhook_message', webChat: true });
+  handleWebChat(
+    { agentId, integrationIdentifier, verifiedSession }: WebChatDispatch,
+    req: ExpressRequest,
+    res: ExpressResponse
+  ) {
+    return this.dispatch(agentId, integrationIdentifier, req, res, { source: 'webhook_message', verifiedSession });
   }
 
   private async dispatch(
@@ -70,7 +95,7 @@ export class InboundDispatcher {
     integrationIdentifier: string,
     req: ExpressRequest,
     res: ExpressResponse,
-    options: { source: AgentConfigResolveSource; webChat: boolean }
+    options: { source: AgentConfigResolveSource; verifiedSession?: WebChatSession }
   ) {
     // Resolving needs an active agent and a usable bot token, and an uninstalled workspace has neither.
     if (options.source === 'webhook_message' && isSlackAppUninstalledBody(req.body)) {
@@ -82,7 +107,7 @@ export class InboundDispatcher {
     }
 
     // Slack checks a request URL when it is saved, which can be before the agent is active or the workspace installed.
-    if (options.source === 'webhook_message' && !options.webChat && isSlackUrlVerificationBody(req.body)) {
+    if (options.source === 'webhook_message' && !options.verifiedSession && isSlackUrlVerificationBody(req.body)) {
       const challenge = await this.slackUrlVerification.handle(agentId, integrationIdentifier, req);
       if (challenge !== null) {
         res.status(200).json({ challenge });
@@ -91,14 +116,16 @@ export class InboundDispatcher {
       }
     }
 
+    const isSlackAppHomeOpen = options.source === 'webhook_message' && isSlackAppHomeMessagesOpenedBody(req.body);
     const config = await this.agentConfigResolver.resolve(agentId, integrationIdentifier, {
       source: options.source,
+      // The welcome handler logs and skips a workspace with no installation; Slack still gets its 200.
+      allowMissingSlackBotToken: isSlackAppHomeOpen,
     });
     const { platform } = config;
 
-    if (platform === AgentPlatformEnum.WEB_CHAT && !options.webChat) {
-      throw new NotFoundException('Web Chat messages are accepted only at POST /v1/web-chat/conversations');
-    }
+    assertWebChatCameThroughController(platform, options.verifiedSession);
+    assertSessionInAgentScope(config, options.verifiedSession);
 
     // Events the integration forwards to `onPlatformEvent` (e.g. Slack `link_shared`); the Chat SDK drops them.
     if (options.source === 'webhook_message' && (await this.platformEventIngress.tryHandle(config, req))) {
@@ -108,11 +135,7 @@ export class InboundDispatcher {
     }
 
     // The Chat SDK drops Messages-tab opens unless `agentView` is on, so the welcome message is sent here.
-    if (
-      options.source === 'webhook_message' &&
-      platform === AgentPlatformEnum.SLACK &&
-      isSlackAppHomeMessagesOpenedBody(req.body)
-    ) {
+    if (isSlackAppHomeOpen && platform === AgentPlatformEnum.SLACK) {
       // `handle` throws unless the Slack signature is valid.
       await this.slackAppHomeOpened.handle(config, req);
       await this.agentConfigResolver.persistPendingAgentIntegrationLink(config);
@@ -130,11 +153,13 @@ export class InboundDispatcher {
       throw new BadRequestException(`Platform ${platform} not configured for agent ${agentId}`);
     }
 
-    const webRequest = toWebRequest(req);
-    const webResponse = await handler(webRequest);
+    const webhookOptions: WebChatWebhookOptions | undefined = options.verifiedSession
+      ? { verifiedSession: options.verifiedSession }
+      : undefined;
+    const webResponse = await handler(toWebRequest(req), webhookOptions);
 
-    // The adapter answers ok only after it verified the platform signature, so an unsigned
-    // request to this public URL can never link an orphaned integration to the agent.
+    // The adapter answers ok only for an authenticated request (a platform signature, or the session the Web Chat
+    // controller verified), so an unsigned request to this public URL can never link an orphaned integration to the agent.
     if (webResponse.ok) {
       await this.agentConfigResolver.persistPendingAgentIntegrationLink(config);
     }

@@ -23,6 +23,7 @@ import {
   EmailProviderIdEnum,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
+  filterWithSensitiveFields,
   getProviderOverrideConfig,
   INTEGRATION_OVERRIDES_OUTPUT_KEY,
   layerClaimsExclusiveGroup,
@@ -377,10 +378,20 @@ export abstract class SendMessageBase extends SendMessageType {
    * Payload-dedup write policy for a stored message: when enabled, the payload
    * is not persisted on the message and is resolved from the parent
    * notification at read time. When off, the channel's payload is persisted as
-   * before. In-app messages keep their own payload and don't use this.
+   * before, filtered (see `filterSensitiveFieldsToPersist`). In-app messages keep
+   * their own payload and don't use this.
    */
   protected payloadToPersist<T>(command: SendMessageChannelCommand, payload: T): T | undefined {
-    return command.isPayloadDedupEnabled ? undefined : payload;
+    return command.isPayloadDedupEnabled ? undefined : this.filterSensitiveFieldsToPersist(command, payload);
+  }
+
+  /**
+   * The copy of a value a message stores, with the run's sensitive fields set to `[filtered]`: nothing reads a sent
+   * message's payload or overrides for delivery. The value itself is never changed, so the send uses the real one.
+   * Runs without sensitive fields store it as it is.
+   */
+  protected filterSensitiveFieldsToPersist<T>(command: SendMessageChannelCommand, value: T): T {
+    return filterWithSensitiveFields(value, command.job.sensitiveFields);
   }
 
   protected getCompilePayload(compileContext) {
@@ -408,9 +419,17 @@ export abstract class SendMessageBase extends SendMessageType {
     };
   }
 
+  /**
+   * Call once for each integration a step sends through, before sending. The job carries a provider
+   * snapshot taken when the run was created (the channel's primary or first active integration);
+   * conditions, overrides and fan-out can send through another. Traces are built from the job, so
+   * stamping it here makes message_sent, which usage counts per provider, name the one that sent.
+   */
   @Instrument()
-  protected async sendSelectedIntegrationExecution(job: JobEntity, selection: IntegrationSelectionResult) {
+  protected async recordSelectedIntegration(job: JobEntity, selection: IntegrationSelectionResult) {
     const { integration, matchedConditions } = selection;
+    job.providerId = integration.providerId;
+
     const providerDisplayName = providers.find((el) => el.id === integration.providerId)?.displayName || 'Unknown';
     const details = [
       CreateExecutionDetailsCommand.create({

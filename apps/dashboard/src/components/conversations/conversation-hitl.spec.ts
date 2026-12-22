@@ -1,6 +1,8 @@
+import { HIDDEN_VALUE } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import { ConversationActivityDto } from '@/api/conversations';
 import { getHitlOverviewState, getHitlTimelineLabel, isHitlTimelineActivity } from './conversation-hitl';
+import { textLine } from './conversation-text-line';
 
 describe('conversation-hitl', () => {
   const base: ConversationActivityDto = {
@@ -29,7 +31,7 @@ describe('conversation-hitl', () => {
         senderName: 'Ada',
         toolData: { approvalId: 'apr_1', approved: true, toolName: 'issueRefund' },
       })
-    ).toBe('Approved issueRefund · Ada');
+    ).toEqual(textLine`Approved issueRefund · Ada`);
   });
 
   it('labels an answered HITL response with freeform text', () => {
@@ -44,7 +46,27 @@ describe('conversation-hitl', () => {
           humanInteraction: { kind: 'ask', title: 'Which env?', status: 'answered', text: 'staging' },
         },
       })
-    ).toBe('Answered by Ada: staging');
+    ).toEqual(textLine`Answered by Ada: staging`);
+  });
+
+  it('marks the actor and the answer Hide hid', () => {
+    expect(
+      getHitlTimelineLabel({
+        ...base,
+        type: 'human_interaction_response',
+        senderType: 'subscriber',
+        senderId: 'sub-1',
+        senderName: HIDDEN_VALUE,
+        richContent: {
+          humanInteraction: { kind: 'ask', title: HIDDEN_VALUE, status: 'answered', text: HIDDEN_VALUE },
+        },
+      })
+    ).toEqual([
+      { type: 'text', text: 'Answered by ' },
+      { type: 'hidden' },
+      { type: 'text', text: ': ' },
+      { type: 'hidden' },
+    ]);
   });
 
   it('summarizes a pending tool approval in the info section', () => {
@@ -55,8 +77,8 @@ describe('conversation-hitl', () => {
     };
 
     expect(getHitlOverviewState([pending])).toEqual({
-      title: 'Tool approval: issueRefund',
-      detail: 'Waiting for a human response',
+      title: textLine`Tool approval: issueRefund`,
+      detail: textLine`Waiting for a human response`,
       isPending: true,
     });
   });
@@ -85,8 +107,8 @@ describe('conversation-hitl', () => {
     };
 
     expect(getHitlOverviewState([request, response])).toEqual({
-      title: 'Which env?',
-      detail: 'Answered by Ada',
+      title: textLine`Which env?`,
+      detail: textLine`Answered by Ada`,
       isPending: false,
     });
   });
@@ -99,8 +121,8 @@ describe('conversation-hitl', () => {
     };
 
     expect(getHitlOverviewState([pending], { hasCompleteHistory: false })).toEqual({
-      title: 'Tool approval: issueRefund',
-      detail: 'Latest human-in-the-loop activity',
+      title: textLine`Tool approval: issueRefund`,
+      detail: textLine`Latest human-in-the-loop activity`,
       isPending: false,
     });
   });

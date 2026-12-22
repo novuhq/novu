@@ -46,9 +46,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
-          submodules: true
           fetch-depth: 0
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
+        with:
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
+          fetch-depth: 0
 
       - name: Whitelist Runner IP
         id: whitelist
@@ -100,9 +104,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
-          submodules: true
           fetch-depth: 0
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
+        with:
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
+          fetch-depth: 0
 
       - name: Install pnpm
         uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
@@ -169,7 +177,19 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    # Runs that selected different services don't share the workflow's concurrency
+    # group, but can still deploy the same ECS service. On staging the newer
+    # deploy cancels the job it replaces, which would otherwise fail waiting for
+    # a deployment that is gone. Production groups are unique per run (no effect).
+    concurrency:
+      group: >-
+        ecs-${{ matrix.target.env }}-${{ matrix.target.service_name }}${{
+          !startsWith(matrix.target.env, 'staging') && format('-{0}', github.run_id) || ''
+        }}
+      cancel-in-progress: ${{ startsWith(matrix.target.env, 'staging') }}
     strategy:
+      # On staging, one service's failure must not cancel the other deploys
+      fail-fast: ${{ !startsWith(fromJson(inputs.wave).deploy_matrix[0].env, 'staging') }}
       matrix:
         target: ${{ fromJson(inputs.wave).deploy_matrix }}
 

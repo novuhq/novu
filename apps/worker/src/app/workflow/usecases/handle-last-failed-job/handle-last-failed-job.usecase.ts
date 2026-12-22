@@ -3,12 +3,14 @@ import {
   CreateExecutionDetails,
   CreateExecutionDetailsCommand,
   DetailEnum,
+  FilterRunIfDone,
   InstrumentUsecase,
   PinoLogger,
 } from '@novu/application-generic';
-import { JobEntity, JobRepository } from '@novu/dal';
+import { JobRepository } from '@novu/dal';
 import { ExecutionDetailsSourceEnum, ExecutionDetailsStatusEnum } from '@novu/shared';
 import { PlatformException, shouldHaltOnStepFailure } from '../../../shared/utils';
+import { CancelPendingSteps } from '../cancel-pending-steps';
 import { QueueNextJob, QueueNextJobCommand } from '../queue-next-job';
 import { HandleLastFailedJobCommand } from './handle-last-failed-job.command';
 
@@ -18,7 +20,9 @@ export class HandleLastFailedJob {
     private createExecutionDetails: CreateExecutionDetails,
     private queueNextJob: QueueNextJob,
     private jobRepository: JobRepository,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private cancelPendingSteps: CancelPendingSteps,
+    private filterRunIfDone: FilterRunIfDone
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -52,16 +56,29 @@ export class HandleLastFailedJob {
       })
     );
 
-    if (!shouldHaltOnStepFailure(job)) {
-      await this.queueNextJob.execute(
-        QueueNextJobCommand.create({
-          parentId: job?._id,
-          environmentId: job?._environmentId,
-          organizationId: job?._organizationId,
-          userId: job?._userId,
-          subscriberId: job?._subscriberId,
-        })
+    if (shouldHaltOnStepFailure(job)) {
+      // The step halts its workflow, so the steps after it won't run: as RunJob does for such a step without a retry.
+      await this.cancelPendingSteps.execute(
+        job,
+        'Failed to cancel pending jobs after the last retry of a halting step'
       );
+      await this.filterRunIfDone.execute({
+        notificationId: job._notificationId,
+        environmentId: job._environmentId,
+        organizationId: job._organizationId,
+      });
+
+      return;
     }
+
+    await this.queueNextJob.execute(
+      QueueNextJobCommand.create({
+        parentId: job?._id,
+        environmentId: job?._environmentId,
+        organizationId: job?._organizationId,
+        userId: job?._userId,
+        subscriberId: job?._subscriberId,
+      })
+    );
   }
 }

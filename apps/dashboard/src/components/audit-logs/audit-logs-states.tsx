@@ -160,7 +160,7 @@ export function AuditLogsEmptyState({
       description={
         onShowLongest
           ? 'Try a longer time range.'
-          : 'Changes to workflows, integrations, keys and members show up here as they happen. Events are kept for 12 months.'
+          : 'Changes to workflows, integrations, keys and members show up here as they happen.'
       }
       action={
         onShowLongest ? (
@@ -187,6 +187,39 @@ export function AuditLogsNoMatchState({ tag, onClear }: { tag?: string; onClear:
       tag={tag}
       title="No events match these filters"
       description="Try a wider date range, or remove a filter to see more."
+      action={
+        <Button variant="secondary" mode="outline" size="2xs" className={STATE_BUTTON} onClick={onClear}>
+          Clear filters
+        </Button>
+      }
+    />
+  );
+}
+
+/** The API doesn't take one of the filters, such as an old link's value it no longer knows. */
+export function AuditLogsInvalidFilterState({ onClear }: { onClear: () => void }) {
+  return (
+    <StateLayout
+      variant="no-match"
+      title="This link has a filter we don’t recognize"
+      description="Clear the filters to see the audit log, then set them again."
+      action={
+        <Button variant="secondary" mode="outline" size="2xs" className={STATE_BUTTON} onClick={onClear}>
+          Clear filters
+        </Button>
+      }
+    />
+  );
+}
+
+/** The IP filter holds something no IP address can match, so the log isn't asked. */
+export function AuditLogsInvalidIpState({ ip, onClear }: { ip: string; onClear: () => void }) {
+  return (
+    <StateLayout
+      variant="no-match"
+      tag={ip}
+      title="Not a valid IP address"
+      description="Enter an IP address, or part of one, such as 74. or 2001:db8."
       action={
         <Button variant="secondary" mode="outline" size="2xs" className={STATE_BUTTON} onClick={onClear}>
           Clear filters
@@ -250,7 +283,7 @@ export function AuditWebhooksUnavailableState({ backTo }: { backTo: string }) {
   );
 }
 
-/** The line under the oldest event shown: the start of the audit history, or no older events within the filters. */
+/** The line under the oldest event shown: why there are no older events, such as their deletion after 12 months. */
 export function AuditLogsListEnd({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3 px-10 py-5">

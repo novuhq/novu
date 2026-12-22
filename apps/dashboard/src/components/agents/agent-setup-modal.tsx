@@ -18,11 +18,15 @@ type AgentSetupModalProps = {
   onSetupClick: () => void;
 };
 
-const PUBLISHED_ITEMS = ['Agent metadata (name, AgentID, tags, description)', 'Agent behavior configurations'];
+const PUBLISHED_ITEMS = [
+  'Agent metadata (name, AgentID, tags, description)',
+  'Agent behavior configurations',
+  'Channels (eg: Slack, Email, MSTeams)',
+];
 
 const MISSING_ITEMS = [
   'Agent handler production URL (Bridge endpoint URL)',
-  'Integrations (eg: Slack, Resend, MSTeams)',
+  'Production credentials for your channels',
   'Inbound Email domain setup',
 ];
 

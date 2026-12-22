@@ -12,20 +12,43 @@ To use the Outlook 365 provider in the email channel, you will need to have the 
 
 ## Creating the Outlook 365 integration with Novu
 
-- Visit the [Integrations](https://dashboard.novu.co/integrations?utm_campaign=docs-office365) page on Novu.
-- Click on Add a Provider.
-- Select Outlook service.
-- Enter your SMTP credentials
-  - `from`: The Complete email address of the sending user. (e.g. [jdoe@mycompany.com](mailto:jdoe@mycompany.com))
-  - `senderName`: Sender Name should be the same email address of the sending user. (e.g. [jdoe@mycompany.com](mailto:jdoe@mycompany.com))
-  - `password`: Password used to sign in with the email account.
-- Click on the `Disabled` button and mark it as `Active`.
-- Click on the **Update** button.
-- You should now be able to send notifications using Outlook 365 in Novu.
+<Steps>
+  <Step title="Open the Outlook 365 setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-office365) and click **Add provider**. Search for **Microsoft Outlook365** and select it.
+
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Turn on Authenticated SMTP for the mailbox">
+    Click **Open Microsoft 365 admin center**. Open **Active users** and select the mailbox Novu sends from. Under **Mail**, choose **Manage email apps** and check **Authenticated SMTP**.
+
+    SMTP AUTH must also be enabled for the organization in the Exchange admin center.
+  </Step>
+  <Step title="Sign in as the mailbox">
+    Novu signs in to `smtp.office365.com` as the From address. Fill in the following fields:
+
+    - **Mailbox address**: the full email address of the sending mailbox, for example `notifications@acme.com`.
+    - **Password**: the password of that mailbox. If the mailbox has multi-factor authentication, use an app password instead.
+    - **Sender name**: the name recipients see next to the From address.
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
+</Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/email/outlook365/connect-outlook365.png" alt="Connect Outlook 365 panel in the Novu dashboard with setup steps and credential fields" width="520" />
+</Frame>
+
+To check the credentials after you connect, open the integration and choose **Verify integration** from its menu.
+
+<Warning>
+  Microsoft turns off password sign-in for SMTP by default at the end of December 2026. An admin can turn it back on until Microsoft removes it permanently.
+</Warning>
 
 <Note>
-  In order to create outlook integration, turn off multi factor authentication from account security
-  settings.
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
 </Note>
 
 ## Next Steps

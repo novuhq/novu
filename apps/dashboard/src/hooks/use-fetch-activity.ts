@@ -1,9 +1,8 @@
 import type { IActivity } from '@novu/shared';
-import { FeatureFlagsKeysEnum, StepTypeEnum } from '@novu/shared';
+import { StepTypeEnum } from '@novu/shared';
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ActivityResponse, getNotification, getWorkflowRun } from '@/api/activity';
+import { type ActivityResponse, getNotification } from '@/api/activity';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { QueryKeys } from '@/utils/query-keys';
 
 function findListedActivity(
@@ -43,17 +42,12 @@ export function useFetchActivity(
 ) {
   const queryClient = useQueryClient();
   const { currentEnvironment } = useEnvironment();
-  const isWorkflowRunMigrationEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_WORKFLOW_RUN_PAGE_MIGRATION_ENABLED);
 
   const { data, isPending, isPlaceholderData, error } = useQuery<IActivity>({
-    queryKey: [QueryKeys.fetchActivity, currentEnvironment?._id, activityId, isWorkflowRunMigrationEnabled],
+    queryKey: [QueryKeys.fetchActivity, currentEnvironment?._id, activityId],
     queryFn: () => {
       if (!activityId || !currentEnvironment) {
         return Promise.reject(new Error('An activity id and environment are required'));
-      }
-
-      if (isWorkflowRunMigrationEnabled) {
-        return getWorkflowRun(activityId, currentEnvironment);
       }
 
       return getNotification(activityId, currentEnvironment);

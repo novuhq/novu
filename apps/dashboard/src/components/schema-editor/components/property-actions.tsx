@@ -16,6 +16,8 @@ type PropertyActionsProps = {
   isDisabled?: boolean;
   isDeleteDisabled?: boolean;
   variableUsageInfo?: VariableUsageInfo;
+  /** The keys from the top-level property down to this one. */
+  propertyPath: readonly string[];
 };
 
 export function PropertyActions({
@@ -27,6 +29,7 @@ export function PropertyActions({
   isDisabled = false,
   isDeleteDisabled = false,
   variableUsageInfo,
+  propertyPath,
 }: PropertyActionsProps) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
@@ -53,6 +56,7 @@ export function PropertyActions({
           isNullablePath={isNullablePath}
           onDeleteProperty={onDeleteProperty}
           variableUsageInfo={variableUsageInfo}
+          propertyPath={propertyPath}
         />
       </Popover>
       <Button

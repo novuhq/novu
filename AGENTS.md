@@ -17,6 +17,7 @@ The trigger → worker → provider path runs once per subscriber per step. Don'
 When writing or reviewing a change, check these and call them out in the PR description if touched:
 - Tenant isolation: every MongoDB query filters by `_environmentId` or `_organizationId`; every ClickHouse query filters by `environment_id` or `organization_id` (`LogRepository` adds `environment_id` from `enforced.environmentId`).
 - Secrets: API keys, integration credentials and connection auth stay encrypted at rest (`libs/application-generic/src/encryption/`) and never reach logs, API responses or the client.
+- Customer data: subscriber details, payloads, message content, device tokens and webhook URLs never reach logs, Sentry or Mixpanel. Log IDs, counts and statuses, not whole commands, jobs or responses; never write those values into a log message's text, which is masked only for email addresses, `+` phone numbers and URL queries; pass errors as `err`; and use the shared logger, not `console.*` (redaction: `libs/application-generic/src/logging/masking.ts`).
 - Endpoints: new or changed routes that need a user session use `@RequireAuthentication()` and the right `@RequirePermissions(...)`; intentionally public routes stay public and subscriber routes keep their subscriber guard (`AuthGuard('subscriberJwt')`).
 - Hot path: see above.
 - Edition gating: see Novu Distribution below.
@@ -55,7 +56,7 @@ Read these when the task touches the area:
 - Infrastructure and services: `.cursor/rules/infrastructure.mdc`
 - Dependency graph: `.cursor/rules/dependency-graph.mdc`
 - Testing: `.cursor/rules/testing.mdc`
-- PR format: `.cursor/rules/pullrequest.mdc`
+- PR format: `.agents/skills/novu-pr/SKILL.md`
 - Per-app conventions: `.cursor/rules/<api|worker|ws|dashboard|dal-repository|clickhouse>.mdc`
 - `enterprise/` is the `novuhq/packages-enterprise` repo, mounted as the `.source` submodule; changes need a paired PR there (see `.agents/skills/enterprise-submodule/SKILL.md`)
 - MCP server tools and schemas (`apps/mcp-server`): `apps/mcp-server/AGENTS.md` and `.agents/skills/nv-mcp-server-tools/SKILL.md`

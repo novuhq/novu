@@ -1,0 +1,14 @@
+// Flags a spread placed after a trusted field: SomeCommand.create({ organizationId, ...body })
+// The global ValidationPipe keeps unknown body fields, so the spread can replace the trusted value.
+// Expected: SomeCommand.create({ ...body, organizationId })
+//
+// Matches text, so it only sees an object literal passed directly to create().
+// Conditional spreads, ...(condition && { ... }), are not flagged.
+
+engine biome(1.0)
+language js(typescript)
+
+`$target.create($fields)` where {
+  $fields <: r"\{(?:[^{}()\[\]]|\{(?:[^{}]|\{[^{}]*\})*\}|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*?\b(?:user|userId|environmentId|organizationId|subscriberId|_userId|_environmentId|_organizationId|_subscriberId|subscriberSession)\s*[,:](?:[^{}()\[\]]|\{(?:[^{}]|\{[^{}]*\})*\}|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*?\.\.\.\s*[A-Za-z_$][\s\S]*",
+  register_diagnostic(span=$fields, severity="error", message="A spread after a trusted field (user, organizationId, environmentId, ...) can replace it. Put the spread first, then the trusted fields.")
+}

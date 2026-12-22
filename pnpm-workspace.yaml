@@ -91,7 +91,15 @@ overrides:
   # Patched in 2.0.8 (patch bump within the 2.x line). Pulled transitively via
   # express (verdaccio, @nx/js dev tooling).
   proxy-addr@<2.0.8: ^2.0.8
-  semver@>=7.0.0 <7.5.2: ^7.5.2
+  # GHSA-rfgr-cjwv-66j6 (moderate): node-semver Regular Expression Denial of
+  # Service (ReDoS) in range parsing. Patched in 5.7.3 (5.x line), 6.3.2
+  # (6.x line), and 7.8.6 (7.x line). Widen the previous >=7.0.0 <7.5.2 floor
+  # and add 5.x / 6.x floors so transitive consumers across build/test tooling
+  # (@auto-it/*, @nx/*, @babel/*, @swc/cli, cross-spawn, normalize-package-data)
+  # pick up the patch bump within their respective major lines.
+  semver@<5.7.3: ^5.7.3
+  semver@>=6.0.0 <6.3.2: ^6.3.2
+  semver@>=7.0.0 <7.8.6: ^7.8.6
   # GHSA-3f7j-7jwc-fxfj (high) plus GHSA-7648-jmwf-vw7j (moderate) and
   # GHSA-4vjg-vx72-qq4g (low): systeminformation command-injection / argument
   # smuggling in several `getFoo` helpers via shell metacharacters. All three
@@ -830,6 +838,14 @@ overrides:
   # with Node >=20.19.0; repo engines require Node >=22 which supports sync
   # require(esm) for CJS consumers (cheerio-select, css-select, svgo).
   css-what@<8.1.0: ^8.1.0
+  # GHSA-wp8c-jm64-5g84 (high): two consecutive low surrogates (U+DC00 U+DC00)
+  # make every parse5 7.x / 8.x entry point throw a RangeError, which can crash
+  # the process. Patched in 8.1.1 with no 7.x backport. 8.x is ESM-only, which
+  # CJS consumers (cheerio, jsdom) load through Node's sync require(esm).
+  parse5@>=7.0.0 <8.1.1: ^8.1.1
+  # hast-util-raw drives parse5's private tokenizer state. Releases before 9.2.1
+  # target parse5 7.x and drop text around character references on 8.1.x.
+  hast-util-raw@>=9.0.0 <9.2.1: ^9.2.2
 
 # allowBuilds replaces onlyBuiltDependencies (and other build-dependency settings) in pnpm v11.
 # Values map package names to `true` (always allow scripts) or `false` (always deny).

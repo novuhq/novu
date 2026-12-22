@@ -30,6 +30,7 @@ import {
   StepTypeEnum,
 } from '@novu/shared';
 import { MessageTemplateDto } from '../../../shared/dtos/message.template.dto';
+import { getRunFilteredNote } from '../../../shared/utils/filtered-fields';
 import {
   ActivityNotificationExecutionDetailResponseDto,
   ActivityNotificationJobResponseDto,
@@ -69,6 +70,8 @@ export function mapFeedItemToDto(
   entity: NotificationFeedItemEntity,
   { includeRawTraces = false }: MapFeedItemOptions = {}
 ): ActivityNotificationResponseDto {
+  const jobs = entity.jobs.map((job) => mapJobToDto(job, entity, includeRawTraces));
+
   return {
     _digestedNotificationId: entity._digestedNotificationId,
     _environmentId: entity._environmentId,
@@ -82,7 +85,7 @@ export function mapFeedItemToDto(
     })),
     channels: entity.channels,
     createdAt: entity.createdAt,
-    jobs: entity.jobs.map((job) => mapJobToDto(job, entity, includeRawTraces)),
+    jobs,
     tags: entity.tags,
     transactionId: entity.transactionId,
     updatedAt: entity.updatedAt,
@@ -96,6 +99,12 @@ export function mapFeedItemToDto(
     severity: entity.severity ?? SeverityLevelEnum.NONE,
     critical: entity.critical,
     contextKeys: entity.contextKeys,
+    redaction: getRunFilteredNote({
+      payload: entity.payload,
+      overrides: entity.overrides,
+      sensitiveFields: entity.sensitiveFields,
+      jobs,
+    }),
   };
 }
 

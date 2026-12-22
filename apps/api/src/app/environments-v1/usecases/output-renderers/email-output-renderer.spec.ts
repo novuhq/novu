@@ -1,6 +1,12 @@
 import { ModuleRef } from '@nestjs/core';
 import { CreateExecutionDetails, DetailEnum, GetLayoutUseCaseV0, PinoLogger } from '@novu/application-generic';
-import { ControlValuesRepository, JobEntity, JobRepository, NotificationRepository } from '@novu/dal';
+import {
+  ControlValuesRepository,
+  JobEntity,
+  JobRepository,
+  LocalizationResourceEnum,
+  NotificationRepository,
+} from '@novu/dal';
 import { JSONContent as MailyJSONContent } from '@novu/maily-render';
 import {
   ControlValuesLevelEnum,
@@ -8,6 +14,8 @@ import {
   ExecutionDetailsStatusEnum,
   JobStatusEnum,
   LAYOUT_CONTENT_VARIABLE,
+  LAYOUT_PREVIEW_EMAIL_STEP,
+  LAYOUT_PREVIEW_WORKFLOW_ID,
   StepTypeEnum,
 } from '@novu/shared';
 import { expect } from 'chai';
@@ -284,6 +292,42 @@ describe('EmailOutputRendererUsecase', () => {
 
       expect(result).to.have.property('subject', 'Welcome');
       expect(result.body).to.include('Hello valued customer');
+    });
+  });
+
+  describe('layout preview translations', () => {
+    const getCreateContextStub = () =>
+      require('@novu/ee-translation').Translate.prototype.createContext as sinon.SinonStub;
+
+    it('should translate the body with the layout and not look up the synthetic workflow', async () => {
+      const result = await emailOutputRendererUsecase.execute({
+        dbWorkflow: { ...mockDbWorkflow, _id: LAYOUT_PREVIEW_WORKFLOW_ID },
+        controlValues: { subject: 'email-layout-preview', body: '<p>Layout body</p>' },
+        fullPayloadForRender: mockFullPayload,
+        stepId: LAYOUT_PREVIEW_EMAIL_STEP,
+        layoutId: 'test-layout',
+      });
+
+      expect(result.body).to.include('Layout body');
+      sinon.assert.notCalled(getCreateContextStub());
+      sinon.assert.calledWithMatch(translateStub, {
+        resourceId: 'test-layout',
+        resourceType: LocalizationResourceEnum.LAYOUT,
+      });
+    });
+
+    it('should create the workflow translation context for a regular email step', async () => {
+      await emailOutputRendererUsecase.execute({
+        dbWorkflow: mockDbWorkflow,
+        controlValues: { subject: 'Test Subject', body: '<p>Body</p>' },
+        fullPayloadForRender: mockFullPayload,
+        stepId: 'fake_step_id',
+      });
+
+      sinon.assert.calledOnceWithMatch(getCreateContextStub(), {
+        resourceId: mockDbWorkflow._id,
+        resourceType: LocalizationResourceEnum.WORKFLOW,
+      });
     });
   });
 

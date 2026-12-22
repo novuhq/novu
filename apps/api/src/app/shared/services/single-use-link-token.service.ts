@@ -219,10 +219,7 @@ export class SingleUseTokenCache<TPayload> {
         [JSON.stringify(stored), remaining]
       );
     } catch (err) {
-      this.options.logger.warn(
-        { err, storageKey: this.storageKey(token), usedKey: this.usedKey(token) },
-        `Failed to release ${this.options.scope} token`
-      );
+      this.options.logger.warn({ err, scope: this.options.scope }, `Failed to release ${this.options.scope} token`);
       throw this.options.createCacheUnavailableError('release', err);
     }
   }

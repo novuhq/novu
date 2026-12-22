@@ -12,6 +12,7 @@ import { AppPortal, SvixProvider } from 'svix-react';
 import { createWebhookPortalToken, getWebhookPortalToken } from '@/api/webhooks';
 import { Button } from '@/components/primitives/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/primitives/tabs';
+import { AuditWebhooksPointer } from '@/components/webhooks/audit-webhooks-pointer';
 import { EmptyStateSvg, WebhooksPaywallState } from '@/components/webhooks/webhooks-paywall-state';
 import { IS_CLOUD } from '@/config';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -56,7 +57,9 @@ export function WebhooksPage() {
     queryKey: ['webhookPortalToken', currentEnvironment?._id],
     queryFn: async () => {
       try {
+        // biome-ignore lint/style/noNonNullAssertion: Existing assertion is outside this change; the query runs only with an environment.
         return await getWebhookPortalToken(currentEnvironment!);
+        // biome-ignore lint/suspicious/noExplicitAny: Existing error typing is outside this change.
       } catch (e: any) {
         if (e.message && e.message.includes('Portal not found for environment')) {
           const notFoundError = new Error('Portal not found for environment') as CustomError;
@@ -120,6 +123,7 @@ export function WebhooksPage() {
   const mutationError = enableErrorRaw;
 
   const handleEnableWebhooks = () => {
+    // biome-ignore lint/style/noNonNullAssertion: Existing assertion is outside this change.
     enableWebhooksMutation(currentEnvironment!);
   };
 
@@ -177,6 +181,7 @@ export function WebhooksPage() {
                 </p>
               )}
             </div>
+            <AuditWebhooksPointer />
           </div>
         </div>
       </DashboardLayout>
@@ -210,7 +215,7 @@ export function WebhooksPage() {
           }
         }}
       >
-        <div className="border-neutral-alpha-200 flex items-center justify-between border-b">
+        <div className="border-neutral-alpha-200 flex items-center justify-between gap-4 border-b">
           <TabsList variant="regular" className="border-b-0 border-t-2 border-transparent p-0 px-2!">
             {tabDefinitions.map((tab) => (
               <TabsTrigger key={tab.value} value={tab.value} variant="regular" size="xl">
@@ -218,6 +223,7 @@ export function WebhooksPage() {
               </TabsTrigger>
             ))}
           </TabsList>
+          <AuditWebhooksPointer className="pr-4 text-right" />
         </div>
 
         {canDisplayPortal && portalToken && appId ? (
@@ -234,6 +240,7 @@ export function WebhooksPage() {
           </SvixProvider>
         ) : (
           <>
+            {/* biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Existing state rendering is outside this change. */}
             {tabDefinitions.map((tab) => (
               <TabsContent key={tab.value} value={tab.value} className="mt-0! overflow-hidden p-2.5">
                 {activeTabDefinition.value === tab.value && (

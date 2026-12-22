@@ -15,15 +15,11 @@ import {
   DeliveryLifecycleEventType,
   DeliveryLifecycleStatusEnum,
   FeatureFlagsKeysEnum,
+  filterWithSensitiveFields,
   SeverityLevelEnum,
 } from '@novu/shared';
 import { PinoLogger } from '../logging';
-import {
-  TraceLogRepository,
-  WorkflowRunRepository,
-  WorkflowRunStatusEnum,
-  WorkflowRunTraceInput,
-} from './analytic-logs';
+import { TraceLogRepository, WorkflowRunStatusEnum, WorkflowRunTraceInput } from './analytic-logs';
 import { LogRepository } from './analytic-logs/log.repository';
 import { FeatureFlagsService } from './feature-flags';
 
@@ -46,16 +42,46 @@ export type NotificationForTrace = {
   _subscriberId: string;
   transactionId: string;
   channels?: string[];
+  // biome-ignore lint/suspicious/noExplicitAny: any trigger recipient shape; only subscriberId is read
   to?: { subscriberId?: string } | any;
-  payload?: any;
-  controls?: any;
-  topics?: any[];
+  payload?: unknown;
+  controls?: unknown;
+  topics?: unknown[];
   _digestedNotificationId?: string;
   createdAt?: string;
   severity?: string;
   critical?: boolean;
   contextKeys?: string[];
+  /** The run's sensitive fields: the trace's `payload` and `control_values` are written with their values filtered. */
+  sensitiveFields?: string[];
 };
+
+/**
+ * A workflow run trace's `payload` column: the notification's payload, with the run's sensitive fields filtered. Every
+ * writer of the run's traces uses it, from the processing trace at trigger to the last status.
+ */
+export function serializeWorkflowRunTracePayload({
+  payload,
+  sensitiveFields,
+}: Pick<NotificationForTrace, 'payload' | 'sensitiveFields'>): string {
+  if (!payload) {
+    return '';
+  }
+
+  return JSON.stringify(filterWithSensitiveFields(payload, sensitiveFields));
+}
+
+/** A workflow run trace's `control_values` column: the controls the trigger sent, filtered like its `payload`. */
+export function serializeWorkflowRunTraceControls({
+  controls,
+  sensitiveFields,
+}: Pick<NotificationForTrace, 'controls' | 'sensitiveFields'>): string {
+  if (!controls) {
+    return '';
+  }
+
+  return JSON.stringify(filterWithSensitiveFields(controls, sensitiveFields));
+}
 
 export type WorkflowForTrace = {
   name: string;
@@ -131,6 +157,7 @@ const notificationProjection = {
   severity: 1,
   critical: 1,
   contextKeys: 1,
+  sensitiveFields: 1,
 } as const;
 
 const workflowProjection = {
@@ -143,7 +170,6 @@ export class WorkflowRunService {
   constructor(
     private jobRepository: JobRepository,
     private messageRepository: MessageRepository,
-    private workflowRunRepository: WorkflowRunRepository,
     private notificationRepository: NotificationRepository,
     private notificationTemplateRepository: NotificationTemplateRepository,
     private traceLogRepository: TraceLogRepository,
@@ -187,7 +213,14 @@ export class WorkflowRunService {
       let deliveryLifecycleDetail: DeliveryLifecycleDetail | undefined;
 
       const [jobs, messages] = await Promise.all([
-        this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
+        this.getJobsUnlessStatusProvided({
+          notificationId,
+          environmentId,
+          organizationId,
+          _subscriberId,
+          providedStatus,
+          isJobsUsedForProvidedStatus: false,
+        }),
         this.getMessagesForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
       ]);
 
@@ -227,18 +260,6 @@ export class WorkflowRunService {
         );
         notification = result.notification;
         workflow = result.workflow;
-
-        await this.workflowRunRepository.updateWorkflowRunState(
-          notificationId,
-          workflowStatus,
-          {
-            organizationId,
-            environmentId,
-          },
-          deliveryLifecycleStatus,
-          deliveryLifecycleDetail,
-          { notification: notification as never, workflow }
-        );
 
         for (const emittedStatus of emittedStatuses) {
           await this.createDeliveryLifecycleTrace(
@@ -314,7 +335,17 @@ export class WorkflowRunService {
         workflowStatus === WorkflowRunStatusEnum.COMPLETED || workflowStatus === WorkflowRunStatusEnum.SUCCESS;
 
       const [jobs, messages] = await Promise.all([
-        this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
+        this.getJobsUnlessStatusProvided({
+          notificationId,
+          environmentId,
+          organizationId,
+          _subscriberId,
+          providedStatus,
+          // SENT and DELIVERED decide their trace from the channel jobs (see shouldCreateTrace).
+          isJobsUsedForProvidedStatus:
+            providedStatus === DeliveryLifecycleStatusEnum.SENT ||
+            providedStatus === DeliveryLifecycleStatusEnum.DELIVERED,
+        }),
         this.getMessagesForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
       ]);
 
@@ -353,18 +384,6 @@ export class WorkflowRunService {
         );
 
         if (shouldTraceSent) {
-          await this.workflowRunRepository.updateWorkflowRunState(
-            notificationId,
-            workflowStatus,
-            {
-              organizationId,
-              environmentId,
-            },
-            DeliveryLifecycleStatusEnum.SENT,
-            undefined,
-            { notification: notification as never, workflow }
-          );
-
           await this.createWorkflowRunTraceUpdate(
             notificationId,
             organizationId,
@@ -382,18 +401,6 @@ export class WorkflowRunService {
         messages,
         isWorkflowComplete,
         currentJob
-      );
-
-      await this.workflowRunRepository.updateWorkflowRunState(
-        notificationId,
-        workflowStatus,
-        {
-          organizationId,
-          environmentId,
-        },
-        deliveryLifecycleStatus,
-        deliveryLifecycleDetail,
-        { notification: notification as never, workflow }
       );
 
       if (shouldTrace) {
@@ -522,8 +529,8 @@ export class WorkflowRunService {
         transaction_id: notification.transactionId,
         channels: JSON.stringify(notification.channels || []),
         subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
-        payload: notification.payload ? JSON.stringify(notification.payload) : '',
-        control_values: notification.controls ? JSON.stringify(notification.controls) : '',
+        payload: serializeWorkflowRunTracePayload(notification),
+        control_values: serializeWorkflowRunTraceControls(notification),
         topics: notification.topics ? JSON.stringify(notification.topics) : '',
         is_digest: !!notification._digestedNotificationId,
         digested_workflow_run_id: notification._digestedNotificationId || '',
@@ -672,8 +679,8 @@ export class WorkflowRunService {
         transaction_id: notification.transactionId,
         channels: JSON.stringify(notification.channels || []),
         subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
-        payload: notification.payload ? JSON.stringify(notification.payload) : '',
-        control_values: notification.controls ? JSON.stringify(notification.controls) : '',
+        payload: serializeWorkflowRunTracePayload(notification),
+        control_values: serializeWorkflowRunTraceControls(notification),
         topics: notification.topics ? JSON.stringify(notification.topics) : '',
         is_digest: !!notification._digestedNotificationId,
         digested_workflow_run_id: notification._digestedNotificationId || '',
@@ -764,8 +771,8 @@ export class WorkflowRunService {
         transaction_id: notification.transactionId,
         channels: JSON.stringify(notification.channels || []),
         subscriber_to: notification.to ? JSON.stringify(notification.to) : '',
-        payload: notification.payload ? JSON.stringify(notification.payload) : '',
-        control_values: notification.controls ? JSON.stringify(notification.controls) : '',
+        payload: serializeWorkflowRunTracePayload(notification),
+        control_values: serializeWorkflowRunTraceControls(notification),
         topics: notification.topics ? JSON.stringify(notification.topics) : '',
         is_digest: !!notification._digestedNotificationId,
         digested_workflow_run_id: notification._digestedNotificationId || '',
@@ -798,6 +805,43 @@ export class WorkflowRunService {
         'Failed to create delivery lifecycle trace'
       );
     }
+  }
+
+  /**
+   * A caller that provides the status does not need the run's jobs to work it out. With
+   * IS_FINISHED_JOB_READS_DISABLED on that read is skipped, which also covers updates that arrive after the
+   * run has finished (inbox and provider-webhook interactions), when its jobs may be gone.
+   */
+  private async getJobsUnlessStatusProvided({
+    notificationId,
+    environmentId,
+    organizationId,
+    _subscriberId,
+    providedStatus,
+    isJobsUsedForProvidedStatus,
+  }: {
+    notificationId: string;
+    environmentId: string;
+    organizationId: string;
+    _subscriberId: string;
+    providedStatus?: DeliveryLifecycleStatusEnum;
+    isJobsUsedForProvidedStatus: boolean;
+  }): Promise<JobResult[]> {
+    if (providedStatus && !isJobsUsedForProvidedStatus) {
+      const isFinishedJobReadsDisabled = await this.featureFlagsService.getFlag({
+        key: FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED,
+        organization: { _id: organizationId },
+        environment: { _id: environmentId },
+        user: { _id: null },
+        defaultValue: false,
+      });
+
+      if (isFinishedJobReadsDisabled) {
+        return [];
+      }
+    }
+
+    return this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId);
   }
 
   private async getJobsForWorkflowRun(

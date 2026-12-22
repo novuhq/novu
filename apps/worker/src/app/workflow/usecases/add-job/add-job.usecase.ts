@@ -28,7 +28,6 @@ import {
   RedisThrottleService,
   resolveThrottleGrouping,
   StandardQueueService,
-  StepRunRepository,
   StepRunStatus,
   StepRunV2Writer,
   TierRestrictionsValidateCommand,
@@ -103,6 +102,18 @@ type AddJobResult = {
   stepStatus?: StepRunStatus;
 };
 
+/**
+ * A throttle or digest that AddJob skipped may have ended its run: a skipped throttle skips the steps after it, and a
+ * skipped digest queues the step after it only when there is one, which can be a throttle that skips the rest. The run
+ * filter waits while a step can still run. A merged digest ends with its owner's run.
+ */
+export function mayHaveEndedRun({ workflowStatus, deliveryLifecycleStatus }: AddJobResult): boolean {
+  return (
+    workflowStatus === WorkflowRunStatusEnum.COMPLETED &&
+    deliveryLifecycleStatus === DeliveryLifecycleStatusEnum.SKIPPED
+  );
+}
+
 @Injectable()
 export class AddJob {
   constructor(
@@ -119,7 +130,6 @@ export class AddJob {
     private normalizeVariablesUsecase: NormalizeVariables,
     private tierRestrictionsValidateUsecase: TierRestrictionsValidateUsecase,
     private executeBridgeJob: ExecuteBridgeJob,
-    private stepRunRepository: StepRunRepository,
     private subscriberRepository: SubscriberRepository,
     private redisThrottleService: RedisThrottleService,
     private notificationRepository: NotificationRepository,
@@ -169,6 +179,8 @@ export class AddJob {
     // Overrides-dedup: same rule for trigger overrides, which delay and digest
     // durations read (`overrides.delay`).
     job.overrides = getEffectiveJobOverrides(job, notification);
+    // The run's sensitive fields, in memory only, so the step's execution details are stored filtered.
+    job.sensitiveFields = notification?.sensitiveFields;
 
     const topicsContext =
       notification?.topics && notification.topics.length > 0
@@ -415,9 +427,6 @@ export class AddJob {
       throw new Error(`Job with id ${job._id} not found`);
     }
 
-    await this.stepRunRepository.create(updatedJob, {
-      status: JobStatusEnum.DELAYED,
-    });
     this.stepRunV2Writer.write(updatedJob);
 
     await this.queueJob({ job, delay, untilDate: bridgeDelayAmountDate, timezone: subscriber?.timezone });
@@ -471,9 +480,6 @@ export class AddJob {
     this.logger.trace(`Updating status to queued for job ${job._id}`);
     const queuedJob = await this.jobRepository.updateStatus(command.environmentId, job._id, JobStatusEnum.QUEUED);
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.QUEUED,
-    });
     this.stepRunV2Writer.write(queuedJob);
 
     await this.queueJob({ job, delay: 0, untilDate: null });
@@ -633,9 +639,6 @@ export class AddJob {
       { new: true }
     );
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.FAILED,
-    });
     this.stepRunV2Writer.write(failedJob);
 
     return {
@@ -940,14 +943,14 @@ export class AddJob {
           durationMs,
           identifier: `${durationObj.amount}:${durationObj.unit}`,
         };
-      } catch (error) {
-        this.logger.warn(`Invalid ${stepType} duration unit '${durationObj.unit}': ${error.message}`);
+      } catch {
+        this.logger.warn(`Invalid ${stepType} duration unit at '${dynamicKey}' for job ${job._id}`);
 
         return null;
       }
     }
 
-    this.logger.warn(`Dynamic ${stepType} value '${JSON.stringify(value)}' is not a valid format`);
+    this.logger.warn(`Dynamic ${stepType} value at '${dynamicKey}' is not a valid format for job ${job._id}`);
 
     return null;
   }
@@ -1170,17 +1173,11 @@ export class AddJob {
       { new: true }
     );
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.SKIPPED,
-    });
     this.stepRunV2Writer.write(throttledJob);
 
     const childJobsUpdated = await this.jobRepository.updateAllChildJobStatus(job, JobStatusEnum.SKIPPED, job._id);
 
     if (childJobsUpdated.length > 0) {
-      await this.stepRunRepository.createMany(childJobsUpdated, {
-        status: JobStatusEnum.SKIPPED,
-      });
       this.stepRunV2Writer.writeMany(childJobsUpdated);
 
       await this.createExecutionDetails.execute(

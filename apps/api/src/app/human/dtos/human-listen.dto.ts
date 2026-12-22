@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { LISTEN_HOST_IDS, type ListenHostId } from '@novu/dal';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
@@ -237,6 +238,9 @@ export class ListenMessageDto {
     description: 'What came with it, as the inbox shows it: each file’s type, name, kind and size.',
   })
   attachments?: InboxAttachmentDto[];
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }
 
 export class ListenMessagesResponseDto {

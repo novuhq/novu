@@ -18,7 +18,7 @@ export const AGENTS_LIST_QUERY_KEY = 'fetchAgents' as const;
 
 const AGENT_DETAIL_QUERY_KEY = 'fetchAgent' as const;
 
-const AGENT_INTEGRATIONS_QUERY_KEY = 'fetchAgentIntegrations' as const;
+export const AGENT_INTEGRATIONS_QUERY_KEY = 'fetchAgentIntegrations' as const;
 
 const AGENT_EMOJI_QUERY_KEY = 'fetchAgentEmoji' as const;
 

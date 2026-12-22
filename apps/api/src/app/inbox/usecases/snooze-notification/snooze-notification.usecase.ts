@@ -12,18 +12,24 @@ import {
   CreateExecutionDetailsCommand,
   DeferReasonEnum,
   DetailEnum,
+  FeatureFlagsService,
   getEffectiveJobPayload,
   PinoLogger,
   StandardQueueService,
   StepRunV2Writer,
+  toLeanStep,
 } from '@novu/application-generic';
 import {
   CommunityOrganizationRepository,
+  EnvironmentRepository,
   JobEntity,
   JobRepository,
   MessageEntity,
   MessageRepository,
   NotificationRepository,
+  NotificationStepEntity,
+  NotificationTemplateEntity,
+  NotificationTemplateRepository,
   OrganizationEntity,
 } from '@novu/dal';
 import {
@@ -31,9 +37,11 @@ import {
   ChannelTypeEnum,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
+  FeatureFlagsKeysEnum,
   FeatureNameEnum,
   getFeatureForTierAsNumber,
   JobStatusEnum,
+  StepTypeEnum,
 } from '@novu/shared';
 import { v4 as uuidv4 } from 'uuid';
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
@@ -58,7 +66,10 @@ export class SnoozeNotification {
     private markNotificationAs: MarkNotificationAs,
     private analyticsService: AnalyticsService,
     private getSubscriber: GetSubscriber,
-    private stepRunV2Writer: StepRunV2Writer
+    private stepRunV2Writer: StepRunV2Writer,
+    private notificationTemplateRepository: NotificationTemplateRepository,
+    private environmentRepository: EnvironmentRepository,
+    private featureFlagsService: FeatureFlagsService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -67,13 +78,26 @@ export class SnoozeNotification {
     const snoozeDurationMs = this.calculateDelayInMs(command.snoozeUntil);
     await this.validateSnoozeDuration(command, snoozeDurationMs);
     const notification = await this.findNotification(command);
+    const isFinishedJobReadsDisabled = await this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED,
+      defaultValue: false,
+      organization: { _id: command.organizationId },
+      environment: { _id: command.environmentId },
+    });
 
     try {
       let scheduledJob = {} as JobEntity;
       let snoozedNotification = {} as InboxNotificationDto;
 
       await this.messageRepository.withTransaction(async () => {
-        scheduledJob = await this.createScheduledUnsnoozeJob(notification, snoozeDurationMs, command.snoozeUntil);
+        scheduledJob = isFinishedJobReadsDisabled
+          ? await this.createScheduledUnsnoozeJobFromMessage(
+              notification,
+              command.subscriberId,
+              snoozeDurationMs,
+              command.snoozeUntil
+            )
+          : await this.createScheduledUnsnoozeJob(notification, snoozeDurationMs, command.snoozeUntil);
         snoozedNotification = await this.markNotificationAsSnoozed(command);
       });
       this.stepRunV2Writer.write(scheduledJob);
@@ -223,8 +247,11 @@ export class SnoozeNotification {
         : null;
     const basePayload = getEffectiveJobPayload(originalJob, parentNotification) ?? {};
 
+    // A copied `expireAt` would let Mongo delete the unsnooze job before it fires.
+    const { expireAt: _expireAt, ...originalJobData } = originalJob as JobEntity & { expireAt?: unknown };
+
     const newJobData = {
-      ...originalJob,
+      ...originalJobData,
       transactionId: uuidv4(),
       /*
        * DELAYED (not PENDING): this job is enqueued directly below with a
@@ -245,6 +272,115 @@ export class SnoozeNotification {
     };
 
     return this.jobRepository.create(newJobData);
+  }
+
+  /**
+   * Builds the unsnooze job from the in-app message, its notification and its workflow, without reading the
+   * job that sent the message: that job may be gone once finished jobs expire. Every field is set explicitly,
+   * so nothing of another document (an `expireAt`, a status, a parent) can leak into the new job.
+   */
+  private async createScheduledUnsnoozeJobFromMessage(
+    message: MessageEntity,
+    subscriberId: string,
+    delay: number,
+    snoozeUntil: Date
+  ): Promise<JobEntity> {
+    const environmentId = message._environmentId;
+
+    const [parentNotification, workflow] = await Promise.all([
+      this.notificationRepository.findOne(
+        { _id: message._notificationId, _environmentId: environmentId },
+        'payload contextKeys'
+      ),
+      this.notificationTemplateRepository.findOne(
+        { _id: message._templateId, _environmentId: environmentId },
+        'steps _creatorId'
+      ),
+    ]);
+
+    if (!parentNotification) {
+      throw new InternalServerErrorException(`Workflow run id: '${message._notificationId}' not found`);
+    }
+
+    const userId = workflow?._creatorId ?? (await this.getEnvironmentApiKeyUserId(message));
+
+    if (!userId) {
+      throw new InternalServerErrorException(`No user found to run the unsnooze of '${message._id}'`);
+    }
+
+    const contextKeys = message.contextKeys ?? parentNotification.contextKeys;
+
+    return this.jobRepository.create({
+      _id: JobRepository.createObjectId(),
+      identifier: message.templateIdentifier,
+      transactionId: uuidv4(),
+      /*
+       * DELAYED (not PENDING): this job is enqueued directly with a delay,
+       * bypassing AddJob. RunJob's atomic claim only accepts QUEUED/DELAYED.
+       */
+      status: JobStatusEnum.DELAYED,
+      type: StepTypeEnum.IN_APP,
+      delay,
+      waitUntil: snoozeUntil.toISOString(),
+      createdAt: Date.now().toString(),
+      _parentId: null,
+      _notificationId: message._notificationId,
+      _templateId: message._templateId,
+      _environmentId: environmentId,
+      _organizationId: message._organizationId,
+      _subscriberId: message._subscriberId,
+      subscriberId,
+      _userId: userId,
+      providerId: message.providerId,
+      step: this.buildUnsnoozeStep(message, workflow),
+      // The unsnooze flag makes this payload differ from the notification's, so the job stores a full copy.
+      payload: { ...(parentNotification.payload ?? {}), unsnooze: true },
+      ...(message._actorId ? { _actorId: message._actorId } : {}),
+      ...(contextKeys ? { contextKeys } : {}),
+    });
+  }
+
+  /**
+   * The step the message was sent from, as the workflow holds it now: matched by message template (a variant
+   * resolves to its parent step), then by step identifier. A stub from the message when it no longer exists.
+   */
+  private buildUnsnoozeStep(
+    message: MessageEntity,
+    workflow: Pick<NotificationTemplateEntity, 'steps'> | null
+  ): NotificationStepEntity {
+    const messageTemplateId = message._messageTemplateId?.toString();
+    const isFromMessageTemplate = (step: { _templateId?: string }) =>
+      !!messageTemplateId && step._templateId?.toString() === messageTemplateId;
+    const steps = workflow?.steps ?? [];
+    const step =
+      steps.find((item) => isFromMessageTemplate(item) || item.variants?.some(isFromMessageTemplate)) ??
+      steps.find((item) => !!message.stepId && item.stepId === message.stepId);
+
+    if (!step) {
+      return {
+        stepId: message.stepId,
+        _templateId: messageTemplateId,
+        active: true,
+        template: { _id: messageTemplateId, type: StepTypeEnum.IN_APP },
+      } as NotificationStepEntity;
+    }
+
+    const leanStep = toLeanStep(step);
+
+    return {
+      ...leanStep,
+      template: { ...leanStep.template, type: StepTypeEnum.IN_APP },
+      ...(step.variants ? { variants: step.variants.map(toLeanStep) } : {}),
+    } as NotificationStepEntity;
+  }
+
+  private async getEnvironmentApiKeyUserId(message: MessageEntity): Promise<string | undefined> {
+    const environment = await this.environmentRepository.findOne(
+      { _id: message._environmentId, _organizationId: message._organizationId },
+      'apiKeys._userId'
+    );
+
+    return environment?.apiKeys?.[0]?._userId;
   }
 
   private async markNotificationAsSnoozed(command: SnoozeNotificationCommand) {

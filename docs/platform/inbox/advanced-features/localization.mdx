@@ -24,7 +24,7 @@ function NovuInbox() {
   return (
     <Inbox
       applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-      subscriberId="YOUR_SUBSCRIBER_ID"
+      tokenEndpoint="/api/novu-token"
       localization={{
         'inbox.filters.dropdownOptions.unread': 'Unread only',
         'notification.actions.archive.tooltip': 'Move to archive',
@@ -61,7 +61,7 @@ Here is a list of [all the keys available for localization](https://github.com/n
 
 ### Failed sign-in
 
-Shown in place of an empty list or preferences page when the client could not sign in, for example because your token endpoint failed or did not answer.
+The Inbox, its preferences view, and `<SubscriptionPreferences />` show these strings in place of an empty list when the client could not sign in, for example because your token route failed or did not answer. **Try again** asks your token route again at once. See [When the token route fails](/platform/sdks/authenticate-subscribers#when-the-token-route-fails).
 
 | Key                   | Default Value          | Description                                          |
 | --------------------- | ---------------------- | ---------------------------------------------------- |
@@ -77,6 +77,8 @@ Shown in a Development environment, in place of the failed sign-in notice and on
 | `subscriberTokenRequired.title`       | `Subscriber token required`                                | Title of the notice.                 |
 | `subscriberTokenRequired.description` | `This environment only accepts signed subscriber tokens.`  | Why the component can't load.        |
 | `subscriberTokenRequired.link`        | `Set up a token route`                                     | Text of the link to the setup guide. |
+
+See [When Novu refuses a session without a token](/platform/sdks/authenticate-subscribers#when-novu-refuses-a-session-without-a-token).
 
 ### Notifications
 
@@ -143,7 +145,7 @@ function NovuInbox() {
   return (
       <Inbox
         applicationIdentifier="YOUR_APPLICATION_IDENTIFIER"
-        subscriberId="YOUR_SUBSCRIBER_ID"
+        tokenEndpoint="/api/novu-token"
         localization={{
           dynamic: {
             // use the workflowId as a key to localize the workflow name

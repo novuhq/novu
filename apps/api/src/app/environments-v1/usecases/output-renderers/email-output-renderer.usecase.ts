@@ -165,6 +165,7 @@ export class EmailOutputRendererUsecase extends BaseTranslationRendererUsecase {
     } = renderCommand;
 
     const { _environmentId: environmentId, _organizationId: organizationId, _id: workflowId } = dbWorkflow;
+    const isLayoutPreview = this.isLayoutPreview(stepId, layoutIdForPreview);
 
     const [translatedControls, workflowTranslationContext] = await Promise.all([
       this.processTranslations({
@@ -182,15 +183,18 @@ export class EmailOutputRendererUsecase extends BaseTranslationRendererUsecase {
         organization,
         resourceEntity: dbWorkflow,
       }) as Promise<TranslatableEmailControls>,
-      this.createTranslationContext({
-        environmentId,
-        organizationId,
-        resourceId: workflowId,
-        resourceType: LocalizationResourceEnum.WORKFLOW,
-        locale,
-        organization,
-        resourceEntity: dbWorkflow,
-      }),
+      // Layout previews run on a synthetic workflow that has no translations; the body uses the layout's own.
+      isLayoutPreview
+        ? null
+        : this.createTranslationContext({
+            environmentId,
+            organizationId,
+            resourceId: workflowId,
+            resourceType: LocalizationResourceEnum.WORKFLOW,
+            locale,
+            organization,
+            resourceEntity: dbWorkflow,
+          }),
     ]);
 
     const translatedSubject = decodeHTML(this.unescapeJsonString(translatedControls.subject));
@@ -324,6 +328,10 @@ export class EmailOutputRendererUsecase extends BaseTranslationRendererUsecase {
     return layoutIdentifier;
   }
 
+  private isLayoutPreview(stepId: string, layoutIdForPreview?: string): boolean {
+    return stepId === LAYOUT_PREVIEW_EMAIL_STEP && !!layoutIdForPreview;
+  }
+
   private async renderWithLayout({
     body,
     stepLayoutId,
@@ -418,7 +426,7 @@ export class EmailOutputRendererUsecase extends BaseTranslationRendererUsecase {
       }
     }
 
-    const isLayoutRendering = stepId === LAYOUT_PREVIEW_EMAIL_STEP && !!layoutIdForPreview;
+    const isLayoutRendering = this.isLayoutPreview(stepId, layoutIdForPreview);
     const stepBodyHtml = await this.processBodyContent({
       body,
       payload,
