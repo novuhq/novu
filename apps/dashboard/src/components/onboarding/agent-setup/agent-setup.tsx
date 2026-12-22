@@ -272,7 +272,7 @@ function figureWorkflow(
   // The progress lists the workflows newest first. The preview shows the first one the agent created, and from the
   // third step on the one that is sent or was delivered.
   const oldestFirst = [...liveProgress.workflows].reverse();
-  const shownId = firstNotification?.delivered?.workflowId ?? firstNotification?.workflow.workflowId;
+  const shownId = firstNotification?.delivered?.workflowId ?? firstNotification?.workflow?.workflowId;
   const shownIndex = oldestFirst.findIndex((workflow) => workflow.workflowId === shownId);
   const index = shownIndex === -1 ? 0 : shownIndex;
   const shown = oldestFirst[index];
@@ -297,7 +297,8 @@ function figureInbox(
   // An In-App message can have no subject. The name of the workflow that sent it is then its title. The agent can
   // send a workflow other than the one this screen sends.
   const sentBy = liveProgress?.workflows.find((workflow) => workflow.workflowId === delivered.workflowId);
-  const title = delivered.subject ?? sentBy?.name ?? delivered.workflowId ?? firstNotification.workflow.name;
+  const title =
+    delivered.subject ?? sentBy?.name ?? delivered.workflowId ?? firstNotification.workflow?.name ?? 'Notification';
 
   return { status: 'delivered', notification: { title, body: delivered.body } };
 }
@@ -554,19 +555,22 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
   const developmentEnvironment = environments?.find((environment) => environment.type === EnvironmentTypeEnum.DEV);
   const wasWaiting = useRef(false);
   const isProgressLoaded = Boolean(setup.progress);
-  const hasWorkflowToSend = setup.workflows.length > 0;
 
-  // The third step needs a workflow the agent created. Without one, the screen works as before.
+  // The third step needs a workflow of the agent that has an In-App step. Without one, the screen works as before.
   const firstNotification = useFirstNotification({
     environment: setup.environment,
     progress: setup.progress,
     workflows: setup.workflows,
+    areWorkflowStepsLoaded: setup.areWorkflowStepsLoaded,
     enabled: isInboxConnected === true && Boolean(liveProgress),
     onSent: () => telemetry(TelemetryEvent.INBOX_NOTIFICATION_SENT, { source: 'agent-setup' }),
   });
 
-  // Without a workflow from the agent there is nothing to send here, so the screen moves on to the manual embed
-  // step. It moves on only when the Inbox connects while this screen is open, so an organization whose Inbox was
+  const isReadyToDecide = isProgressLoaded && setup.areWorkflowStepsLoaded;
+  const hasThirdStep = Boolean(firstNotification);
+
+  // Without a workflow that can reach the Inbox there is nothing to send here, so the screen moves on to the manual
+  // embed step, which sends its own notification. It moves on only when the Inbox connects while this screen is open, so an organization whose Inbox was
   // connected before can still read the screen.
   useEffect(() => {
     if (isInboxConnected === false) {
@@ -575,7 +579,7 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
       return;
     }
 
-    if (isInboxConnected && wasWaiting.current && isProgressLoaded && !hasWorkflowToSend) {
+    if (isInboxConnected && wasWaiting.current && isReadyToDecide && !hasThirdStep) {
       // The next screens work on the selected environment, so select the one that just connected.
       if (developmentEnvironment && currentEnvironment?._id !== developmentEnvironment._id) {
         switchEnvironment(developmentEnvironment.slug);
@@ -585,8 +589,8 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
     }
   }, [
     isInboxConnected,
-    isProgressLoaded,
-    hasWorkflowToSend,
+    isReadyToDecide,
+    hasThirdStep,
     navigate,
     developmentEnvironment,
     currentEnvironment?._id,

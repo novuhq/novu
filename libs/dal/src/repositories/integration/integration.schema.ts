@@ -164,6 +164,7 @@ const integrationSchema = new Schema<IntegrationDBModel>(
       subscriberId: Schema.Types.String,
       _subscriberId: Schema.Types.ObjectId,
       origin: Schema.Types.String,
+      contextKeys: { type: [Schema.Types.String], default: undefined },
     },
     verificationError: {
       message: Schema.Types.String,

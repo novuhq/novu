@@ -52,6 +52,13 @@ export class AgentSetupInboxDto implements AgentSetupInbox {
 
   @ApiPropertyOptional({ type: String, description: 'The origin of the app that loaded the Inbox.' })
   origin?: string;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    description: 'The context the app gave the Inbox, by type.',
+  })
+  context?: Record<string, string>;
 }
 
 export class AgentSetupFirstNotificationDto implements AgentSetupFirstNotification {

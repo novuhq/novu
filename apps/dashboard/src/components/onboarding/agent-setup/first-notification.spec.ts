@@ -1,7 +1,9 @@
 import { StepTypeEnum } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  buildExamplePayload,
   buildTriggerCommand,
+  describeTriggerStatus,
   formatAppHost,
   formatDeliveredAgo,
   maskApiKey,
@@ -30,8 +32,8 @@ describe('the workflow to send', () => {
     expect(pickWorkflowToSend(workflows)?.workflowId).toBe('invite-accepted');
   });
 
-  it('is the first workflow when none has an In-App step, and nothing without workflows', () => {
-    expect(pickWorkflowToSend([workflow('b', [StepTypeEnum.EMAIL]), workflow('a', [])])?.workflowId).toBe('a');
+  it('is nothing when no workflow has an In-App step: such a workflow cannot reach the Inbox', () => {
+    expect(pickWorkflowToSend([workflow('b', [StepTypeEnum.EMAIL]), workflow('a', [])])).toBeUndefined();
     expect(pickWorkflowToSend([])).toBeUndefined();
   });
 });
@@ -77,11 +79,84 @@ describe('the trigger command', () => {
     expect(command).toContain(`"text": "it'\\''s here"`);
   });
 
+  it("has the context of the app's Inbox, and no context field without one", () => {
+    const withContext = buildTriggerCommand({ ...input, context: { tenant: 'acme' } });
+
+    expect(withContext).toContain(`  "context": {\n    "tenant": "acme"\n  }`);
+    expect(buildTriggerCommand(input)).not.toContain('"context"');
+    expect(buildTriggerCommand({ ...input, context: {} })).not.toContain('"context"');
+  });
+
   it('has a placeholder where the subscriber is not known, and an empty payload without one', () => {
     const command = buildTriggerCommand({ ...input, subscriberId: undefined, payload: undefined });
 
     expect(command).toContain('"subscriberId": "<subscriber-id>"');
     expect(command).toContain('"payload": {}');
+  });
+});
+
+describe('the example payload', () => {
+  it('gives each field a value of the type its schema asks for', () => {
+    const payload = buildExamplePayload({
+      type: 'object',
+      properties: {
+        userName: { type: 'string' },
+        age: { type: 'integer', minimum: 18 },
+        score: { type: 'number', maximum: 0.5 },
+        isAdmin: { type: 'boolean' },
+        plan: { type: 'string', enum: ['pro', 'free'] },
+        email: { type: 'string', format: 'email' },
+        actionUrl: { type: 'string', format: 'uri' },
+        nickname: { type: ['null', 'string'] },
+        code: { type: 'string', minLength: 8, maxLength: 8 },
+        greeting: { type: 'string', default: 'Hello' },
+        order: {
+          type: 'object',
+          properties: { number: { type: 'integer' }, items: { type: 'array', items: { type: 'string' } } },
+        },
+        tags: { type: 'array', minItems: 2, items: { type: 'object', properties: { label: { type: 'string' } } } },
+        untyped: {},
+      },
+    });
+
+    expect(payload).toEqual({
+      userName: 'User name',
+      age: 18,
+      score: 0.5,
+      isAdmin: true,
+      plan: 'pro',
+      email: 'user@example.com',
+      actionUrl: 'https://example.com',
+      nickname: 'Nickname',
+      code: 'Code....',
+      greeting: 'Hello',
+      order: { number: 1, items: ['Items'] },
+      tags: [{ label: 'Label' }, { label: 'Label' }],
+      untyped: 'Untyped',
+    });
+  });
+
+  it('has no template text in it, and is empty without a schema', () => {
+    const payload = buildExamplePayload({ type: 'object', properties: { age: { type: 'number' }, name: {} } });
+
+    expect(JSON.stringify(payload)).not.toContain('{{');
+    expect(buildExamplePayload(undefined)).toEqual({});
+    expect(buildExamplePayload({ type: 'object' })).toEqual({});
+  });
+});
+
+describe('the trigger status', () => {
+  it('is fine when Novu started the workflow, or gave no status', () => {
+    expect(describeTriggerStatus('processed')).toBeUndefined();
+    expect(describeTriggerStatus(undefined)).toBeUndefined();
+  });
+
+  it('says why nothing was sent when Novu did not start the workflow', () => {
+    expect(describeTriggerStatus('trigger_not_active')).toContain('not active');
+    expect(describeTriggerStatus('no_workflow_steps_defined')).toContain('no active steps');
+    expect(describeTriggerStatus('no_workflow_active_steps_defined')).toContain('no active steps');
+    expect(describeTriggerStatus('invalid_recipients')).toContain('subscriber');
+    expect(describeTriggerStatus('error')).toContain('did not start');
   });
 });
 

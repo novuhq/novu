@@ -14,7 +14,7 @@ describe('GetAgentSetupProgress', () => {
       reports?: AgentSetupReports;
       workflows?: { name: string; identifier: string; createdAt: string }[];
       inboxLoaded?: boolean;
-      firstConnection?: { subscriberId: string; _subscriberId: string; origin?: string };
+      firstConnection?: { subscriberId: string; _subscriberId: string; origin?: string; contextKeys?: string[] };
       firstMessageAt?: string;
       firstMessage?: { createdAt: string; templateIdentifier?: string; subject?: string; content?: unknown };
       newestSubscriberId?: string;
@@ -42,7 +42,9 @@ describe('GetAgentSetupProgress', () => {
     const firstMessage = data.firstMessage ?? (data.firstMessageAt ? { createdAt: data.firstMessageAt } : undefined);
     const messageRepository = { find: sinon.stub().resolves(firstMessage ? [firstMessage] : []) };
     const subscriberRepository = {
-      find: sinon.stub().resolves(data.newestSubscriberId ? [{ subscriberId: data.newestSubscriberId }] : []),
+      find: sinon
+        .stub()
+        .resolves(data.newestSubscriberId ? [{ _id: 'newest-internal', subscriberId: data.newestSubscriberId }] : []),
     };
 
     const usecase = new GetAgentSetupProgress(
@@ -114,7 +116,7 @@ describe('GetAgentSetupProgress', () => {
         { name: 'Demo', identifier: 'onboarding-demo-workflow', createdAt: '2026-12-20T09:08:00.000Z' },
         { name: 'Order shipped', identifier: 'order-shipped', createdAt: '2026-12-20T09:05:00.000Z' },
       ],
-      inboxLoaded: true,
+      firstConnection: { subscriberId: 'user-42', _subscriberId: 'sub-internal-1' },
       firstMessageAt: '2026-12-20T09:20:00.000Z',
     });
 
@@ -190,11 +192,63 @@ describe('GetAgentSetupProgress', () => {
     });
   });
 
-  it('has no Inbox and no first notification before the app loads the Inbox', async () => {
-    const progress = await makeUsecase().usecase.execute(command);
+  it('checks the delivery for the newest subscriber when the connection has none saved', async () => {
+    const { usecase, messageRepository } = makeUsecase({
+      inboxLoaded: true,
+      newestSubscriberId: 'user-7',
+      firstMessageAt: '2026-12-20T09:20:00.000Z',
+    });
 
+    const progress = await usecase.execute(command);
+
+    expect(messageRepository.find.firstCall.args[0]._subscriberId).to.equal('newest-internal');
+    expect(messageRepository.find.firstCall.args[0]).to.not.have.property('contextKeys');
+    expect(progress.firstNotification?.deliveredAt).to.equal('2026-12-20T09:20:00.000Z');
+  });
+
+  it('counts nothing as delivered when Novu does not know a subscriber of the app', async () => {
+    const { usecase, messageRepository } = makeUsecase({
+      inboxLoaded: true,
+      firstMessageAt: '2026-12-20T09:20:00.000Z',
+    });
+
+    const progress = await usecase.execute(command);
+
+    sinon.assert.notCalled(messageRepository.find);
+    expect(progress.inbox).to.deep.equal({});
+    expect(progress.firstNotification).to.equal(undefined);
+    expect(statuses(progress)['first-notification']).to.equal('pending');
+  });
+
+  it('has no Inbox and no first notification before the app loads the Inbox', async () => {
+    const { usecase, messageRepository } = makeUsecase({ firstMessageAt: '2026-12-20T09:20:00.000Z' });
+
+    const progress = await usecase.execute(command);
+
+    sinon.assert.notCalled(messageRepository.find);
     expect(progress.inbox).to.equal(undefined);
     expect(progress.firstNotification).to.equal(undefined);
+  });
+
+  it("returns the context of the app's Inbox, and counts only a notification with that context", async () => {
+    const { usecase, messageRepository } = makeUsecase({
+      firstConnection: { subscriberId: 'user-42', _subscriberId: 'sub-internal-1', contextKeys: ['tenant:acme'] },
+    });
+
+    const progress = await usecase.execute(command);
+
+    expect(progress.inbox).to.deep.equal({ subscriberId: 'user-42', context: { tenant: 'acme' } });
+    expect(messageRepository.find.firstCall.args[0].contextKeys).to.deep.equal(['tenant:acme']);
+  });
+
+  it('counts only a notification without context for an Inbox that has none', async () => {
+    const { usecase, messageRepository } = makeUsecase({
+      firstConnection: { subscriberId: 'user-42', _subscriberId: 'sub-internal-1' },
+    });
+
+    await usecase.execute(command);
+
+    expect(messageRepository.find.firstCall.args[0].contextKeys).to.deep.equal([]);
   });
 
   it("counts only a notification for the subscriber of the user's app, and returns what it says", async () => {
@@ -220,8 +274,9 @@ describe('GetAgentSetupProgress', () => {
   });
 
   it('filters every read by the environment and the organization', async () => {
-    const { usecase, reports, notificationTemplateRepository, integrationRepository, messageRepository } =
-      makeUsecase();
+    const { usecase, reports, notificationTemplateRepository, integrationRepository, messageRepository } = makeUsecase({
+      firstConnection: { subscriberId: 'user-42', _subscriberId: 'sub-internal-1' },
+    });
 
     await usecase.execute(command);
 
@@ -235,8 +290,10 @@ describe('GetAgentSetupProgress', () => {
     });
     expect(messageRepository.find.firstCall.args[0]).to.deep.equal({
       ...scope,
+      _subscriberId: 'sub-internal-1',
       channel: ChannelTypeEnum.IN_APP,
       status: 'sent',
+      contextKeys: [],
     });
   });
 });

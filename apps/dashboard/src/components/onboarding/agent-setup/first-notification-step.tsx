@@ -16,7 +16,17 @@ const NEUTRAL_BUTTON_STYLE = {
     'linear-gradient(180deg, #ffffff29 0%, #ffffff00 100%), linear-gradient(90deg, #0e121b 0%, #0e121b 100%)',
 } as const;
 
-function TerminalCommand({ command, onCopy }: { command: string; onCopy: () => Promise<boolean> }) {
+function TerminalCommand({
+  command,
+  canCopy,
+  hasApiKey,
+  onCopy,
+}: {
+  command: string;
+  canCopy: boolean;
+  hasApiKey: boolean;
+  onCopy: () => Promise<boolean>;
+}) {
   const [isCopied, setIsCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -33,8 +43,15 @@ function TerminalCommand({ command, onCopy }: { command: string; onCopy: () => P
         <button
           type="button"
           onClick={handleCopy}
-          aria-label={isCopied ? 'Command copied' : 'Copy the command with your Development key'}
-          className="flex size-5 items-center justify-center rounded hover:bg-[#ffffff14] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white"
+          disabled={!canCopy}
+          aria-label={
+            isCopied
+              ? 'Command copied'
+              : hasApiKey
+                ? 'Copy the command with your Development key'
+                : 'Copy the command. Put your secret key in it before you run it.'
+          }
+          className="flex size-5 items-center justify-center rounded hover:bg-[#ffffff14] disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white"
         >
           {isCopied ? (
             <RiCheckLine className="size-3.5 text-[#99a0ae]" />
@@ -65,9 +82,9 @@ function TerminalCommand({ command, onCopy }: { command: string; onCopy: () => P
 }
 
 function sendStatus(state: FirstNotificationState): { text: string; isError?: boolean } | undefined {
-  if (!state.canSend) return { text: 'Run the command with the subscriber id your app gives the Inbox.' };
+  if (!state.hasSubscriber) return { text: 'Run the command with the subscriber id your app gives the Inbox.' };
   if (state.isSending) return { text: 'Sending…' };
-  if (state.hasSendFailed) return { text: 'Novu could not send it. Try again.', isError: true };
+  if (state.sendError) return { text: state.sendError, isError: true };
   if (state.hasSent) return { text: 'Sent. Waiting for it to reach your Inbox…' };
 
   return undefined;
@@ -99,7 +116,12 @@ export function SendFirstNotification({ state }: { state: FirstNotificationState
           {status?.text}
         </span>
       </div>
-      <TerminalCommand command={state.command} onCopy={state.onCopyCommand} />
+      <TerminalCommand
+        command={state.command}
+        canCopy={state.canCopyCommand}
+        hasApiKey={state.hasApiKey}
+        onCopy={state.onCopyCommand}
+      />
     </div>
   );
 }

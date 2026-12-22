@@ -80,6 +80,8 @@ export class IntegrationEntity {
     _subscriberId: string;
     /** The origin of the app, for example `http://localhost:3000`. */
     origin?: string;
+    /** The context keys of that session, for example `tenant:acme`. The Inbox shows only messages with the same keys. */
+    contextKeys?: string[];
   };
 
   /** Set by "Verify integration" when the provider rejects the saved credentials; removed once they pass or change. */

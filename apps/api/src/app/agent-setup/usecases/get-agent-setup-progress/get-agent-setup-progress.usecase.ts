@@ -28,8 +28,14 @@ type CompletedAt = { completed: boolean; at?: string };
 
 type Scope = { organizationId: string; environmentId: string };
 
-/** The Inbox connection as the In-App integration has it. `_subscriberId` is absent for a connection from before it was saved. */
-type InboxConnection = { subscriberId?: string; _subscriberId?: string; origin?: string };
+/** The Inbox connection as the In-App integration has it. A connection from before Novu saved it has no fields. */
+type InboxConnection = { subscriberId?: string; _subscriberId?: string; origin?: string; contextKeys?: string[] };
+
+/**
+ * The subscriber of the user's app, as far as Novu knows it. The same one is sent to and checked for delivery.
+ * `contextKeys` is absent when Novu does not know the context of the app's Inbox.
+ */
+type InboxTarget = { subscriberId: string; _subscriberId: string; origin?: string; contextKeys?: string[] };
 
 /**
  * The progress of the agent setup of one environment. Three steps are what the agent reported (kept in the cache for
@@ -54,11 +60,10 @@ export class GetAgentSetupProgress {
       this.findWorkflows(scope),
       this.findInboxConnection(scope),
     ]);
-    // Both reads need the connection: the first notification counts only for the subscriber the user's app shows.
-    const [inbox, firstNotification] = await Promise.all([
-      connection ? this.toInbox(scope, connection) : undefined,
-      this.findFirstNotification(scope, connection?._subscriberId),
-    ]);
+    // The first notification counts only for the subscriber the user's app shows, so that subscriber is found first.
+    const target = connection ? await this.findInboxTarget(scope, connection) : undefined;
+    const firstNotification = target ? await this.findFirstNotification(scope, target) : undefined;
+    const inbox = connection ? toInbox(target) : undefined;
 
     const oldestWorkflow = workflows[workflows.length - 1];
     const derived: Partial<Record<AgentSetupStepEnum, CompletedAt>> = {
@@ -115,46 +120,54 @@ export class GetAgentSetupProgress {
 
     if (!integration) return undefined;
 
-    const { subscriberId, _subscriberId, origin } = integration.firstConnection ?? {};
+    const { subscriberId, _subscriberId, origin, contextKeys } = integration.firstConnection ?? {};
 
-    return { subscriberId, _subscriberId: _subscriberId ? String(_subscriberId) : undefined, origin };
+    return { subscriberId, _subscriberId: _subscriberId ? String(_subscriberId) : undefined, origin, contextKeys };
   }
 
   /**
    * An Inbox that connected before Novu saved who opened it has no subscriber. The newest subscriber of the
-   * environment is then the best one to send to: an app that just loaded the Inbox created it.
+   * environment is then the best one to send to: an app that just loaded the Inbox created it. Without any
+   * subscriber there is no one to send to, and nothing counts as delivered.
    */
-  private async toInbox(scope: Scope, connection: InboxConnection): Promise<AgentSetupInbox> {
-    if (connection.subscriberId) {
-      return { subscriberId: connection.subscriberId, ...(connection.origin ? { origin: connection.origin } : {}) };
+  private async findInboxTarget(scope: Scope, connection: InboxConnection): Promise<InboxTarget | undefined> {
+    if (connection.subscriberId && connection._subscriberId) {
+      return {
+        subscriberId: connection.subscriberId,
+        _subscriberId: connection._subscriberId,
+        origin: connection.origin,
+        contextKeys: connection.contextKeys ?? [],
+      };
     }
 
     const [newest] = await this.subscriberRepository.find(
       { _environmentId: scope.environmentId, _organizationId: scope.organizationId },
-      'subscriberId',
+      '_id subscriberId',
       { limit: 1, sort: { createdAt: -1 } }
     );
 
-    return newest?.subscriberId ? { subscriberId: newest.subscriberId } : {};
+    return newest?.subscriberId ? { subscriberId: newest.subscriberId, _subscriberId: String(newest._id) } : undefined;
   }
 
   /**
    * The first notification that reached the Inbox of the user's app. An In-App message is in the subscriber's feed
    * as soon as its record exists. Other channels save the record before the provider sends, so they do not count,
-   * and neither does a message that ended in an error. When Novu knows which subscriber the app shows, only that
-   * subscriber's messages count: a message for someone else is not seen in the app.
+   * and neither does a message that ended in an error. Only a message for the subscriber of the app counts, and
+   * only with the context of the app's Inbox: that Inbox does not show a message with another context.
    */
   private async findFirstNotification(
     scope: Scope,
-    subscriberInternalId?: string
+    target: InboxTarget
   ): Promise<AgentSetupFirstNotification | undefined> {
     const [message] = await this.messageRepository.find(
       {
         _environmentId: scope.environmentId,
         _organizationId: scope.organizationId,
+        _subscriberId: target._subscriberId,
         channel: ChannelTypeEnum.IN_APP,
         status: 'sent',
-        ...(subscriberInternalId ? { _subscriberId: subscriberInternalId } : {}),
+        // The repository makes this an exact match, as it does for the Inbox itself.
+        ...(target.contextKeys ? { contextKeys: target.contextKeys } : {}),
       },
       'createdAt templateIdentifier subject content',
       { limit: 1, sort: { createdAt: 1 } }
@@ -169,6 +182,27 @@ export class GetAgentSetupProgress {
       deliveredAt: toIso(message.createdAt) ?? new Date().toISOString(),
     };
   }
+}
+
+function toInbox(target: InboxTarget | undefined): AgentSetupInbox {
+  if (!target) return {};
+
+  const context = toContext(target.contextKeys);
+
+  return {
+    subscriberId: target.subscriberId,
+    ...(target.origin ? { origin: target.origin } : {}),
+    ...(context ? { context } : {}),
+  };
+}
+
+// A context key is `type:id`, and neither part can have a colon.
+function toContext(contextKeys: string[] | undefined): Record<string, string> | undefined {
+  const entries = (contextKeys ?? [])
+    .map((key) => key.split(':'))
+    .filter((parts): parts is [string, string] => parts.length === 2 && Boolean(parts[0]) && Boolean(parts[1]));
+
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function toStep(

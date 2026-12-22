@@ -51,6 +51,11 @@ export type AgentSetupInbox = {
   subscriberId?: string;
   /** The origin of the app, for example `http://localhost:3000`. Absent when Novu did not record it. */
   origin?: string;
+  /**
+   * The context the app gave `<Inbox />`, by type, for example `{ tenant: 'acme' }`. That Inbox shows only
+   * notifications sent with the same context. Absent when the app gave none.
+   */
+  context?: Record<string, string>;
 };
 
 /** The first notification that reached the Inbox. */
