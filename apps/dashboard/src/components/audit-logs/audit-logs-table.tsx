@@ -31,6 +31,8 @@ const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
 
 const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Scope', 'IP address'];
 const CELL = 'h-11 px-3 py-0 border-b border-stroke-weak';
+/** As wide as what shows of the table and always there, when the columns are wider and scroll sideways, as on a phone. */
+const VISIBLE_WIDTH = 'sticky left-0 w-[100cqw]';
 
 type AuditLogsTableProps = {
   events: IAuditEventSummary[];
@@ -74,7 +76,7 @@ export function AuditLogsTable({
       isLoading={isLoading}
       loadingRow={<AuditLogSkeletonRow />}
       loadingRowsCount={pageSize}
-      containerClassname="border-stroke-soft bg-bg-white overflow-auto rounded-lg border shadow-none"
+      containerClassname="@container border-stroke-soft bg-bg-white overflow-auto rounded-lg border shadow-none"
     >
       <TableHeader>
         <TableRow>
@@ -101,7 +103,7 @@ export function AuditLogsTable({
           {listEnd && (
             <TableRow>
               <TableCell colSpan={COLUMNS.length} className="p-0">
-                {listEnd}
+                <div className={VISIBLE_WIDTH}>{listEnd}</div>
               </TableCell>
             </TableRow>
           )}
@@ -111,7 +113,7 @@ export function AuditLogsTable({
         <TableFooter>
           <TableRow>
             <TableCell colSpan={COLUMNS.length} className="p-0">
-              {footer}
+              <div className={VISIBLE_WIDTH}>{footer}</div>
             </TableCell>
           </TableRow>
         </TableFooter>

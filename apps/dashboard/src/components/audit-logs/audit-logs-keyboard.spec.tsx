@@ -14,9 +14,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/primitives/tooltip';
 import { AuditEventDrawer } from './audit-event-drawer';
+import { AuditLogsFilters } from './audit-logs-filters';
 import { AuditLogsTable } from './audit-logs-table';
 
 vi.mock('@/hooks/use-fetch-audit-events', () => ({
+  useFetchAuditActors: () => ({ data: [], isLoading: false, isError: false, isFetching: false }),
   useFetchAuditResourceSummary: () => ({ data: undefined, isError: false }),
 }));
 
@@ -75,6 +77,72 @@ function press(target: Element, key: string): void {
     target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
   });
 }
+
+describe('audit log filters by keyboard', () => {
+  const { scrollIntoView } = Element.prototype;
+  let scrolledTo: Element[];
+
+  beforeEach(() => {
+    scrolledTo = [];
+    // jsdom has no scrollIntoView.
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolledTo.push(this);
+    };
+  });
+
+  afterEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  function renderFilter(title: string): HTMLButtonElement {
+    act(() => {
+      root?.render(
+        <TooltipProvider>
+          <AuditLogsFilters
+            filters={{
+              dateRange: '30d',
+              from: '',
+              to: '',
+              environments: [],
+              actor: '',
+              actions: [],
+              sources: [],
+              resourceId: '',
+              ip: '',
+            }}
+            onFiltersChange={() => undefined}
+            onReset={() => undefined}
+            showReset={false}
+            environments={[]}
+            occurredRange={{}}
+          />
+        </TooltipProvider>
+      );
+    });
+
+    return required(
+      [...container.querySelectorAll('button')].find((button) => button.textContent === title),
+      `${title} filter`
+    );
+  }
+
+  it('brings a filter that takes focus into view, as a phone shows only some of them', () => {
+    const source = renderFilter('Source');
+
+    act(() => source.focus());
+
+    expect(scrolledTo).toEqual([source]);
+  });
+
+  it("leaves the filters where they are when focus moves into a filter's menu", () => {
+    const ipAddress = renderFilter('IP address');
+
+    act(() => ipAddress.click());
+
+    expect(document.activeElement?.closest('[role="dialog"]')).not.toBeNull();
+    expect(scrolledTo).toEqual([]);
+  });
+});
 
 describe('audit log rows by keyboard', () => {
   function renderRow(onSelect: () => void): HTMLElement {

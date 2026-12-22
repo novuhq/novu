@@ -69,7 +69,7 @@ type AuditLogsContentProps = { contentHeight?: string };
  * The Audit logs tab of the Activity page: the organization's audit log from every environment. Community installs
  * and Cloud plans below Enterprise see what it offers; only owners and admins can read it.
  */
-export function AuditLogsContent({ contentHeight = 'h-[calc(100vh-112px)]' }: AuditLogsContentProps) {
+export function AuditLogsContent({ contentHeight = 'h-[calc(100dvh-112px)]' }: AuditLogsContentProps) {
   const { currentOrganization } = useAuth();
   const planRefusal = useAuditLogsPlanRefusal();
   const gate = useAuditLogsGate({ isRefusedByPlan: planRefusal.isRefused });
@@ -328,7 +328,7 @@ function AuditLogList({ contentHeight, onRefusedByPlan }: { contentHeight: strin
   }
 
   return (
-    <div className={cn('flex flex-col gap-2 px-2.5 pb-2.5 pt-1.5', contentHeight)}>
+    <div className={cn('@container flex flex-col gap-2 px-2.5 pb-2.5 pt-1.5', contentHeight)}>
       <div className="flex items-start justify-between gap-2">
         <AuditLogsFilters
           filters={filters}
@@ -489,9 +489,11 @@ function AuditWebhooksButton() {
       mode="outline"
       size="xs"
       leadingIcon={RiWebhookLine}
+      aria-label="Webhooks"
+      className="@max-xl:px-2"
       onClick={() => navigate(buildRoute(ROUTES.ACTIVITY_AUDIT_LOGS_WEBHOOKS, { environmentSlug }))}
     >
-      Webhooks
+      <span className="@max-xl:hidden">Webhooks</span>
     </Button>
   );
 }
