@@ -12,9 +12,11 @@ import * as ts from 'typescript';
  *   (`customer-data-reach.ts`) can tell which routes' code can reach customer data. The Author leak test
  *   (`e2e/author-leak-check.e2e-ee.ts`) calls those routes and fails if a seeded customer value comes back.
  *
- * Adding a route: label it. If it's a write route whose code can reach customer data and it answers 4xx to an empty
- * body, give it a sample request in `e2e/leak-check-requests.ts`, or a skip with a reason. A route with no member
- * session goes in `EXEMPT_CONTROLLERS`; one that leaks and can't be fixed yet goes in `KNOWN_LEAKS` with its ticket.
+ * Adding a route: label it. If its path has a parameter the seed doesn't name yet (`:mergeId`), add a value for it to
+ * the `params` that `seedOrganization` returns (`e2e/leak-check-seed.ts`). If it's a write route whose code can reach
+ * customer data and it answers 4xx to an empty body, give it a sample request in `e2e/leak-check-requests.ts`, or a
+ * skip with a reason. A route with no member session goes in `EXEMPT_CONTROLLERS`; one that leaks and can't be fixed
+ * yet goes in `KNOWN_LEAKS` with its ticket.
  */
 
 const API_ROOT = path.resolve(__dirname, '../../../..');
