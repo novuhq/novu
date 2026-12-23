@@ -10,7 +10,7 @@ Novu uses environments to separate your workflows and its data. This lets you sa
 When you create a Novu account, you are provided with a development and production environment by default. On certain plans, you can also create custom environments to match your team’s workflow.
 
 - **Development environment**: Use the development environment to build and test new workflows, layouts, and translations, and experiment with different configurations before publishing to other environments. Triggers here use the Development secret key. A workflow that exists only in Development does not run when you call the API with the Production secret key.
-- **Production environment**: The production environment is used to send notifications to your subscribers. To ensure stability and prevent unintended changes, this environment is view-only for workflows, layouts, and translations. Changes are not made here directly. They are made in Development and then published.
+- **Production environment**: The production environment is used to send notifications to your subscribers. To ensure stability and prevent unintended changes, this environment is view-only for workflows, layouts, translations, and agents. Changes are not made here directly. They are made in Development and then published. This rule is enforced by the API as well as the dashboard: see [Direct edits outside Development](#direct-edits-outside-development).
 - **Custom environment**: Custom environments are only available on [Team and Enterprise plans](https://novu.co/pricing). The Free plan includes Development and Production only. Use a custom environment to match your release process, for example staging or QA.
 
 ## Create a custom environment
@@ -49,6 +49,7 @@ These assets are managed centrally in the development environment and then publi
 - Layouts
 - Translations
 - Workflows
+- Agents
 
 ### Environment credentials
 
@@ -96,6 +97,21 @@ You can also publish programmatically with the [Publish resources to target envi
 - `dryRun`: set to `true` to preview the changes without applying them.
 
 Publishing happens at the workflow level. There is no per-step publish action.
+
+### Direct edits outside Development
+
+Creating, updating, or deleting workflows, layouts, agents, step resolvers, and translations directly in a non-development environment (such as Production or a custom environment) is only allowed with that environment's **API key** ([secret key](/platform/developer/api-keys#secret-key)). Requests that authenticate as a member - a dashboard session, an OAuth client such as the [MCP server](/platform/build-with-ai/mcp), or an in-product assistant token - receive a `403` with a message to make the change in Development and publish it, or to use the API key of the target environment.
+
+Two actions remain available to members in any environment:
+
+- Publishing and syncing changes from Development.
+- Pausing and enabling an existing workflow.
+
+Reading resources, triggering workflows, and managing subscribers, preferences, and integrations are unaffected and work in every environment.
+
+<Warning>
+  This is a breaking change for scripts or integrations that wrote to Production with a dashboard session or OAuth token. Switch them to the Production environment's API key.
+</Warning>
 
 ### Delete a workflow from Production
 

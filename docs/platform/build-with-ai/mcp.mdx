@@ -273,6 +273,10 @@ OAuth sessions are scoped to your organization and default to the **Development*
 
 API keys are already bound to one environment, so `environmentId` has no effect on API key sessions.
 
+<Note>
+  An OAuth session cannot create, update, or delete workflows, layouts, or agents in a non-development environment such as Production - those tools return a 403. Make the change in Development and [publish it](/platform/developer/environments#publish-changes-to-other-environments), or connect with the [API key](#api-key-fallback) of the target environment, which may write directly. Reading, triggering workflows, and subscriber, preference, and integration tools work in any environment. Pausing or enabling an existing workflow is also allowed.
+</Note>
+
 <Prompt description="Switch an OAuth session to a specific environment" icon="bot" actions={["copy", "cursor"]}>
 List my Novu environments, then show notifications from Production (not Development).
 </Prompt>
