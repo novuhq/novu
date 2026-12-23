@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { formatRedactionPath, HIDDEN_VALUE, isHiddenValue } from '@novu/shared';
+import { formatRedactionPath, HIDDEN_VALUE, isHiddenValue, MASKED_SECRET_FILL } from '@novu/shared';
 import type { RedactionRequest } from './redaction.interceptor';
 import type { RedactableValue } from './redactor';
 
@@ -16,7 +16,7 @@ export type HiddenValuesRestoration<T> = {
  */
 export function containsHiddenValue(value: unknown): boolean {
   if (typeof value === 'string') {
-    return value.includes(HIDDEN_VALUE);
+    return holdsHiddenValue(value);
   }
 
   if (value === null || typeof value !== 'object') {
@@ -24,6 +24,14 @@ export function containsHiddenValue(value: unknown): boolean {
   }
 
   return Object.values(value).some(containsHiddenValue);
+}
+
+/**
+ * Whether a string holds a `••••••`. A credential's mask (`MASKED_SECRET_FILL`, a longer run of the same dots) isn't
+ * one: it stands for a stored secret the route restores on its own, so its runs are skipped.
+ */
+function holdsHiddenValue(value: string): boolean {
+  return value.split(MASKED_SECRET_FILL).join('').includes(HIDDEN_VALUE);
 }
 
 /**
@@ -119,7 +127,7 @@ function restore(
     return stored;
   }
 
-  if (typeof incoming === 'string' && incoming.includes(HIDDEN_VALUE)) {
+  if (typeof incoming === 'string' && holdsHiddenValue(incoming)) {
     unresolved.push(formatRedactionPath(path));
 
     return incoming;
