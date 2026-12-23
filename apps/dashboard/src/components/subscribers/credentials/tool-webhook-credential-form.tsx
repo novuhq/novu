@@ -146,6 +146,7 @@ function ToolWebhookFieldset({ draft, onChange, showError, disabled }: ToolWebho
               value={row.value}
               savedValue={row.savedValue}
               disabled={disabled}
+              optional
               onChange={(value) => handleHeaderChange(index, 'value', value)}
             />
             {!disabled && (

@@ -52,8 +52,10 @@ export class GetChannelConnectionResponseDto {
   @ApiProperty({
     type: AuthDto,
     description:
-      'The connection auth. `accessToken` is returned in full, masked to its first and last characters, or as a run ' +
-      'of "•" alone, depending on the caller. Send a masked value back on update to keep the stored auth.',
+      'The connection auth. `accessToken` is returned in full to a secret key. Dashboard members who can manage ' +
+      'integrations get it masked to its first and last characters; other members, OAuth apps and keyless ' +
+      'environments get a run of "•" alone, and so does every caller for a connection to Novu’s demo Slack app. ' +
+      'Send a masked value back on update to keep the stored auth.',
   })
   auth: AuthDto;
 
