@@ -176,7 +176,7 @@ Anything that reads a run after it finishes gets `[filtered]` in place of sensit
 - **Context, topic, and tenant data.**
 - **Webhooks.** Webhook events don't include payload values, so Filter doesn't change them. Webhook logs on the **Webhooks** page aren't filtered either.
 - **A digest's group value.** When a digest step groups events by a sensitive field, for example **Group events by** `payload.token`, the value it groups by isn't filtered. Later digests look up earlier events by that value, so filtering it would change what gets digested.
-- **Digests that span a change.** A digest is filtered with the word list of the run that started it. If you turn Filter on or edit the list while a digest is collecting events, runs that joined it follow the earlier list, or aren't filtered at all if the digest started before Filter was on.
+- **Digests that span a change.** Each run is filtered with its own word list. The copies of events that a digest collects, and the digest's step logs, follow the list of the run that started the digest. So if you edit the list while a digest is collecting events, those copies follow the earlier list. If the digest started before Filter was on, the runs that joined it aren't filtered.
 - **Delivery events your providers send back to Novu**, such as delivered, opened, or bounced.
 - **Your providers' own logs.**
 - **Earlier runs and requests.** Runs that started before you turned Filter on aren't filtered, and neither are requests logged before then. A run keeps the word list it had when it started, so a word you add later doesn't apply to it.
