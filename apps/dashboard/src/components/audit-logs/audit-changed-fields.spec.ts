@@ -140,7 +140,7 @@ describe('changed field groups', () => {
     expect(groups[0].rows.map((row) => row.field)).toEqual(['name', 'tags']);
   });
 
-  it("names each field by its path within its part, without a step's controlValues", () => {
+  it("names each field by its path within its part, without a step's controlValues, and a preference by its name", () => {
     const labels = changedFieldGroupsOf(changes, event).flatMap((group) => group.rows.map((row) => row.shortLabel));
 
     expect(labels).toEqual([
@@ -150,7 +150,7 @@ describe('changed field groups', () => {
       'name',
       'primaryAction.label',
       'amount',
-      'default.all.readOnly',
+      'Critical workflow (default)',
       'required',
     ]);
   });
@@ -271,6 +271,57 @@ describe('changed field groups', () => {
 
     expect(group.rows[0]).not.toHaveProperty('afterItems');
     expect(group.rows[0]).toMatchObject({ isSecret: true, before: {}, after: {} });
+  });
+});
+
+describe('workflow preferences', () => {
+  /** What the drawer calls each of these preferences, in the order the log lists them. */
+  function namesOf(paths: string[]): string[] {
+    const changes = paths.map((path) => ({ field: `preferences.${path}`, after: true }));
+
+    return changedFieldGroupsOf(changes, workflow).flatMap((group) => group.rows.map((row) => row.shortLabel));
+  }
+
+  it('reads each one as the workflow editor names it', () => {
+    const names = namesOf([
+      'user.all.enabled',
+      'user.all.readOnly',
+      'user.channels.chat.enabled',
+      'user.channels.email.enabled',
+      'user.channels.in_app.enabled',
+      'user.channels.push.enabled',
+      'user.channels.sms.enabled',
+      'user.channels.tool.enabled',
+    ]);
+
+    expect(names).toEqual(['All channels', 'Critical workflow', 'Chat', 'Email', 'In-App', 'Push', 'SMS', 'Tool']);
+  });
+
+  it("tells a workflow's own defaults from what people set, as one save can change both", () => {
+    expect(namesOf(['default.all.readOnly', 'default.channels.email.enabled', 'user.channels.email.enabled'])).toEqual([
+      'Critical workflow (default)',
+      'Email (default)',
+      'Email',
+    ]);
+  });
+
+  it('reads the ones set through the older API the same way', () => {
+    expect(namesOf(['all.enabled', 'channels.in_app.enabled'])).toEqual(['All channels', 'In-App']);
+  });
+
+  it('keeps the path of one the editor has no name for', () => {
+    const [group] = changedFieldGroupsOf(
+      [
+        { field: 'preferences.user.all.condition', after: 'plan == pro' },
+        { field: 'preferences.user.all.enabled', after: true },
+      ],
+      workflow
+    );
+
+    expect(group.rows).toMatchObject([
+      { shortLabel: 'user.all.condition', isNamed: false },
+      { shortLabel: 'All channels', isNamed: true },
+    ]);
   });
 });
 

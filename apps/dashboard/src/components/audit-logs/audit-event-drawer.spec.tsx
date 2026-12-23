@@ -187,6 +187,22 @@ describe('Audit event drawer', () => {
     expect(sentence?.lastElementChild?.tagName).toBe('S');
   });
 
+  it("heads the preferences even when nothing else changed, so a channel's name says what it is", () => {
+    const event: IAuditEvent = {
+      ...ORDER_SHIPPED,
+      changes: [{ field: 'preferences.user.channels.email.enabled', before: true, after: false }],
+    };
+
+    render({ isOpen: true, summary: event, event, isLoading: false, error: null });
+    const heading = Array.from(container.querySelectorAll('button[aria-expanded]')).find((button) =>
+      onScreen(button).startsWith('Preferences')
+    );
+    const region = heading && document.getElementById(heading.getAttribute('aria-controls') ?? '');
+
+    expect(heading?.getAttribute('aria-expanded')).toBe('true');
+    expect(region && onScreen(region)).toBe('Emailtrue→false');
+  });
+
   it('shows the first lines of the payload, and the rest once "Show N more lines" is pressed', () => {
     const shut = render({ isOpen: true, summary: ORDER_SHIPPED, event: ORDER_SHIPPED, isLoading: false, error: null });
     const button = Array.from(container.querySelectorAll('button')).find((candidate) =>

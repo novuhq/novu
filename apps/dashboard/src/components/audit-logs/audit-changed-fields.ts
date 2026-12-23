@@ -1,4 +1,5 @@
 import { AuditResourceTypeEnum, type IAuditEvent, type IAuditEventChange } from '@novu/shared';
+import { PREFERENCE_CHANNEL_LABELS } from '@/utils/channels';
 import { StepTypeEnum } from '@/utils/enums';
 import { formatAuditChangedField } from './audit-log-format';
 
@@ -108,6 +109,8 @@ export type ChangedFieldGroupKind = 'workflow' | 'step' | 'preferences' | 'paylo
 export type ChangedFieldRow = ChangedFieldLine & {
   /** The field as its group names it: the path after the group's own part, such as `subject` in a step. */
   shortLabel: string;
+  /** The label is a name in plain words, such as "Critical workflow", so it reads as text and not as a path. */
+  isNamed?: boolean;
   /** A list of plain values, shown one chip per item; missing for any other value. */
   beforeItems?: string[];
   afterItems?: string[];
@@ -189,7 +192,8 @@ function jsonStringOf(text: string): string | undefined {
 
 /**
  * A workflow's changes by part: the workflow's own fields, each step, its preferences and its payload schema, each
- * field named by its path within that part. Any other event's changes are one group, named as before.
+ * field named by its path within that part, and a preference as the workflow editor names it. Any other event's
+ * changes are one group, named as before.
  */
 export function changedFieldGroupsOf(
   changes: IAuditEventChange[],
@@ -205,9 +209,9 @@ export function changedFieldGroupsOf(
   const groups = new Map<string, ChangedFieldGroup>();
 
   for (const row of rows) {
-    const { group, shortLabel } = placementOf(row, event);
+    const { group, shortLabel, isNamed } = placementOf(row, event);
     const existing = groups.get(group.key) ?? { ...group, rows: [] };
-    existing.rows.push({ ...row, shortLabel });
+    existing.rows.push({ ...row, shortLabel, isNamed });
     groups.set(group.key, existing);
   }
 
@@ -241,7 +245,7 @@ export function partsShownOf(
 function placementOf(
   row: ChangedFieldRow,
   event: Pick<IAuditEvent, 'details'>
-): { group: Omit<ChangedFieldGroup, 'rows'>; shortLabel: string } {
+): { group: Omit<ChangedFieldGroup, 'rows'> } & Pick<ChangedFieldRow, 'shortLabel' | 'isNamed'> {
   const [part, ...rest] = fieldPathKeys(row.field);
 
   if (part === 'steps' && rest.length > 0) {
@@ -256,9 +260,12 @@ function placementOf(
   }
 
   if (part === 'preferences') {
+    const name = preferenceNameOf(rest);
+
     return {
       group: { key: 'preferences', kind: 'preferences', title: 'Preferences' },
-      shortLabel: rest.length > 0 ? fieldPathOf(rest) : 'all preferences',
+      shortLabel: name ?? (rest.length > 0 ? fieldPathOf(rest) : 'all preferences'),
+      isNamed: name !== undefined,
     };
   }
 
@@ -270,6 +277,28 @@ function placementOf(
   }
 
   return { group: { key: 'workflow', kind: 'workflow', title: 'Workflow' }, shortLabel: row.label };
+}
+
+/** What the workflow editor calls each preference, by its path. */
+const PREFERENCE_NAMES = new Map([
+  ['all.enabled', 'All channels'],
+  ['all.readOnly', 'Critical workflow'],
+  ...Object.entries(PREFERENCE_CHANNEL_LABELS).map(
+    ([channel, label]) => [`channels.${channel}.enabled`, label] as const
+  ),
+]);
+
+/**
+ * A preference by the name the workflow editor gives it, or nothing when it has none. Its path starts with `user` when
+ * people set it and with `default` when it's the workflow's own; one save can change both, so a default says it is
+ * one. A preference set through the older API starts with neither.
+ */
+function preferenceNameOf(keys: string[]): string | undefined {
+  const isDefault = keys[0] === 'default';
+  const setting = isDefault || keys[0] === 'user' ? keys.slice(1) : keys;
+  const name = PREFERENCE_NAMES.get(fieldPathOf(setting));
+
+  return name && isDefault ? `${name} (default)` : name;
 }
 
 /**

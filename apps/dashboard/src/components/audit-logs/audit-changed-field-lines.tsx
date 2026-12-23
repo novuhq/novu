@@ -51,7 +51,8 @@ export function AuditChangedFieldLines({
   showAllParts?: boolean;
 }) {
   const groups = useMemo(() => changedFieldGroupsOf(changes, event), [changes, event]);
-  const hasParts = groups.length > 1 || groups[0]?.kind === 'step';
+  // A step and the preferences are headed even when nothing else changed: "Email" alone wouldn't say what it is.
+  const hasParts = groups.length > 1 || groups[0]?.kind === 'step' || groups[0]?.kind === 'preferences';
 
   if (!hasParts) {
     return <ChangedFieldRows rows={groups[0]?.rows ?? []} />;
@@ -170,8 +171,13 @@ function ChangedFieldRowView({ row }: { row: ChangedFieldRow }) {
 
   return (
     <li className="grid min-h-9 grid-cols-[148px_minmax(0,1fr)] items-baseline gap-x-3 py-2 pl-3.5 pr-3">
-      <span className="font-code text-label-xs text-text-soft break-words tracking-[-0.24px]">
-        <FieldPath path={row.shortLabel} />
+      <span
+        className={cn(
+          'text-text-soft break-words',
+          row.isNamed ? 'text-paragraph-xs' : 'font-code text-label-xs tracking-[-0.24px]'
+        )}
+      >
+        {row.isNamed ? row.shortLabel : <FieldPath path={row.shortLabel} />}
       </span>
       <div className="min-w-0">
         {row.isSecret && <SecretChanged />}
