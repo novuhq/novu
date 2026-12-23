@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { IconType } from 'react-icons';
 import {
   RiArrowRightUpLine,
@@ -23,9 +24,11 @@ type SidebarLink = {
   icon: IconType;
 };
 
+const BOOK_DEMO_LABEL = 'Book a demo (Yes, with a human)';
+
 const QUICK_LINKS: SidebarLink[] = [
   { label: 'Join our community', href: 'https://discord.novu.co', icon: RiGroup2Fill },
-  { label: 'Book a demo (Yes, with a human)', href: BOOK_DEMO_URL, icon: RiCalendarScheduleLine },
+  { label: BOOK_DEMO_LABEL, href: BOOK_DEMO_URL, icon: RiCalendarScheduleLine },
   { label: 'Read documentation', href: docsUrl(), icon: RiBookletLine },
   { label: 'See our code on GitHub', href: 'https://github.com/novuhq/novu', icon: RiGithubLine },
 ];
@@ -87,6 +90,20 @@ function SidebarSection({
         })}
       </ul>
     </div>
+  );
+}
+
+/** The sidebar of the Get started screen: the MCP card, then the short list of links. */
+export function GetStartedSidebar({ children }: { children: ReactNode }) {
+  return (
+    <aside className="flex flex-col gap-2.5">
+      {children}
+      <SidebarSection
+        title="Quick links"
+        titleIcon={LinkIcon}
+        links={QUICK_LINKS.filter((link) => link.label !== BOOK_DEMO_LABEL)}
+      />
+    </aside>
   );
 }
 
