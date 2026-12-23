@@ -187,6 +187,28 @@ describe('Audit event drawer', () => {
     expect(sentence?.lastElementChild?.tagName).toBe('S');
   });
 
+  it('shows the first lines of the payload, and the rest once "Show N more lines" is pressed', () => {
+    const shut = render({ isOpen: true, summary: ORDER_SHIPPED, event: ORDER_SHIPPED, isLoading: false, error: null });
+    const button = Array.from(container.querySelectorAll('button')).find((candidate) =>
+      candidate.textContent?.endsWith(' more lines')
+    );
+
+    // Five of the event's 29 lines: up to its organization.
+    expect(button?.textContent).toBe('Show 24 more lines');
+    expect(shut).toContain('"organizationId": "org-1"');
+    expect(shut).not.toContain('"environment": {');
+
+    act(() => button?.click());
+    expect(button?.textContent).toBe('Show less');
+    expect(onScreen(container)).toContain('"after": "Order shipped"');
+    expect(container.querySelector('[inert]')).toBeNull();
+
+    // Shut again, the lines it hides are out of reach.
+    act(() => button?.click());
+    expect(button?.textContent).toBe('Show 24 more lines');
+    expect(container.querySelector('[inert]')?.textContent).toContain('"environment": {');
+  });
+
   it("filters the log by a detail's value, and shows the resource's whole history", () => {
     const event: IAuditEvent = { ...ORDER_SHIPPED, source: AuditSourceEnum.CLI, ip: '203.0.113.42' };
 
