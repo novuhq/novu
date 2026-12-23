@@ -1,6 +1,12 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, NotFoundException, Post } from '@nestjs/common';
 import { ApiExcludeController, ApiTags } from '@nestjs/swagger';
-import { ExternalApiAccessible, FeatureFlagsService, RequirePermissions } from '@novu/application-generic';
+import {
+  ExternalApiAccessible,
+  FeatureFlagsService,
+  NoCustomerData,
+  RequirePermissions,
+  SensitiveResource,
+} from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, FeatureFlagsKeysEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -8,8 +14,12 @@ import { ThrottlerCategory } from '../rate-limiting/guards';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { UserSession } from '../shared/framework/user.decorator';
 import { AgentSetupProgressResponseDto, ReportAgentSetupStepRequestDto } from './dtos/agent-setup-progress.dto';
+import { AgentSetupProgressResponseDtoRedactor } from './dtos/agent-setup-progress.dto.redactor';
+import { NextStepSignalsResponseDto } from './dtos/next-step-signals.dto';
 import { GetAgentSetupProgressCommand } from './usecases/get-agent-setup-progress/get-agent-setup-progress.command';
 import { GetAgentSetupProgress } from './usecases/get-agent-setup-progress/get-agent-setup-progress.usecase';
+import { GetNextStepSignalsCommand } from './usecases/get-next-step-signals/get-next-step-signals.command';
+import { GetNextStepSignals } from './usecases/get-next-step-signals/get-next-step-signals.usecase';
 import { ReportAgentSetupStepCommand } from './usecases/report-agent-setup-step/report-agent-setup-step.command';
 import { ReportAgentSetupStep } from './usecases/report-agent-setup-step/report-agent-setup-step.usecase';
 
@@ -28,10 +38,12 @@ export class AgentSetupController {
   constructor(
     private readonly getAgentSetupProgress: GetAgentSetupProgress,
     private readonly reportAgentSetupStep: ReportAgentSetupStep,
+    private readonly getNextStepSignals: GetNextStepSignals,
     private readonly featureFlagsService: FeatureFlagsService
   ) {}
 
   @Get()
+  @SensitiveResource(AgentSetupProgressResponseDtoRedactor)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   @ApiResponse(AgentSetupProgressResponseDto, 200)
@@ -43,7 +55,21 @@ export class AgentSetupController {
     );
   }
 
+  /** For the Get started screen, which the setup ends on: the steps after the first notification. */
+  @Get('/next-steps')
+  @NoCustomerData('whether a trigger was made with the secret key, as a boolean')
+  @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
+  @ApiResponse(NextStepSignalsResponseDto, 200)
+  async getNextSteps(@UserSession() user: UserSessionData): Promise<NextStepSignalsResponseDto> {
+    await this.assertEnabled(user);
+
+    return this.getNextStepSignals.execute(
+      GetNextStepSignalsCommand.create({ organizationId: user.organizationId, environmentId: user.environmentId })
+    );
+  }
+
   @Post()
+  @SensitiveResource(AgentSetupProgressResponseDtoRedactor)
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)

@@ -1,6 +1,7 @@
 import { AUDIT_ACTION_FILTER_VALUES } from '@novu/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { getPersistedPageSize, usePersistedPageSize } from '@/hooks/use-persisted-page-size';
 import {
   type AuditLogTimeRange,
   CUSTOM_AUDIT_LOG_DATE_RANGE,
@@ -11,6 +12,8 @@ import {
 
 export const AUDIT_LOG_PAGE_SIZES = [20, 50, 100];
 const DEFAULT_PAGE_SIZE = 50;
+/** The page size chosen last is kept in the browser under this name, as every table keeps its own. */
+const AUDIT_LOGS_TABLE_ID = 'audit-logs-table';
 
 /** The Scope filter's choice for organization-wide events, which happened in no environment and touched none. */
 export const ORGANIZATION_ENVIRONMENT = 'organization';
@@ -152,6 +155,19 @@ export function isNarrowedBy(filters: AuditLogFilters): boolean {
   );
 }
 
+/**
+ * Puts a page of the log in the link with its size, so Back and a shared link show the page as it was, whatever size is
+ * chosen later. Without a cursor it is the newest page, which takes the size chosen last.
+ */
+function setPageIn(params: URLSearchParams, cursor: string | null, limit: number) {
+  if (cursor) {
+    params.set('cursor', cursor);
+    params.set('limit', String(limit));
+  } else {
+    params.delete('cursor');
+  }
+}
+
 /** The Audit logs tab keeps its filters, page and open event in the URL, so a link shows the same rows. */
 export function useAuditLogsUrlState() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -176,8 +192,16 @@ export function useAuditLogsUrlState() {
 
   const cursor = searchParams.get('cursor') ?? undefined;
   const selectedEventId = searchParams.get('eventId');
-  const limitParam = Number(searchParams.get('limit'));
-  const limit = AUDIT_LOG_PAGE_SIZES.includes(limitParam) ? limitParam : DEFAULT_PAGE_SIZE;
+  const { setPageSize: rememberPageSize } = usePersistedPageSize({
+    tableId: AUDIT_LOGS_TABLE_ID,
+    defaultPageSize: DEFAULT_PAGE_SIZE,
+  });
+  // The link's page size, or without one the size chosen last in this browser, if the footer offers it.
+  const limit = useMemo(() => {
+    const sizes = [Number(searchParams.get('limit')), getPersistedPageSize(AUDIT_LOGS_TABLE_ID, DEFAULT_PAGE_SIZE)];
+
+    return sizes.find((size) => AUDIT_LOG_PAGE_SIZES.includes(size)) ?? DEFAULT_PAGE_SIZE;
+  }, [searchParams]);
   // The event names fixing a link dropped, for the note that says so.
   const [removedFromLink, setRemovedFromLink] = useState<string[]>([]);
 
@@ -201,8 +225,8 @@ export function useAuditLogsUrlState() {
   const navigate = useNavigate();
 
   /**
-   * Changes the link in place, keeping the history entry's state, such as the drawer's mark. Opening the drawer adds
-   * an entry instead, so Back closes it.
+   * Changes the link in place, keeping the history entry's state, such as the drawer's mark. Opening the drawer and
+   * turning the page add an entry instead, so Back closes the drawer or returns to the page before.
    */
   const update = useCallback(
     (change: (params: URLSearchParams) => void, entry: { push?: boolean; state?: unknown } = {}) => {
@@ -257,40 +281,32 @@ export function useAuditLogsUrlState() {
     [update]
   );
 
+  /** Turns the page, as the footer's Previous and Next do. */
   const setCursor = useCallback(
-    (next: string | null) =>
-      update((params) => {
-        if (next) {
-          params.set('cursor', next);
-        } else {
-          params.delete('cursor');
-        }
-      }),
-    [update]
+    (next: string | null) => update((params) => setPageIn(params, next, limit), { push: true, state: null }),
+    [update, limit]
   );
 
+  /** Starts again from the newest events with this many on a page, and remembers the size for the next visit. */
   const setLimit = useCallback(
-    (next: number) =>
+    (next: number) => {
+      rememberPageSize(next);
       update((params) => {
         params.set('limit', String(next));
         params.delete('cursor');
-      }),
-    [update]
+      });
+    },
+    [update, rememberPageSize]
   );
 
   /** Opens an event on another page of the log, which the list moves to with it, as the drawer's steps do. */
   const openEventOnPage = useCallback(
     (pageCursor: string | null, eventId: string) =>
       update((params) => {
-        if (pageCursor) {
-          params.set('cursor', pageCursor);
-        } else {
-          params.delete('cursor');
-        }
-
+        setPageIn(params, pageCursor, limit);
         params.set('eventId', eventId);
       }),
-    [update]
+    [update, limit]
   );
 
   /**

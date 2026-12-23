@@ -8,6 +8,7 @@ import {
 } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  AUDIT_ACTION_GROUP_LABELS,
   auditActionGroupOf,
   auditActorFilterValue,
   auditActorGoneLabelOf,
@@ -18,10 +19,10 @@ import {
   formatAuditActorDetail,
   formatAuditActorFilterLabel,
   formatAuditActorName,
-  formatAuditChangedField,
   formatAuditDetailLabel,
   formatAuditDetailValue,
   formatAuditRecordedOn,
+  formatAuditResourceType,
   formatAuditRole,
   formatAuditSignIn,
   formatAuditSourceDetail,
@@ -44,6 +45,25 @@ describe('audit log format', () => {
     expect(formatAuditAction(AuditActionEnum.ENVIRONMENT_BRIDGE_URL_UPDATED)).toBe('Environment bridge URL updated');
     expect(formatAuditAction(AuditActionEnum.AGENT_MCP_SERVER_ADDED)).toBe('Agent MCP server added');
     expect(auditActionGroupOf(AuditActionEnum.CLI_LOGIN_APPROVED)).toBe('API keys and CLI');
+  });
+
+  it("reads a workflow's preferences and step resolvers as workflow events, under Workflows", () => {
+    expect(formatAuditAction(AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED)).toBe('Workflow preferences updated');
+    expect(formatAuditAction(AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED)).toBe('Workflow step resolver deployed');
+    expect(formatAuditAction(AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED)).toBe(
+      'Workflow step resolver disconnected'
+    );
+    expect(auditActionGroupOf(AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED)).toBe('Workflows');
+  });
+
+  it("lists the organization's plan and usage limit changes under Organization, with no Billing group", () => {
+    expect(formatAuditAction(AuditActionEnum.ORGANIZATION_PLAN_CHANGED)).toBe('Organization plan changed');
+    expect(formatAuditAction(AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET)).toBe('Organization usage limit set');
+    expect(auditActionGroupOf(AuditActionEnum.ORGANIZATION_PLAN_CHANGED)).toBe('Organization');
+    expect(auditActionGroupOf(AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET)).toBe('Organization');
+    expect(auditActionGroupOf(AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED)).toBe('Organization');
+    expect(Object.values(AUDIT_ACTION_GROUP_LABELS)).not.toContain('Billing');
+    expect(formatAuditResourceType(AuditResourceTypeEnum.ORGANIZATION)).toBe('Organization');
   });
 
   it('names a secret key by its last characters, and actors with no person by what they are', () => {
@@ -201,6 +221,25 @@ describe('audit log format', () => {
       verb: 'published changes to',
       object: 'Production',
     });
+
+    // An agent's MCP server or integration is named first; the agent, the event's resource, ends the sentence.
+    const mcpServerAdded = {
+      action: AuditActionEnum.AGENT_MCP_SERVER_ADDED,
+      resource: { type: AuditResourceTypeEnum.AGENT, id: 'agent-1', identifier: 'support-bot', name: 'Support bot' },
+      changes: [],
+      details: { mcpServer: { id: 'ams-1', identifier: 'linear', name: 'Linear' } },
+    };
+
+    expect(describeAuditEvent(mcpServerAdded)).toEqual({
+      verb: 'added the MCP server',
+      object: 'Linear',
+      suffix: 'to',
+      resourceName: 'Support bot',
+    });
+    expect(describeAuditEvent({ ...mcpServerAdded, details: undefined })).toEqual({
+      verb: 'added an MCP server to',
+      object: 'Support bot',
+    });
   });
 
   it('labels the details the log keeps in words, and spells out any other key', () => {
@@ -209,8 +248,13 @@ describe('audit log format', () => {
     expect(formatAuditDetailLabel('replacedKeys')).toBe('Replaced keys');
     expect(formatAuditDetailLabel('publishedCount')).toBe('Published items');
     expect(formatAuditDetailLabel('moreCount')).toBe('Not listed');
+    expect(formatAuditDetailLabel('stepResolverHash')).toBe('Version');
     expect(formatAuditDetailLabel('endpointUrl')).toBe('Endpoint URL');
+    expect(formatAuditDetailLabel('mcpServer')).toBe('MCP server');
+    expect(formatAuditDetailLabel('integration')).toBe('Integration');
     expect(formatAuditDetailLabel('display_phone_number')).toBe('Display phone number');
+    expect(formatAuditDetailLabel('hmacSecretKeyEncoding')).toBe('HMAC secret key encoding');
+    expect(formatAuditDetailLabel('accountSid')).toBe('Account SID');
   });
 
   it('shows detail values as text: lists joined, named things by name, objects one line per key, never JSON', () => {
@@ -226,6 +270,9 @@ describe('audit log format', () => {
     ).toEqual(['Workflow updated: Payment Failed', 'Layout created: Brand', 'Agent deleted: Support bot']);
     expect(formatAuditDetailValue('fromEnvironment', { id: 'env-dev', name: 'Development' })).toEqual(['Development']);
     expect(formatAuditDetailValue('duplicatedFrom', { id: 'wf-1', name: 'Welcome' })).toEqual(['Welcome']);
+    expect(
+      formatAuditDetailValue('integration', { id: 'int-1', identifier: 'slack', name: 'Slack', providerId: 'slack' })
+    ).toEqual(['Slack']);
     expect(formatAuditDetailValue('limits', { region: 'eu-central-1', retries: 3, strict: true })).toEqual([
       'Region: eu-central-1',
       'Retries: 3',
@@ -238,6 +285,12 @@ describe('audit log format', () => {
     expect(formatAuditDetailValue('linkedProjects', [{ id: 'prj_1', name: 'acme-web' }, { id: 'prj_2' }])).toEqual([
       'acme-web, prj_2',
     ]);
+    expect(
+      formatAuditDetailValue('steps', [
+        { id: 'step-1', stepId: 'email-step', name: 'Email step' },
+        { id: 'step-2', stepId: 'sms-step', name: 'SMS step' },
+      ])
+    ).toEqual(['Email step, SMS step']);
     expect(formatAuditDetailValue('skipped', [])).toEqual(['—']);
     expect(formatAuditDetailValue('nested', { a: { b: 1 } })).toEqual(['A: B: 1']);
   });
@@ -263,17 +316,9 @@ describe('audit log format', () => {
     expect(formatAuditRecordedOn({ environment: null })).toBe('Organization');
   });
 
-  it("names a variable's value by its environment, from the names the event keeps", () => {
+  it("keeps the names of a variable's environments out of its details: they only name its changes", () => {
     const variable = { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-1', name: 'PAYMENTS_KEY' };
-    const named = { resource: variable, details: { environments: { 'env-prod': 'Production' } } };
 
-    expect(formatAuditChangedField({ field: 'values.env-prod' }, named)).toBe('Production value');
-    // An older event names no environment: the id stays.
-    expect(formatAuditChangedField({ field: 'values.env-prod' }, { resource: variable })).toBe('values.env-prod');
-    expect(formatAuditChangedField({ field: 'key' }, named)).toBe('key');
-    expect(formatAuditChangedField({ field: 'values.env-prod' }, { ...named, resource: workflow })).toBe(
-      'values.env-prod'
-    );
     expect(isChangeLabelDetail({ resource: variable }, 'environments')).toBe(true);
     expect(isChangeLabelDetail({ resource: workflow }, 'environments')).toBe(false);
   });

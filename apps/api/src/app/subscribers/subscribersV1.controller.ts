@@ -21,6 +21,7 @@ import {
   assertNoHiddenValues,
   CreateOrUpdateSubscriberCommand,
   CreateOrUpdateSubscriberUseCase,
+  NoCustomerData,
   OAuthHandlerEnum,
   type RedactionRequest,
   RequirePermissions,
@@ -249,6 +250,7 @@ export class SubscribersV1Controller {
 
   @ThrottlerCost(ApiRateLimitCostEnum.BULK)
   @Post('/bulk')
+  @NoCustomerData('the subscriber ids created, updated or failed')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiOperation({
@@ -387,6 +389,7 @@ export class SubscribersV1Controller {
   }
 
   @Delete('/:subscriberId/credentials/:providerId')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.SUBSCRIBER_WRITE)
@@ -440,6 +443,7 @@ export class SubscribersV1Controller {
   }
 
   @Delete('/:subscriberId')
+  @NoCustomerData('an acknowledgement')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiResponse(DeleteSubscriberResponseDto)
@@ -465,6 +469,7 @@ export class SubscribersV1Controller {
   }
 
   @Get('/:subscriberId/preferences')
+  @NoCustomerData('subscriber channel preferences per workflow')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiResponse(UpdateSubscriberPreferenceResponseDto, 200, true)
@@ -500,6 +505,7 @@ export class SubscribersV1Controller {
   }
 
   @Get('/:subscriberId/preferences/:parameter')
+  @NoCustomerData('subscriber channel preferences per workflow')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiExcludeEndpoint()
@@ -527,6 +533,7 @@ export class SubscribersV1Controller {
   }
 
   @Patch('/:subscriberId/preferences/:parameter')
+  @NoCustomerData('the updated channel preferences and workflow')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiExcludeEndpoint()
@@ -580,6 +587,7 @@ export class SubscribersV1Controller {
   }
 
   @Patch('/:subscriberId/preferences')
+  @NoCustomerData('the updated global channel preferences')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiExcludeEndpoint()
@@ -602,12 +610,12 @@ export class SubscribersV1Controller {
 
     const result = await this.updatePreferencesUsecase.execute(
       UpdatePreferencesCommand.create({
+        ...channels,
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         subscriberId,
         level: PreferenceLevelEnum.GLOBAL,
         includeInactiveChannels: false,
-        ...channels,
       })
     );
 
@@ -658,6 +666,7 @@ export class SubscribersV1Controller {
   @ExternalApiAccessible()
   @RequireAuthentication()
   @Get('/:subscriberId/notifications/unseen')
+  @NoCustomerData('an unseen notification count')
   @ApiResponse(UnseenCountResponse)
   @ApiOperation({
     summary: 'Retrieve unseen notifications count',
@@ -763,6 +772,7 @@ export class SubscribersV1Controller {
   @ExternalApiAccessible()
   @RequireAuthentication()
   @Post('/:subscriberId/messages/mark-all')
+  @NoCustomerData('the number of messages updated')
   @ApiOperation({
     summary: 'Update all notifications state',
     description: `This API is deprecated, use v2 API instead. Update all subscriber in-app notifications state such as read, unread, seen or unseen by **subscriberId**.`,
@@ -830,6 +840,7 @@ export class SubscribersV1Controller {
    */
   @ExternalApiAccessible()
   @Get('/:subscriberId/credentials/:providerId/oauth/callback')
+  @NoCustomerData('a redirect or a script that closes the tab')
   @ApiExcludeEndpoint()
   @ApiOperation({
     summary: 'Handle slack oauth redirect',
@@ -892,6 +903,7 @@ export class SubscribersV1Controller {
   @ExternalApiAccessible()
   @ApiExcludeEndpoint()
   @Get('/:subscriberId/credentials/:providerId/oauth')
+  @NoCustomerData('a redirect to the chat provider’s oauth page')
   @ApiOperation({
     summary: 'Handle chat oauth',
     deprecated: true,

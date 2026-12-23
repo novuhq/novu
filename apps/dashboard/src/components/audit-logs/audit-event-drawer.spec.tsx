@@ -187,6 +187,44 @@ describe('Audit event drawer', () => {
     expect(sentence?.lastElementChild?.tagName).toBe('S');
   });
 
+  it("heads the preferences even when nothing else changed, so a channel's name says what it is", () => {
+    const event: IAuditEvent = {
+      ...ORDER_SHIPPED,
+      changes: [{ field: 'preferences.user.channels.email.enabled', before: true, after: false }],
+    };
+
+    render({ isOpen: true, summary: event, event, isLoading: false, error: null });
+    const heading = Array.from(container.querySelectorAll('button[aria-expanded]')).find((button) =>
+      onScreen(button).startsWith('Preferences')
+    );
+    const region = heading && document.getElementById(heading.getAttribute('aria-controls') ?? '');
+
+    expect(heading?.getAttribute('aria-expanded')).toBe('true');
+    expect(region && onScreen(region)).toBe('Emailtrue→false');
+  });
+
+  it('shows the first lines of the payload, and the rest once "Show N more lines" is pressed', () => {
+    const shut = render({ isOpen: true, summary: ORDER_SHIPPED, event: ORDER_SHIPPED, isLoading: false, error: null });
+    const button = Array.from(container.querySelectorAll('button')).find((candidate) =>
+      candidate.textContent?.endsWith(' more lines')
+    );
+
+    // Five of the event's 29 lines: up to its organization.
+    expect(button?.textContent).toBe('Show 24 more lines');
+    expect(shut).toContain('"organizationId": "org-1"');
+    expect(shut).not.toContain('"environment": {');
+
+    act(() => button?.click());
+    expect(button?.textContent).toBe('Show less');
+    expect(onScreen(container)).toContain('"after": "Order shipped"');
+    expect(container.querySelector('[inert]')).toBeNull();
+
+    // Shut again, the lines it hides are out of reach.
+    act(() => button?.click());
+    expect(button?.textContent).toBe('Show 24 more lines');
+    expect(container.querySelector('[inert]')?.textContent).toContain('"environment": {');
+  });
+
   it("filters the log by a detail's value, and shows the resource's whole history", () => {
     const event: IAuditEvent = { ...ORDER_SHIPPED, source: AuditSourceEnum.CLI, ip: '203.0.113.42' };
 

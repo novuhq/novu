@@ -3,6 +3,7 @@ import type { IEnvironment } from '@novu/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AgentSetup } from '@/components/onboarding/agent-setup/agent-setup';
+import { ManualSetup } from '@/components/onboarding/agent-setup/manual-setup';
 import { AnimatedPage } from '@/components/onboarding/animated-page';
 import { OnboardingLoader } from '@/components/onboarding/onboarding-loader';
 import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
@@ -134,12 +135,16 @@ export function InboxUsecasePage() {
     );
   }
 
-  // The agent setup onboarding starts with the prompt. Manual setup is today's Inbox setup; Back returns to the prompt.
-  if (isAgentSetupOnboardingEnabled && !isManualSetup) {
+  // The agent setup onboarding starts with the prompt. Manual setup is the same steps by hand, and each one leads to the other.
+  if (isAgentSetupOnboardingEnabled) {
     return (
       <>
         <PageMeta title="Add notifications to your app" />
-        <AgentSetup onManualSetup={() => setSearchParams({ [SETUP_PARAM]: MANUAL_SETUP })} />
+        {isManualSetup ? (
+          <ManualSetup onAgentSetup={() => setSearchParams({})} />
+        ) : (
+          <AgentSetup onManualSetup={() => setSearchParams({ [SETUP_PARAM]: MANUAL_SETUP })} />
+        )}
       </>
     );
   }

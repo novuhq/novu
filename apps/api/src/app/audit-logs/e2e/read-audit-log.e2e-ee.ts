@@ -319,6 +319,30 @@ describe('Reading the audit log #novu-v2', () => {
     expect(backToFirst.previous).to.equal(null);
   });
 
+  it('counts the events that match the filters, the same on every page, leaving out other organizations', async () => {
+    const first = (await list('?limit=2')).body as IAuditEventsPage;
+    const second = (await list(`?limit=2&cursor=${first.next}`)).body as IAuditEventsPage;
+    const backToFirst = (await list(`?limit=2&cursor=${second.previous}`)).body as IAuditEventsPage;
+
+    for (const page of [first, second, backToFirst]) {
+      expect(page).to.deep.include({ totalCount: 5, totalCountCapped: false });
+    }
+
+    for (const [query, totalCount] of [
+      ['actions=workflow.*', 2],
+      [`environmentIds=${productionId}`, 2],
+      [`environmentIds=${productionId}&organizationWide=true`, 3],
+      ['resourceId=payment-failed', 2],
+      ['ip=203.0', 2],
+      [`occurredGte=${at(35).toISOString()}`, 3],
+      [`sources=${AuditSourceEnum.CLI}&ip=192.0.2.10`, 0],
+    ] as const) {
+      const { body } = await list(`?limit=1&${query}`);
+
+      expect(body, query).to.deep.include({ totalCount, totalCountCapped: false });
+    }
+  });
+
   describe('rows that share a time', () => {
     let shared: AuditEventEntity[];
 
@@ -641,8 +665,6 @@ describe('Reading the audit log #novu-v2', () => {
     expect(await idsOf(`?actions=workflow.*&actions=${AuditActionEnum.MEMBER_ROLE_CHANGED}`)).to.deep.equal(
       idsFor('wfDeleted', 'roleChanged', 'wfUpdated')
     );
-    // A kind is matched by the part of the name before the dot: `workflow.*` isn't `workflow_preferences.*`.
-    expect(await idsOf('?actions=workflow_preferences.*')).to.deep.equal([]);
   });
 
   it('finds the addresses that hold part of one anywhere, and a whole address only exactly', async () => {

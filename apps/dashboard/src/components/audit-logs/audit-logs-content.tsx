@@ -1,5 +1,5 @@
 import type { IAuditEventSummary, IAuditEventsPage } from '@novu/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { RiWebhookLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import type { AuditEventsQuery } from '@/api/audit-logs';
@@ -7,10 +7,11 @@ import { Button } from '@/components/primitives/button';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { ToastIcon } from '@/components/primitives/sonner';
 import { showToast } from '@/components/primitives/sonner-helpers';
+import { TablePaginationFooter } from '@/components/primitives/table-pagination-footer';
 import { IS_CLOUD } from '@/config';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useAuditLogsGate } from '@/hooks/use-audit-logs-gate';
+import { useAuditLogsGate, useAuditLogsPlanRefusal } from '@/hooks/use-audit-logs-gate';
 import {
   AUDIT_LOG_PAGE_SIZES,
   type AuditLogFilters,
@@ -43,7 +44,6 @@ import {
   pageCursorsOf,
   removedFromLinkNoteOf,
 } from './audit-logs-list-state';
-import { AuditLogsPagination } from './audit-logs-pagination';
 import { AuditLogsRefresh } from './audit-logs-refresh';
 import {
   AuditLogsEmptyState,
@@ -69,9 +69,10 @@ type AuditLogsContentProps = { contentHeight?: string };
  * The Audit logs tab of the Activity page: the organization's audit log from every environment. Community installs
  * and Cloud plans below Enterprise see what it offers; only owners and admins can read it.
  */
-export function AuditLogsContent({ contentHeight = 'h-[calc(100vh-170px)]' }: AuditLogsContentProps) {
+export function AuditLogsContent({ contentHeight = 'h-[calc(100dvh-112px)]' }: AuditLogsContentProps) {
   const { currentOrganization } = useAuth();
-  const gate = useAuditLogsGate();
+  const planRefusal = useAuditLogsPlanRefusal();
+  const gate = useAuditLogsGate({ isRefusedByPlan: planRefusal.isRefused });
 
   if (gate.state === 'community') {
     return <AuditLogsUpgrade edition="community" />;
@@ -98,7 +99,7 @@ export function AuditLogsContent({ contentHeight = 'h-[calc(100vh-170px)]' }: Au
     );
   }
 
-  return <AuditLogList contentHeight={contentHeight} />;
+  return <AuditLogList contentHeight={contentHeight} onRefusedByPlan={planRefusal.refuse} />;
 }
 
 /** What the API is asked for: the URL's filters, with the typed ones settled and the time range fixed. */
@@ -258,7 +259,7 @@ function useSelectedAuditEvent(events: IAuditEventSummary[], selectedEventId: st
   };
 }
 
-function AuditLogList({ contentHeight }: { contentHeight: string }) {
+function AuditLogList({ contentHeight, onRefusedByPlan }: { contentHeight: string; onRefusedByPlan: () => void }) {
   const { currentOrganization } = useAuth();
   const { environments = [] } = useEnvironment();
   const urlState = useAuditLogsUrlState();
@@ -301,14 +302,23 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
   const steps = useDrawerSteps({ events, selectedIndex: selected.selectedIndex, cursors, query, urlState });
 
   useRemovedFromLinkNote(urlState.removedFromLink);
+
+  // The plan changed while the tab was open. The tab reads it again and, in place of the list, shows what audit logs
+  // offer, as a reload would; before the next paint, so the list doesn't blink.
+  useLayoutEffect(() => {
+    if (state === 'upgrade') {
+      onRefusedByPlan();
+    }
+  }, [state, onRefusedByPlan]);
+
   const rangePhrase = timeRangePhraseOf(shownFilters);
   const isLongestRange = shownFilters.dateRange === LONGEST_AUDIT_LOG_DATE_RANGE;
 
-  // Access ended while the tab was open, such as the plan or the role changing: shown as the tab shows it on a reload.
   if (state === 'upgrade') {
-    return <AuditLogsUpgrade edition="cloud" />;
+    return null;
   }
 
+  // Access ended while the tab was open, such as the role changing: shown as the tab shows it on a reload.
   if (state === 'no-access') {
     return (
       <div className={cn('flex flex-col p-2.5', contentHeight)}>
@@ -318,7 +328,7 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
   }
 
   return (
-    <div className={cn('flex flex-col gap-2 px-2.5 pb-2.5 pt-1.5', contentHeight)}>
+    <div className={cn('@container flex flex-col gap-2 px-2.5 pb-2.5 pt-1.5', contentHeight)}>
       <div className="flex items-start justify-between gap-2">
         <AuditLogsFilters
           filters={filters}
@@ -352,23 +362,19 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
           />
         )}
         {state === 'list' && (
-          <div className="flex min-h-0 flex-col gap-2">
-            <div
-              className={cn(
-                'min-h-0 overflow-auto transition-opacity duration-200 ease-out',
-                isRefreshing && 'opacity-60'
-              )}
-            >
-              <AuditLogsTable
-                events={events}
-                environments={environments}
-                isLoading={isLoading}
-                selectedEventId={selectedEventId}
-                onSelect={(event) => selectEvent(event.id)}
-                onFilter={setFilters}
-                onViewHistory={urlState.showResourceHistory}
-              />
-              {!isLoading && events.length > 0 && !page?.next && (
+          <AuditLogsTable
+            events={events}
+            environments={environments}
+            isLoading={isLoading}
+            isRefreshing={isRefreshing}
+            pageSize={urlState.limit}
+            selectedEventId={selectedEventId}
+            onSelect={(event) => selectEvent(event.id)}
+            onFilter={setFilters}
+            onViewHistory={urlState.showResourceHistory}
+            listEnd={
+              events.length > 0 &&
+              !page?.next && (
                 <AuditLogsListEnd
                   label={listEndLabelOf({
                     rangePhrase,
@@ -377,10 +383,10 @@ function AuditLogList({ contentHeight }: { contentHeight: string }) {
                     oldestShownAt: events.at(-1)?.occurredAt,
                   })}
                 />
-              )}
-            </div>
-            <AuditLogsFooter urlState={urlState} cursors={cursors} />
-          </div>
+              )
+            }
+            footer={page && <AuditLogsFooter page={page} urlState={urlState} cursors={cursors} />}
+          />
         )}
       </div>
 
@@ -439,22 +445,29 @@ function AuditLogsStateView({
   }
 }
 
+/** The table's footer: how many events match the filters, the previous and next pages, and the page size. */
 function AuditLogsFooter({
+  page,
   urlState,
   cursors,
 }: {
+  page: IAuditEventsPage;
   urlState: ReturnType<typeof useAuditLogsUrlState>;
   cursors: Pick<IAuditEventsPage, 'previous' | 'next'>;
 }) {
   return (
-    <AuditLogsPagination
+    <TablePaginationFooter
       pageSize={urlState.limit}
       pageSizeOptions={AUDIT_LOG_PAGE_SIZES}
+      currentPageItemsCount={page.data.length}
       hasPreviousPage={Boolean(cursors.previous)}
       hasNextPage={Boolean(cursors.next)}
       onPreviousPage={() => urlState.setCursor(cursors.previous)}
       onNextPage={() => urlState.setCursor(cursors.next)}
       onPageSizeChange={urlState.setLimit}
+      itemName="events"
+      totalCount={page.totalCount}
+      totalCountCapped={page.totalCountCapped}
     />
   );
 }
@@ -476,9 +489,11 @@ function AuditWebhooksButton() {
       mode="outline"
       size="xs"
       leadingIcon={RiWebhookLine}
+      aria-label="Webhooks"
+      className="@max-xl:px-2"
       onClick={() => navigate(buildRoute(ROUTES.ACTIVITY_AUDIT_LOGS_WEBHOOKS, { environmentSlug }))}
     >
-      Webhooks
+      <span className="@max-xl:hidden">Webhooks</span>
     </Button>
   );
 }

@@ -8,7 +8,8 @@ export const AGENT_INSTALL_STEPS: readonly AgentSetupStepEnum[] = [
   AgentSetupStepEnum.INBOX_ADDED,
 ];
 
-export type AgentProgressRowStatus = 'completed' | 'current' | 'pending';
+/** `stalled` is the current step when the agent has not reported for a while. */
+export type AgentProgressRowStatus = 'completed' | 'current' | 'stalled' | 'pending';
 
 export type AgentProgressRow = {
   id: AgentSetupStepEnum;
@@ -18,6 +19,8 @@ export type AgentProgressRow = {
   elapsed?: string;
   /** Plain lines the row shows when it is open: what the agent said about the step. Never the user's code. */
   details: string[];
+  /** What the user can do about the row, shown next to its title. Only the stalled row has one. */
+  hint?: string;
 };
 
 type RowContext = {
@@ -25,6 +28,10 @@ type RowContext = {
   workspace?: string;
   /** ISO time the user opened the setup screen. Used when it is before the first step. */
   startedAt?: string;
+  /** ISO time the agent was found stalled, from `findAgentStalledAt`. The current row then says so. */
+  stalledAt?: string;
+  /** `Grok Build`: the agent the stalled row sends the user to. Absent when Novu does not know the agent. */
+  agentLabel?: string;
 };
 
 function plural(count: number, noun: string): string {
@@ -108,19 +115,51 @@ function rowDetails(step: AgentSetupStepProgress): string[] {
   return step.note ? [step.note] : [];
 }
 
+/** How long the agent can go without a report before the screen says it has stalled. The texts say `2 minutes`. */
+export const AGENT_STALL_AFTER_MS = 2 * 60 * 1000;
+
+const STALLED_ROW_TITLE = 'No update for 2 min';
+
+/**
+ * ISO time at which the agent counts as stalled: 2 minutes after the last thing it did. Absent when the agent has
+ * not connected, when Novu does not know its last activity, and when it has done its four steps: the next thing is
+ * then the user's running app, not a report.
+ */
+export function findAgentStalledAt(progress: AgentSetupProgress | undefined): string | undefined {
+  if (!progress?.lastActivityAt || !isAgentConnected(progress) || isAgentInstallComplete(progress)) return undefined;
+
+  const lastActivityAt = Date.parse(progress.lastActivityAt);
+
+  return Number.isFinite(lastActivityAt) ? new Date(lastActivityAt + AGENT_STALL_AFTER_MS).toISOString() : undefined;
+}
+
 /** The four rows of the progress card. They are always all there, so the card does not change height as steps end. */
 export function buildAgentProgressRows(progress: AgentSetupProgress, context: RowContext = {}): AgentProgressRow[] {
   const steps = AGENT_INSTALL_STEPS.flatMap((id) => progress.steps.find((step) => step.id === id) ?? []);
   const start = findSetupStart(steps, context.startedAt);
   const currentId = steps.find((step) => step.status === 'pending')?.id;
 
-  return steps.map((step) => ({
-    id: step.id,
-    status: step.status === 'completed' ? 'completed' : step.id === currentId ? 'current' : 'pending',
-    title: rowTitle(step, progress, context),
-    elapsed: step.status === 'completed' ? formatElapsed(start, step.completedAt) : undefined,
-    details: rowDetails(step),
-  }));
+  return steps.map((step) => {
+    // The stalled row takes the place of the current one, so the card keeps its four rows and its height.
+    if (step.id === currentId && context.stalledAt) {
+      return {
+        id: step.id,
+        status: 'stalled',
+        title: STALLED_ROW_TITLE,
+        elapsed: formatElapsed(start, context.stalledAt),
+        details: [],
+        hint: `Check ${context.agentLabel ?? 'your agent'}, or copy the prompt again`,
+      };
+    }
+
+    return {
+      id: step.id,
+      status: step.status === 'completed' ? 'completed' : step.id === currentId ? 'current' : 'pending',
+      title: rowTitle(step, progress, context),
+      elapsed: step.status === 'completed' ? formatElapsed(start, step.completedAt) : undefined,
+      details: rowDetails(step),
+    };
+  });
 }
 
 /** The agent is connected when Novu has heard from it: it signed in. */

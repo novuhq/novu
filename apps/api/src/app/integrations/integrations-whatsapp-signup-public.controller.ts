@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum } from '@novu/shared';
 
 import { ThrottlerCategory } from '../rate-limiting/guards';
@@ -32,6 +33,7 @@ export class IntegrationsWhatsAppSignupPublicController {
   ) {}
 
   @Get('/status')
+  @NoCustomerData('the whatsapp signup link’s status and business phone number')
   @HttpCode(HttpStatus.OK)
   @ApiResponse(WhatsAppSignupLinkStatusResponseDto, 200)
   @ApiOperation({
@@ -45,6 +47,7 @@ export class IntegrationsWhatsAppSignupPublicController {
   }
 
   @Post('/')
+  @NoCustomerData('the whatsapp integration’s signup result')
   @HttpCode(HttpStatus.OK)
   @ApiResponse(WhatsAppEmbeddedSignupResponseDto, 200)
   @ApiOperation({

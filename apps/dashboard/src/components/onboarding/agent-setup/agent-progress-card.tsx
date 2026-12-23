@@ -5,7 +5,7 @@ import type { AgentSetupWorkflowPreview } from '@/hooks/use-agent-setup-progress
 import { STEP_TYPE_LABELS } from '@/utils/constants';
 import { cn } from '@/utils/ui';
 import type { AgentProgressRow, AgentProgressRowStatus } from './agent-progress';
-import { CopyPromptButton, DocsLink } from './agent-prompt-card';
+import { CopyPromptButton, DocsLink, OpenInAgentButton } from './agent-prompt-card';
 
 const ASSETS = '/images/onboarding/agent-setup';
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#18181b]';
@@ -32,6 +32,10 @@ function RowStatus({ status }: { status: AgentProgressRowStatus }) {
         className="size-4 shrink-0 animate-spin [animation-duration:3s] motion-reduce:animate-none"
       />
     );
+  }
+
+  if (status === 'stalled') {
+    return <img src={`${ASSETS}/pause.svg`} alt="Paused" className="size-4 shrink-0" />;
   }
 
   return (
@@ -125,12 +129,20 @@ function ProgressRow({ row, workflows }: { row: AgentProgressRow; workflows: Age
       <span
         className={cn(
           'min-w-0 truncate text-[13px] font-medium leading-[1.1]',
-          row.status === 'pending' ? 'text-[#99a0ae]' : 'text-[#52525b]'
+          row.hint && 'shrink-0',
+          row.status === 'pending' && 'text-[#99a0ae]',
+          row.status === 'stalled' && 'text-[#18181b]',
+          (row.status === 'completed' || row.status === 'current') && 'text-[#52525b]'
         )}
       >
         {row.title}
       </span>
-      <span className="h-px min-w-0 flex-1" />
+      {row.hint ? (
+        // The hint takes the free space of the line, so the row keeps its height.
+        <span className="min-w-0 flex-1 truncate text-[13px] leading-[1.1] text-[#99a0ae]">{row.hint}</span>
+      ) : (
+        <span className="h-px min-w-0 flex-1" />
+      )}
       {/* The time keeps its place when it is absent, so the row does not move when it comes. */}
       <span className="font-code min-w-7 whitespace-nowrap text-right text-[11px] leading-4 text-[#99a0ae]">
         {row.elapsed}
@@ -177,13 +189,18 @@ function ProgressRow({ row, workflows }: { row: AgentProgressRow; workflows: Age
   );
 }
 
-/** What the agent has done so far: its four steps and the workflows it created. */
+/**
+ * What the agent has done so far: its four steps and the workflows it created. When the agent has stalled, the
+ * footer offers the prompt again, as the prompt card does. The footer keeps its height, so the card does not move.
+ */
 export function AgentProgressCard({
   rows,
   workflows,
+  isStalled = false,
 }: {
   rows: AgentProgressRow[];
   workflows: AgentSetupWorkflowPreview[];
+  isStalled?: boolean;
 }) {
   return (
     <div className="flex w-full flex-col rounded-xl border border-[#f2f5f8] bg-[#fbfbfb] px-1 pt-1">
@@ -195,9 +212,25 @@ export function AgentProgressCard({
           <ProgressRow key={row.id} row={row} workflows={workflows} />
         ))}
       </ol>
-      <div className="flex h-10 w-full items-center justify-between px-px">
+      {/* On a narrow screen the buttons wrap under the docs link. Both sets of buttons are laid out and one is
+          unseen, so the footer is as tall as the taller set and the card does not move when the agent stalls. */}
+      <div className="flex min-h-10 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-px py-1">
         <DocsLink />
-        <CopyPromptButton variant="stroke" />
+        <div className="ml-auto grid min-w-0 items-center justify-items-end">
+          <div
+            className={cn(
+              'col-start-1 row-start-1 flex min-w-0 flex-wrap items-center justify-end gap-1.5',
+              !isStalled && 'invisible'
+            )}
+          >
+            {/* The key changes when the agent reports again. The button is then made anew, so an open agent menu closes with the buttons it belongs to. The buttons stay in the layout and keep the footer's height. */}
+            <OpenInAgentButton key={isStalled ? 'stalled' : 'live'} />
+            <CopyPromptButton />
+          </div>
+          <div className={cn('col-start-1 row-start-1', isStalled && 'invisible')}>
+            <CopyPromptButton variant="stroke" />
+          </div>
+        </div>
       </div>
     </div>
   );

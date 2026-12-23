@@ -25,6 +25,7 @@ import { WorkflowWithPreferencesResponseDto } from '../../dtos/get-workflow-with
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { AnalyticsService, ContentService } from '../../services';
 import { AuditLogService } from '../../services/audit-log/audit-log.service';
+import type { AuditScopedReport } from '../../services/audit-log/audit-log.types';
 import { ResourceValidatorService } from '../../services/resource-validator.service';
 import { isVariantEmpty, PlatformException, STEP_CONTROL_LEVELS } from '../../utils';
 import { computeWorkflowStatus } from '../../utils/compute-workflow-status';
@@ -86,9 +87,16 @@ export class UpdateWorkflowV0 {
     private auditLogService: AuditLogService
   ) {}
 
+  /**
+   * `whenTranslationCreated` hears of the default locale's translation that turning translations on creates: the caller
+   * records it once the workflow is saved.
+   */
   @InstrumentUsecase()
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Existing v0 update orchestration is outside this change.
-  async execute(command: UpdateWorkflowCommandV0): Promise<WorkflowWithPreferencesResponseDto> {
+  async execute(
+    command: UpdateWorkflowCommandV0,
+    whenTranslationCreated?: (report: AuditScopedReport) => void
+  ): Promise<WorkflowWithPreferencesResponseDto> {
     await this.validatePayload(command);
 
     /*
@@ -218,7 +226,11 @@ export class UpdateWorkflowV0 {
       updatePayload._updatedBy = command.updatedBy;
 
       if (command.isTranslationEnabled !== undefined) {
-        await this.toggleV2TranslationsForWorkflow(existingTemplate.triggers[0].identifier, command);
+        await this.toggleV2TranslationsForWorkflow(
+          existingTemplate.triggers[0].identifier,
+          command,
+          whenTranslationCreated
+        );
       }
 
       // defaultPreferences is required, so we always call the upsert
@@ -434,7 +446,11 @@ export class UpdateWorkflowV0 {
     }
   }
 
-  private async toggleV2TranslationsForWorkflow(workflowIdentifier: string, command: UpdateWorkflowCommandV0) {
+  private async toggleV2TranslationsForWorkflow(
+    workflowIdentifier: string,
+    command: UpdateWorkflowCommandV0,
+    whenTranslationCreated?: (report: AuditScopedReport) => void
+  ) {
     const isEnterprise = process.env.NOVU_ENTERPRISE === 'true' || process.env.CI_EE_TEST === 'true';
     const isSelfHosted = process.env.IS_SELF_HOSTED === 'true';
 
@@ -447,7 +463,7 @@ export class UpdateWorkflowV0 {
         strict: false,
       });
 
-      await manageTranslations.execute({
+      const translationCreated: AuditScopedReport | undefined = await manageTranslations.execute({
         enabled: command.isTranslationEnabled,
         resourceId: workflowIdentifier,
         resourceType: LocalizationResourceEnum.WORKFLOW,
@@ -455,6 +471,10 @@ export class UpdateWorkflowV0 {
         environmentId: command.environmentId,
         userId: command.userId,
       });
+
+      if (translationCreated) {
+        whenTranslationCreated?.(translationCreated);
+      }
     } catch (error) {
       this.logger.error(
         `Failed to ${command.isTranslationEnabled ? 'enable' : 'disable'} V2 translations for workflow`,

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum } from '@novu/shared';
 
 import { ThrottlerCategory } from '../../../rate-limiting/guards';
@@ -31,6 +32,7 @@ export class AgentsPublicController {
   ) {}
 
   @Get('slack/setup/status')
+  @NoCustomerData('whether the setup link is usable, and the agent it is for')
   @HttpCode(HttpStatus.OK)
   @ApiResponse(SlackSetupLinkStatusResponseDto, 200)
   @ApiOperation({
@@ -44,6 +46,7 @@ export class AgentsPublicController {
   }
 
   @Post('slack/setup')
+  @NoCustomerData('whether the slack app was created, and its install url')
   @HttpCode(HttpStatus.OK)
   @ApiResponse(ConsumeSlackSetupLinkResponseDto, 200)
   @ApiOperation({

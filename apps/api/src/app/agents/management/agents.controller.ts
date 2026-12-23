@@ -16,7 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequireApiKeyOutsideDevelopment, RequirePermissions } from '@novu/application-generic';
 import {
   ApiRateLimitCategoryEnum,
   DirectionEnum,
@@ -89,6 +89,7 @@ export class AgentsController {
   ) {}
 
   @Get('/usage/conversations')
+  @NoCustomerData('active conversation counts for the billing period')
   @ApiExcludeEndpoint()
   @ApiResponse(ConversationUsageResponseDto)
   @ApiOperation({
@@ -110,6 +111,7 @@ export class AgentsController {
   }
 
   @Get('/emoji')
+  @NoCustomerData('the emoji agents can react with')
   @ApiExcludeEndpoint()
   @ApiOperation({
     summary: 'List available emoji',
@@ -123,6 +125,8 @@ export class AgentsController {
   }
 
   @Post('/')
+  @NoCustomerData('the agent definition the team wrote')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -159,6 +163,7 @@ export class AgentsController {
   }
 
   @Get('/')
+  @NoCustomerData('agent definitions the team wrote')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -189,6 +194,7 @@ export class AgentsController {
   }
 
   @Put('/:identifier/bridge')
+  @NoCustomerData('the agent definition the team wrote')
   @SdkGroupName('Agents')
   @SdkMethodName('updateBridge')
   @ApiResponse(AgentResponseDto)
@@ -221,6 +227,7 @@ export class AgentsController {
   }
 
   @Get('/:identifier')
+  @NoCustomerData('the agent definition the team wrote')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @SdkGroupName('Agents')
@@ -246,6 +253,7 @@ export class AgentsController {
   }
 
   @Get('/:identifier/usage')
+  @NoCustomerData('the workflows that use the agent')
   @ApiExcludeEndpoint()
   @ApiResponse(GetAgentUsageResponseDto)
   @ApiOperation({
@@ -271,6 +279,7 @@ export class AgentsController {
   }
 
   @Get('/:identifier/web-chat-hash')
+  @NoCustomerData('the web chat hmac hash for the agent')
   @ApiExcludeEndpoint()
   @ApiOperation({
     summary: 'Get dashboard web chat agent hash',
@@ -292,6 +301,7 @@ export class AgentsController {
   }
 
   @Patch('/:identifier')
+  @NoCustomerData('the agent definition the team wrote')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @SdkGroupName('Agents')
@@ -328,6 +338,8 @@ export class AgentsController {
   }
 
   @Delete('/:identifier')
+  @NoCustomerData('no body')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @SdkGroupName('Agents')

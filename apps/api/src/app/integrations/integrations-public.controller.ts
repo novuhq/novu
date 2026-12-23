@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum } from '@novu/shared';
 
 import { ThrottlerCategory } from '../rate-limiting/guards';
@@ -40,6 +41,7 @@ export class IntegrationsPublicController {
   ) {}
 
   @Get('/status')
+  @NoCustomerData('whether the telegram setup link is still usable')
   @HttpCode(HttpStatus.OK)
   @ApiResponse(IntegrationStoreTelegramMobileLinkStatusResponseDto, 200)
   @ApiOperation({
@@ -55,6 +57,7 @@ export class IntegrationsPublicController {
   }
 
   @Post('/')
+  @NoCustomerData('the new telegram integration’s id and bot username')
   @HttpCode(HttpStatus.OK)
   @ApiResponse(ConsumeIntegrationStoreTelegramMobileLinkResponseDto, 200)
   @ApiOperation({

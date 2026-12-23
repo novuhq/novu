@@ -9,6 +9,14 @@ import { EnableAgentMcpServer } from './enable-agent-mcp-server/enable-agent-mcp
 
 const scope = { environmentId: 'env-1', organizationId: 'org-1', userId: 'user-1' };
 const LINEAR_NAME = MCP_SERVERS.find((entry) => entry.id === 'linear')?.name;
+const AGENT = { _id: 'agent-1', identifier: 'audit-agent', name: 'Audit agent' };
+const AGENT_RESOURCE = {
+  type: AuditResourceTypeEnum.AGENT,
+  id: 'agent-1',
+  identifier: 'audit-agent',
+  name: 'Audit agent',
+};
+const LINEAR = { mcpServer: { id: 'row-1', identifier: 'linear', name: LINEAR_NAME } };
 
 describe('Agent MCP servers in the audit log', () => {
   afterEach(() => {
@@ -25,9 +33,10 @@ describe('Agent MCP servers in the audit log', () => {
       })),
     };
     const definitions = { reconcile: sinon.stub().resolves() };
+    const agents = { findOne: sinon.stub().resolves(AGENT) };
     const { service: auditLogService, reports } = fakeAuditLogService();
     const usecase = new EnableAgentMcpServer(
-      { findOne: sinon.stub().resolves({ _id: 'agent-1' }) } as never,
+      agents as never,
       rows as never,
       definitions as never,
       { track: sinon.stub(), mixpanelTrack: sinon.stub() } as never,
@@ -35,7 +44,7 @@ describe('Agent MCP servers in the audit log', () => {
       auditLogService as never
     );
 
-    return { usecase, definitions, reports };
+    return { usecase, definitions, agents, reports };
   }
 
   function enable(defaultScope?: McpConnectionScopeEnum) {
@@ -47,16 +56,31 @@ describe('Agent MCP servers in the audit log', () => {
     });
   }
 
-  it('records an MCP server switched on for an agent, named as the catalog names it', async () => {
-    const { usecase, reports } = enableHarness(null);
+  it('records an MCP server switched on as a change to the agent, naming the server as the catalog does', async () => {
+    const { usecase, agents, reports } = enableHarness(null);
 
     await usecase.execute(enable());
 
     expect(reports).to.have.length(1);
     expect(reports[0]).to.deep.include({
       action: AuditActionEnum.AGENT_MCP_SERVER_ADDED,
-      resource: { type: AuditResourceTypeEnum.AGENT_MCP_SERVER, id: 'row-1', identifier: 'linear', name: LINEAR_NAME },
-      details: { agent: 'audit-agent' },
+      resource: AGENT_RESOURCE,
+      details: LINEAR,
+    });
+    // The agent is named as it is, not by the identifier the request used.
+    expect(agents.findOne.firstCall.args[1]).to.include.members(['identifier', 'name']);
+  });
+
+  it('keeps the identifier of an agent with no name, which the log then names it by', async () => {
+    const { usecase, agents, reports } = enableHarness(null);
+    agents.findOne.resolves({ _id: 'agent-1', identifier: 'audit-agent', name: '' });
+
+    await usecase.execute(enable());
+
+    expect(reports[0].resource).to.deep.include({
+      type: AuditResourceTypeEnum.AGENT,
+      id: 'agent-1',
+      identifier: 'audit-agent',
     });
   });
 
@@ -82,6 +106,8 @@ describe('Agent MCP servers in the audit log', () => {
 
     expect(reports[0]).to.deep.include({
       action: AuditActionEnum.AGENT_MCP_SERVER_UPDATED,
+      resource: AGENT_RESOURCE,
+      details: LINEAR,
       before: { defaultScope: McpConnectionScopeEnum.Subscriber, defaultAuthMode: 'dcr' },
       after: { defaultScope: McpConnectionScopeEnum.Agent, defaultAuthMode: 'dcr' },
     });
@@ -95,8 +121,9 @@ describe('Agent MCP servers in the audit log', () => {
     };
     const definitions = { reconcile: sinon.stub().resolves() };
     const { service: auditLogService, reports } = fakeAuditLogService();
+    const agents = { findOne: sinon.stub().resolves({ ...AGENT, runtime: 'self-hosted' }) };
     const usecase = new DisableAgentMcpServer(
-      { findOne: sinon.stub().resolves({ _id: 'agent-1', runtime: 'self-hosted' }) } as never,
+      agents as never,
       rows as never,
       { delete: sinon.stub().resolves() } as never,
       {} as never,
@@ -106,13 +133,13 @@ describe('Agent MCP servers in the audit log', () => {
       auditLogService as never
     );
 
-    return { usecase, definitions, reports };
+    return { usecase, definitions, agents, reports };
   }
 
   const disable = DisableAgentMcpServerCommand.create({ ...scope, agentIdentifier: 'audit-agent', mcpId: 'linear' });
 
   it('records an MCP server switched off, even when syncing that to the runtime fails', async () => {
-    const { usecase, definitions, reports } = disableHarness(true);
+    const { usecase, definitions, agents, reports } = disableHarness(true);
     definitions.reconcile.rejects(new Error('provider down'));
 
     await usecase.execute(disable).catch(() => undefined);
@@ -120,8 +147,10 @@ describe('Agent MCP servers in the audit log', () => {
     expect(reports).to.have.length(1);
     expect(reports[0]).to.deep.include({
       action: AuditActionEnum.AGENT_MCP_SERVER_REMOVED,
-      resource: { type: AuditResourceTypeEnum.AGENT_MCP_SERVER, id: 'row-1', identifier: 'linear', name: LINEAR_NAME },
+      resource: AGENT_RESOURCE,
+      details: LINEAR,
     });
+    expect(agents.findOne.firstCall.args[1]).to.include.members(['identifier', 'name']);
   });
 
   it('records nothing for a retry that finds the server already switched off', async () => {

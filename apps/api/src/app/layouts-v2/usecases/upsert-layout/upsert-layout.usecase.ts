@@ -4,6 +4,7 @@ import {
   AnalyticsService,
   AuditLogService,
   type AuditScope,
+  type AuditScopedReport,
   GetLayoutCommand,
   GetLayoutCommandV0,
   GetLayoutUseCase,
@@ -72,22 +73,29 @@ export class UpsertLayout {
     /*
      * One save of the editor: the older layout code and the control values it goes through record nothing on their
      * own. It records once the layout is saved, even when its translations, control values or the read after them
-     * fail.
+     * fail; then the translation it created by turning translations on.
      */
-    const saved: { identifier?: string; layout?: LayoutResponseDto } = {};
+    const saved: { identifier?: string; translationCreated?: AuditScopedReport; layout?: LayoutResponseDto } = {};
 
     try {
       saved.layout = await runWithoutAuditRecording(() =>
-        this.upsert(command, (identifier) => {
-          saved.identifier = identifier;
-          whenSaved?.();
-        })
+        this.upsert(
+          command,
+          (identifier) => {
+            saved.identifier = identifier;
+            whenSaved?.();
+          },
+          (report) => {
+            saved.translationCreated = report;
+          }
+        )
       );
 
       return saved.layout;
     } finally {
       if (saved.identifier) {
         await this.recordSave(audit, command, layoutBefore, saved.identifier, saved.layout);
+        await audit.record(() => saved.translationCreated);
       }
     }
   }
@@ -148,7 +156,8 @@ export class UpsertLayout {
 
   private async upsert(
     command: UpsertLayoutCommand,
-    onSaved: (identifier: string) => void
+    onSaved: (identifier: string) => void,
+    onTranslationCreated: (report: AuditScopedReport) => void
   ): Promise<LayoutResponseDto> {
     const { controlValues } = command.layoutDto;
 
@@ -213,7 +222,11 @@ export class UpsertLayout {
     // The layout is saved now: it records, whatever happens below.
     onSaved(upsertedLayout.identifier);
 
-    await this.toggleTranslationsForLayout(command, upsertedLayout);
+    const translationCreated = await this.toggleTranslationsForLayout(command, upsertedLayout);
+
+    if (translationCreated) {
+      onTranslationCreated(translationCreated);
+    }
 
     // biome-ignore lint/style/noNonNullAssertion: existing layout id assertion is outside this change
     await this.upsertControlValues(command, upsertedLayout._id!);
@@ -319,12 +332,16 @@ export class UpsertLayout {
     });
   }
 
-  private async toggleTranslationsForLayout(command: UpsertLayoutCommand, layoutDto: LayoutDtoV0) {
+  /** Returns the report of the default locale's translation when turning translations on created it. */
+  private async toggleTranslationsForLayout(
+    command: UpsertLayoutCommand,
+    layoutDto: LayoutDtoV0
+  ): Promise<AuditScopedReport | undefined> {
     const isEnterprise = process.env.NOVU_ENTERPRISE === 'true' || process.env.CI_EE_TEST === 'true';
     const isSelfHosted = process.env.IS_SELF_HOSTED === 'true';
 
     if (!isEnterprise || isSelfHosted) {
-      return;
+      return undefined;
     }
 
     try {
@@ -332,7 +349,7 @@ export class UpsertLayout {
         strict: false,
       });
 
-      await manageTranslations.execute({
+      return await manageTranslations.execute({
         enabled: command.layoutDto.isTranslationEnabled,
         resourceId: layoutDto.identifier,
         resourceType: LocalizationResourceEnum.LAYOUT,

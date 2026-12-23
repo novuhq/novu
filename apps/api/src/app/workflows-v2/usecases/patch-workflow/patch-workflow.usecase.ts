@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
   AuditLogService,
+  type AuditScopedReport,
   BuildStepIssuesUsecase,
   computeWorkflowStatus,
   GetWorkflowUseCase,
@@ -59,15 +60,17 @@ export class PatchWorkflowUsecase {
       await this.recalculateStepIssues(transientWorkflow, command.user);
     }
 
-    if (command.isTranslationEnabled !== undefined) {
-      await this.toggleV2TranslationsForWorkflow(persistedWorkflow.triggers[0].identifier, command);
-    }
+    const translationCreated =
+      command.isTranslationEnabled !== undefined
+        ? await this.toggleV2TranslationsForWorkflow(persistedWorkflow.triggers[0].identifier, command)
+        : undefined;
 
     transientWorkflow.status = computeWorkflowStatus(transientWorkflow.active ?? false, transientWorkflow.steps);
 
     await this.persistWorkflow(transientWorkflow, command.user);
 
-    // What the patch changed, and, apart from that, whether it turned the workflow on or off.
+    // What the patch changed and, apart from that, whether it turned the workflow on or off, then the translation it
+    // created by turning translations on.
     const audit = await this.auditLogService.forOrganization(command.user.organizationId);
     const { environmentId } = command.user;
     await audit.record(() =>
@@ -86,6 +89,7 @@ export class PatchWorkflowUsecase {
         transientWorkflow.active
       )
     );
+    await audit.record(() => translationCreated);
 
     const updatedWorkflow = await this.getWorkflowUseCase.execute({
       workflowIdOrInternalId: command.workflowIdOrInternalId,
@@ -205,12 +209,16 @@ export class PatchWorkflowUsecase {
     });
   }
 
-  private async toggleV2TranslationsForWorkflow(workflowIdentifier: string, command: PatchWorkflowCommand) {
+  /** Returns the report of the default locale's translation when turning translations on created it. */
+  private async toggleV2TranslationsForWorkflow(
+    workflowIdentifier: string,
+    command: PatchWorkflowCommand
+  ): Promise<AuditScopedReport | undefined> {
     const isEnterprise = process.env.NOVU_ENTERPRISE === 'true' || process.env.CI_EE_TEST === 'true';
     const isSelfHosted = process.env.IS_SELF_HOSTED === 'true';
 
     if (!isEnterprise || isSelfHosted) {
-      return;
+      return undefined;
     }
 
     try {
@@ -218,7 +226,7 @@ export class PatchWorkflowUsecase {
         strict: false,
       });
 
-      await manageTranslations.execute({
+      return await manageTranslations.execute({
         enabled: command.isTranslationEnabled,
         resourceId: workflowIdentifier,
         resourceType: LocalizationResourceEnum.WORKFLOW,

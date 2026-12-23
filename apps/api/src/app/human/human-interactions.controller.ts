@@ -23,6 +23,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiExcludeController } from '@nestjs/swagger';
 import {
+  NoCustomerData,
   RedactionInterceptor,
   type RedactionPolicy,
   type RedactionRequest,
@@ -315,6 +316,7 @@ export class HumanInteractionsController {
    * deletes the subscriber behind them, so they leave the list and agents can't reach them.
    */
   @Delete('/contacts/:subscriberId')
+  @NoCustomerData('the removed contact’s subscriber id and how many interactions were canceled')
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
@@ -389,6 +391,7 @@ export class HumanInteractionsController {
   }
 
   @Post('/verifications')
+  @NoCustomerData('the masked address the caller just gave and when its link expires')
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @ExternalApiAccessible()
@@ -421,6 +424,7 @@ export class HumanInteractionsController {
    * the CLI and the MCP server ask for a shape and a colour only then.
    */
   @Get('/inbox-address')
+  @NoCustomerData('whether an inbox handle is free and the mailbox domain')
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -441,6 +445,7 @@ export class HumanInteractionsController {
    * dashboard shows it. Both are `null` where nothing is counted: self-hosted, or without the cache.
    */
   @Get('/message-usage')
+  @NoCustomerData('message counts and limits')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
   async getMessageUsage(@UserSession() user: UserSessionData): Promise<HumanMessageUsageResponseDto> {
@@ -450,6 +455,7 @@ export class HumanInteractionsController {
   }
 
   @Post('/setup')
+  @NoCustomerData('the relay agent and the operator’s subscriber id')
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @ExternalApiAccessible()
@@ -504,6 +510,7 @@ export class HumanInteractionsController {
    * gets 403 `dashboard_only`.
    */
   @Patch('/agent')
+  @NoCustomerData('the relay agent’s settings')
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
@@ -537,6 +544,7 @@ export class HumanInteractionsController {
    * as it does before `human setup`. Only the operator's dashboard may; a host gets 403 `dashboard_only`.
    */
   @Delete('/agent')
+  @NoCustomerData('no body')
   @HttpCode(HttpStatus.NO_CONTENT)
   @KeylessAccessible()
   @ExternalApiAccessible()
@@ -563,6 +571,7 @@ export class HumanInteractionsController {
    * comes back to that inbox. Only the operator's dashboard may send it.
    */
   @Post('/agent/test-email')
+  @NoCustomerData('whether the test email was sent')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
@@ -589,6 +598,7 @@ export class HumanInteractionsController {
    * before `human setup` has made it.
    */
   @Get('/agent')
+  @NoCustomerData('the relay agent, with the account owner’s name as its operator')
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -602,6 +612,7 @@ export class HumanInteractionsController {
    * showed it, which is how the dashboard's onboarding sees the agent say hi.
    */
   @Post('/agent/card')
+  @NoCustomerData('the agent’s card, with the account owner’s name as its operator')
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @ExternalApiAccessible()
@@ -634,6 +645,7 @@ export class HumanInteractionsController {
    * account, because the picture is then served to anyone who opens an invite.
    */
   @Put('/agent/picture')
+  @NoCustomerData('the relay agent’s settings')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
   @UseInterceptors(FileInterceptor(AGENT_PICTURE_FIELD, { limits: { files: 1, fileSize: AGENT_PICTURE_MAX_BYTES } }))
@@ -654,6 +666,7 @@ export class HumanInteractionsController {
   }
 
   @Delete('/agent/picture')
+  @NoCustomerData('the relay agent’s settings')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
   async removeAgentPicture(
@@ -689,6 +702,7 @@ export class HumanInteractionsController {
    * `operator` records one.
    */
   @Get('/operator')
+  @NoCustomerData('the operator’s subscriber id and the agent’s look')
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -705,6 +719,7 @@ export class HumanInteractionsController {
    * own choice, so an inviter's `--via` never replaces it.
    */
   @Put('/operator/default-channel')
+  @NoCustomerData('the operator’s default channel')
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
@@ -728,6 +743,7 @@ export class HumanInteractionsController {
    * keep emailing a verified address until the new one is confirmed. The default channel stays as it is.
    */
   @Post('/operator/email')
+  @NoCustomerData('the masked address the caller just gave and when its link expires')
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @ExternalApiAccessible()
@@ -752,6 +768,7 @@ export class HumanInteractionsController {
    * signing in there also moves the setup into the operator's Human account.
    */
   @Post('/claim-token')
+  @NoCustomerData('a keyless claim token')
   @HttpCode(HttpStatus.OK)
   @KeylessAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
@@ -766,6 +783,7 @@ export class HumanInteractionsController {
   }
 
   @Post('/invites')
+  @NoCustomerData('an invite link, its expiry and the apps it offers')
   @UseInterceptors(RedactionInterceptor)
   @KeylessAccessible()
   @ExternalApiAccessible()

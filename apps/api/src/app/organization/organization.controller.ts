@@ -1,5 +1,6 @@
 import { Body, ClassSerializerInterceptor, Controller, Get, Patch, Post, Put, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { OrganizationEntity } from '@novu/dal';
 import { UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -43,6 +44,7 @@ export class OrganizationController {
   ) {}
 
   @Post('/')
+  @NoCustomerData('the new organization')
   @ExternalApiAccessible()
   @ApiResponse(OrganizationResponseDto, 201)
   @ApiOperation({
@@ -65,6 +67,7 @@ export class OrganizationController {
   }
 
   @Get('/')
+  @NoCustomerData('the team member’s organizations')
   @ExternalApiAccessible()
   @ApiResponse(OrganizationResponseDto, 200, true)
   @ApiOperation({
@@ -79,6 +82,7 @@ export class OrganizationController {
   }
 
   @Get('/me')
+  @NoCustomerData('the current organization')
   @ExternalApiAccessible()
   @ApiResponse(OrganizationResponseDto)
   @ApiOperation({
@@ -94,6 +98,7 @@ export class OrganizationController {
   }
 
   @Get('/members')
+  @NoCustomerData('team members’ names and emails')
   @ExternalApiAccessible()
   @ApiResponse(MemberResponseDto, 200, true)
   @ApiOperation({
@@ -110,6 +115,7 @@ export class OrganizationController {
   }
 
   @Put('/branding')
+  @NoCustomerData('the organization’s branding settings')
   @ExternalApiAccessible()
   @ApiResponse(OrganizationBrandingResponseDto)
   @ApiOperation({
@@ -130,6 +136,7 @@ export class OrganizationController {
   }
 
   @Patch('/')
+  @NoCustomerData('the organization’s new name')
   @ExternalApiAccessible()
   @ApiResponse(RenameOrganizationDto)
   @ApiOperation({

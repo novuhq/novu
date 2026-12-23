@@ -3,6 +3,7 @@ import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   FeatureFlagsService,
   type IRedactionService,
+  NoCustomerData,
   REDACTION_SERVICE,
   RequirePermissions,
   ResourceCategory,
@@ -71,6 +72,7 @@ export class EventsController {
   @ExternalApiAccessible()
   @OAuthAccessible()
   @Post('/trigger')
+  @NoCustomerData('an acknowledgement and transaction id')
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
   @ApiResponse(TriggerEventResponseDto, 201)
   @ApiResponse(PayloadValidationExceptionDto, 400, false, false, {
@@ -126,6 +128,7 @@ export class EventsController {
   @ThrottlerCost(ApiRateLimitCostEnum.BULK)
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS_BULK)
   @Post('/trigger/bulk')
+  @NoCustomerData('an acknowledgement and transaction id per event')
   @OAuthAccessible()
   @SdkMethodName('triggerBulk')
   @SdkUsageExample('Trigger Notification Events in Bulk')
@@ -169,6 +172,7 @@ export class EventsController {
   @ThrottlerCost(ApiRateLimitCostEnum.BULK)
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
   @Post('/trigger/broadcast')
+  @NoCustomerData('an acknowledgement and transaction id')
   @ApiResponse(TriggerEventResponseDto)
   @ApiResponse(PayloadValidationExceptionDto, 400, false, false, {
     description: 'Payload validation failed - returned when payload does not match the workflow schema',
@@ -213,6 +217,7 @@ export class EventsController {
   }
 
   @Post('/test/email')
+  @NoCustomerData('no body')
   @ApiExcludeEndpoint()
   @RequirePermissions(PermissionsEnum.EVENT_WRITE)
   async testEmailMessage(@UserSession() user: UserSessionData, @Body() body: TestSendEmailRequestDto): Promise<void> {
@@ -238,6 +243,7 @@ export class EventsController {
 
   @ExternalApiAccessible()
   @Delete('/trigger/:transactionId')
+  @NoCustomerData('whether the run was cancelled')
   @OAuthAccessible()
   @ApiOkResponse({
     type: Boolean,

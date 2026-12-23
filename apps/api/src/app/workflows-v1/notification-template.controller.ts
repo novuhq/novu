@@ -15,6 +15,8 @@ import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateWorkflowCommandV0,
   CreateWorkflowV0,
+  NoCustomerData,
+  RequireApiKeyOutsideDevelopment,
   RequirePermissions,
   UpdateWorkflowCommandV0,
   UpdateWorkflowV0,
@@ -68,6 +70,7 @@ export class NotificationTemplateController {
   ) {}
 
   @Get('')
+  @NoCustomerData('workflow definitions the team wrote')
   @ApiResponse(WorkflowResponse)
   @ApiOperation({
     summary: 'Get Notification templates',
@@ -93,6 +96,8 @@ export class NotificationTemplateController {
   }
 
   @Put('/:templateId')
+  @NoCustomerData('the updated workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @ApiResponse(WorkflowResponse)
   @ApiOperation({
     summary: 'Update Notification template',
@@ -130,6 +135,8 @@ export class NotificationTemplateController {
   }
 
   @Delete('/:templateId')
+  @NoCustomerData('whether the workflow was deleted')
+  @RequireApiKeyOutsideDevelopment()
   @UseGuards(RootEnvironmentGuard)
   @ApiOkResponse({
     type: DataBooleanDto,
@@ -154,6 +161,7 @@ export class NotificationTemplateController {
   }
 
   @Get('/:workflowIdOrIdentifier')
+  @NoCustomerData('a workflow definition the team wrote')
   @ApiResponse(WorkflowResponse)
   @ApiOperation({
     summary: 'Get Notification template',
@@ -177,6 +185,8 @@ export class NotificationTemplateController {
   }
 
   @Post('')
+  @NoCustomerData('the created workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @ApiResponse(WorkflowResponse, 201)
   @ApiOperation({
     summary: 'Create Notification template',
@@ -219,6 +229,7 @@ export class NotificationTemplateController {
   }
 
   @Put('/:templateId/status')
+  @NoCustomerData('the workflow definition with its new status')
   @UseGuards(RootEnvironmentGuard)
   @ApiResponse(WorkflowResponse)
   @ApiOperation({

@@ -16,16 +16,13 @@ const workflow = { resource: { type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-1',
 
 describe('changed field lines', () => {
   it('reads each change as its field, the value before and the value after, in the order given', () => {
-    const lines = changedFieldLinesOf(
-      [
-        { field: 'name', before: 'Payment', after: 'Paid' },
-        { field: 'steps.s1.controlValues.amount', before: 2, after: 4 },
-        { field: 'active', before: true, after: false },
-      ],
-      workflow
-    );
+    const lines = changedFieldLinesOf([
+      { field: 'name', before: 'Payment', after: 'Paid' },
+      { field: 'steps.s1.controlValues.amount', before: 2, after: 4 },
+      { field: 'active', before: true, after: false },
+    ]);
 
-    expect(lines.map(({ label, before, after }) => [label, before.text, after.text])).toEqual([
+    expect(lines.map(({ field, before, after }) => [field, before.text, after.text])).toEqual([
       ['name', 'Payment', 'Paid'],
       ['steps.s1.controlValues.amount', '2', '4'],
       ['active', 'true', 'false'],
@@ -33,13 +30,10 @@ describe('changed field lines', () => {
   });
 
   it('shows a field added or removed with no value on the side it lacks', () => {
-    const [added, removed] = changedFieldLinesOf(
-      [
-        { field: 'tags', after: ['vip'] },
-        { field: 'description', before: 'Old' },
-      ],
-      workflow
-    );
+    const [added, removed] = changedFieldLinesOf([
+      { field: 'tags', after: ['vip'] },
+      { field: 'description', before: 'Old' },
+    ]);
 
     expect(added.before).toEqual({});
     expect(added.after).toEqual({ text: '["vip"]' });
@@ -48,39 +42,25 @@ describe('changed field lines', () => {
   });
 
   it('shows only that a secret changed, even if values reached the event', () => {
-    const [secret] = changedFieldLinesOf(
-      [{ field: 'credentials.apiKey', secret: true, before: 'sk_old', after: 'sk_new' }],
-      workflow
-    );
+    const [secret] = changedFieldLinesOf([
+      { field: 'credentials.apiKey', secret: true, before: 'sk_old', after: 'sk_new' },
+    ]);
 
     expect(secret).toMatchObject({ isSecret: true, before: {}, after: {} });
     expect(JSON.stringify(secret)).not.toContain('sk_');
   });
 
   it('shows a field a large save kept only by name, with no values', () => {
-    const [named] = changedFieldLinesOf([{ field: 'payloadSchema.properties.a', omitted: true }], workflow);
+    const [named] = changedFieldLinesOf([{ field: 'payloadSchema.properties.a', omitted: true }]);
 
     expect(named).toMatchObject({ isOmitted: true, isSecret: false, before: {}, after: {} });
   });
 
-  it("names a variable's value by its environment, as the event names it", () => {
-    const [value] = changedFieldLinesOf([{ field: 'values.env-prod', before: 'a', after: 'b' }], {
-      resource: { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-1', name: 'API_URL' },
-      details: { environments: { 'env-prod': 'Production' } },
-    });
-
-    expect(value.label).toBe('Production value');
-    expect(value.field).toBe('values.env-prod');
-  });
-
   it('marks a change whose long value the log cut', () => {
-    const [cut, whole] = changedFieldLinesOf(
-      [
-        { field: 'steps.s1.controlValues.body', before: 'a', after: 'b'.repeat(4000), truncated: true },
-        { field: 'name', before: 'A', after: 'B' },
-      ],
-      workflow
-    );
+    const [cut, whole] = changedFieldLinesOf([
+      { field: 'steps.s1.controlValues.body', before: 'a', after: 'b'.repeat(4000), truncated: true },
+      { field: 'name', before: 'A', after: 'B' },
+    ]);
 
     expect(cut.isCut).toBe(true);
     expect(whole.isCut).toBe(false);
@@ -140,18 +120,19 @@ describe('changed field groups', () => {
     expect(groups[0].rows.map((row) => row.field)).toEqual(['name', 'tags']);
   });
 
-  it("names each field by its path within its part, without a step's controlValues", () => {
-    const labels = changedFieldGroupsOf(changes, event).flatMap((group) => group.rows.map((row) => row.shortLabel));
+  it('names each field in its part, and keeps the path of one it has no name for', () => {
+    const rows = changedFieldGroupsOf(changes, event).flatMap((group) => group.rows);
 
-    expect(labels).toEqual([
-      'name',
-      'tags',
-      'subject',
-      'name',
-      'primaryAction.label',
+    expect(rows.map(({ name, path }) => name ?? path)).toEqual([
+      'Name',
+      'Tags',
+      'Subject',
+      'Name',
+      'Primary action label',
+      // The event doesn't say what type of step this is, so what its amount is of isn't known.
       'amount',
-      'default.all.readOnly',
-      'required',
+      'Critical workflow (default)',
+      'Required properties',
     ]);
   });
 
@@ -174,15 +155,18 @@ describe('changed field groups', () => {
     expect(rows.find((row) => row.field === 'name')).not.toHaveProperty('afterItems');
   });
 
-  it("keeps any other event's changes as one list, named as before", () => {
-    const variable = {
-      resource: { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-1', name: 'PLAN' },
-      details: { environments: { 'env-prod': 'Production' } },
-    };
-    const groups = changedFieldGroupsOf([{ field: 'values.env-prod', before: 'basic', after: 'premium' }], variable);
+  it("keeps any other event's changes as one list, even those under a key a workflow has a part for", () => {
+    const integration = { resource: { type: AuditResourceTypeEnum.INTEGRATION, id: 'int-1', name: 'SendGrid' } };
+    const groups = changedFieldGroupsOf(
+      [
+        { field: 'name', before: 'SendGrid', after: 'SendGrid EU' },
+        { field: 'preferences.region', before: 'us', after: 'eu' },
+      ],
+      integration
+    );
 
     expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ kind: 'all', rows: [{ shortLabel: 'Production value' }] });
+    expect(groups[0]).toMatchObject({ kind: 'all', rows: [{ field: 'name' }, { field: 'preferences.region' }] });
   });
 
   it('reads a step whose id has a dot, written in brackets, as a part of its own', () => {
@@ -196,7 +180,7 @@ describe('changed field groups', () => {
 
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({ key: 'step:send.email', title: 'Welcome email', stepType: 'email' });
-    expect(groups[0].rows.map((row) => row.shortLabel)).toEqual(['subject', 'name']);
+    expect(groups[0].rows.map((row) => row.name)).toEqual(['Subject', 'Name']);
   });
 
   it('names a bracketed key inside a step as the log writes it', () => {
@@ -205,7 +189,7 @@ describe('changed field groups', () => {
       workflow
     );
 
-    expect(group.rows[0].shortLabel).toBe('data["user.email"]');
+    expect(group.rows[0]).toMatchObject({ name: 'Data object', path: '["user.email"]' });
   });
 
   it('reads a path the way the log writes it, writes it back the same way, and keeps one it cannot read whole', () => {
@@ -232,7 +216,7 @@ describe('changed field groups', () => {
     );
 
     expect(group).toMatchObject({ status: 'removed', title: 'Text message', stepType: 'sms' });
-    expect(group.rows.map((row) => row.shortLabel)).toEqual(['body', 'name']);
+    expect(group.rows.map((row) => row.name)).toEqual(['Body', 'Name']);
   });
 
   it('marks a step the save added', () => {
@@ -246,7 +230,22 @@ describe('changed field groups', () => {
     );
 
     expect(group).toMatchObject({ status: 'added', title: 'Mobile push' });
-    expect(group.rows.map((row) => row.shortLabel)).toEqual(['name']);
+    expect(group.rows.map((row) => row.name)).toEqual(['Name']);
+  });
+
+  it('keeps a setting of an added step that is called as one its header names, such as the type of a delay', () => {
+    const [group] = changedFieldGroupsOf(
+      [
+        { field: 'steps.wait.controlValues.type', after: 'regular' },
+        { field: 'steps.wait.name', after: 'Wait a day' },
+        { field: 'steps.wait.stepId', after: 'wait' },
+        { field: 'steps.wait.type', after: 'delay' },
+      ],
+      { ...workflow, details: { stepTypes: { wait: 'delay' } } }
+    );
+
+    expect(group).toMatchObject({ status: 'added', title: 'Wait a day', stepType: 'delay' });
+    expect(group.rows.map((row) => row.name)).toEqual(['Delay type', 'Name']);
   });
 
   it('does not take a cleared field for a removed step', () => {
@@ -256,7 +255,7 @@ describe('changed field groups', () => {
     );
 
     expect(group.status).toBeUndefined();
-    expect(group.rows.map((row) => row.shortLabel)).toEqual(['avatar']);
+    expect(group.rows.map((row) => row.name)).toEqual(['Avatar']);
   });
 
   it('keeps the values of a field a large save kept only by name out of its items too', () => {

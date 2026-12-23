@@ -22,6 +22,13 @@ function resource(type: AuditResourceTypeEnum, name: string, id = `${type}-1`): 
   return { type, id, name };
 }
 
+/** A workflow's step as a step resolver event lists it. */
+function step(name: string) {
+  const stepId = name.toLowerCase().replace(/ /g, '-');
+
+  return { id: `${stepId}-1`, stepId, name };
+}
+
 function event(action: AuditActionEnum, patch: Partial<IAuditEvent> = {}): IAuditEvent {
   return {
     id: 'evt-1',
@@ -36,6 +43,16 @@ function event(action: AuditActionEnum, patch: Partial<IAuditEvent> = {}): IAudi
     ...patch,
   };
 }
+
+/** An agent, and the MCP server and integration its events name in their details. */
+const supportBot = {
+  type: AuditResourceTypeEnum.AGENT,
+  id: 'agent-1',
+  identifier: 'support-bot',
+  name: 'Support bot',
+};
+const linear = { mcpServer: { id: 'ams-1', identifier: 'linear', name: 'Linear' } };
+const slack = { integration: { id: 'int-1', identifier: 'slack', name: 'Slack', providerId: 'slack' } };
 
 const account = {
   resource: { ...ben, type: AuditResourceTypeEnum.ACCOUNT },
@@ -130,17 +147,35 @@ const SENTENCES: Array<[AuditActionEnum, Partial<IAuditEvent>, string]> = [
   ],
   [AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED, {}, 'Sophia Williams updated the preferences of Welcome'],
   [
-    AuditActionEnum.STEP_RESOLVER_DEPLOYED,
-    {
-      resource: resource(AuditResourceTypeEnum.STEP_RESOLVER, 'welcome-email and 2 more'),
-      source: AuditSourceEnum.CLI,
-    },
-    'Sophia Williams via CLI deployed the step resolver for welcome-email and 2 more',
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED,
+    { details: { stepResolverHash: 'k3j4h-2nm4p', steps: [step('Email step')] }, source: AuditSourceEnum.CLI },
+    'Sophia Williams via CLI deployed the step resolver for Email step in Welcome',
   ],
   [
-    AuditActionEnum.STEP_RESOLVER_DISCONNECTED,
-    { resource: resource(AuditResourceTypeEnum.STEP_RESOLVER, 'Email step'), details: { workflow: 'welcome' } },
-    'Sophia Williams disconnected the step resolver from Email step in welcome',
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED,
+    {
+      details: {
+        stepResolverHash: 'k3j4h-2nm4p',
+        steps: [step('Email step'), step('SMS step'), step('Push step')],
+        skipped: [step('Chat step')],
+      },
+      source: AuditSourceEnum.CLI,
+    },
+    'Sophia Williams via CLI deployed the step resolver for 3 steps in Welcome',
+  ],
+  // The plan's limit skipped every step of this workflow.
+  [
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED,
+    {
+      details: { stepResolverHash: 'k3j4h-2nm4p', steps: [], skipped: [step('Email step'), step('SMS step')] },
+      source: AuditSourceEnum.CLI,
+    },
+    'Sophia Williams via CLI tried to deploy the step resolver for 2 steps in Welcome',
+  ],
+  [
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED,
+    { details: { stepResolverHash: 'k3j4h-2nm4p', steps: [step('Email step')] } },
+    'Sophia Williams disconnected the step resolver from Email step in Welcome',
   ],
   [
     AuditActionEnum.LAYOUT_CREATED,
@@ -424,38 +459,38 @@ const SENTENCES: Array<[AuditActionEnum, Partial<IAuditEvent>, string]> = [
   ],
   [
     AuditActionEnum.AGENT_MCP_SERVER_ADDED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_MCP_SERVER, 'Linear'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: linear },
     'Sophia Williams added the MCP server Linear to Support bot',
   ],
   [
     AuditActionEnum.AGENT_MCP_SERVER_UPDATED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_MCP_SERVER, 'Linear'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: linear },
     'Sophia Williams updated the MCP server Linear of Support bot',
   ],
   [
     AuditActionEnum.AGENT_MCP_SERVER_REMOVED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_MCP_SERVER, 'Linear'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: linear },
     'Sophia Williams removed the MCP server Linear from Support bot',
   ],
   [
     AuditActionEnum.AGENT_INTEGRATION_ADDED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_INTEGRATION, 'Slack'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: slack },
     'Sophia Williams connected Slack to Support bot',
   ],
   [
     AuditActionEnum.AGENT_INTEGRATION_UPDATED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_INTEGRATION, 'Slack'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: slack },
     'Sophia Williams updated Slack on Support bot',
   ],
   [
     AuditActionEnum.AGENT_INTEGRATION_REMOVED,
-    { resource: resource(AuditResourceTypeEnum.AGENT_INTEGRATION, 'Slack'), details: { agent: 'Support bot' } },
+    { resource: supportBot, details: slack },
     'Sophia Williams disconnected Slack from Support bot',
   ],
   [
-    AuditActionEnum.BILLING_PLAN_CHANGED,
+    AuditActionEnum.ORGANIZATION_PLAN_CHANGED,
     {
-      resource: resource(AuditResourceTypeEnum.BILLING_PLAN, 'Acme'),
+      resource: resource(AuditResourceTypeEnum.ORGANIZATION, 'Acme'),
       actor: { type: AuditActorTypeEnum.SERVICE, id: 'stripe', name: 'Stripe' },
       source: AuditSourceEnum.STRIPE,
       environment: null,
@@ -464,13 +499,21 @@ const SENTENCES: Array<[AuditActionEnum, Partial<IAuditEvent>, string]> = [
     'Stripe changed the plan to Enterprise',
   ],
   [
-    AuditActionEnum.USAGE_LIMIT_SET,
-    { resource: resource(AuditResourceTypeEnum.USAGE_LIMIT, 'Usage limits'), environment: null },
+    AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET,
+    {
+      resource: resource(AuditResourceTypeEnum.ORGANIZATION, 'Acme'),
+      environment: null,
+      changes: [{ field: 'usageLimits.workflowRuns.onDemandLimit', before: null, after: 50_000 }],
+    },
     'Sophia Williams changed the usage limits',
   ],
   [
-    AuditActionEnum.USAGE_LIMIT_REMOVED,
-    { resource: resource(AuditResourceTypeEnum.USAGE_LIMIT, 'Usage limits'), environment: null },
+    AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED,
+    {
+      resource: resource(AuditResourceTypeEnum.ORGANIZATION, 'Acme'),
+      environment: null,
+      changes: [{ field: 'usageLimits.pauseAtLimit', before: true, after: false }],
+    },
     'Sophia Williams removed the usage limits',
   ],
   [
@@ -574,8 +617,8 @@ describe('audit event sentences', () => {
     ).toBe('Sophia Williams published changes from Development to Production');
     expect(
       auditEventSentence(
-        event(AuditActionEnum.BILLING_PLAN_CHANGED, {
-          resource: resource(AuditResourceTypeEnum.BILLING_PLAN, 'Acme'),
+        event(AuditActionEnum.ORGANIZATION_PLAN_CHANGED, {
+          resource: resource(AuditResourceTypeEnum.ORGANIZATION, 'Acme'),
           changes: [
             { field: 'isTrial', before: false, after: true },
             { field: 'plan', before: 'free', after: 'business' },
@@ -613,6 +656,31 @@ describe('audit event sentences', () => {
       })
     ).toBe('Sophia Williams unlinked 2 Vercel projects');
     expect(vercel(AuditActionEnum.VERCEL_DISCONNECTED, {})).toBe('Sophia Williams disconnected Vercel');
+
+    // An agent with no name is named by its identifier, as any resource is.
+    expect(
+      auditEventSentence(
+        event(AuditActionEnum.AGENT_MCP_SERVER_ADDED, {
+          resource: { ...supportBot, name: '' },
+          details: linear,
+        })
+      )
+    ).toBe('Sophia Williams added the MCP server Linear to support-bot');
+    // An event that can't name the MCP server or integration, as when the integration is gone, still names the agent.
+    expect(
+      auditEventSentence(
+        event(AuditActionEnum.AGENT_INTEGRATION_REMOVED, {
+          resource: supportBot,
+          details: { integration: { id: 'int-1' } },
+        })
+      )
+    ).toBe('Sophia Williams disconnected an integration from Support bot');
+    expect(auditEventSentence(event(AuditActionEnum.AGENT_MCP_SERVER_REMOVED, { resource: supportBot }))).toBe(
+      'Sophia Williams removed an MCP server from Support bot'
+    );
+    expect(auditEventSentence(event(AuditActionEnum.AGENT_INTEGRATION_ADDED, { resource: supportBot }))).toBe(
+      'Sophia Williams connected an integration to Support bot'
+    );
   });
 
   it('reads a merged run of saves by how many saves it took', () => {

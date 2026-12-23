@@ -9,6 +9,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import type { Request } from 'express';
 import {
   RecordSvixEndpointEvent,
@@ -22,6 +23,7 @@ export class SvixEventsController {
   constructor(private readonly recordSvixEndpointEvent: RecordSvixEndpointEvent) {}
 
   @Post('/svix')
+  @NoCustomerData('no body')
   @HttpCode(HttpStatus.NO_CONTENT)
   async handleEvent(@Req() req: RawBodyRequest<Request>, @Headers() headers: Record<string, string>): Promise<void> {
     const svixHeaders = {

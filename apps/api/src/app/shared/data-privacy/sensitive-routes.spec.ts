@@ -8,6 +8,7 @@ import {
   findRedactedTypeInResponse,
   findRedactorFiles,
   findSourceDirs,
+  isExempt,
   type ScanViolation,
   scanControllers,
   toRepoPath,
@@ -31,7 +32,7 @@ function checkSensitiveRoutes(scan: ControllerScan, exemptControllers: Record<st
       return runsAfterRedaction ? [{ route: route.label, problem: INTERCEPTOR_AFTER_REDACTION }] : [];
     }
 
-    if (exemptControllers[toRepoPath(route.file)]) {
+    if (isExempt(route, exemptControllers)) {
       return [];
     }
 
@@ -98,8 +99,18 @@ describe('Sensitive routes', function () {
     });
 
     it('exempts only controllers that exist', () => {
-      for (const file of Object.keys(EXEMPT_CONTROLLERS)) {
-        expect(existsSync(path.resolve(__dirname, '../../../../../..', file)), file).to.equal(true);
+      const repoRoot = path.resolve(__dirname, '../../../../../..');
+      /*
+       * A Community clone keeps `.source` as an empty folder, so an Enterprise controller's entry is checked only where
+       * its package's source is checked out: `.source/<package>/src`.
+       */
+      const packageSourceCheckedOut = (file: string) => existsSync(path.join(repoRoot, ...file.split('/').slice(0, 3)));
+      const files = Object.keys(EXEMPT_CONTROLLERS).filter(
+        (file) => !file.startsWith('.source/') || packageSourceCheckedOut(file)
+      );
+
+      for (const file of files) {
+        expect(existsSync(path.join(repoRoot, file)), file).to.equal(true);
       }
     });
   });

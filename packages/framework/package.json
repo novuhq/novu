@@ -345,13 +345,13 @@
     "ajv-formats": "^2.1.1",
     "better-ajv-errors": "^1.2.0",
     "chalk": "^4.1.2",
-    "chat": "4.48.0",
+    "chat": "4.49.0",
     "cross-fetch": "^4.0.0",
     "json-schema-to-ts": "^3.0.0",
     "jsonrepair": "^3.13.1",
     "liquidjs": "^10.27.1",
     "pluralize": "^8.0.0",
-    "sanitize-html": "^2.18.0"
+    "sanitize-html": "^2.19.0"
   },
   "nx": {
     "tags": [
