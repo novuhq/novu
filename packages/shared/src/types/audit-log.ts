@@ -392,7 +392,9 @@ export interface IAuditEventResource {
   isDeleted?: boolean;
 }
 
-/** A field an update gave a new value. A secret carries no values, only that it changed. */
+/**
+ * A field an update gave a new value, or a create its first one. A secret carries no values, only that it changed.
+ */
 export interface IAuditEventChange {
   /**
    * Path of the field; list items are named by their id, such as `steps.<stepId>.controls.subject`. A key containing a

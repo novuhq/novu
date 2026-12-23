@@ -1,12 +1,27 @@
-import { AuditActionEnum, AuditResourceTypeEnum, StepTypeEnum, WorkflowCreationSourceEnum } from '@novu/shared';
+import type { AuditEventEntity } from '@novu/dal';
+import {
+  AuditActionEnum,
+  AuditActorTypeEnum,
+  AuditResourceTypeEnum,
+  AuditSourceEnum,
+  type IAuditEventsPage,
+  StepTypeEnum,
+  WorkflowCreationSourceEnum,
+} from '@novu/shared';
 import { expect } from 'chai';
-import { changesByField, expectMemberFromDashboard, expectOneAuditEvent, useAuditedSession } from './audit-e2e.helpers';
+import {
+  changesByField,
+  expectMemberFromDashboard,
+  expectOneAuditEvent,
+  findAuditEvents,
+  useAuditedSession,
+} from './audit-e2e.helpers';
 
 describe('Audit log: translations #novu-v2', () => {
   const session = useAuditedSession();
   let workflowId: string;
 
-  beforeEach(async () => {
+  async function createWorkflow(overrides: Record<string, unknown> = {}) {
     const { body } = await session()
       .testAgent.post('/v2/workflows')
       .send({
@@ -16,10 +31,33 @@ describe('Audit log: translations #novu-v2', () => {
         active: true,
         isTranslationEnabled: true,
         steps: [{ name: 'In-App Step', type: StepTypeEnum.IN_APP, controlValues: { body: '{{t.welcome}}' } }],
+        ...overrides,
       })
       .expect(201);
-    workflowId = body.data.workflowId;
+
+    return body.data;
+  }
+
+  beforeEach(async () => {
+    workflowId = (await createWorkflow()).workflowId;
   });
+
+  /** The one event of a translation's creation, by the resource and locale it names. */
+  async function expectCreatedTranslation(identifier: string): Promise<AuditEventEntity> {
+    const events = await findAuditEvents(session(), AuditActionEnum.TRANSLATION_CREATED);
+    const ofTranslation = events.filter((event) => event.resource.identifier === identifier);
+
+    expect(ofTranslation, `created events of ${identifier}`).to.have.length(1);
+
+    return ofTranslation[0];
+  }
+
+  /** Every action in the log, newest first, as the Audit logs page lists it. */
+  async function listedActions(): Promise<string[]> {
+    const { body } = await session().testAgent.get('/v2/audit-logs').expect(200);
+
+    return (body as IAuditEventsPage).data.map((event) => event.action);
+  }
 
   function saveTranslation(content: Record<string, unknown>) {
     return session()
@@ -28,16 +66,128 @@ describe('Audit log: translations #novu-v2', () => {
       .expect(200);
   }
 
-  it('records a new locale of a workflow, named by the workflow and the locale', async () => {
-    await saveTranslation({ welcome: 'Willkommen' });
+  it("records the default locale's translation that a workflow created with translations on starts with", async () => {
+    const event = await expectCreatedTranslation(`${workflowId}/en_US`);
+    expectMemberFromDashboard(event, session());
+    expect(String(event._environmentId)).to.equal(session().environment._id);
+    expect(event.resource).to.deep.include({
+      type: AuditResourceTypeEnum.TRANSLATION,
+      name: 'Welcome email (en_US)',
+    });
+    // It starts with no keys.
+    expect(event.changes).to.deep.equal([]);
+    expect(await listedActions()).to.deep.equal([
+      AuditActionEnum.TRANSLATION_CREATED,
+      AuditActionEnum.WORKFLOW_CREATED,
+    ]);
+  });
 
-    const event = await expectOneAuditEvent(session(), AuditActionEnum.TRANSLATION_CREATED);
+  it("credits the default locale's translation of a workflow made for the Copilot to build as the workflow is", async () => {
+    await createWorkflow({
+      name: 'Forgot password',
+      workflowId: 'forgot-password',
+      __source: WorkflowCreationSourceEnum.AI,
+    });
+
+    const event = await expectCreatedTranslation('forgot-password/en_US');
+    expect(event.actor).to.deep.include({ type: AuditActorTypeEnum.MEMBER, id: session().user._id });
+    expect(event.source).to.equal(AuditSourceEnum.COPILOT);
+  });
+
+  describe('a workflow created with translations off', () => {
+    const identifier = 'order-shipped/en_US';
+    let saved: { _id: string; steps: Array<Record<string, unknown> & { controls: { values: unknown } }> };
+
+    beforeEach(async () => {
+      saved = await createWorkflow({
+        name: 'Order shipped',
+        workflowId: 'order-shipped',
+        isTranslationEnabled: false,
+      });
+    });
+
+    /** A save as the editor sends it: the whole workflow. */
+    function saveWithTranslationsOn(description: string) {
+      return session()
+        .testAgent.put(`/v2/workflows/${saved._id}`)
+        .send({
+          ...saved,
+          description,
+          isTranslationEnabled: true,
+          steps: saved.steps.map(({ _id, stepId, name, type, controls }) => ({
+            _id,
+            stepId,
+            name,
+            type,
+            controlValues: controls.values,
+          })),
+        })
+        .expect(200);
+    }
+
+    it("records the default locale's translation once, after the save that turned translations on", async () => {
+      await saveWithTranslationsOn('Sent when the order leaves');
+      await saveWithTranslationsOn('Sent when the order is on its way');
+
+      const event = await expectCreatedTranslation(identifier);
+      expectMemberFromDashboard(event, session());
+      expect((await listedActions()).slice(0, 2)).to.deep.equal([
+        AuditActionEnum.TRANSLATION_CREATED,
+        AuditActionEnum.WORKFLOW_UPDATED,
+      ]);
+    });
+
+    it('records it when translations are turned on through a patch', async () => {
+      await session().testAgent.patch(`/v2/workflows/${saved._id}`).send({ isTranslationEnabled: true }).expect(200);
+
+      expectMemberFromDashboard(await expectCreatedTranslation(identifier), session());
+    });
+  });
+
+  it("records the default locale's translation of a layout saved with translations on", async () => {
+    await session()
+      .testAgent.post('/v2/layouts')
+      .send({ layoutId: 'brand', name: 'Brand', isTranslationEnabled: true, __source: 'dashboard' })
+      .expect(201);
+
+    const event = await expectCreatedTranslation('brand/en_US');
+    expectMemberFromDashboard(event, session());
+    expect(event.resource).to.deep.include({ type: AuditResourceTypeEnum.TRANSLATION, name: 'Brand (en_US)' });
+    expect((await listedActions()).slice(0, 2)).to.deep.equal([
+      AuditActionEnum.TRANSLATION_CREATED,
+      AuditActionEnum.LAYOUT_CREATED,
+    ]);
+  });
+
+  it('records a new locale of a workflow, named by the workflow and the locale, with what it was saved with', async () => {
+    await saveTranslation({ welcome: 'Willkommen', email: { subject: 'Hallo' } });
+
+    const event = await expectCreatedTranslation(`${workflowId}/de_DE`);
     expectMemberFromDashboard(event, session());
     expect(event.resource).to.deep.include({
       type: AuditResourceTypeEnum.TRANSLATION,
-      identifier: `${workflowId}/de_DE`,
       name: 'Welcome email (de_DE)',
     });
+    expect(event.changes).to.deep.equal([
+      { field: 'content.email.subject', after: 'Hallo' },
+      { field: 'content.welcome', after: 'Willkommen' },
+    ]);
+  });
+
+  it('records nothing of its own for the translations a duplicate copies', async () => {
+    await saveTranslation({ welcome: 'Willkommen' });
+
+    await session()
+      .testAgent.post(`/v2/workflows/${workflowId}/duplicate`)
+      .send({ name: 'Welcome email (Copy)' })
+      .expect(201);
+
+    await expectOneAuditEvent(session(), AuditActionEnum.WORKFLOW_DUPLICATED);
+    const created = await findAuditEvents(session(), AuditActionEnum.TRANSLATION_CREATED);
+    expect(created.map((event) => event.resource.identifier)).to.have.members([
+      `${workflowId}/en_US`,
+      `${workflowId}/de_DE`,
+    ]);
   });
 
   it('records an updated locale with the keys that changed', async () => {

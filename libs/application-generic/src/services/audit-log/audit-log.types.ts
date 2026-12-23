@@ -39,7 +39,10 @@ export type AuditReport = {
    * audit webhooks leave them out.
    */
   relatedResourceIds?: string[];
-  /** The resource before and after an update; only the fields that changed are kept. */
+  /**
+   * The resource before and after an update; only the fields that changed are kept. A create may give `after` alone,
+   * what the resource starts with: each of its fields is kept, with no value before.
+   */
   before?: unknown;
   after?: unknown;
   /** Field paths or key names in `before` and `after` that hold secrets, beyond the ones every resource shares. */
