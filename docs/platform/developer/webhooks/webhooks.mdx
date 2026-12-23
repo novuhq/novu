@@ -40,6 +40,8 @@ Novu supports the following webhook event types:
 
 Each event includes detailed information about the affected resource and the changes that occurred.
 
+To send a record of who changed what in your organization to a SIEM, use [audit webhooks](/platform/account/audit-logs#audit-webhooks) instead. You set them up separately, on the Enterprise plan.
+
 #### Email Events
 
 - **email.received**: Triggered when Novu receives inbound mail matching an Inbound Email webhook route. See [Email events](/platform/developer/webhooks/event-types#email-events) for the payload schema and [Inbound Email](/platform/inbound-email/overview) for setup.
