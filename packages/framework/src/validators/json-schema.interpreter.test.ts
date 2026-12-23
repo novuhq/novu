@@ -203,6 +203,20 @@ describe('createSchemaInterpreter', () => {
     }
   });
 
+  it('should give the same result as Ajv when a schema dependency adds a default that activates a later one', () => {
+    expectSameAsAjv(
+      { type: 'object', dependencies: { a: { properties: { b: { default: 1 } } }, b: { required: ['c'] } } },
+      [{ a: 1 }, { a: 1, c: 1 }, { b: 1 }]
+    );
+  });
+
+  it('should resolve `#/` to the root schema like Ajv, even with a member that has an empty name', () => {
+    expectSameAsAjv({ type: 'object', '': { type: 'string' }, properties: { value: { $ref: '#/' } } }, [
+      { value: 'hello' },
+      { value: {} },
+    ]);
+  });
+
   it('should throw for a ref it cannot resolve', () => {
     const validateFn = createSchemaInterpreter(objectWith({ $ref: '#/definitions/missing' }));
 

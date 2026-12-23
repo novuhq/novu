@@ -262,6 +262,7 @@ export const createSchemaInterpreter = (rootSchema: object): SchemaValidateFunct
     if (fragment !== '' && !fragment.startsWith('/')) return getSchemaById(`#${fragment}`);
 
     let schema: unknown = base === '' ? rootSchema : getSchemaById(base);
+    // Ajv resolves `#/` to the root, not to a member with an empty name.
     for (const segment of fragment.split('/').filter((part, index) => index > 0 && (part !== '' || index > 1))) {
       const key = decodeURIComponent(segment).replace(/~1/g, '/').replace(/~0/g, '~');
       schema = isIndexable(schema) && hasOwn(schema, key) ? schema[key] : undefined;
@@ -374,21 +375,23 @@ export const createSchemaInterpreter = (rootSchema: object): SchemaValidateFunct
     data: DataObject,
     path: string
   ): boolean => {
-    const present = ownKeys(dependencies).filter((property) => data[property] !== undefined);
+    const properties = ownKeys(dependencies);
+    const isPresent = (property: string) => data[property] !== undefined;
 
-    for (const property of present) {
+    for (const property of properties.filter(isPresent)) {
       const required = dependencies[property];
-      if (Array.isArray(required) && required.some((key) => data[key] === undefined)) {
+      if (Array.isArray(required) && required.some((key) => !isPresent(key))) {
         const noun = required.length === 1 ? 'property' : 'properties';
 
         return fail(context, path, `must have ${noun} ${required.join(', ')} when property ${property} is present`);
       }
     }
 
-    return present.every((property) => {
+    // A schema can add a default that activates a later one, so check each property when its turn comes.
+    return properties.every((property) => {
       const dependency = dependencies[property];
 
-      return Array.isArray(dependency) || validate(context, dependency, data, path);
+      return Array.isArray(dependency) || !isPresent(property) || validate(context, dependency, data, path);
     });
   };
 
