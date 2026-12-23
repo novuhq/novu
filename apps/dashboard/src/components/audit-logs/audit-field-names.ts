@@ -153,10 +153,14 @@ const SCHEMA_KEYWORD_NAMES = namesOf({
   required: 'Required properties',
 });
 
-/** The setting a path leads into, by the longest part of the path that has a name. */
+/**
+ * The setting a path leads into, by the longest part of the path that has a name. No setting has a dot in its key, so a
+ * key with one is a key people chose: a control called `from.name` is not the sender's name.
+ */
 function nameIn(names: Names | undefined, keys: string[]): AuditFieldName | undefined {
   for (let length = keys.length; length > 0; length -= 1) {
-    const name = names?.get(keys.slice(0, length).join('.'));
+    const part = keys.slice(0, length);
+    const name = part.some((key) => key.includes('.')) ? undefined : names?.get(part.join('.'));
 
     if (name) {
       return { name, rest: keys.slice(length) };

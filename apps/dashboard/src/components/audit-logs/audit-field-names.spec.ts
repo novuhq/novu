@@ -143,6 +143,13 @@ describe("a step's fields", () => {
     ]);
   });
 
+  it('tells a control whose own key has a dot from the setting with the same path', () => {
+    expect(stepLabelsOf(['controlValues.from.name', 'controlValues["from.name"]'], 'email')).toEqual([
+      'Sender name',
+      '`["from.name"]`',
+    ]);
+  });
+
   it('keeps the path of a setting whose meaning depends on a step type the event does not give', () => {
     expect(controlLabelsOf(['amount', 'subject'])).toEqual(['`amount`', 'Subject']);
   });
