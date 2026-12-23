@@ -351,7 +351,7 @@
     "jsonrepair": "^3.13.1",
     "liquidjs": "^10.27.1",
     "pluralize": "^8.0.0",
-    "sanitize-html": "^2.18.0"
+    "sanitize-html": "^2.19.0"
   },
   "nx": {
     "tags": [

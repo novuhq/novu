@@ -310,7 +310,13 @@ overrides:
   # / GHSA-j8rh-479h-cp32 / GHSA-4hqw-qxg8-jxx2 / GHSA-44g4-m2mj-wpvx
   # (moderate): axios ReDoS, prototype pollution, SSRF, header injection, and
   # proxy bypass issues. All patched in 1.20.0.
-  axios@>=1.0.0 <1.20.0: ^1.20.0
+  # GHSA-6746-99mh-37fc (high): a prototype-polluted `unsubscribe` causes an
+  # uncaught exception in fetch signal cleanup. Patched in 1.21.0.
+  axios@>=1.0.0 <1.21.0: ^1.21.0
+  # GHSA-mc5p-3gj7-h877 (high): es-toolkit `compat/template` compiles
+  # attacker-controlled options into executable source. Patched in 1.53.1.
+  # Transitive via mermaid (apps/dashboard) and ink (packages/novu).
+  es-toolkit@>=1.26.0 <1.53.1: ^1.53.1
   '@slack/web-api': 7.17.0
   # GHSA-p6vx-979v-rg4c (critical): seroval `fromJSON()` Promise thenable
   # assimilation invokes plugin-produced callables (bypass of
@@ -690,7 +696,10 @@ overrides:
   # CVE-2026-113654 / CVE-2026-113657 / CVE-2026-113661: `<noscript>` content
   # rendering via implied close, SMIL namespace-prefix `javascript:` bypass, and
   # `meta http-equiv=refresh` URLs. Patched in 2.18.0.
-  sanitize-html@<2.18.0: ^2.18.0
+  # GHSA-8g6g-w2rq-xcmc (moderate): SMIL `attributeName` with an extra colon
+  # allows `javascript:` URI injection. Patched in 2.18.2; the floor is 2.19.0
+  # because that release fixes further bypass and denial-of-service issues.
+  sanitize-html@<2.19.0: ^2.19.0
   samlify@<2.13.0: ^2.13.0
   # GHSA-965c-763c-88jm (critical): OAuth state accepted as a Magic Link token.
   # Patched only in 1.7.7+ (no 1.6.x backport). Novu does not enable the
