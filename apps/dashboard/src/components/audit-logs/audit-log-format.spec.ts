@@ -19,7 +19,6 @@ import {
   formatAuditActorDetail,
   formatAuditActorFilterLabel,
   formatAuditActorName,
-  formatAuditChangedField,
   formatAuditDetailLabel,
   formatAuditDetailValue,
   formatAuditRecordedOn,
@@ -254,6 +253,8 @@ describe('audit log format', () => {
     expect(formatAuditDetailLabel('mcpServer')).toBe('MCP server');
     expect(formatAuditDetailLabel('integration')).toBe('Integration');
     expect(formatAuditDetailLabel('display_phone_number')).toBe('Display phone number');
+    expect(formatAuditDetailLabel('hmacSecretKeyEncoding')).toBe('HMAC secret key encoding');
+    expect(formatAuditDetailLabel('accountSid')).toBe('Account SID');
   });
 
   it('shows detail values as text: lists joined, named things by name, objects one line per key, never JSON', () => {
@@ -315,17 +316,9 @@ describe('audit log format', () => {
     expect(formatAuditRecordedOn({ environment: null })).toBe('Organization');
   });
 
-  it("names a variable's value by its environment, from the names the event keeps", () => {
+  it("keeps the names of a variable's environments out of its details: they only name its changes", () => {
     const variable = { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-1', name: 'PAYMENTS_KEY' };
-    const named = { resource: variable, details: { environments: { 'env-prod': 'Production' } } };
 
-    expect(formatAuditChangedField({ field: 'values.env-prod' }, named)).toBe('Production value');
-    // An older event names no environment: the id stays.
-    expect(formatAuditChangedField({ field: 'values.env-prod' }, { resource: variable })).toBe('values.env-prod');
-    expect(formatAuditChangedField({ field: 'key' }, named)).toBe('key');
-    expect(formatAuditChangedField({ field: 'values.env-prod' }, { ...named, resource: workflow })).toBe(
-      'values.env-prod'
-    );
     expect(isChangeLabelDetail({ resource: variable }, 'environments')).toBe(true);
     expect(isChangeLabelDetail({ resource: workflow }, 'environments')).toBe(false);
   });
