@@ -235,7 +235,46 @@ describe('restoreMaskedChannelEndpoint', () => {
       stored
     );
 
-    expect(restored).toEqual({ endpoint: { ...stored, method: 'PUT' }, unresolvedKeys: [] });
+    expect(restored).toEqual({ endpoint: { ...stored, method: 'PUT' }, unresolvedKeys: [], urlChangedKeys: [] });
+  });
+
+  it('keeps the stored headers only while the url stays the same, so they never go to a new one', () => {
+    const maskedHeaders = { Authorization: maskSecret(stored.headers.Authorization), 'X-Custom': MASKED_SECRET_FILL };
+
+    expect(
+      restoreMaskedChannelEndpoint(
+        ENDPOINT_TYPES.TOOL_WEBHOOK,
+        { url: 'https://attacker.example.com/inbound', headers: maskedHeaders },
+        stored
+      )
+    ).toEqual({
+      endpoint: { url: 'https://attacker.example.com/inbound', headers: maskedHeaders },
+      unresolvedKeys: [],
+      urlChangedKeys: ['headers.Authorization', 'headers.X-Custom'],
+    });
+    expect(
+      restoreMaskedChannelEndpoint(ENDPOINT_TYPES.TOOL_WEBHOOK, { url: stored.url, headers: maskedHeaders }, stored)
+        .endpoint
+    ).toEqual({ url: stored.url, headers: stored.headers });
+  });
+
+  it('applies the same rule to a Grafana authToken, which is sent to the url', () => {
+    const grafana = { url: 'https://acme.grafana.net/hook/old', authToken: 'glsa_stored_token_123' };
+
+    expect(
+      restoreMaskedChannelEndpoint(
+        ENDPOINT_TYPES.GRAFANA_ONCALL_INTEGRATION,
+        { url: 'https://acme.grafana.net/hook/new', authToken: MASKED_SECRET_FILL },
+        grafana
+      ).urlChangedKeys
+    ).toEqual(['authToken']);
+    expect(
+      restoreMaskedChannelEndpoint(
+        ENDPOINT_TYPES.GRAFANA_ONCALL_INTEGRATION,
+        { url: maskSecret(grafana.url), authToken: MASKED_SECRET_FILL },
+        grafana
+      )
+    ).toEqual({ endpoint: grafana, unresolvedKeys: [], urlChangedKeys: [] });
   });
 
   it('reports a mask that matches no stored secret, keyed by field and header name', () => {
@@ -259,7 +298,7 @@ describe('restoreMaskedChannelEndpoint', () => {
         routingKey: 'OLDROUTINGKEY000',
         region: 'eu',
       })
-    ).toEqual({ endpoint, unresolvedKeys: [] });
+    ).toEqual({ endpoint, unresolvedKeys: [], urlChangedKeys: [] });
   });
 
   it('restores each endpoint type secret fields', () => {
@@ -269,7 +308,7 @@ describe('restoreMaskedChannelEndpoint', () => {
         { apiKey: maskSecret('eb243592-faa2-4ba2'), region: 'us' },
         { apiKey: 'eb243592-faa2-4ba2', region: 'eu' }
       )
-    ).toEqual({ endpoint: { apiKey: 'eb243592-faa2-4ba2', region: 'us' }, unresolvedKeys: [] });
+    ).toEqual({ endpoint: { apiKey: 'eb243592-faa2-4ba2', region: 'us' }, unresolvedKeys: [], urlChangedKeys: [] });
     expect(
       restoreMaskedChannelEndpoint(
         ENDPOINT_TYPES.GRAFANA_ONCALL_INTEGRATION,
@@ -279,6 +318,7 @@ describe('restoreMaskedChannelEndpoint', () => {
     ).toEqual({
       endpoint: { url: 'https://acme.grafana.net/hook', authToken: MASKED_SECRET_FILL },
       unresolvedKeys: ['authToken'],
+      urlChangedKeys: [],
     });
   });
 
@@ -298,6 +338,7 @@ describe('restoreMaskedChannelEndpoint', () => {
     expect(restoreMaskedChannelEndpoint(ENDPOINT_TYPES.WEBHOOK, endpoint, undefined)).toEqual({
       endpoint,
       unresolvedKeys: [],
+      urlChangedKeys: [],
     });
   });
 });

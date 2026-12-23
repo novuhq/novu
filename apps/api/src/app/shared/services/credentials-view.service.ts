@@ -45,22 +45,15 @@ export class CredentialsViewService {
 
   /**
    * How this caller sees a subscriber's stored secrets (channel connection tokens, channel endpoint secrets). The
-   * same as for integration credentials, except that an API key, which writes them, reads them back in full, or
-   * masked while `IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED` is on.
+   * same as for integration credentials, except that an API key reads them back in full: the customer's own code
+   * writes them and may read them back to use them.
    */
   async getSubscriberCredentialsView(user: UserSessionData): Promise<CredentialsView> {
-    if (user.scheme !== ApiAuthSchemeEnum.API_KEY) {
-      return this.getCredentialsView(user);
+    if (user.scheme === ApiAuthSchemeEnum.API_KEY) {
+      return 'full';
     }
 
-    const isApiKeyMaskEnabled = await this.featureFlagsService.getFlag({
-      organization: { _id: user.organizationId },
-      user: { _id: user._id },
-      key: FeatureFlagsKeysEnum.IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED,
-      defaultValue: false,
-    });
-
-    return isApiKeyMaskEnabled ? 'masked' : 'full';
+    return this.getCredentialsView(user);
   }
 
   private async canUserAccessCredentials(user: UserSessionData): Promise<boolean> {
@@ -132,5 +125,15 @@ export function assertNoMaskedSecrets(maskedKeys: string[]): void {
     throw new BadRequestException(
       `Masked values can't be saved: ${maskedKeys.join(', ')}. Send the full secret instead.`
     );
+  }
+}
+
+/** A stored secret only goes where it went before, so a mask sent next to a new url is rejected too. */
+export function assertNoMasksForNewUrl(maskedKeys: string[]): void {
+  if (maskedKeys.length > 0) {
+    const keys =
+      maskedKeys.length > 1 ? `${maskedKeys.slice(0, -1).join(', ')} and ${maskedKeys.at(-1)}` : maskedKeys[0];
+
+    throw new BadRequestException(`The url changed, so send ${keys} in full.`);
   }
 }

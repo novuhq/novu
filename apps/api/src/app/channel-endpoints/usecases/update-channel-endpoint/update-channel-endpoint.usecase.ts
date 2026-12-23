@@ -7,7 +7,7 @@ import {
   validateEndpointForType,
 } from '@novu/application-generic';
 import { ChannelEndpointEntity, ChannelEndpointRepository } from '@novu/dal';
-import { assertNoMaskedSecrets } from '../../../shared/services/credentials-view.service';
+import { assertNoMaskedSecrets, assertNoMasksForNewUrl } from '../../../shared/services/credentials-view.service';
 import { UpdateChannelEndpointCommand } from './update-channel-endpoint.command';
 
 @Injectable()
@@ -31,12 +31,13 @@ export class UpdateChannelEndpoint {
 
     // Clients see stored secrets only as masks, and send a mask back to keep its secret. Restored before validating,
     // as a masked url isn't a valid url.
-    const { endpoint, unresolvedKeys } = restoreMaskedChannelEndpoint(
+    const { endpoint, unresolvedKeys, urlChangedKeys } = restoreMaskedChannelEndpoint(
       existingChannelEndpoint.type,
       command.endpoint,
       decryptChannelEndpoint(existingChannelEndpoint.type, existingChannelEndpoint.endpoint)
     );
     assertNoMaskedSecrets(unresolvedKeys);
+    assertNoMasksForNewUrl(urlChangedKeys);
 
     // Validate that the new endpoint matches the existing type
     validateEndpointForType(existingChannelEndpoint.type, endpoint);

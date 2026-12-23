@@ -30,7 +30,6 @@ describe('Channel connection credentials masking - /channel-connections #novu-v2
   withFeatureFlags({
     [FeatureFlagsKeysEnum.IS_RBAC_ENABLED]: false,
     [FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED]: false,
-    [FeatureFlagsKeysEnum.IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED]: false,
   });
 
   const integrationRepository = new IntegrationRepository();
@@ -102,20 +101,10 @@ describe('Channel connection credentials masking - /channel-connections #novu-v2
   }
 
   describe('an API key', () => {
-    describe('with IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED off', () => {
-      withFeatureFlags({ [FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED]: true });
+    withFeatureFlags({ [FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED]: true });
 
-      it('gets the access token in full on every route, whatever the dashboard mask flag', async () => {
-        expect(await accessTokensReturnedTo(asApiKey(session))).to.deep.equal(onEveryRoute(ACCESS_TOKEN));
-      });
-    });
-
-    describe('with IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED on', () => {
-      withFeatureFlags({ [FeatureFlagsKeysEnum.IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED]: true });
-
-      it('gets the access token masked on every route', async () => {
-        expect(await accessTokensReturnedTo(asApiKey(session))).to.deep.equal(onEveryRoute(maskSecret(ACCESS_TOKEN)));
-      });
+    it('gets the access token in full on every route, whatever the dashboard mask flag', async () => {
+      expect(await accessTokensReturnedTo(asApiKey(session))).to.deep.equal(onEveryRoute(ACCESS_TOKEN));
     });
   });
 

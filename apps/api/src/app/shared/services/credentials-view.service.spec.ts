@@ -12,7 +12,12 @@ import {
   UserSessionData,
 } from '@novu/shared';
 import { expect } from 'chai';
-import { CredentialsViewService, presentSecret, viewForConnection } from './credentials-view.service';
+import {
+  assertNoMasksForNewUrl,
+  CredentialsViewService,
+  presentSecret,
+  viewForConnection,
+} from './credentials-view.service';
 
 describe('CredentialsViewService', () => {
   let service: CredentialsViewService;
@@ -96,33 +101,22 @@ describe('CredentialsViewService', () => {
   });
 
   describe('getSubscriberCredentialsView', () => {
-    it('gives API key callers full credentials while the API key mask flag is off, masked while it is on', async () => {
+    it('gives API key callers full credentials, whatever the integration credentials mask flag', async () => {
       const apiKey = userWith(ApiAuthSchemeEnum.API_KEY);
 
       expect(await service.getSubscriberCredentialsView(apiKey)).to.equal('full');
 
-      flags[FeatureFlagsKeysEnum.IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED] = true;
-      expect(await service.getSubscriberCredentialsView(apiKey)).to.equal('masked');
-    });
-
-    it('ignores the integration credentials mask flag for API key callers', async () => {
       flags[FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED] = true;
-
-      expect(await service.getSubscriberCredentialsView(userWith(ApiAuthSchemeEnum.API_KEY))).to.equal('full');
+      expect(await service.getSubscriberCredentialsView(apiKey)).to.equal('full');
     });
 
-    it('gives no credentials to keyless, OAuth and internal callers, whatever the API key mask flag', async () => {
-      for (const isApiKeyMaskEnabled of [false, true]) {
-        flags[FeatureFlagsKeysEnum.IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED] = isApiKeyMaskEnabled;
-
-        for (const scheme of [ApiAuthSchemeEnum.KEYLESS, ApiAuthSchemeEnum.OAUTH2, ApiAuthSchemeEnum.INTERNAL]) {
-          expect(await service.getSubscriberCredentialsView(userWith(scheme)), scheme).to.equal('none');
-        }
+    it('gives no credentials to keyless, OAuth and internal callers', async () => {
+      for (const scheme of [ApiAuthSchemeEnum.KEYLESS, ApiAuthSchemeEnum.OAUTH2, ApiAuthSchemeEnum.INTERNAL]) {
+        expect(await service.getSubscriberCredentialsView(userWith(scheme)), scheme).to.equal('none');
       }
     });
 
     it('gives a session member the integration credentials view', async () => {
-      flags[FeatureFlagsKeysEnum.IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED] = true;
       const member = userWith(ApiAuthSchemeEnum.BEARER);
 
       expect(await service.getSubscriberCredentialsView(member)).to.equal('full');
@@ -162,5 +156,18 @@ describe('viewForConnection', () => {
   it("keeps the caller's view for any other provider", () => {
     expect(viewForConnection('full', ChatProviderIdEnum.Slack)).to.equal('full');
     expect(viewForConnection('masked', ChatProviderIdEnum.Slack)).to.equal('masked');
+  });
+});
+
+describe('assertNoMasksForNewUrl', () => {
+  it('names every secret that has to be sent again in full', () => {
+    expect(() => assertNoMasksForNewUrl(['authToken'])).to.throw('The url changed, so send authToken in full.');
+    expect(() => assertNoMasksForNewUrl(['headers.Authorization', 'headers.X-Api-Key', 'headers.X-Trace'])).to.throw(
+      'The url changed, so send headers.Authorization, headers.X-Api-Key and headers.X-Trace in full.'
+    );
+  });
+
+  it('lets a save through when no mask was sent next to a new url', () => {
+    expect(() => assertNoMasksForNewUrl([])).not.to.throw();
   });
 });

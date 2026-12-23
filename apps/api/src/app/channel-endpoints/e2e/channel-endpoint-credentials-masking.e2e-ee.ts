@@ -24,6 +24,7 @@ import { createToolWebhookIntegration, VALID_TOOL_WEBHOOK_URL } from './helpers/
 
 type ToolWebhookEndpoint = { url: string; headers?: Record<string, string>; method?: string };
 
+const MOVED_TOOL_WEBHOOK_URL = 'https://example.com/tools/moved';
 const BEARER_TOKEN = 'Bearer secret-token';
 const API_KEY_HEADER = 'key-1234567890abcdef';
 
@@ -53,7 +54,6 @@ describe('Channel endpoint credentials masking - /channel-endpoints #novu-v2', (
   withFeatureFlags({
     [FeatureFlagsKeysEnum.IS_RBAC_ENABLED]: false,
     [FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED]: false,
-    [FeatureFlagsKeysEnum.IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED]: false,
   });
 
   const channelEndpointRepository = new ChannelEndpointRepository();
@@ -121,20 +121,10 @@ describe('Channel endpoint credentials masking - /channel-endpoints #novu-v2', (
   }
 
   describe('an API key', () => {
-    describe('with IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED off', () => {
-      withFeatureFlags({ [FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED]: true });
+    withFeatureFlags({ [FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED]: true });
 
-      it('gets the secrets in full on every route, whatever the dashboard mask flag', async () => {
-        expect(await endpointsReturnedTo(asApiKey(session))).to.deep.equal(onEveryRoute(TOOL_WEBHOOK_ENDPOINT));
-      });
-    });
-
-    describe('with IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED on', () => {
-      withFeatureFlags({ [FeatureFlagsKeysEnum.IS_SUBSCRIBER_CREDENTIALS_API_KEY_MASK_ENABLED]: true });
-
-      it('gets the secrets masked on every route', async () => {
-        expect(await endpointsReturnedTo(asApiKey(session))).to.deep.equal(onEveryRoute(MASKED_TOOL_WEBHOOK_ENDPOINT));
-      });
+    it('gets the secrets in full on every route, whatever the dashboard mask flag', async () => {
+      expect(await endpointsReturnedTo(asApiKey(session))).to.deep.equal(onEveryRoute(TOOL_WEBHOOK_ENDPOINT));
     });
   });
 
@@ -218,6 +208,28 @@ describe('Channel endpoint credentials masking - /channel-endpoints #novu-v2', (
         "Masked values can't be saved: headers.X-Api-Key. Send the full secret instead."
       );
       expect(await findStoredEndpoint(identifier)).to.deep.equal(TOOL_WEBHOOK_ENDPOINT);
+    });
+
+    it('rejects masked headers sent next to a new url, so the stored secrets never go to it', async () => {
+      const updated = await updateEndpoint(asSessionMember, identifier, {
+        ...MASKED_TOOL_WEBHOOK_ENDPOINT,
+        url: MOVED_TOOL_WEBHOOK_URL,
+      });
+
+      expect(updated.status).to.equal(400);
+      expect(updated.body.message).to.equal(
+        'The url changed, so send headers.Authorization and headers.X-Api-Key in full.'
+      );
+      expect(await findStoredEndpoint(identifier)).to.deep.equal(TOOL_WEBHOOK_ENDPOINT);
+    });
+
+    it('saves a new url with its headers sent again in full', async () => {
+      const moved = { ...TOOL_WEBHOOK_ENDPOINT, url: MOVED_TOOL_WEBHOOK_URL };
+
+      const updated = await updateEndpoint(asSessionMember, identifier, moved);
+
+      expect(updated.status, JSON.stringify(updated.body)).to.equal(200);
+      expect(await findStoredEndpoint(identifier)).to.deep.equal(moved);
     });
   });
 
