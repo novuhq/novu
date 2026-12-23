@@ -1,7 +1,12 @@
 import { AuditResourceTypeEnum, type IAuditEvent, type IAuditEventChange } from '@novu/shared';
-import { PREFERENCE_CHANNEL_LABELS } from '@/utils/channels';
 import { StepTypeEnum } from '@/utils/enums';
-import { formatAuditChangedField } from './audit-log-format';
+import {
+  type AuditFieldName,
+  payloadSchemaFieldNameOf,
+  preferenceNameOf,
+  resourceFieldNameOf,
+  stepFieldNameOf,
+} from './audit-field-names';
 
 /** How much of a long value shows before "Show more": its first few lines, at most so many characters. */
 export const CHANGE_PREVIEW_LINES = 3;
@@ -20,8 +25,6 @@ export type ChangeValueText = {
 /** One line of the drawer's changed fields: `field  before → after`, or only that a secret changed. */
 export type ChangedFieldLine = {
   field: string;
-  /** How the field reads: a variable's value as "<environment> value", any other field by its path. */
-  label: string;
   isSecret: boolean;
   /** The save changed more than its values can hold, so the log kept only this field's name. */
   isOmitted: boolean;
@@ -35,17 +38,13 @@ export type ChangedFieldLine = {
  * The lines for a list of changes, one per field, in the order given. Any list of changes reads the same way, such as
  * an event's or one save's.
  */
-export function changedFieldLinesOf(
-  changes: IAuditEventChange[],
-  event: Pick<IAuditEvent, 'resource' | 'details'>
-): ChangedFieldLine[] {
+export function changedFieldLinesOf(changes: IAuditEventChange[]): ChangedFieldLine[] {
   return changes.map((change) => {
     const isSecret = Boolean(change.secret);
     const hasValues = !isSecret && !change.omitted;
 
     return {
       field: change.field,
-      label: formatAuditChangedField(change, event),
       isSecret,
       isOmitted: !isSecret && Boolean(change.omitted),
       // A secret's values are never kept; if any reached the event, they still don't show.
@@ -107,10 +106,10 @@ function valueTextOf(value: unknown): ChangeValueText {
 export type ChangedFieldGroupKind = 'workflow' | 'step' | 'preferences' | 'payloadSchema' | 'all';
 
 export type ChangedFieldRow = ChangedFieldLine & {
-  /** The field as its group names it: the path after the group's own part, such as `subject` in a step. */
-  shortLabel: string;
-  /** The label is a name in plain words, such as "Critical workflow", so it reads as text and not as a path. */
-  isNamed?: boolean;
+  /** The field as the dashboard names it, such as "Subject", in the part it belongs to; missing when it has no name. */
+  name?: string;
+  /** The field's path after its name, or its whole path in its part when it has no name; empty for a name alone. */
+  path: string;
   /** A list of plain values, shown one chip per item; missing for any other value. */
   beforeItems?: string[];
   afterItems?: string[];
@@ -191,27 +190,21 @@ function jsonStringOf(text: string): string | undefined {
 }
 
 /**
- * A workflow's changes by part: the workflow's own fields, each step, its preferences and its payload schema, each
- * field named by its path within that part, and a preference as the workflow editor names it. Any other event's
- * changes are one group, named as before.
+ * A workflow's changes by part: the workflow's own fields, each step, its preferences and its payload schema. Any other
+ * event's changes are one group.
  */
 export function changedFieldGroupsOf(
   changes: IAuditEventChange[],
   event: Pick<IAuditEvent, 'resource' | 'details'>
 ): ChangedFieldGroup[] {
-  const lines = changedFieldLinesOf(changes, event);
-  const rows = lines.map((line, index) => withItems(line, changes[index]));
-
-  if (event.resource.type !== AuditResourceTypeEnum.WORKFLOW) {
-    return [{ key: 'all', kind: 'all', title: '', rows: rows.map((row) => ({ ...row, shortLabel: row.label })) }];
-  }
-
+  const lines = changedFieldLinesOf(changes);
   const groups = new Map<string, ChangedFieldGroup>();
 
-  for (const row of rows) {
-    const { group, shortLabel, isNamed } = placementOf(row, event);
+  for (const [index, line] of lines.entries()) {
+    const { group, fieldName } = placementOf(line.field, event);
+    const { name, rest } = fieldName;
     const existing = groups.get(group.key) ?? { ...group, rows: [] };
-    existing.rows.push({ ...row, shortLabel, isNamed });
+    existing.rows.push({ ...withItems(line, changes[index]), name, path: fieldPathOf(rest) });
     groups.set(group.key, existing);
   }
 
@@ -241,64 +234,53 @@ export function partsShownOf(
   return { shown, rest, restFields: rest.reduce((count, group) => count + group.rows.length, 0) };
 }
 
-/** Which part of a workflow a change belongs to, and the field's name within that part. */
+/** Which part a change belongs to, and what its field is called there. */
 function placementOf(
-  row: ChangedFieldRow,
-  event: Pick<IAuditEvent, 'details'>
-): { group: Omit<ChangedFieldGroup, 'rows'> } & Pick<ChangedFieldRow, 'shortLabel' | 'isNamed'> {
-  const [part, ...rest] = fieldPathKeys(row.field);
+  field: string,
+  event: Pick<IAuditEvent, 'resource' | 'details'>
+): { group: Omit<ChangedFieldGroup, 'rows'>; fieldName: AuditFieldName } {
+  const keys = fieldPathKeys(field);
+  const [part, ...inside] = keys;
 
-  if (part === 'steps' && rest.length > 0) {
-    const [stepId, ...inside] = rest;
-    // A step's fields drop `controlValues`, which every field the step editor shows sits under.
-    const label = inside[0] === 'controlValues' && inside.length > 1 ? inside.slice(1) : inside;
+  if (event.resource.type !== AuditResourceTypeEnum.WORKFLOW) {
+    return { group: { key: 'all', kind: 'all', title: '' }, fieldName: resourceFieldNameOf(keys, event) };
+  }
+
+  if (part === 'steps' && inside.length > 0) {
+    const [stepId, ...stepField] = inside;
+    const stepType = stepTypeOf(stepId, event);
 
     return {
-      group: { key: `step:${stepId}`, kind: 'step', title: stepId, stepId, stepType: stepTypeOf(stepId, event) },
-      shortLabel: label.length > 0 ? fieldPathOf(label) : 'the whole step',
+      group: { key: `step:${stepId}`, kind: 'step', title: stepId, stepId, stepType },
+      fieldName: stepField.length > 0 ? stepFieldNameOf(stepField, stepType) : { name: 'The whole step', rest: [] },
     };
   }
 
   if (part === 'preferences') {
-    const name = preferenceNameOf(rest);
-
     return {
       group: { key: 'preferences', kind: 'preferences', title: 'Preferences' },
-      shortLabel: name ?? (rest.length > 0 ? fieldPathOf(rest) : 'all preferences'),
-      isNamed: name !== undefined,
+      fieldName: inside.length > 0 ? preferenceNameOf(inside) : { name: 'All preferences', rest: [] },
     };
   }
 
   if (part === 'payloadSchema') {
     return {
       group: { key: 'payloadSchema', kind: 'payloadSchema', title: 'Payload schema' },
-      shortLabel: rest.length > 0 ? fieldPathOf(rest) : 'the whole schema',
+      fieldName: inside.length > 0 ? payloadSchemaFieldNameOf(inside) : { name: 'The whole schema', rest: [] },
     };
   }
 
-  return { group: { key: 'workflow', kind: 'workflow', title: 'Workflow' }, shortLabel: row.label };
+  return {
+    group: { key: 'workflow', kind: 'workflow', title: 'Workflow' },
+    fieldName: resourceFieldNameOf(keys, event),
+  };
 }
 
-/** What the workflow editor calls each preference, by its path. */
-const PREFERENCE_NAMES = new Map([
-  ['all.enabled', 'All channels'],
-  ['all.readOnly', 'Critical workflow'],
-  ...Object.entries(PREFERENCE_CHANNEL_LABELS).map(
-    ([channel, label]) => [`channels.${channel}.enabled`, label] as const
-  ),
-]);
+/** The key of a step's own field, such as `name`; empty for one inside it, such as a digest's `controlValues.type`. */
+function ownStepKeyOf(row: ChangedFieldRow): string {
+  const [, , key, ...inside] = fieldPathKeys(row.field);
 
-/**
- * A preference by the name the workflow editor gives it, or nothing when it has none. Its path starts with `user` when
- * people set it and with `default` when it's the workflow's own; one save can change both, so a default says it is
- * one. A preference set through the older API starts with neither.
- */
-function preferenceNameOf(keys: string[]): string | undefined {
-  const isDefault = keys[0] === 'default';
-  const setting = isDefault || keys[0] === 'user' ? keys.slice(1) : keys;
-  const name = PREFERENCE_NAMES.get(fieldPathOf(setting));
-
-  return name && isDefault ? `${name} (default)` : name;
+  return inside.length === 0 ? key : '';
 }
 
 /**
@@ -307,29 +289,23 @@ function preferenceNameOf(keys: string[]): string | undefined {
  * it had.
  */
 function markAddedOrRemoved(group: ChangedFieldGroup): void {
-  const identity = group.rows.find((row) => row.shortLabel === 'stepId' || row.shortLabel === 'id');
+  const identity = group.rows.find((row) => ['stepId', 'id'].includes(ownStepKeyOf(row)));
 
   if (identity?.before.text !== undefined && identity.after.text === undefined) {
     group.status = 'removed';
-    group.title = group.rows.find((row) => row.shortLabel === 'name')?.before.text ?? group.title;
+    group.title = group.rows.find((row) => ownStepKeyOf(row) === 'name')?.before.text ?? group.title;
   } else if (identity && identity.before.text === undefined && identity.after.text !== undefined) {
     group.status = 'added';
   } else {
     return;
   }
 
-  group.rows = group.rows.filter((row) => !['stepId', 'id', 'type'].includes(row.shortLabel));
+  group.rows = group.rows.filter((row) => !['stepId', 'id', 'type'].includes(ownStepKeyOf(row)));
 }
 
 /** The name a step's part reads by: the one the event gave the step when it renamed it, else its id. */
 function stepTitleOf(group: ChangedFieldGroup): string {
-  const renamed = group.rows.find((row) => {
-    const keys = fieldPathKeys(row.field);
-
-    return keys.length === 3 && keys[0] === 'steps' && keys[1] === group.stepId && keys[2] === 'name';
-  })?.after.text;
-
-  return renamed || group.title;
+  return group.rows.find((row) => ownStepKeyOf(row) === 'name')?.after.text || group.title;
 }
 
 const STEP_TYPES = new Set<string>(Object.values(StepTypeEnum));
@@ -345,15 +321,17 @@ function stepTypeOf(stepId: string, event: Pick<IAuditEvent, 'details'>): StepTy
   return STEP_TYPES.has(candidate) ? (candidate as StepTypeEnum) : undefined;
 }
 
-function withItems(line: ChangedFieldLine, change: IAuditEventChange | undefined): ChangedFieldRow {
+function withItems(
+  line: ChangedFieldLine,
+  change: IAuditEventChange | undefined
+): Omit<ChangedFieldRow, 'name' | 'path'> {
   // A secret's values, or those a large save didn't keep, never show as items either.
   if (line.isSecret || line.isOmitted || !change) {
-    return { ...line, shortLabel: line.label };
+    return line;
   }
 
   return {
     ...line,
-    shortLabel: line.label,
     ...(plainItemsOf(change.before) ? { beforeItems: plainItemsOf(change.before) } : {}),
     ...(plainItemsOf(change.after) ? { afterItems: plainItemsOf(change.after) } : {}),
   };

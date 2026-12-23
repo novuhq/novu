@@ -51,8 +51,8 @@ export function AuditChangedFieldLines({
   showAllParts?: boolean;
 }) {
   const groups = useMemo(() => changedFieldGroupsOf(changes, event), [changes, event]);
-  // A step and the preferences are headed even when nothing else changed: "Email" alone wouldn't say what it is.
-  const hasParts = groups.length > 1 || groups[0]?.kind === 'step' || groups[0]?.kind === 'preferences';
+  // Any part but the workflow's own is headed even when nothing else changed: "Email" alone wouldn't say what it is.
+  const hasParts = groups.some(({ kind }) => kind !== 'workflow' && kind !== 'all');
 
   if (!hasParts) {
     return <ChangedFieldRows rows={groups[0]?.rows ?? []} />;
@@ -171,13 +171,14 @@ function ChangedFieldRowView({ row }: { row: ChangedFieldRow }) {
 
   return (
     <li className="grid min-h-9 grid-cols-[148px_minmax(0,1fr)] items-baseline gap-x-3 py-2 pl-3.5 pr-3">
-      <span
-        className={cn(
-          'text-text-soft break-words',
-          row.isNamed ? 'text-paragraph-xs' : 'font-code text-label-xs tracking-[-0.24px]'
+      <span className="text-text-soft text-paragraph-xs break-words">
+        {row.name}
+        {row.path && (
+          <>
+            {' '}
+            <FieldPath path={row.path} />
+          </>
         )}
-      >
-        {row.isNamed ? row.shortLabel : <FieldPath path={row.shortLabel} />}
       </span>
       <div className="min-w-0">
         {row.isSecret && <SecretChanged />}
@@ -189,29 +190,34 @@ function ChangedFieldRowView({ row }: { row: ChangedFieldRow }) {
   );
 }
 
-/** A field's path, which wraps after a dot rather than inside a name: `secondaryAction.` then `redirect.target`. */
+/** A field's path, which wraps after a dot rather than inside a key: `customer.` then `address.city`. */
 function FieldPath({ path }: { path: string }) {
   const parts = path.split('.');
 
-  return parts.map((part, index) => (
-    // A path's parts can repeat, so each is keyed by its place.
-    <Fragment key={index}>
-      {part}
-      {index < parts.length - 1 && (
-        <>
-          .<wbr />
-        </>
-      )}
-    </Fragment>
-  ));
+  return (
+    <span className="font-code text-label-xs tracking-[-0.24px]">
+      {parts.map((part, index) => (
+        // A path's parts can repeat, so each is keyed by its place.
+        <Fragment key={index}>
+          {part}
+          {index < parts.length - 1 && (
+            <>
+              .<wbr />
+            </>
+          )}
+        </Fragment>
+      ))}
+    </span>
+  );
 }
 
 function SecretChanged() {
   return (
-    <span className="text-text-sub text-paragraph-xs inline-flex items-center gap-1">
-      <RiLockLine aria-hidden className="text-text-soft size-3.5 shrink-0" />
-      changed
-      <span className="text-text-soft">· values are never kept</span>
+    <span className="text-text-sub text-paragraph-xs inline-flex items-baseline gap-1">
+      <RiLockLine aria-hidden className="text-text-soft mt-px size-3.5 shrink-0 self-start" />
+      <span>
+        changed <span className="text-text-soft">· values are never kept</span>
+      </span>
     </span>
   );
 }

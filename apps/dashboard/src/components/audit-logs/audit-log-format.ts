@@ -8,13 +8,24 @@ import {
   type IAuditActorSummary,
   type IAuditEvent,
   type IAuditEventActor,
-  type IAuditEventChange,
   type IEnvironment,
   MemberRoleEnum,
 } from '@novu/shared';
 
 /** Words the dashboard writes in capitals wherever they appear in an action. */
-const ACRONYMS: Record<string, string> = { api: 'API', cli: 'CLI', mcp: 'MCP', mfa: 'MFA', url: 'URL', id: 'ID' };
+const ACRONYMS: Record<string, string> = {
+  api: 'API',
+  cli: 'CLI',
+  hmac: 'HMAC',
+  id: 'ID',
+  ip: 'IP',
+  mcp: 'MCP',
+  mfa: 'MFA',
+  sid: 'SID',
+  tls: 'TLS',
+  uid: 'UID',
+  url: 'URL',
+};
 
 function words(value: string): string[] {
   return value.split(/[._]/).filter(Boolean);
@@ -130,31 +141,11 @@ export function formatAuditResourceType(type: string): string {
   return RESOURCE_TYPE_LABELS[type as AuditResourceTypeEnum] ?? capitalize(words(type).map(spell).join(' '));
 }
 
-/** A variable's value is kept by environment id: `values.<environmentId>`. */
-const VARIABLE_VALUE_FIELD = /^values\.([^.]+)$/;
-
 /** The names an event gives the environments in its changes, from its `details.environments`. */
-function environmentNamesOf(event: Pick<IAuditEvent, 'details'>): Record<string, unknown> {
+export function environmentNamesOf(event: Pick<IAuditEvent, 'details'>): Record<string, unknown> {
   const environments = event.details?.environments;
 
   return environments && typeof environments === 'object' ? (environments as Record<string, unknown>) : {};
-}
-
-/**
- * How a changed field reads: a variable's value as "<environment> value", named by the event's `details.environments`
- * (the id when the event names no environment, as older events don't), and any other field by its path.
- */
-export function formatAuditChangedField(
-  change: Pick<IAuditEventChange, 'field'>,
-  event: Pick<IAuditEvent, 'resource' | 'details'>
-): string {
-  const environmentId =
-    event.resource.type === AuditResourceTypeEnum.ENVIRONMENT_VARIABLE
-      ? VARIABLE_VALUE_FIELD.exec(change.field)?.[1]
-      : undefined;
-  const name = environmentId ? environmentNamesOf(event)[environmentId] : undefined;
-
-  return typeof name === 'string' && name ? `${name} value` : change.field;
 }
 
 /**
