@@ -1,14 +1,6 @@
 import type { IAuditEventSummary, IEnvironment } from '@novu/shared';
 import { Skeleton } from '@/components/primitives/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/primitives/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/primitives/table';
 import TruncatedText from '@/components/truncated-text';
 import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
 import { cn } from '@/utils/ui';
@@ -31,8 +23,6 @@ const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
 
 const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Scope', 'IP address'];
 const CELL = 'h-11 px-3 py-0 border-b border-stroke-weak';
-/** As wide as what shows of the table and always there, when the columns are wider and scroll sideways, as on a phone. */
-const VISIBLE_WIDTH = 'sticky left-0 w-[100cqw]';
 
 type AuditLogsTableProps = {
   events: IAuditEventSummary[];
@@ -72,53 +62,50 @@ export function AuditLogsTable({
   footer,
 }: AuditLogsTableProps) {
   return (
-    <Table
-      isLoading={isLoading}
-      loadingRow={<AuditLogSkeletonRow />}
-      loadingRowsCount={pageSize}
-      containerClassname="@container border-stroke-soft bg-bg-white overflow-auto rounded-lg border shadow-none"
-    >
-      <TableHeader>
-        <TableRow>
-          {COLUMNS.map((column) => (
-            <TableHead key={column} className="text-text-sub text-label-xs h-9 px-3 font-medium">
-              {column}
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      {!isLoading && (
-        <TableBody className={cn('transition-opacity duration-200 ease-out', isRefreshing && 'opacity-60')}>
-          {events.map((event) => (
-            <AuditLogRow
-              key={event.id}
-              event={event}
-              environments={environments}
-              isSelected={event.id === selectedEventId}
-              onSelect={onSelect}
-              onFilter={onFilter}
-              onViewHistory={onViewHistory}
-            />
-          ))}
-          {listEnd && (
-            <TableRow>
-              <TableCell colSpan={COLUMNS.length} className="p-0">
-                <div className={VISIBLE_WIDTH}>{listEnd}</div>
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      )}
-      {footer && (
-        <TableFooter>
+    <div className="border-stroke-soft bg-bg-white flex flex-col overflow-hidden rounded-lg border">
+      <Table
+        isLoading={isLoading}
+        loadingRow={<AuditLogSkeletonRow />}
+        loadingRowsCount={pageSize}
+        containerClassname="@container overflow-auto rounded-none border-0 shadow-none"
+      >
+        <TableHeader>
           <TableRow>
-            <TableCell colSpan={COLUMNS.length} className="p-0">
-              <div className={VISIBLE_WIDTH}>{footer}</div>
-            </TableCell>
+            {COLUMNS.map((column) => (
+              <TableHead key={column} className="text-text-sub text-label-xs h-9 px-3 font-medium">
+                {column}
+              </TableHead>
+            ))}
           </TableRow>
-        </TableFooter>
-      )}
-    </Table>
+        </TableHeader>
+        {!isLoading && (
+          <TableBody className={cn('transition-opacity duration-200 ease-out', isRefreshing && 'opacity-60')}>
+            {events.map((event) => (
+              <AuditLogRow
+                key={event.id}
+                event={event}
+                environments={environments}
+                isSelected={event.id === selectedEventId}
+                onSelect={onSelect}
+                onFilter={onFilter}
+                onViewHistory={onViewHistory}
+              />
+            ))}
+            {listEnd && (
+              <TableRow>
+                <TableCell colSpan={COLUMNS.length} className="p-0">
+                  {/* Stays in the middle of what shows when the columns are wider and scroll sideways, as on a phone. */}
+                  <div className="sticky left-0 max-w-[100cqw]">{listEnd}</div>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        )}
+      </Table>
+      {/* Outside the part that scrolls. In it, the footer would take its width from `100cqw`, which counts the vertical
+          scrollbar too, so it would be wider than what shows and make the table scroll sideways. */}
+      {footer && <div className="border-neutral-alpha-200 border-t">{footer}</div>}
+    </div>
   );
 }
 
@@ -147,8 +134,8 @@ function AuditLogRow({
       aria-current={isSelected ? 'true' : undefined}
       className={cn(
         'group cursor-pointer outline-none transition-colors duration-150 ease-out hover:bg-neutral-50',
-        // A row that takes focus scrolls clear of the headings and the footer, which stay in view over the rows.
-        'scroll-mt-9 scroll-mb-12',
+        // A row that takes focus scrolls clear of the headings, which stay in view over the rows.
+        'scroll-mt-9',
         // outline-none leaves Tailwind's outline style at none, so the focus outline names its style again.
         'focus-visible:bg-neutral-50 focus-visible:outline-1 focus-visible:outline-solid focus-visible:-outline-offset-1 focus-visible:outline-stroke-strong',
         isSelected && 'bg-bg-weak'
