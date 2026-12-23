@@ -235,7 +235,7 @@ describe('outbound webhook OpenAPI schemas', () => {
 
   it('gives every event the Svix flag that environment portals open with, so the audit log portal leaves it out', () => {
     for (const { event } of webhookEvents) {
-      // Written out, not read from the constant: Svix keeps this value, so changing it only in code empties the portals.
+      // Written out, not read from the constant: Svix keeps this value, so a change in code alone empties the portals.
       expect(webhookDefinitions[event].post['x-svix-feature-flags'], event).to.deep.equal(['environment-webhooks']);
     }
   });
