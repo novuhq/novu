@@ -11,3 +11,15 @@ export async function getAgentSetupProgress({
 
   return data;
 }
+
+/** What Novu knows about the steps after the first notification that its other data does not show. */
+export type NextStepSignals = {
+  /** The API accepted a trigger made with the secret key of the environment. */
+  triggeredWithSecretKey: boolean;
+};
+
+export async function getNextStepSignals({ environment }: { environment: IEnvironment }): Promise<NextStepSignals> {
+  const { data } = await get<{ data: NextStepSignals }>('/agent-setup/progress/next-steps', { environment });
+
+  return data;
+}
