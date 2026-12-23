@@ -24,6 +24,7 @@ import {
   GetActiveIntegrationsCommand,
   GetDecryptedIntegrations,
   IntegrationResponseDto,
+  NoCustomerData,
   OtelSpan,
   PinoLogger,
   RequirePermissions,
@@ -208,6 +209,7 @@ export class IntegrationsController {
   }
 
   @Get('/')
+  @NoCustomerData('integration settings')
   @OAuthAccessible()
   @ApiOkResponse({
     type: [IntegrationResponseDto],
@@ -239,6 +241,7 @@ export class IntegrationsController {
   }
 
   @Get('/active')
+  @NoCustomerData('integration settings')
   @OAuthAccessible()
   @ApiOkResponse({
     type: [IntegrationResponseDto],
@@ -270,6 +273,7 @@ export class IntegrationsController {
   }
 
   @Get('/webhook/provider/:providerOrIntegrationId/status')
+  @NoCustomerData('whether the provider supports webhooks')
   @ApiOkResponse({
     type: Boolean,
     description: 'The status of the webhook for the provider requested',
@@ -299,6 +303,7 @@ export class IntegrationsController {
   }
 
   @Post('/')
+  @NoCustomerData('the new integration’s settings')
   @ApiResponse(IntegrationResponseDto, 201)
   @ApiOperation({
     summary: 'Create an integration',
@@ -349,6 +354,7 @@ export class IntegrationsController {
   }
 
   @Put('/:integrationId')
+  @NoCustomerData('the updated integration’s settings')
   @ApiResponse(IntegrationResponseDto)
   @ApiNotFoundResponse({
     description: 'The integration with the integrationId provided does not exist in the database.',
@@ -400,6 +406,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationId/auto-configure')
+  @NoCustomerData('the integration’s webhook settings')
   @ApiResponse(AutoConfigureIntegrationResponseDto, 200)
   @ApiNotFoundResponse({
     description: 'The integration with the integrationId provided does not exist in the database.',
@@ -441,6 +448,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationId/set-primary')
+  @NoCustomerData('the primary integration’s settings')
   @HttpCode(HttpStatus.OK)
   @OAuthAccessible()
   @ApiResponse(IntegrationResponseDto)
@@ -477,6 +485,7 @@ export class IntegrationsController {
   }
 
   @Delete('/:integrationId')
+  @NoCustomerData('the remaining integration settings without credentials')
   @OAuthAccessible()
   @ApiResponse(IntegrationResponseDto, 200, true)
   @ApiOperation({
@@ -515,6 +524,7 @@ export class IntegrationsController {
   }
 
   @Get('/:channelType/limit')
+  @NoCustomerData('the novu provider’s message limit and count')
   @ApiExcludeEndpoint()
   @OtelSpan()
   @RequireAuthentication()
@@ -539,6 +549,7 @@ export class IntegrationsController {
   }
 
   @Get('/in-app/status')
+  @NoCustomerData('whether the in-app onboarding is active')
   @ApiExcludeEndpoint()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_READ)
@@ -552,6 +563,7 @@ export class IntegrationsController {
   }
 
   @Get('/:integrationId/msteams-arm-template/deploy-url')
+  @NoCustomerData('an azure deploy url')
   @ApiOkResponse({
     description: 'Signed Azure Portal "Deploy to Azure" URL for the MS Teams ARM template.',
   })
@@ -582,6 +594,7 @@ export class IntegrationsController {
    * no session cookie is available because Azure's servers make this request, not the browser.
    */
   @Get('/:integrationId/msteams-arm-template')
+  @NoCustomerData('an azure arm template for the ms teams bot')
   @ApiExcludeEndpoint()
   @ApiOperation({ summary: 'Serve MS Teams ARM template JSON (signed)' })
   async getMsTeamsArmTemplateJson(
@@ -606,6 +619,7 @@ export class IntegrationsController {
    * on the user's behalf via Microsoft Graph.
    */
   @Get('/:integrationId/msteams-azure-setup/oauth-url')
+  @NoCustomerData('an azure oauth url')
   @ApiOkResponse({
     description: 'Azure AD OAuth URL for the Quick Setup flow (Novu creates the app registration).',
   })
@@ -639,6 +653,7 @@ export class IntegrationsController {
    * Credentials in the body, such as a replacement not saved yet, are checked in place of the stored ones.
    */
   @Post('/:integrationId/test-connection')
+  @NoCustomerData('the integration’s connection status')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -664,6 +679,7 @@ export class IntegrationsController {
    * Setup OAuth flow.
    */
   @Get('/:integrationId/msteams-health')
+  @NoCustomerData('ms teams setup health checks')
   @ApiOkResponse({
     description: 'Per-checkpoint health status for an MS Teams integration after Quick Setup.',
   })
@@ -704,6 +720,7 @@ export class IntegrationsController {
    * Returns a self-closing script that posts a message to the opener tab and closes itself.
    */
   @Get('/chat/oauth/azure-setup/callback')
+  @NoCustomerData('a popup page with the azure setup result')
   @ApiExcludeEndpoint()
   @ApiOperation({ summary: 'Azure Quick Setup OAuth callback' })
   async handleAzureSetupOauthCallback(
@@ -759,6 +776,7 @@ export class IntegrationsController {
    * @deprecated Use POST /integrations/channel-connections/oauth or POST /integrations/channel-endpoints/oauth instead.
    */
   @Post('/chat/oauth')
+  @NoCustomerData('a chat oauth url')
   @ApiResponse(GenerateChatOAuthUrlResponseDto, 201)
   @ApiOperation({
     summary: 'Generate chat OAuth URL',
@@ -796,6 +814,7 @@ export class IntegrationsController {
   }
 
   @Post('/channel-connections/oauth')
+  @NoCustomerData('a chat oauth url')
   @ApiResponse(GenerateChatOAuthUrlResponseDto, 201)
   @ApiOperation({
     summary: 'Generate OAuth URL for a workspace/tenant connection',
@@ -830,6 +849,7 @@ export class IntegrationsController {
   }
 
   @Post('/channel-endpoints/oauth')
+  @NoCustomerData('a chat oauth url')
   @ApiResponse(GenerateChatOAuthUrlResponseDto, 201)
   @ApiOperation({
     summary: 'Generate OAuth URL to link a subscriber user identity',
@@ -861,6 +881,7 @@ export class IntegrationsController {
   }
 
   @Get('/chat/oauth/callback')
+  @NoCustomerData('a connection result page or a redirect')
   @ApiOperation({
     summary: 'Handle chat OAuth callback',
     description: `Generic OAuth callback handler for all chat integrations (Slack, Teams, Webex, etc.).
@@ -932,6 +953,7 @@ export class IntegrationsController {
    * form can offer them. The key comes from the form, before any integration exists, and is not stored.
    */
   @Post('/mailgun/domains')
+  @NoCustomerData('the mailgun account’s sending domains')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -955,6 +977,7 @@ export class IntegrationsController {
    * integration exists, and is not stored.
    */
   @Post('/postmark/server')
+  @NoCustomerData('the postmark server and its sender addresses')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -977,6 +1000,7 @@ export class IntegrationsController {
    * confirm the key and offer a sender. The key comes from the form, before any integration exists, and is not stored.
    */
   @Post('/brevo/account')
+  @NoCustomerData('the brevo account and its sender addresses')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -995,6 +1019,7 @@ export class IntegrationsController {
   }
 
   @Post('/whatsapp/validate-token')
+  @NoCustomerData('the whatsapp token’s scopes and business account')
   @ApiResponse(WhatsAppValidateTokenResponseDto, 200)
   @ApiOperation({
     summary: 'Validate WhatsApp Business credentials inline',
@@ -1020,6 +1045,7 @@ export class IntegrationsController {
   }
 
   @Post('/whatsapp/embedded-signup')
+  @NoCustomerData('the whatsapp integration’s signup result')
   @ApiResponse(WhatsAppEmbeddedSignupResponseDto, 200)
   @ApiOperation({
     summary: 'Complete WhatsApp Embedded Signup',
@@ -1049,6 +1075,7 @@ export class IntegrationsController {
   }
 
   @Get('/whatsapp/embedded-signup/availability')
+  @NoCustomerData('whether whatsapp embedded signup is available')
   @ApiResponse(WhatsAppEmbeddedSignupAvailabilityResponseDto, 200)
   @ApiOperation({
     summary: 'Check WhatsApp Embedded Signup availability',
@@ -1073,6 +1100,7 @@ export class IntegrationsController {
   }
 
   @Post('/whatsapp/signup-link')
+  @NoCustomerData('a whatsapp signup link')
   @ApiResponse(IssueWhatsAppSignupLinkResponseDto, 200)
   @ApiOperation({
     summary: 'Issue a public WhatsApp Embedded Signup link',
@@ -1102,6 +1130,7 @@ export class IntegrationsController {
   }
 
   @Post('/channel-endpoints/link')
+  @NoCustomerData('a chat link url for the subscriber to open')
   @ExternalApiAccessible()
   @KeylessAccessible()
   @HttpCode(HttpStatus.OK)
@@ -1164,6 +1193,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationIdentifier/webhook/configure')
+  @NoCustomerData('the telegram webhook url and bot username')
   @ExternalApiAccessible()
   @KeylessAccessible()
   @HttpCode(HttpStatus.OK)
@@ -1214,6 +1244,7 @@ export class IntegrationsController {
 
   // Declared before '/:integrationIdentifier/mobile-link', which would otherwise take 'telegram' as an identifier.
   @Post('/telegram/mobile-link')
+  @NoCustomerData('a telegram setup link')
   @ApiResponse(IssueIntegrationStoreTelegramMobileLinkResponseDto, 200)
   @ApiOperation({
     summary: 'Issue a short-lived Telegram mobile setup link for the integration store',
@@ -1237,6 +1268,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationIdentifier/mobile-link')
+  @NoCustomerData('a telegram setup link')
   @ExternalApiAccessible()
   @KeylessAccessible()
   @HttpCode(HttpStatus.OK)
@@ -1289,6 +1321,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationId/slack-quick-setup')
+  @NoCustomerData('the created slack app id')
   @ExternalApiAccessible()
   @ApiResponse(SlackQuickSetupResponseDto, 201)
   @ApiOperation({
@@ -1320,6 +1353,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationId/slack-test-message')
+  @NoCustomerData('an acknowledgement')
   @ApiExcludeEndpoint()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
@@ -1344,6 +1378,7 @@ export class IntegrationsController {
    * the provider and credentials the form holds. Nothing is saved, and the same recipients and per-user limit apply.
    */
   @Post('/test-message')
+  @NoCustomerData('an acknowledgement with the team member’s own address')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -1371,6 +1406,7 @@ export class IntegrationsController {
    * number they type. The caller never picks the content.
    */
   @Post('/:integrationId/test-message')
+  @NoCustomerData('an acknowledgement with the team member’s own address')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()

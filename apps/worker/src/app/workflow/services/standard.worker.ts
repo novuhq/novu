@@ -2,9 +2,11 @@ import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   BullMqService,
   FeatureFlagsService,
+  FilterRunIfDone,
   getStandardWorkerOptions,
   ISqsFailureOutcome,
   IStandardDataDto,
+  isCustomerCausedBridgeError,
   isWebhookFilterSsrfBlockedError,
   Job,
   PinoLogger,
@@ -46,7 +48,8 @@ export class StandardWorker extends StandardWorkerService {
     sqsService: SqsService,
     logger: PinoLogger,
     private featureFlagsService: FeatureFlagsService,
-    private stepRunV2Writer: StepRunV2Writer
+    private stepRunV2Writer: StepRunV2Writer,
+    private filterRunIfDone: FilterRunIfDone
   ) {
     super(new BullMqService(workflowInMemoryProviderService), sqsService, logger);
 
@@ -187,7 +190,8 @@ export class StandardWorker extends StandardWorkerService {
               .execute(RunJobCommand.create({ ...minimalJobData, job: job ?? undefined }))
               .then(resolve)
               .catch((error) => {
-                Logger.error(
+                const logLevel = isCustomerCausedBridgeError(error) ? 'warn' : 'error';
+                Logger[logLevel](
                   error,
                   `Failed to run the job ${minimalJobData.jobId} during worker processing`,
                   LOG_CONTEXT
@@ -233,6 +237,18 @@ export class StandardWorker extends StandardWorkerService {
         { new: true }
       );
       this.stepRunV2Writer.write(completedJob);
+
+      /*
+       * RunJob returns from an unsnooze job while it's still RUNNING, so its run-end filter waited on it. Filter here,
+       * once it's stored as completed. Every other job is left to RunJob, so the rest pay nothing.
+       */
+      if (completedJob && this.runJob.isUnsnoozeJob(completedJob)) {
+        await this.filterRunIfDone.execute({
+          notificationId: completedJob._notificationId,
+          environmentId: minimalData.environmentId,
+          organizationId: minimalData.organizationId,
+        });
+      }
     } catch (error) {
       Logger.error(error, `Failed to set job ${jobId} as completed`, LOG_CONTEXT);
     }
@@ -242,7 +258,10 @@ export class StandardWorker extends StandardWorkerService {
     let jobId;
     let hasToBackoff = false;
 
-    nr.noticeError(error);
+    // The customer already sees these in the activity feed, and they would bury our own failures.
+    if (!isCustomerCausedBridgeError(error)) {
+      nr.noticeError(error);
+    }
 
     try {
       const minimalData = this.extractMinimalJobData(job.data);

@@ -51,6 +51,10 @@ export type AuditEventPage = {
   hasOlder: boolean;
   /** Whether there are rows newer than the page's first one. */
   hasNewer: boolean;
+  /** How many rows match the filters, the same on every page. Counting stops at 50,000. */
+  totalCount: number;
+  /** Whether more rows match than were counted. */
+  totalCountCapped: boolean;
 };
 
 /** Someone who acted in the audit log, named as in their latest event. */
@@ -140,7 +144,8 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
   /**
    * One page of an organization's audit log, newest first: the rows older than `after`, the rows newer than
    * `before`, or the newest rows when neither is given. A merged update sits at its first save, so it never moves
-   * past a cursor. Rows come without their changes and saves, so MongoDB doesn't send them.
+   * past a cursor. Rows come without their changes and saves, so MongoDB doesn't send them. The total is counted as the
+   * other lists count theirs: every row the filters match, whichever page this is.
    */
   async findPage(params: {
     organizationId: string;
@@ -167,15 +172,18 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
     const cursor = before ?? after;
     const boundedQuery = cursor ? withTimeBound(pageQuery, cursor.occurredAt, isBackward) : pageQuery;
 
-    const rows = await this.MongooseModel.find(boundedQuery, SUMMARY_PROJECTION)
-      .sort(buildCursorSort(PAGE_KEY, pageSortDirection(true, isBackward)))
-      .limit(limit + 1)
-      .lean()
-      .exec();
+    const [rows, { count: totalCount, hasMore: totalCountCapped }] = await Promise.all([
+      this.MongooseModel.find(boundedQuery, SUMMARY_PROJECTION)
+        .sort(buildCursorSort(PAGE_KEY, pageSortDirection(true, isBackward)))
+        .limit(limit + 1)
+        .lean()
+        .exec(),
+      this.getCountWithLimit(query),
+    ]);
     const { pageResults, hasExtraItem } = slicePage(rows, limit, isBackward);
 
     if (pageResults.length === 0) {
-      return { events: [], hasOlder: false, hasNewer: false };
+      return { events: [], hasOlder: false, hasNewer: false, totalCount, totalCountCapped };
     }
 
     const first = pageResults[0];
@@ -187,6 +195,8 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
       events: this.mapProjectedEntities(pageResults) as AuditEventSummaryEntity[],
       hasOlder,
       hasNewer,
+      totalCount,
+      totalCountCapped,
     };
   }
 

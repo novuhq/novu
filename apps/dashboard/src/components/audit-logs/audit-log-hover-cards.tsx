@@ -27,10 +27,12 @@ import type { AuditLogFilters } from '@/hooks/use-audit-logs-url-state';
 import { useFetchAuditResourceSummary } from '@/hooks/use-fetch-audit-events';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
-import { ActorAvatar } from './audit-log-cells';
+import { ActorAvatar, AuditName } from './audit-log-cells';
+import { auditHistoryIdOf, filterByActorOf, filterByEventOf } from './audit-log-filter-patches';
 import {
   auditActionGroupOf,
-  auditActorFilterValue,
+  auditActorGoneLabelOf,
+  auditResourceGoneLabelOf,
   auditResourceName,
   formatAuditAction,
   formatAuditActorDetail,
@@ -75,12 +77,27 @@ function AuditHoverCard({ trigger, children }: { trigger: ReactNode; children: R
   );
 }
 
-function CardHead({ media, title, subtitle }: { media: ReactNode; title: string; subtitle?: ReactNode }) {
+/** The card's head. A title that names something gone is struck through, and says why on hover. */
+function CardHead({
+  media,
+  title,
+  goneLabel,
+  subtitle,
+}: {
+  media: ReactNode;
+  title: string;
+  goneLabel?: string;
+  subtitle?: ReactNode;
+}) {
   return (
     <div className="flex items-center gap-2.5 px-3 py-2.5">
       {media}
       <div className="flex min-w-0 flex-1 flex-col gap-px">
-        <span className="text-label-sm text-text-strong truncate tracking-[-0.084px]">{title}</span>
+        <AuditName
+          name={title}
+          goneLabel={goneLabel}
+          className="text-label-sm text-text-strong truncate tracking-[-0.084px]"
+        />
         {subtitle}
       </div>
     </div>
@@ -208,14 +225,22 @@ export function AuditEventHoverCard({
       />
       <CardRows rows={rows} />
       <CardActions>
-        <CardButton label="Filter by event" onClick={() => onFilter({ actions: [event.action] })} />
+        <CardButton label="Filter by event" onClick={() => onFilter(filterByEventOf(event))} />
         <CopyKeyButton value={event.action} />
       </CardActions>
     </AuditHoverCard>
   );
 }
 
-type ActorCard = { media: ReactNode; title: string; subtitle?: string; rows: CardRow[]; apiKeysPath?: string };
+type ActorCard = {
+  media: ReactNode;
+  title: string;
+  /** Why the title is struck through: the person has left the organization. */
+  goneLabel?: string;
+  subtitle?: string;
+  rows: CardRow[];
+  apiKeysPath?: string;
+};
 
 function withRole(name: string, role: string | undefined): string {
   return role ? `${name} · ${formatAuditRole(role)}` : name;
@@ -261,6 +286,7 @@ function memberCard(event: IAuditEventSummary): ActorCard {
   return {
     media: <ActorAvatar event={event} size="lg" />,
     title: name,
+    goneLabel: auditActorGoneLabelOf(actor),
     subtitle: [actor.email, formatAuditActorDetail(event)].filter(Boolean).join(' · ') || undefined,
     rows,
   };
@@ -318,11 +344,12 @@ export function AuditActorHoverCard({
       <CardHead
         media={card.media}
         title={card.title}
+        goneLabel={card.goneLabel}
         subtitle={card.subtitle && <span className="text-paragraph-xs text-text-sub truncate">{card.subtitle}</span>}
       />
       <CardRows rows={card.rows} />
       <CardActions>
-        <CardButton label="Filter by actor" onClick={() => onFilter({ actor: auditActorFilterValue(event.actor) })} />
+        <CardButton label="Filter by actor" onClick={() => onFilter(filterByActorOf(event))} />
         {card.apiKeysPath && <OpenLink to={card.apiKeysPath} label="Open API keys" />}
       </CardActions>
     </AuditHoverCard>
@@ -343,14 +370,17 @@ function environmentNamesOf(summary: IAuditResourceSummary, environments: IEnvir
     .filter((name): name is string => Boolean(name));
 }
 
-/** A workflow opens in the editor of the environment the event was in, unless the log says it is gone. */
+/**
+ * A workflow opens in the editor of the environment the event was in, unless it is gone: as the read API marked it
+ * with the row, so "Open workflow" never shows for a deleted one, or else as the log's summary says.
+ */
 function workflowPathOf(
   event: IAuditEventSummary,
   environments: IEnvironment[],
   summary: IAuditResourceSummary | undefined
 ): string | undefined {
   const environmentSlug = environments.find((candidate) => candidate._id === event.environment?.id)?.slug;
-  const isDeleted = summary?.isDeleted ?? event.action.endsWith('.deleted');
+  const isDeleted = event.resource.isDeleted ?? summary?.isDeleted ?? event.action.endsWith('.deleted');
 
   if (event.resource.type !== AuditResourceTypeEnum.WORKFLOW || !environmentSlug || isDeleted) {
     return undefined;
@@ -366,11 +396,11 @@ function workflowPathOf(
 function ResourceCardBody({
   event,
   environments,
-  onFilter,
+  onViewHistory,
 }: {
   event: IAuditEventSummary;
   environments: IEnvironment[];
-  onFilter: FilterHandler;
+  onViewHistory: (resourceId: string) => void;
 }) {
   const { resource } = event;
   const { data: summary, isPending, isFetching, error, refetch } = useFetchAuditResourceSummary(resource.id);
@@ -394,9 +424,7 @@ function ResourceCardBody({
       : []),
     { label: 'Last change', value: lastChange },
   ];
-  // A workflow's history is found by its identifier, so it covers the workflow in every environment.
-  const historyId =
-    resource.type === AuditResourceTypeEnum.WORKFLOW && resource.identifier ? resource.identifier : resource.id;
+  const historyId = auditHistoryIdOf(resource);
   const workflowPath = workflowPathOf(event, environments, summary);
 
   return (
@@ -404,13 +432,14 @@ function ResourceCardBody({
       <CardHead
         media={<CardGlyph icon={resourceIconFor(resource.type)} />}
         title={auditResourceName(resource)}
+        goneLabel={auditResourceGoneLabelOf(resource)}
         subtitle={
           <span className="text-paragraph-xs text-text-sub truncate">{formatAuditResourceType(resource.type)}</span>
         }
       />
       <CardRows rows={rows} />
       <CardActions>
-        <CardButton icon={RiHistoryLine} label="View history" onClick={() => onFilter({ resourceId: historyId })} />
+        <CardButton icon={RiHistoryLine} label="View history" onClick={() => onViewHistory(historyId)} />
         {workflowPath && <OpenLink to={workflowPath} label="Open workflow" />}
       </CardActions>
     </>
@@ -433,17 +462,18 @@ function SummaryLoadError({ onRetry }: { onRetry: () => void }) {
 export function AuditResourceHoverCard({
   event,
   environments,
-  onFilter,
+  onViewHistory,
   children,
 }: {
   event: IAuditEventSummary;
   environments: IEnvironment[];
-  onFilter: FilterHandler;
+  /** "View history": the resource's whole history, in place of the filters. */
+  onViewHistory: (resourceId: string) => void;
   children: ReactNode;
 }) {
   return (
     <AuditHoverCard trigger={children}>
-      <ResourceCardBody event={event} environments={environments} onFilter={onFilter} />
+      <ResourceCardBody event={event} environments={environments} onViewHistory={onViewHistory} />
     </AuditHoverCard>
   );
 }

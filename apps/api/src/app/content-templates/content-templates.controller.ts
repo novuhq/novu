@@ -9,6 +9,7 @@ import {
   CompileStepTemplate,
   CompileStepTemplateCommand,
   createLegacyI18nInstance,
+  NoCustomerData,
   PinoLogger,
 } from '@novu/application-generic';
 import { IEmailBlock, IMessageCTA, MessageTemplateContentType, UserSessionData } from '@novu/shared';
@@ -37,6 +38,7 @@ export class ContentTemplatesController {
   }
 
   @Post('/preview/email')
+  @NoCustomerData('an email preview rendered from the template and payload the caller sent')
   public async previewEmail(
     @UserSession() user: UserSessionData,
     @Body('content', ParseEmailContentPipe) content: string | IEmailBlock[],
@@ -66,6 +68,7 @@ export class ContentTemplatesController {
   }
 
   @Post('/preview/in-app')
+  @NoCustomerData('an in-app preview rendered from the template and payload the caller sent')
   public async previewInApp(
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
@@ -91,6 +94,7 @@ export class ContentTemplatesController {
   }
   // TODO: refactor this to use params and single endpoint to manage all the channels
   @Post('/preview/sms')
+  @NoCustomerData('an sms preview rendered from the template and payload the caller sent')
   public async previewSms(
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
@@ -114,6 +118,7 @@ export class ContentTemplatesController {
   }
 
   @Post('/preview/chat')
+  @NoCustomerData('a chat preview rendered from the template and payload the caller sent')
   public async previewChat(
     @UserSession() user: UserSessionData,
     @Body('content') content: string,
@@ -137,6 +142,7 @@ export class ContentTemplatesController {
   }
 
   @Post('/preview/push')
+  @NoCustomerData('a push preview rendered from the template and payload the caller sent')
   public async previewPush(
     @UserSession() user: UserSessionData,
     @Body('content') content: string,

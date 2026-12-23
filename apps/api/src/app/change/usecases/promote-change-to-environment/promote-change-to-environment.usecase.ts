@@ -49,6 +49,7 @@ export class PromoteChangeToEnvironment {
       }, {});
 
     const environment = await this.environmentRepository.findOne({
+      _organizationId: command.organizationId,
       _parentId: command.environmentId,
     });
     if (!environment) throw new NotFoundException(`Environment ${command.environmentId} not found`);

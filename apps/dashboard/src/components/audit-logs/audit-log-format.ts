@@ -8,13 +8,24 @@ import {
   type IAuditActorSummary,
   type IAuditEvent,
   type IAuditEventActor,
-  type IAuditEventChange,
   type IEnvironment,
   MemberRoleEnum,
 } from '@novu/shared';
 
 /** Words the dashboard writes in capitals wherever they appear in an action. */
-const ACRONYMS: Record<string, string> = { api: 'API', cli: 'CLI', mcp: 'MCP', mfa: 'MFA', url: 'URL', id: 'ID' };
+const ACRONYMS: Record<string, string> = {
+  api: 'API',
+  cli: 'CLI',
+  hmac: 'HMAC',
+  id: 'ID',
+  ip: 'IP',
+  mcp: 'MCP',
+  mfa: 'MFA',
+  sid: 'SID',
+  tls: 'TLS',
+  uid: 'UID',
+  url: 'URL',
+};
 
 function words(value: string): string[] {
   return value.split(/[._]/).filter(Boolean);
@@ -46,7 +57,6 @@ export const AUDIT_ACTION_GROUP_LABELS: Record<AuditActionGroupEnum, string> = {
   [AuditActionGroupEnum.WEBHOOK_ENDPOINTS]: 'Webhook endpoints',
   [AuditActionGroupEnum.DOMAINS]: 'Domains',
   [AuditActionGroupEnum.AGENTS]: 'Agents',
-  [AuditActionGroupEnum.BILLING]: 'Billing',
   [AuditActionGroupEnum.ORGANIZATION]: 'Organization',
 };
 
@@ -113,7 +123,6 @@ const RESOURCE_TYPE_LABELS: Record<AuditResourceTypeEnum, string> = {
   [AuditResourceTypeEnum.API_KEY]: 'API key',
   [AuditResourceTypeEnum.CLI_LOGIN]: 'CLI login',
   [AuditResourceTypeEnum.WORKFLOW]: 'Workflow',
-  [AuditResourceTypeEnum.STEP_RESOLVER]: 'Step resolver',
   [AuditResourceTypeEnum.LAYOUT]: 'Layout',
   [AuditResourceTypeEnum.TRANSLATION_GROUP]: 'Translation group',
   [AuditResourceTypeEnum.TRANSLATION]: 'Translation',
@@ -125,10 +134,6 @@ const RESOURCE_TYPE_LABELS: Record<AuditResourceTypeEnum, string> = {
   [AuditResourceTypeEnum.DOMAIN]: 'Domain',
   [AuditResourceTypeEnum.DOMAIN_ROUTE]: 'Domain route',
   [AuditResourceTypeEnum.AGENT]: 'Agent',
-  [AuditResourceTypeEnum.AGENT_MCP_SERVER]: 'MCP server',
-  [AuditResourceTypeEnum.AGENT_INTEGRATION]: 'Agent integration',
-  [AuditResourceTypeEnum.BILLING_PLAN]: 'Billing',
-  [AuditResourceTypeEnum.USAGE_LIMIT]: 'Usage limit',
   [AuditResourceTypeEnum.ORGANIZATION]: 'Organization',
 };
 
@@ -136,31 +141,11 @@ export function formatAuditResourceType(type: string): string {
   return RESOURCE_TYPE_LABELS[type as AuditResourceTypeEnum] ?? capitalize(words(type).map(spell).join(' '));
 }
 
-/** A variable's value is kept by environment id: `values.<environmentId>`. */
-const VARIABLE_VALUE_FIELD = /^values\.([^.]+)$/;
-
 /** The names an event gives the environments in its changes, from its `details.environments`. */
-function environmentNamesOf(event: Pick<IAuditEvent, 'details'>): Record<string, unknown> {
+export function environmentNamesOf(event: Pick<IAuditEvent, 'details'>): Record<string, unknown> {
   const environments = event.details?.environments;
 
   return environments && typeof environments === 'object' ? (environments as Record<string, unknown>) : {};
-}
-
-/**
- * How a changed field reads: a variable's value as "<environment> value", named by the event's `details.environments`
- * (the id when the event names no environment, as older events don't), and any other field by its path.
- */
-export function formatAuditChangedField(
-  change: Pick<IAuditEventChange, 'field'>,
-  event: Pick<IAuditEvent, 'resource' | 'details'>
-): string {
-  const environmentId =
-    event.resource.type === AuditResourceTypeEnum.ENVIRONMENT_VARIABLE
-      ? VARIABLE_VALUE_FIELD.exec(change.field)?.[1]
-      : undefined;
-  const name = environmentId ? environmentNamesOf(event)[environmentId] : undefined;
-
-  return typeof name === 'string' && name ? `${name} value` : change.field;
 }
 
 /**
@@ -182,6 +167,33 @@ export function touchedEnvironmentsOf(
         typeof name === 'string' && name ? name : (environments.find((candidate) => candidate._id === id)?.name ?? id),
     };
   });
+}
+
+/**
+ * What the log calls a person who left the organization. Wherever it names them, in a row, a card or the drawer, their
+ * name is struck through and says this on hover.
+ */
+export const FORMER_MEMBER_LABEL = 'Former member';
+/** What the log calls a resource that is gone, on hover over its struck-out name. */
+export const DELETED_LABEL = 'Deleted';
+
+/** What a person who acted says on hover when they have left the organization since. */
+export function auditActorGoneLabelOf(actor: Pick<IAuditEventActor, 'isFormerMember'>): string | undefined {
+  return actor.isFormerMember ? FORMER_MEMBER_LABEL : undefined;
+}
+
+/** Resources that are people: one that's gone has left the organization rather than been deleted. */
+const PERSON_RESOURCES: string[] = [AuditResourceTypeEnum.MEMBER, AuditResourceTypeEnum.ACCOUNT];
+
+/** What a resource that's gone says on hover: "Former member" for a person, "Deleted" for anything else. */
+export function auditResourceGoneLabelOf(
+  resource: Pick<IAuditEvent['resource'], 'type' | 'isDeleted'>
+): string | undefined {
+  if (!resource.isDeleted) {
+    return undefined;
+  }
+
+  return PERSON_RESOURCES.includes(resource.type) ? FORMER_MEMBER_LABEL : DELETED_LABEL;
 }
 
 /**
@@ -358,14 +370,16 @@ const DETAIL_LABELS: Record<string, string> = {
   secretKey: 'Secret key',
   removedIntegration: 'Removed integration',
   removedFromSteps: 'Removed from steps',
-  agent: 'Agent',
+  mcpServer: 'MCP server',
+  integration: 'Integration',
   providerId: 'Provider',
   channel: 'Channel',
   slug: 'Slug',
   hasLogo: 'Logo',
   steps: 'Steps',
   skipped: 'Skipped',
-  workflow: 'Workflow',
+  // A step resolver's hash, which the CLI shows as its version after a deploy.
+  stepResolverHash: 'Version',
   failed: 'Failed',
   layouts: 'Layouts',
   locales: 'Locales',
@@ -519,8 +533,13 @@ function resourceDetailOf(event: Pick<IAuditEvent, 'details'>, key: string): { i
 type SentenceEvent = Pick<IAuditEvent, 'action' | 'resource' | 'changes' | 'run'> &
   Partial<Pick<IAuditEvent, 'details' | 'actor' | 'environment'>>;
 
-/** The drawer's sentence after the actor: a verb, then the thing it was done to in bold, then anything after it. */
-export type AuditEventSentence = { verb: string; object?: string; suffix?: string };
+/**
+ * The drawer's sentence after the actor: a verb, then the thing it was done to in bold, then anything after it. A
+ * sentence that names the event's resource last has its name as `resourceName`, after the suffix: the copy in
+ * "duplicated Welcome as Welcome (Copy)", the environment in "published changes from Development to Production". The
+ * drawer strikes out the resource's name where the sentence has it, when the resource is gone.
+ */
+export type AuditEventSentence = { verb: string; object?: string; suffix?: string; resourceName?: string };
 
 type SentenceOf = (event: SentenceEvent, name: string) => AuditEventSentence;
 
@@ -627,18 +646,25 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
     verb: 'updated the preferences of',
     object: name,
   }),
-  [AuditActionEnum.STEP_RESOLVER_DEPLOYED]: (_event, name) => ({
-    verb: 'deployed the step resolver for',
-    object: name,
-  }),
-  [AuditActionEnum.STEP_RESOLVER_DISCONNECTED]: (event, name) => {
-    const workflow = detailText(event, 'workflow');
+  // Names the steps that run the resolver now; when the plan's limit skipped every step of the workflow, it only tried.
+  [AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED]: (event, name) => {
+    const steps = namesIn(event, 'steps');
+    const skipped = namesIn(event, 'skipped');
 
-    return {
-      verb: 'disconnected the step resolver from',
-      object: name,
-      ...(workflow ? { suffix: `in ${workflow}` } : {}),
-    };
+    if (steps.length > 0) {
+      return { verb: 'deployed the step resolver for', object: stepsLabel(steps), suffix: 'in', resourceName: name };
+    }
+
+    return skipped.length > 0
+      ? { verb: 'tried to deploy the step resolver for', object: stepsLabel(skipped), suffix: 'in', resourceName: name }
+      : { verb: 'deployed the step resolver for', object: name };
+  },
+  [AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED]: (event, name) => {
+    const [step] = namesIn(event, 'steps');
+
+    return step
+      ? { verb: 'disconnected the step resolver from', object: step, suffix: 'in', resourceName: name }
+      : { verb: 'disconnected the step resolver from', object: name };
   },
   [AuditActionEnum.LAYOUT_DEFAULT_SET]: (_event, name) => ({
     verb: 'set',
@@ -672,7 +698,7 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
     const from = detailName(event, 'fromEnvironment');
 
     return from
-      ? { verb: 'published changes from', object: from, suffix: `to ${name}` }
+      ? { verb: 'published changes from', object: from, suffix: 'to', resourceName: name }
       : { verb: 'published changes to', object: name };
   },
   [AuditActionEnum.ENVIRONMENT_BRIDGE_URL_UPDATED]: (_event, name) => ({
@@ -706,13 +732,20 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
   [AuditActionEnum.VERCEL_DISCONNECTED]: (_event, name) => ({ verb: 'disconnected', object: name }),
   [AuditActionEnum.AGENT_BRIDGE_UPDATED]: (_event, name) => ({ verb: 'changed the bridge of', object: name }),
   [AuditActionEnum.AGENT_RUNTIME_UPDATED]: (_event, name) => ({ verb: 'changed the runtime of', object: name }),
-  [AuditActionEnum.AGENT_MCP_SERVER_ADDED]: (event, name) => agentPart(event, 'added the MCP server', name, 'to'),
-  [AuditActionEnum.AGENT_MCP_SERVER_UPDATED]: (event, name) => agentPart(event, 'updated the MCP server', name, 'of'),
-  [AuditActionEnum.AGENT_MCP_SERVER_REMOVED]: (event, name) => agentPart(event, 'removed the MCP server', name, 'from'),
-  [AuditActionEnum.AGENT_INTEGRATION_ADDED]: (event, name) => agentPart(event, 'connected', name, 'to'),
-  [AuditActionEnum.AGENT_INTEGRATION_UPDATED]: (event, name) => agentPart(event, 'updated', name, 'on'),
-  [AuditActionEnum.AGENT_INTEGRATION_REMOVED]: (event, name) => agentPart(event, 'disconnected', name, 'from'),
-  [AuditActionEnum.BILLING_PLAN_CHANGED]: (event) => {
+  // An agent's MCP server or integration first, then the agent itself, which is the event's resource.
+  [AuditActionEnum.AGENT_MCP_SERVER_ADDED]: (event, name) => agentPartSentence(event, name, 'added', MCP_SERVER, 'to'),
+  [AuditActionEnum.AGENT_MCP_SERVER_UPDATED]: (event, name) =>
+    agentPartSentence(event, name, 'updated', MCP_SERVER, 'of'),
+  [AuditActionEnum.AGENT_MCP_SERVER_REMOVED]: (event, name) =>
+    agentPartSentence(event, name, 'removed', MCP_SERVER, 'from'),
+  [AuditActionEnum.AGENT_INTEGRATION_ADDED]: (event, name) =>
+    agentPartSentence(event, name, 'connected', INTEGRATION, 'to'),
+  [AuditActionEnum.AGENT_INTEGRATION_UPDATED]: (event, name) =>
+    agentPartSentence(event, name, 'updated', INTEGRATION, 'on'),
+  [AuditActionEnum.AGENT_INTEGRATION_REMOVED]: (event, name) =>
+    agentPartSentence(event, name, 'disconnected', INTEGRATION, 'from'),
+  // The plan and the usage limits are the organization's, whose log this is, so these sentences don't name it.
+  [AuditActionEnum.ORGANIZATION_PLAN_CHANGED]: (event) => {
     const plan = changedToText(event, 'plan');
     const label = plan ? (PLAN_LABELS[plan] ?? capitalize(plan)) : undefined;
 
@@ -722,9 +755,8 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
 
     return { verb: 'changed the plan to', object: changedToFlag(event, 'isTrial') ? `${label} (trial)` : label };
   },
-  // The organization has one set of usage limits, named "Usage limits".
-  [AuditActionEnum.USAGE_LIMIT_SET]: () => ({ verb: 'changed the usage limits' }),
-  [AuditActionEnum.USAGE_LIMIT_REMOVED]: () => ({ verb: 'removed the usage limits' }),
+  [AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET]: () => ({ verb: 'changed the usage limits' }),
+  [AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED]: () => ({ verb: 'removed the usage limits' }),
   [AuditActionEnum.ORGANIZATION_UPDATED]: (event, name) => {
     const renamedTo = changedToText(event, 'name');
 
@@ -734,16 +766,44 @@ const SENTENCES: Partial<Record<AuditActionEnum, SentenceOf>> = {
   },
 };
 
-/** An agent's MCP server or integration, and the agent it belongs to, when the event names it. */
-function agentPart(event: SentenceEvent, verb: string, name: string, preposition: string): AuditEventSentence {
-  const agent = detailText(event, 'agent');
+/**
+ * A part of an agent, as the agent's events name it in their details: an MCP server in `mcpServer` (its id, its catalog
+ * id as `identifier`, and its name) or an integration in `integration` (its id, identifier, name and provider). And how
+ * a sentence calls it, with its name and without.
+ */
+type AgentPart = { detail: string; named?: string; unnamed: string };
 
-  return { verb, object: name, ...(agent ? { suffix: `${preposition} ${agent}` } : {}) };
+const MCP_SERVER: AgentPart = { detail: 'mcpServer', named: 'the MCP server', unnamed: 'an MCP server' };
+const INTEGRATION: AgentPart = { detail: 'integration', unnamed: 'an integration' };
+
+/**
+ * A change to one of an agent's parts, an MCP server or an integration: "added the MCP server Linear to Support bot".
+ * The part is named by the event's details and the agent is the event's resource, struck out when the agent is gone.
+ */
+function agentPartSentence(
+  event: SentenceEvent,
+  agentName: string,
+  verb: string,
+  part: AgentPart,
+  preposition: string
+): AuditEventSentence {
+  const partName = detailName(event, part.detail);
+
+  if (!partName) {
+    return { verb: `${verb} ${part.unnamed} ${preposition}`, object: agentName };
+  }
+
+  return {
+    verb: part.named ? `${verb} ${part.named}` : verb,
+    object: partName,
+    suffix: preposition,
+    resourceName: agentName,
+  };
 }
 
 /** The projects a link or an unlink names: "linked the Vercel project acme-web", or "unlinked 2 Vercel projects". */
 function vercelProjectsSentence(event: SentenceEvent, verb: string, key: string): AuditEventSentence {
-  const projects = projectNamesIn(event, key);
+  const projects = namesIn(event, key);
 
   if (projects.length === 1) {
     return { verb: `${verb} the Vercel project`, object: projects[0] };
@@ -754,11 +814,16 @@ function vercelProjectsSentence(event: SentenceEvent, verb: string, key: string)
     : { verb: `${verb} Vercel projects` };
 }
 
-/** The projects a detail lists, by name, else by id. */
-function projectNamesIn(event: SentenceEvent, key: string): string[] {
-  const projects = event.details?.[key];
+/** What a detail lists, such as the projects of a Vercel link or the steps of a deploy: by name, else by id. */
+function namesIn(event: SentenceEvent, key: string): string[] {
+  const listed = event.details?.[key];
 
-  return Array.isArray(projects) ? projects.map(inlineDetail) : [];
+  return Array.isArray(listed) ? listed.map(inlineDetail) : [];
+}
+
+/** Steps as a sentence names them: one by its name, more by how many, such as "3 steps". */
+function stepsLabel(steps: string[]): string {
+  return steps.length === 1 ? steps[0] : `${steps.length} steps`;
 }
 
 /**
@@ -772,7 +837,7 @@ export function describeAuditEvent(event: SentenceEvent): AuditEventSentence {
   const source = verb === 'duplicated' ? duplicatedFromOf(event) : undefined;
 
   if (source) {
-    return { verb, object: source.name, suffix: `as ${name}` };
+    return { verb, object: source.name, suffix: 'as', resourceName: name };
   }
 
   if (isMergedUpdate(event)) {
@@ -799,9 +864,9 @@ export function describeAuditEvent(event: SentenceEvent): AuditEventSentence {
  * dashboard, and what they did.
  */
 export function auditEventSentence(event: SentenceEvent & Pick<IAuditEvent, 'actor' | 'source'>): string {
-  const { verb, object, suffix } = describeAuditEvent(event);
+  const { verb, object, suffix, resourceName } = describeAuditEvent(event);
 
-  return [formatAuditActorName(event.actor), auditActorInSentence(event), verb, object, suffix]
+  return [formatAuditActorName(event.actor), auditActorInSentence(event), verb, object, suffix, resourceName]
     .filter(Boolean)
     .join(' ');
 }

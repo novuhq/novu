@@ -22,6 +22,7 @@ import {
   CreateOrUpdateSubscriberUseCase,
   ExternalApiAccessible,
   FeatureFlagsService,
+  NoCustomerData,
   OAuthAccessible,
   RedactionInterceptor,
   type RedactionRequest,
@@ -102,7 +103,7 @@ import { ListSubscribersResponseDto } from './dtos/list-subscribers-response.dto
 import { ListSubscribersResponseDtoRedactor } from './dtos/list-subscribers-response.dto.redactor';
 import { MarkSubscriberNotificationsAsSeenDto } from './dtos/mark-subscriber-notifications-as-seen.dto';
 import { PatchSubscriberRequestDto } from './dtos/patch-subscriber.dto';
-import { PatchSubscriberPreferencesDto } from './dtos/patch-subscriber-preferences.dto';
+import { PatchSubscriberPreferencesDto, pickPreferenceChannels } from './dtos/patch-subscriber-preferences.dto';
 import { RemoveSubscriberResponseDto } from './dtos/remove-subscriber.dto';
 import { SnoozeSubscriberNotificationDto } from './dtos/snooze-subscriber-notification.dto';
 import { SubscriberGlobalPreferenceDto } from './dtos/subscriber-global-preference.dto';
@@ -311,6 +312,7 @@ export class SubscribersController {
   }
 
   @Delete('/:subscriberId')
+  @NoCustomerData('an acknowledgement')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -336,6 +338,7 @@ export class SubscribersController {
   }
 
   @Get('/:subscriberId/preferences')
+  @NoCustomerData('subscriber channel preferences per workflow')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -365,6 +368,7 @@ export class SubscribersController {
   }
 
   @Get('/:subscriberId/preferences/global')
+  @NoCustomerData('the subscriber’s global channel preferences and schedule')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Retrieve subscriber global preference',
@@ -395,6 +399,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/preferences/bulk')
+  @NoCustomerData('the updated workflow preferences')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Bulk update subscriber preferences',
@@ -414,8 +419,8 @@ export class SubscribersController {
     await assertPreferencesUpdateEnabled(this.featureFlagsService, user.organizationId, user.environmentId);
 
     const preferences = body.preferences.map((preference) => ({
+      ...pickPreferenceChannels(preference.channels),
       workflowId: preference.workflowId,
-      ...preference.channels,
     }));
 
     return await this.bulkUpdatePreferencesUsecase.execute(
@@ -430,6 +435,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/preferences')
+  @NoCustomerData('subscriber channel preferences per workflow')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -497,6 +503,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/tokens')
+  @NoCustomerData('a subscriber login token')
   @UseInterceptors(RedactionInterceptor)
   @ExternalApiAccessible()
   @ExcludeFromIdempotency()
@@ -591,6 +598,7 @@ export class SubscribersController {
   }
 
   @Get('/:subscriberId/notifications/count')
+  @NoCustomerData('notification counts per filter')
   @UseInterceptors(RedactionInterceptor)
   @ExternalApiAccessible()
   @ApiOperation({
@@ -825,6 +833,7 @@ export class SubscribersController {
   }
 
   @Delete('/:subscriberId/notifications/:notificationId')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Delete a notification',
@@ -938,6 +947,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/notifications/seen')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Mark notifications as seen',
@@ -967,6 +977,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/notifications/read')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Mark all notifications as read',
@@ -1001,6 +1012,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/notifications/archive')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Archive all notifications',
@@ -1035,6 +1047,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/notifications/read-archive')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Archive all read notifications',
@@ -1070,6 +1083,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/notifications/delete')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Delete all notifications',

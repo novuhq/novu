@@ -1,7 +1,7 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Novu } from '@novu/api';
-import { PinoLogger, UserSession } from '@novu/application-generic';
+import { NoCustomerData, PinoLogger, UserSession } from '@novu/application-generic';
 import { OrganizationRepository } from '@novu/dal';
 import { UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -29,12 +29,14 @@ export class SupportController {
 
   @UseGuards(PlainCardsGuard)
   @Post('customer-details')
+  @NoCustomerData('support cards with a team member’s organizations and sessions')
   async fetchUserOrganizations(@Body() body: PlainCardRequestDto) {
     return this.plainCardsUsecase.fetchCustomerDetails(PlainCardsCommand.create({ ...body }));
   }
 
   @RequireAuthentication()
   @Post('agents-early-access')
+  @NoCustomerData('an acknowledgement')
   async submitAgentsEarlyAccess(@Body() body: AgentsEarlyAccessDto, @UserSession() user: UserSessionData) {
     await this.triggerEarlyAccessEmail('early-access-request-agents-internal-email', user, {
       howAgentRunsToday: body.howAgentRunsToday.label,
@@ -49,6 +51,7 @@ export class SupportController {
 
   @RequireAuthentication()
   @Post('data-sources-early-access')
+  @NoCustomerData('an acknowledgement')
   async submitDataSourcesEarlyAccess(@Body() body: DataSourcesEarlyAccessDto, @UserSession() user: UserSessionData) {
     await this.triggerEarlyAccessEmail('early-access-request-data-sources-internal-email', user, {
       plannedSources: body.plannedSources.map((source) => source.label),
@@ -62,6 +65,7 @@ export class SupportController {
 
   @RequireAuthentication()
   @Post('provider-request')
+  @NoCustomerData('an acknowledgement')
   async submitProviderRequest(@Body() body: ProviderRequestDto, @UserSession() user: UserSessionData) {
     await this.triggerEarlyAccessEmail('provider-request-internal-email', user, {
       providerName: body.providerName,
@@ -111,6 +115,7 @@ export class SupportController {
 
   @RequireAuthentication()
   @Post('create-thread')
+  @NoCustomerData('the new support thread id')
   async createThread(@Body() body: CreateSupportThreadDto, @UserSession() user: UserSessionData) {
     return this.createSupportThreadUsecase.execute(
       CreateSupportThreadCommand.create({
@@ -125,6 +130,7 @@ export class SupportController {
 
   @RequireAuthentication()
   @Post('mobile-setup')
+  @NoCustomerData('no body')
   async mobileSetup(@UserSession() user: UserSessionData) {
     const novu = new Novu({
       security: {

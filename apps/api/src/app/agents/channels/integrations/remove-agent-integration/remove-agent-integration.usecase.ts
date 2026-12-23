@@ -10,7 +10,7 @@ import {
 import { AuditActionEnum, EnvironmentTypeEnum } from '@novu/shared';
 import { NovuEmailCleanupService } from '../../../email/novu-email/cleanup-novu-email/cleanup-novu-email.service';
 import { trackAgentIntegrationRemoved } from '../../../shared/analytics/agent-analytics';
-import { agentIntegrationResource } from '../../../shared/util/agent-audit';
+import { agentIntegrationDetails, agentResource } from '../../../shared/util/agent-audit';
 import { RemoveAgentIntegrationCommand } from './remove-agent-integration.command';
 
 @Injectable()
@@ -75,11 +75,8 @@ export class RemoveAgentIntegration {
     await audit.record(() => ({
       action: AuditActionEnum.AGENT_INTEGRATION_REMOVED,
       environmentId: command.environmentId,
-      resource: agentIntegrationResource(
-        { _id: command.agentIntegrationId },
-        linkedIntegration ?? { identifier: command.agentIntegrationId }
-      ),
-      details: { agent: agent.name || agent.identifier },
+      resource: agentResource(agent),
+      ...(linkedIntegration ? { details: agentIntegrationDetails(linkedIntegration) } : {}),
     }));
 
     trackAgentIntegrationRemoved(this.analyticsService, {
@@ -91,10 +88,13 @@ export class RemoveAgentIntegration {
     });
   }
 
+  /** The integration the link points at, as it is before the link goes; only its id when the integration is gone. */
   private async findLinkedIntegration(
     command: RemoveAgentIntegrationCommand,
     agentId: string
-  ): Promise<Pick<IntegrationEntity, '_id' | 'identifier' | 'name'> | null> {
+  ): Promise<
+    (Pick<IntegrationEntity, '_id'> & Partial<Pick<IntegrationEntity, 'identifier' | 'name' | 'providerId'>>) | null
+  > {
     const link = await this.agentIntegrationRepository.findOne(
       {
         _id: command.agentIntegrationId,
@@ -109,10 +109,12 @@ export class RemoveAgentIntegration {
       return null;
     }
 
-    return this.integrationRepository.findOne(
+    const integration = await this.integrationRepository.findOne(
       { _id: link._integrationId, _environmentId: command.environmentId, _organizationId: command.organizationId },
-      '_id identifier name'
+      '_id identifier name providerId'
     );
+
+    return integration ?? { _id: link._integrationId };
   }
 
   private async assertNotProductionEnvironment(environmentId: string, organizationId: string): Promise<void> {

@@ -16,7 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions } from '@novu/application-generic';
 import { ApiAuthSchemeEnum, ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import type { Request } from 'express';
 import { RequireAuthentication } from '../../auth/framework/auth.decorator';
@@ -109,6 +109,7 @@ export class AgentRuntimeController {
   ) {}
 
   @Post('/verify-credentials')
+  @NoCustomerData('whether the credentials are valid')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -139,6 +140,7 @@ export class AgentRuntimeController {
   }
 
   @Post('/generate')
+  @NoCustomerData('a generated agent configuration')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -183,6 +185,7 @@ export class AgentRuntimeController {
   }
 
   @Get('/:identifier/demo-quota')
+  @NoCustomerData('demo quota counts and limits')
   @ApiExcludeEndpoint()
   @ApiOperation({
     summary: 'Get Novu managed Claude demo quota',
@@ -201,6 +204,7 @@ export class AgentRuntimeController {
   }
 
   @Post('/:identifier/migrate-runtime')
+  @NoCustomerData('the new integration and provider agent ids')
   @ApiExcludeEndpoint()
   @ApiOperation({
     summary: 'Migrate managed agent off Novu demo Claude credentials',
@@ -225,6 +229,7 @@ export class AgentRuntimeController {
   }
 
   @Get('/:identifier/runtime/config')
+  @NoCustomerData('the agent’s runtime configuration the team wrote')
   @ApiExcludeEndpoint()
   @ApiResponse(AgentRuntimeConfigResponseDto, 200)
   @ApiOperation({
@@ -256,6 +261,7 @@ export class AgentRuntimeController {
   }
 
   @Patch('/:identifier/runtime/config')
+  @NoCustomerData('the agent’s runtime configuration the team wrote')
   @ApiExcludeEndpoint()
   @ApiResponse(AgentRuntimeConfigResponseDto, 200)
   @ApiOperation({
@@ -295,6 +301,7 @@ export class AgentRuntimeController {
   }
 
   @Get('/:identifier/mcp-servers')
+  @NoCustomerData('the agent’s mcp server settings')
   @ApiExcludeEndpoint()
   @ApiResponse(ListAgentMcpServersResponseDto)
   @ApiOperation({
@@ -320,6 +327,7 @@ export class AgentRuntimeController {
   }
 
   @Post('/:identifier/mcp-servers')
+  @NoCustomerData('the agent’s mcp server settings')
   @ApiExcludeEndpoint()
   @ApiResponse(AgentMcpServerEnablementResponseDto, 201)
   @ApiOperation({
@@ -348,6 +356,7 @@ export class AgentRuntimeController {
   }
 
   @Put('/:identifier/mcp-servers')
+  @NoCustomerData('the agent’s mcp server settings and any failures')
   @ApiExcludeEndpoint()
   @HttpCode(HttpStatus.OK)
   @ApiResponse(SetAgentMcpServersResponseDto, 200)
@@ -379,6 +388,7 @@ export class AgentRuntimeController {
   }
 
   @Delete('/:identifier/mcp-servers/:mcpId')
+  @NoCustomerData('no body')
   @ApiExcludeEndpoint()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
@@ -406,6 +416,7 @@ export class AgentRuntimeController {
   }
 
   @Post('/:identifier/mcp-servers/:mcpId/oauth/url')
+  @NoCustomerData('an oauth authorize url')
   @ApiExcludeEndpoint()
   @HttpCode(HttpStatus.OK)
   @ApiResponse(GenerateMcpOAuthUrlResponseDto, 200)
@@ -436,6 +447,7 @@ export class AgentRuntimeController {
   }
 
   @Post('/:identifier/mcp-servers/:mcpId/provider-vault')
+  @NoCustomerData('a vault url and the provider’s vault id')
   @ApiExcludeEndpoint()
   @HttpCode(HttpStatus.OK)
   @ApiResponse(EnsureProviderManagedVaultResponseDto, 200)
@@ -468,6 +480,7 @@ export class AgentRuntimeController {
   }
 
   @Get('/:identifier/mcp-servers/:mcpId/connection')
+  @NoCustomerData('an mcp connection’s status')
   @ApiExcludeEndpoint()
   @ApiResponse(McpConnectionResponseDto)
   @ApiOperation({
@@ -497,6 +510,7 @@ export class AgentRuntimeController {
   }
 
   @Post('/skills')
+  @NoCustomerData('the uploaded skill ids and versions')
   @ApiExcludeEndpoint()
   @HttpCode(HttpStatus.CREATED)
   @ApiResponse(UploadCustomSkillResponseDto, 201)

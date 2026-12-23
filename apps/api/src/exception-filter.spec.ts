@@ -69,7 +69,13 @@ describe('AllExceptionsFilter', () => {
     requestLogRepository = {
       create: sinon.stub(),
     };
-    filter = new AllExceptionsFilter(logger as never, requestLogRepository as never);
+    filter = new AllExceptionsFilter(
+      logger as never,
+      requestLogRepository as never,
+      {
+        forSession: sinon.stub().resolves(undefined),
+      } as never
+    );
 
     unhandledRejections = [];
     unhandledRejectionListener = (reason: unknown) => {

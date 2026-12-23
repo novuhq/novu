@@ -33,9 +33,14 @@ export enum AuditActionEnum {
   WORKFLOW_DUPLICATED = 'workflow.duplicated',
   WORKFLOW_STATUS_CHANGED = 'workflow.status_changed',
   WORKFLOW_PUBLISHED = 'workflow.published',
-  WORKFLOW_PREFERENCES_UPDATED = 'workflow_preferences.updated',
-  STEP_RESOLVER_DEPLOYED = 'step_resolver.deployed',
-  STEP_RESOLVER_DISCONNECTED = 'step_resolver.disconnected',
+  WORKFLOW_PREFERENCES_UPDATED = 'workflow.preferences_updated',
+  /**
+   * A deploy put a step resolver on some of the workflow's steps: one event for each workflow it reached. `details`
+   * hold the resolver's hash, the workflow's steps that run it now and any the plan's limit skipped.
+   */
+  WORKFLOW_STEP_RESOLVER_DEPLOYED = 'workflow.step_resolver_deployed',
+  /** One of the workflow's steps stopped running its step resolver; `details` hold the step and the resolver's hash. */
+  WORKFLOW_STEP_RESOLVER_DISCONNECTED = 'workflow.step_resolver_disconnected',
 
   LAYOUT_CREATED = 'layout.created',
   LAYOUT_UPDATED = 'layout.updated',
@@ -96,18 +101,24 @@ export enum AuditActionEnum {
   AGENT_DELETED = 'agent.deleted',
   AGENT_BRIDGE_UPDATED = 'agent.bridge_updated',
   AGENT_RUNTIME_UPDATED = 'agent.runtime_updated',
-  AGENT_MCP_SERVER_ADDED = 'agent_mcp_server.added',
-  AGENT_MCP_SERVER_UPDATED = 'agent_mcp_server.updated',
-  AGENT_MCP_SERVER_REMOVED = 'agent_mcp_server.removed',
-  AGENT_INTEGRATION_ADDED = 'agent_integration.added',
-  AGENT_INTEGRATION_UPDATED = 'agent_integration.updated',
-  AGENT_INTEGRATION_REMOVED = 'agent_integration.removed',
-
-  BILLING_PLAN_CHANGED = 'billing.plan_changed',
-  USAGE_LIMIT_SET = 'usage_limit.set',
-  USAGE_LIMIT_REMOVED = 'usage_limit.removed',
+  /*
+   * An agent's MCP servers and integrations are parts of the agent, as steps are parts of a workflow: their events are
+   * about the agent, and name the MCP server in `details.mcpServer` or the integration in `details.integration`.
+   */
+  AGENT_MCP_SERVER_ADDED = 'agent.mcp_server_added',
+  AGENT_MCP_SERVER_UPDATED = 'agent.mcp_server_updated',
+  AGENT_MCP_SERVER_REMOVED = 'agent.mcp_server_removed',
+  AGENT_INTEGRATION_ADDED = 'agent.integration_added',
+  AGENT_INTEGRATION_UPDATED = 'agent.integration_updated',
+  AGENT_INTEGRATION_REMOVED = 'agent.integration_removed',
 
   ORGANIZATION_UPDATED = 'organization.updated',
+  /** The organization's plan changed, such as from Team to Enterprise; `changes` hold the plan before and after. */
+  ORGANIZATION_PLAN_CHANGED = 'organization.plan_changed',
+  /** The organization's usage limits were set or changed; `changes` hold each limit before and after. */
+  ORGANIZATION_USAGE_LIMIT_SET = 'organization.usage_limit_set',
+  /** The organization's usage limits were removed; `changes` hold each limit it had and the default it went back to. */
+  ORGANIZATION_USAGE_LIMIT_REMOVED = 'organization.usage_limit_removed',
 }
 
 /** The groups the dashboard's Event filter lists actions under. */
@@ -124,7 +135,6 @@ export enum AuditActionGroupEnum {
   WEBHOOK_ENDPOINTS = 'webhook_endpoints',
   DOMAINS = 'domains',
   AGENTS = 'agents',
-  BILLING = 'billing',
   ORGANIZATION = 'organization',
 }
 
@@ -162,8 +172,8 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
     AuditActionEnum.WORKFLOW_STATUS_CHANGED,
     AuditActionEnum.WORKFLOW_PUBLISHED,
     AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED,
-    AuditActionEnum.STEP_RESOLVER_DEPLOYED,
-    AuditActionEnum.STEP_RESOLVER_DISCONNECTED,
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED,
+    AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED,
   ],
   [AuditActionGroupEnum.LAYOUTS]: [
     AuditActionEnum.LAYOUT_CREATED,
@@ -234,12 +244,12 @@ export const AUDIT_ACTION_GROUPS: Record<AuditActionGroupEnum, AuditActionEnum[]
     AuditActionEnum.AGENT_INTEGRATION_UPDATED,
     AuditActionEnum.AGENT_INTEGRATION_REMOVED,
   ],
-  [AuditActionGroupEnum.BILLING]: [
-    AuditActionEnum.BILLING_PLAN_CHANGED,
-    AuditActionEnum.USAGE_LIMIT_SET,
-    AuditActionEnum.USAGE_LIMIT_REMOVED,
+  [AuditActionGroupEnum.ORGANIZATION]: [
+    AuditActionEnum.ORGANIZATION_UPDATED,
+    AuditActionEnum.ORGANIZATION_PLAN_CHANGED,
+    AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET,
+    AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED,
   ],
-  [AuditActionGroupEnum.ORGANIZATION]: [AuditActionEnum.ORGANIZATION_UPDATED],
 };
 
 /** How a filter names every action of one kind: the kind, then this, such as `integration.*`. */
@@ -320,7 +330,6 @@ export enum AuditResourceTypeEnum {
   API_KEY = 'api_key',
   CLI_LOGIN = 'cli_login',
   WORKFLOW = 'workflow',
-  STEP_RESOLVER = 'step_resolver',
   LAYOUT = 'layout',
   TRANSLATION_GROUP = 'translation_group',
   TRANSLATION = 'translation',
@@ -333,10 +342,7 @@ export enum AuditResourceTypeEnum {
   DOMAIN = 'domain',
   DOMAIN_ROUTE = 'domain_route',
   AGENT = 'agent',
-  AGENT_MCP_SERVER = 'agent_mcp_server',
-  AGENT_INTEGRATION = 'agent_integration',
-  BILLING_PLAN = 'billing_plan',
-  USAGE_LIMIT = 'usage_limit',
+  /** The organization itself, and its settings, plan and usage limits. */
   ORGANIZATION = 'organization',
 }
 
@@ -365,6 +371,11 @@ export interface IAuditEventActor {
   createdBy?: IAuditEventPerson;
   /** The member whose account Novu support was signed in as, with that member's role. */
   actingAs?: IAuditEventPerson & { role?: MemberRoleEnum };
+  /**
+   * Read API only: whether the person has left the organization since, checked when the log is read. Left out when it
+   * couldn't be checked, and never in audit webhooks.
+   */
+  isFormerMember?: boolean;
 }
 
 /** What an audit event is about, named as it was at the time. */
@@ -374,9 +385,16 @@ export interface IAuditEventResource {
   /** The identifier people know it by, such as a workflow's `payment-failed`. */
   identifier?: string;
   name?: string;
+  /**
+   * Read API only: whether the resource is gone since, checked when the log is read; for a member or an account,
+   * whether the person has left the organization. Left out when it couldn't be checked, and never in audit webhooks.
+   */
+  isDeleted?: boolean;
 }
 
-/** A field an update gave a new value. A secret carries no values, only that it changed. */
+/**
+ * A field an update gave a new value, or a create its first one. A secret carries no values, only that it changed.
+ */
 export interface IAuditEventChange {
   /**
    * Path of the field; list items are named by their id, such as `steps.<stepId>.controls.subject`. A key containing a
@@ -482,6 +500,10 @@ export interface IAuditEventsPage {
   next: string | null;
   /** The cursor of the previous, newer page; `null` on the first page. */
   previous: string | null;
+  /** How many events match the filters, the same on every page (up to 50,000). */
+  totalCount: number;
+  /** Whether more than 50,000 events match. */
+  totalCountCapped: boolean;
 }
 
 /**

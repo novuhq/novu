@@ -160,7 +160,7 @@ export function AuditLogsEmptyState({
       description={
         onShowLongest
           ? 'Try a longer time range.'
-          : 'Changes to workflows, integrations, keys and members show up here as they happen. Events are kept for 12 months.'
+          : 'Changes to workflows, integrations, keys and members show up here as they happen.'
       }
       action={
         onShowLongest ? (
@@ -283,7 +283,7 @@ export function AuditWebhooksUnavailableState({ backTo }: { backTo: string }) {
   );
 }
 
-/** The line under the oldest event shown: the start of the audit history, or no older events within the filters. */
+/** The line under the oldest event shown: why there are no older events, such as their deletion after 12 months. */
 export function AuditLogsListEnd({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3 px-10 py-5">

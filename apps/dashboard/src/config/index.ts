@@ -120,6 +120,12 @@ export const SELF_HOSTED_UPGRADE_REDIRECT_URL = 'https://go.novu.co/hosted-upgra
 export const SUPPORT_EMAIL = 'support@novu.co';
 
 /**
+ * The Novu website, which serves the agent setup instructions (`/agent-setup.md`). Set `VITE_WEBSITE_URL` to point a
+ * deployment at another host, such as a staging website.
+ */
+export const WEBSITE_URL = getEnvVar('VITE_WEBSITE_URL', 'https://novu.co').replace(/\/$/, '');
+
+/**
  * Helper function to get environment variable with window._env_ fallback
  * Used by the multi-region configuration system
  */

@@ -1,4 +1,5 @@
-import { StepTypeEnum } from '@novu/shared';
+import { WorkflowRunStatusEnum } from '@novu/application-generic';
+import { DeliveryLifecycleStatusEnum, StepTypeEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { StoreSubscriberJobs } from './store-subscriber-jobs.usecase';
@@ -30,20 +31,23 @@ describe('StoreSubscriberJobs', () => {
   let addJob: { execute: sinon.SinonStub };
   let bulkCreateExecutionDetails: { execute: sinon.SinonStub };
   let stepRunV2Writer: { writeMany: sinon.SinonStub };
+  let filterRunIfDone: { execute: sinon.SinonStub };
 
   beforeEach(() => {
     jobRepository = { storeJobs: sinon.stub() };
     traceLogRepository = { createStepRun: sinon.stub().resolves() };
-    addJob = { execute: sinon.stub().resolves() };
+    addJob = { execute: sinon.stub().resolves({ workflowStatus: null, deliveryLifecycleStatus: null }) };
     bulkCreateExecutionDetails = { execute: sinon.stub().resolves() };
     stepRunV2Writer = { writeMany: sinon.stub() };
+    filterRunIfDone = { execute: sinon.stub().resolves() };
 
     usecase = new StoreSubscriberJobs(
       addJob as never,
       jobRepository as never,
       bulkCreateExecutionDetails as never,
       traceLogRepository as never,
-      stepRunV2Writer as never
+      stepRunV2Writer as never,
+      filterRunIfDone as never
     );
   });
 
@@ -88,6 +92,8 @@ describe('StoreSubscriberJobs', () => {
     });
     addJob.execute.callsFake(async () => {
       callOrder.push('addJob');
+
+      return { workflowStatus: null, deliveryLifecycleStatus: null };
     });
 
     await usecase.execute({
@@ -207,4 +213,41 @@ describe('StoreSubscriberJobs', () => {
     const addJobArg = addJob.execute.getCall(0).args[0];
     expect(addJobArg.jobId).to.equal('job_1');
   });
+
+  it('asks the run filter when the first step skipped by AddJob may have ended the run', async () => {
+    const job = buildJobEntity({ type: StepTypeEnum.DIGEST });
+    jobRepository.storeJobs.resolves([job]);
+    addJob.execute.resolves({
+      workflowStatus: WorkflowRunStatusEnum.COMPLETED,
+      deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.SKIPPED,
+    });
+
+    await usecase.execute({ environmentId: 'env_1', organizationId: 'org_1', userId: 'user_1', jobs: [job] } as never);
+
+    sinon.assert.calledOnceWithExactly(filterRunIfDone.execute, {
+      notificationId: 'notification_1',
+      environmentId: 'env_1',
+      organizationId: 'org_1',
+    });
+  });
+
+  for (const result of [
+    { workflowStatus: null, deliveryLifecycleStatus: null },
+    { workflowStatus: WorkflowRunStatusEnum.COMPLETED, deliveryLifecycleStatus: DeliveryLifecycleStatusEnum.MERGED },
+  ]) {
+    it(`leaves the run filter alone when AddJob reports ${result.deliveryLifecycleStatus ?? 'no status'}`, async () => {
+      const job = buildJobEntity({ type: StepTypeEnum.DIGEST });
+      jobRepository.storeJobs.resolves([job]);
+      addJob.execute.resolves(result);
+
+      await usecase.execute({
+        environmentId: 'env_1',
+        organizationId: 'org_1',
+        userId: 'user_1',
+        jobs: [job],
+      } as never);
+
+      sinon.assert.notCalled(filterRunIfDone.execute);
+    });
+  }
 });

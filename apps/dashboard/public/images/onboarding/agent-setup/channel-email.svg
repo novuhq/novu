@@ -1,0 +1,33 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Icon">
+<rect width="28" height="28" rx="4" fill="#F4F4F5"/>
+<rect width="28" height="28" rx="4" fill="url(#paint0_linear_0_1504)" fill-opacity="0.2"/>
+<g id="glyph" filter="url(#filter0_d_0_1504)">
+<use xlink:href="#stroke0_0_1504" fill="#3B82F6"/>
+<use xlink:href="#stroke1_0_1504" fill="#3B82F6"/>
+<mask id="stroke2_0_1504" maskUnits="userSpaceOnUse" x="3.95" y="5.45932" width="20" height="17" fill="black">
+<rect fill="white" x="3.95" y="5.45932" width="20" height="17"/>
+<use xlink:href="#stroke0_0_1504"/>
+<use xlink:href="#stroke1_0_1504"/>
+</mask>
+<path d="M13.8791 13.8259C13.9536 13.8681 14.0461 13.8681 14.1206 13.8259L21.9462 9.51609C21.6302 8.33576 20.5616 7.45932 19.2827 7.45932H8.71703C7.44211 7.45932 6.37649 8.32973 6.05751 9.50503L13.8791 13.8259ZM14.8503 15.1472C14.5846 15.2941 14.2928 15.3675 14.001 15.3675C13.7092 15.3675 13.4154 15.2941 13.1497 15.1462L5.95 11.1705V17.7735C5.95 19.3 7.19071 20.5407 8.71719 20.5407H19.2828C20.8093 20.5407 22.05 19.3 22.05 17.7735V11.1826L14.8503 15.1472Z" stroke-width="2.4" stroke-linejoin="round" stroke="white" mask="url(#stroke2_0_1504)"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_d_0_1504" x="3.75" y="5.75932" width="20.5" height="17.4814" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="0.5"/>
+<feGaussianBlur stdDeviation="0.5"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.055 0 0 0 0 0.07 0 0 0 0 0.106 0 0 0 0.08 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_1504"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_1504" result="shape"/>
+</filter>
+<linearGradient id="paint0_linear_0_1504" x1="14" y1="0" x2="14" y2="28" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+<path id="stroke0_0_1504" d="M13.8791 13.8259C13.9536 13.8681 14.0461 13.8681 14.1206 13.8259L21.9462 9.51609C21.6302 8.33576 20.5616 7.45932 19.2827 7.45932H8.71703C7.44211 7.45932 6.37649 8.32973 6.05751 9.50503L13.8791 13.8259Z"/>
+<path id="stroke1_0_1504" d="M14.8503 15.1472C14.5846 15.2941 14.2928 15.3675 14.001 15.3675C13.7092 15.3675 13.4154 15.2941 13.1497 15.1462L5.95 11.1705V17.7735C5.95 19.3 7.19071 20.5407 8.71719 20.5407H19.2828C20.8093 20.5407 22.05 19.3 22.05 17.7735V11.1826L14.8503 15.1472Z"/>
+</defs>
+</svg>

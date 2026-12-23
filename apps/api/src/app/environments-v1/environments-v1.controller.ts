@@ -16,6 +16,7 @@ import {
 import { ApiExcludeEndpoint, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import {
   FeatureFlagsService,
+  NoCustomerData,
   ProductFeature,
   RequirePermissions,
   SkipPermissionsCheck,
@@ -108,6 +109,7 @@ export class EnvironmentsControllerV1 {
   ) {}
 
   @Get('/me')
+  @NoCustomerData('the current environment’s settings')
   @ApiOperation({
     summary: 'Get current environment',
   })
@@ -126,6 +128,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Get('/me/dashboard-inbox-hashes')
+  @NoCustomerData('hmac hashes of the team member’s dashboard subscriber ids')
   @ApiOperation({
     summary: 'Sign the dashboard Inbox and web chat identities of the current environment',
     description:
@@ -146,6 +149,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Get('/me/subscriber-session-stats')
+  @NoCustomerData('subscriber session counts by sdk client')
   @ApiOperation({ summary: 'Count subscriber sessions of the current environment by auth method and SDK client' })
   @ApiResponse(SubscriberSessionStatsResponseDto)
   @ApiExcludeEndpoint()
@@ -164,6 +168,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Post('/me/dashboard-inbox-token')
+  @NoCustomerData('a subscriber token for the signed-in team member')
   @ApiOperation({
     summary: 'Create a subscriber token for the dashboard Inbox of the current environment',
     description:
@@ -198,6 +203,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Post('/')
+  @NoCustomerData('the new environment’s settings')
   @ApiOperation({
     summary: 'Create an environment',
     description: `Creates a new environment within the current organization. 
@@ -232,6 +238,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Get('/')
+  @NoCustomerData('environment settings')
   @OAuthAccessible()
   @ApiOperation({
     summary: 'List all environments',
@@ -276,6 +283,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Put('/:environmentId')
+  @NoCustomerData('the update result counts')
   @ApiOperation({
     summary: 'Update an environment',
     description: `Update an environment by its unique identifier **environmentId**. 
@@ -310,6 +318,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Put('/:environmentId/subscriber-tokens')
+  @NoCustomerData('the environment’s subscriber token setting')
   @ApiOperation({ summary: 'Require signed subscriber tokens for an environment' })
   @ApiParam({ name: 'environmentId', description: 'The unique identifier of the environment', type: String })
   @ApiResponse(SubscriberTokensSettingResponseDto)
@@ -344,6 +353,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Get('/api-keys')
+  @NoCustomerData('the environment’s api keys')
   @ApiOperation({
     summary: 'Get api keys',
   })
@@ -365,6 +375,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Post('/api-keys')
+  @NoCustomerData('the environment’s api keys')
   @ApiOperation({
     summary: 'Create an additional api key',
     description:
@@ -386,6 +397,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Delete('/api-keys/:hash')
+  @NoCustomerData('no body')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Delete an api key',
@@ -408,6 +420,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Post('/api-keys/regenerate')
+  @NoCustomerData('the environment’s api keys')
   @ApiResponse(ApiKey, 201, true)
   @ApiExcludeEndpoint()
   @RequirePermissions(PermissionsEnum.API_KEY_WRITE)
@@ -424,6 +437,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Delete('/:environmentId')
+  @NoCustomerData('no body')
   @ApiOperation({
     summary: 'Delete an environment',
     description: `Delete an environment by its unique identifier **environmentId**. 

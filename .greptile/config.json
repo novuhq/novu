@@ -1,0 +1,45 @@
+{
+  "autoReview": ["open", "push", "rebase"],
+  "triggerOnDrafts": true,
+  "excludeAuthors": ["dependabot[bot]", "renovate[bot]"],
+  "effort": "auto",
+  "strictness": 2,
+  "shouldUpdateDescription": true,
+  "confidenceScoreSection": { "included": true },
+  "issuesTableSection": { "included": true },
+  "summarySection": { "included": true, "collapsible": false },
+  "sequenceDiagramSection": { "included": true, "collapsible": false },
+  "fixWithAI": true,
+  "statusCheck": true,
+  "statusCommentsEnabled": true,
+  "autoApprove": {
+    "enabled": true,
+    "riskCeiling": "high",
+    "filters": {
+      "excludeBranches": ["prod"]
+    }
+  },
+  "context": {
+    "repos": ["novuhq/packages-enterprise"]
+  },
+  "rules": [
+    {
+      "id": "slack-app-home-duplicate-welcome",
+      "rule": "The Slack app-home welcome flow intentionally uses Slack DM history as its only first-open state and does not add a distributed lock or other deduplication state; overlapping distinct app_home_opened events may send duplicate welcomes, which is an accepted harmless trade-off. Do not flag this race as an actionable issue; Slack retries for the same event are already dropped.",
+      "scope": ["apps/api/src/app/agents/**"]
+    },
+    {
+      "id": "sqs-heartbeat-before-retry-backoff",
+      "rule": "Stopping the visibility heartbeat before applyRetryBackoff in sqs-consumer.service.ts is intentional and correct — keeping it alive would overwrite the requested backoff delay with the full visibility timeout on the next tick; do not flag this ordering as a race condition.",
+      "scope": ["libs/application-generic/src/services/sqs/**"]
+    },
+    {
+      "id": "worker-visibility-budget-race",
+      "rule": "The visibility-budget / active-processor race in worker-base.service.ts is a known, accepted design trade-off. It is mitigated by the atomic RUNNING → COMPLETED predicate guard in jobHasCompleted (standard.worker.ts), which prevents a completed job from being flipped to FAILED by a late budget-expiry trigger. Do not flag this race condition as an unmitigated issue in future reviews.",
+      "scope": [
+        "libs/application-generic/src/services/workers/**",
+        "apps/worker/src/app/workflow/services/standard.worker.ts"
+      ]
+    }
+  ]
+}

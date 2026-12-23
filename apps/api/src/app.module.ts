@@ -10,6 +10,7 @@ import { isClerkEnabled } from '@novu/shared';
 import { SentryModule } from '@sentry/nestjs/setup';
 import packageJson from '../package.json';
 import { ActivityModule } from './app/activity/activity.module';
+import { AgentSetupModule } from './app/agent-setup/agent-setup.module';
 import { AgentsModule } from './app/agents/agents.module';
 import { NovuAgentsBridgeModule } from './app/agents/novu-agents-bridge/novu-agents-bridge.module';
 import { NovuInternalBridgeClient } from './app/agents/novu-agents-bridge/novu-internal-bridge.client';
@@ -184,6 +185,7 @@ const baseModules: Array<Type | DynamicModule | Promise<DynamicModule> | Forward
   ChannelConnectionsModule,
   ChannelEndpointsModule,
   CliAuthModule,
+  AgentSetupModule,
   StepResolversModule,
   WellKnownModule,
 ];

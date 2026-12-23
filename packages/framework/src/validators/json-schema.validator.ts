@@ -1,4 +1,3 @@
-import type { ValidateFunction as AjvValidateFunction, ErrorObject } from 'ajv';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { ImportRequirement } from '../types/import.types';
@@ -6,6 +5,7 @@ import type { FromSchema, FromSchemaUnvalidated, JsonSchema, Schema } from '../t
 import type { ValidateResult, Validator } from '../types/validator.types';
 import { cloneData } from '../utils/clone.utils';
 import { checkDependencies } from '../utils/import.utils';
+import { createSchemaInterpreter, type SchemaValidateFunction } from './json-schema.interpreter';
 
 const MAX_COMPILED_SCHEMAS = 5000;
 
@@ -23,6 +23,21 @@ const createAjv = () => {
   return ajv;
 };
 
+/**
+ * Checks if the runtime can turn strings into code, which Ajv needs to compile a schema.
+ *
+ * Don't cache the result: Cloudflare Workers allow it while the Worker starts, but not while it handles a request.
+ */
+const canGenerateCode = (): boolean => {
+  try {
+    new Function('');
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export class JsonSchemaValidator implements Validator<JsonSchema> {
   /**
    * Json schema validation has no required dependencies as they are included in
@@ -30,7 +45,7 @@ export class JsonSchemaValidator implements Validator<JsonSchema> {
    */
   readonly requiredImports: readonly ImportRequirement[] = [];
 
-  private readonly compiledSchemas = new Map<string, AjvValidateFunction>();
+  private readonly compiledSchemas = new Map<string, SchemaValidateFunction>();
 
   async canHandle(schema: Schema): Promise<boolean> {
     const canHandle =
@@ -51,8 +66,8 @@ export class JsonSchemaValidator implements Validator<JsonSchema> {
     T_Unvalidated = FromSchemaUnvalidated<T_Schema>,
     T_Validated = FromSchema<T_Schema>,
   >(data: T_Unvalidated, schema: T_Schema): Promise<ValidateResult<T_Validated>> {
-    const validateFn = this.getValidateFn(schema) as AjvValidateFunction<T_Validated>;
-    // ajv mutates the data, so we need to clone it to avoid side effects
+    const validateFn = this.getValidateFn(schema) as SchemaValidateFunction<T_Validated>;
+    // the validate function mutates the data, so we need to clone it to avoid side effects
     const clonedData = cloneData(data);
 
     const valid = validateFn(clonedData);
@@ -62,7 +77,7 @@ export class JsonSchemaValidator implements Validator<JsonSchema> {
     } else {
       return {
         success: false,
-        errors: (validateFn.errors as ErrorObject<string, Record<string, unknown>, unknown>[]).map((err) => ({
+        errors: (validateFn.errors ?? []).map((err) => ({
           path: err.instancePath,
           message: err.message as string,
         })),
@@ -70,7 +85,7 @@ export class JsonSchemaValidator implements Validator<JsonSchema> {
     }
   }
 
-  private getValidateFn(schema: JsonSchema): AjvValidateFunction {
+  private getValidateFn(schema: JsonSchema): SchemaValidateFunction {
     const key = JSON.stringify(schema);
     let validateFn = this.compiledSchemas.get(key);
 
@@ -80,7 +95,7 @@ export class JsonSchemaValidator implements Validator<JsonSchema> {
       // Every schema gets its own Ajv instance: a shared instance keeps every schema it has
       // compiled in memory, even after `removeSchema`, and refuses a second schema that
       // declares an `$id` it has already seen.
-      validateFn = createAjv().compile(schema);
+      validateFn = canGenerateCode() ? createAjv().compile(schema) : createSchemaInterpreter(schema);
     }
     this.compiledSchemas.set(key, validateFn);
 

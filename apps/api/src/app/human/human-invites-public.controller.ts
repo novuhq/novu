@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, HumanChannelViaEnum } from '@novu/shared';
 import { ThrottlerCategory } from '../rate-limiting/guards';
 import { ApiCommonResponses } from '../shared/framework/response.decorator';
@@ -48,6 +49,7 @@ export class HumanInvitesPublicController {
   }
 
   @Post('/connect')
+  @NoCustomerData('a link to connect the app, or the masked address the invitee just gave')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Mint a fresh connect link (or start email verification) for one of the invite’s apps' })
   connect(
@@ -63,6 +65,7 @@ export class HumanInvitesPublicController {
   }
 
   @Post('/default')
+  @NoCustomerData('the invitee’s new default channel')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Make one of the connected apps the human’s default channel' })
   setDefault(@Body() body: HumanInviteChannelRequestDto): Promise<{ defaultVia: HumanInviteVia }> {
@@ -72,6 +75,7 @@ export class HumanInvitesPublicController {
   }
 
   @Post('/decline')
+  @NoCustomerData('an acknowledgement')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Decline the invite before connecting anything' })
   decline(@Body() body: HumanInviteTokenRequestDto): Promise<{ declined: true }> {

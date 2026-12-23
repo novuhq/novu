@@ -70,10 +70,8 @@ export class SelectVariant {
           Logger.error(
             {
               variantTemplateId: variant._templateId,
-              filters: variant.filters,
               organizationId: command.organizationId,
               transactionId: command.job.transactionId,
-              conditions,
             },
             errorMessage,
             LOG_CONTEXT

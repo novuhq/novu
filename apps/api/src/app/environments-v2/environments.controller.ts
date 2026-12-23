@@ -13,6 +13,7 @@ import {
   GetEnvironmentTags,
   GetEnvironmentTagsCommand,
   GetEnvironmentTagsDto,
+  NoCustomerData,
   RequirePermissions,
   SkipPermissionsCheck,
 } from '@novu/application-generic';
@@ -48,6 +49,7 @@ export class EnvironmentsController {
   ) {}
 
   @Get('/:environmentId/tags')
+  @NoCustomerData('workflow tags the team wrote')
   @ApiOperation({
     summary: 'List environment tags',
     description:
@@ -78,6 +80,7 @@ export class EnvironmentsController {
   }
 
   @Post('/:targetEnvironmentId/publish')
+  @NoCustomerData('publish results per workflow and layout')
   @HttpCode(200)
   @ApiOperation({
     summary: 'Publish resources to target environment',
@@ -113,6 +116,7 @@ export class EnvironmentsController {
   }
 
   @Post('/:targetEnvironmentId/diff')
+  @NoCustomerData('workflow and layout diffs between environments')
   @HttpCode(200)
   @ApiOperation({
     summary: 'Compare resources between environments',

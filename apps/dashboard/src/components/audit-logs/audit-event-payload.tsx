@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RiCheckboxCircleFill, RiFileCopyLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
-import { type PayloadTokenKind, payloadLines } from './audit-event-payload-lines';
+import { type PayloadLine, type PayloadTokenKind, payloadLines } from './audit-event-payload-lines';
+import { MoreItems } from './audit-show-more';
+
+/** Lines of the payload the drawer shows before "Show N more lines": the event's id, action, time and organization. */
+const VISIBLE_LINES = 5;
 
 /** The design's JSON colors: keys dark grey, strings purple, numbers and literals orange, punctuation light grey. */
 const TOKEN_COLORS: Record<PayloadTokenKind, string> = {
@@ -13,12 +17,26 @@ const TOKEN_COLORS: Record<PayloadTokenKind, string> = {
   space: '',
 };
 
-/** The event as JSON with line numbers, its changes marked the way the design shows them. */
+/**
+ * The event as JSON with line numbers, its changes marked the way the design shows them. The first lines always show;
+ * the others wait behind "Show N more lines".
+ */
 export function AuditEventPayload({ payload }: { payload: string }) {
   const lines = useMemo(() => payloadLines(payload), [payload]);
 
   return (
-    <div className="font-code text-label-xs pb-3 pt-2.5 tracking-[-0.24px]">
+    <div className="flex flex-col pt-2.5">
+      <PayloadLines lines={lines.slice(0, VISIBLE_LINES)} />
+      <MoreItems label={`Show ${lines.length - VISIBLE_LINES} more lines`} className="mb-2.5">
+        <PayloadLines lines={lines.slice(VISIBLE_LINES)} />
+      </MoreItems>
+    </div>
+  );
+}
+
+function PayloadLines({ lines }: { lines: PayloadLine[] }) {
+  return (
+    <div className="font-code text-label-xs tracking-[-0.24px]">
       {lines.map((line) => (
         <div key={line.number} className="relative flex gap-3 px-3">
           {line.isChange && (

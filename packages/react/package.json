@@ -7,7 +7,22 @@
     "directory": "packages/react"
   },
   "homepage": "https://novu.co",
-  "description": "Novu <Inbox /> React SDK",
+  "description": "Novu Notify React SDK: add an in-app notification <Inbox /> to your app, part of multi-channel notifications across in-app, email, SMS, push, and chat",
+  "keywords": [
+    "novu",
+    "novu-notify",
+    "notifications",
+    "in-app-notifications",
+    "notification-center",
+    "inbox",
+    "react",
+    "email",
+    "sms",
+    "push",
+    "chat",
+    "workflows",
+    "ai-agents"
+  ],
   "author": "Novu",
   "license": "ISC",
   "type": "module",

@@ -32,6 +32,56 @@ Notification event is the event that is generated when a workflow is triggered t
 | `critical` | `boolean` | Criticality of the notification |
 | `contextKeys` | `string[]` | Context (single or multi) in which the notification was sent |
 
+### Filter events by subscriber
+
+[List all events](/api-reference/notifications/list-all-events) (`GET /v1/notifications`) accepts a `subscriberIds` query parameter. Pass the `subscriberId` values that you use to identify subscribers in your system, not the internal `_id` that Novu generates.
+
+| Filter by | Query string |
+| --- | --- |
+| One subscriber | `?subscriberIds=user-123` |
+| Several subscribers | `?subscriberIds=user-123&subscriberIds=user-456` |
+
+Repeat the parameter for each subscriber, up to 100. Don't join the IDs with commas: `?subscriberIds=user-123,user-456` looks for one subscriber whose ID is `user-123,user-456`.
+
+<Tabs>
+  <Tab title="cURL">
+```bash
+curl -G 'https://api.novu.co/v1/notifications' \
+  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+  --data-urlencode 'subscriberIds=user-123' \
+  --data-urlencode 'subscriberIds=user-456' \
+  --data-urlencode 'page=0' \
+  --data-urlencode 'limit=20'
+```
+  </Tab>
+  <Tab title="Node.js">
+```ts
+import { Novu } from '@novu/api';
+
+const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY });
+
+const { result } = await novu.notifications.list({
+  subscriberIds: ['user-123', 'user-456'],
+  page: 0,
+  limit: 20,
+});
+```
+  </Tab>
+</Tabs>
+
+The response contains the events of any of the listed subscribers:
+
+```json
+{
+  "page": 0,
+  "hasMore": false,
+  "pageSize": 20,
+  "data": []
+}
+```
+
+`page` starts at `0`, and `limit` accepts `1` to `50` with a default of `10`. When `hasMore` is `true`, request the next `page`. If no subscriber matches, `data` is empty. You can combine `subscriberIds` with the other filters, such as `channels`, `templates`, `transactionId`, `after`, and `before`.
+
 ### Workflow
 
 Workflow contains the details of the workflow that was triggered.

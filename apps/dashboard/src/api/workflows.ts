@@ -137,7 +137,7 @@ export async function triggerWorkflow({
   /** Per-step control values for stateless triggers (job-scoped, not persisted). */
   controls?: { steps: Record<string, Record<string, unknown>> };
 }) {
-  return post<{ data: { transactionId?: string } }>(`/events/trigger`, {
+  return post<{ data: { transactionId?: string; status?: string } }>(`/events/trigger`, {
     environment,
     body: {
       name,

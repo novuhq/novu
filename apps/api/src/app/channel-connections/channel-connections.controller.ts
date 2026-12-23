@@ -17,6 +17,7 @@ import {
   assertNoHiddenValues,
   decryptChannelConnectionAuth,
   ExternalApiAccessible,
+  NoCustomerData,
   type RedactionRequest,
   RequirePermissions,
   restoreHiddenValuesFrom,
@@ -222,6 +223,7 @@ export class ChannelConnectionsController {
   }
 
   @Delete('/:identifier')
+  @NoCustomerData('no body')
   @HttpCode(204)
   @ApiOperation({
     summary: 'Delete a channel connection',

@@ -13,7 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ExternalApiAccessible, ProductFeature, RequirePermissions } from '@novu/application-generic';
+import { ExternalApiAccessible, NoCustomerData, ProductFeature, RequirePermissions } from '@novu/application-generic';
 import {
   ApiRateLimitCategoryEnum,
   DirectionEnum,
@@ -99,6 +99,7 @@ export class DomainsController {
   ) {}
 
   @Get('/')
+  @NoCustomerData('the environment’s email domains')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_READ)
   @ApiOperation({
@@ -127,6 +128,7 @@ export class DomainsController {
   }
 
   @Post('/')
+  @NoCustomerData('the new email domain and its dns records')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_WRITE)
   @ProductFeature(ProductFeatureKeyEnum.CUSTOM_DOMAINS)
@@ -150,6 +152,7 @@ export class DomainsController {
   }
 
   @Get('/:domain')
+  @NoCustomerData('an email domain and its dns records')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_READ)
   @ApiOperation({
@@ -171,6 +174,7 @@ export class DomainsController {
   }
 
   @Post('/:domain/verify')
+  @NoCustomerData('the email domain’s verification status')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_WRITE)
@@ -197,6 +201,7 @@ export class DomainsController {
   }
 
   @Post('/:domain/diagnose')
+  @NoCustomerData('dns diagnostic checks for the email domain')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_READ)
@@ -223,6 +228,7 @@ export class DomainsController {
   }
 
   @Get('/:domain/routes')
+  @NoCustomerData('the email domain’s inbound routes')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_READ)
   @ApiOperation({
@@ -254,6 +260,7 @@ export class DomainsController {
   }
 
   @Post('/:domain/routes')
+  @NoCustomerData('the new inbound route')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_WRITE)
   @ProductFeature(ProductFeatureKeyEnum.CUSTOM_DOMAINS)
@@ -285,6 +292,7 @@ export class DomainsController {
   }
 
   @Get('/:domain/routes/:address')
+  @NoCustomerData('an inbound route')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_READ)
   @ApiOperation({
@@ -312,6 +320,7 @@ export class DomainsController {
   }
 
   @Patch('/:domain/routes/:address')
+  @NoCustomerData('the updated inbound route')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_WRITE)
   @ProductFeature(ProductFeatureKeyEnum.CUSTOM_DOMAINS)
@@ -345,6 +354,7 @@ export class DomainsController {
   }
 
   @Delete('/:domain/routes/:address')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_WRITE)
   @ProductFeature(ProductFeatureKeyEnum.CUSTOM_DOMAINS)
@@ -374,6 +384,7 @@ export class DomainsController {
   }
 
   @Post('/:domain/routes/:address/test')
+  @NoCustomerData('the delivery result of a test email the caller wrote')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_WRITE)
@@ -410,6 +421,7 @@ export class DomainsController {
   }
 
   @Get('/:domain/auto-configure')
+  @NoCustomerData('the domain connect status and manual dns records')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_READ)
   @ApiOperation({
@@ -435,6 +447,7 @@ export class DomainsController {
   }
 
   @Post('/:domain/auto-configure/start')
+  @NoCustomerData('a domain connect url')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_WRITE)
   @ProductFeature(ProductFeatureKeyEnum.CUSTOM_DOMAINS)
@@ -463,6 +476,7 @@ export class DomainsController {
   }
 
   @Patch('/:domain')
+  @NoCustomerData('the updated email domain')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_WRITE)
   @ProductFeature(ProductFeatureKeyEnum.CUSTOM_DOMAINS)
@@ -490,6 +504,7 @@ export class DomainsController {
   }
 
   @Delete('/:domain')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.ORG_SETTINGS_WRITE)
   @ProductFeature(ProductFeatureKeyEnum.CUSTOM_DOMAINS)

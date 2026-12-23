@@ -19,6 +19,7 @@ import {
   ExecuteFrameworkRequest,
   ExecuteStepResolverRequest,
   FeatureFlagsService,
+  FilterRunIfDone,
   featureFlagsService,
   GetDecryptedSecretKey,
   HttpClientService,
@@ -31,9 +32,11 @@ import {
   QueuesModule,
   RequestLogRepository,
   SafeOutboundHttpService,
+  SensitiveFieldsReader,
   StepRunV2Repository,
   StepRunV2Writer,
   SubscriberTokensRequirement,
+  sensitiveFieldFilterProvider,
   storageService,
   TraceLogRepository,
   TraceRollupRepository,
@@ -48,6 +51,7 @@ import {
   CommunityOrganizationRepository,
   CommunityUserRepository,
   ControlValuesRepository,
+  ConversationActivityRepository,
   DalService,
   DomainRepository,
   DomainRouteRepository,
@@ -79,6 +83,7 @@ import { ApiKeyRevocationService } from '../auth/api-key-revocation/api-key-revo
 import { ActivityRetentionService } from './services/activity-retention.service';
 import { CredentialsViewService } from './services/credentials-view.service';
 import { NovuTokens } from './services/novu-tokens.service';
+import { RequestLogSensitiveFields } from './services/request-log-sensitive-fields.service';
 import { SubscriberSessionAuthStatsService } from './services/subscriber-session-auth-stats.service';
 import { SubscriberSessionVerifier } from './services/subscriber-session-verifier.service';
 import { getClientIp } from './utils/client-ip';
@@ -138,6 +143,7 @@ const DAL_MODELS = [
   DomainRepository,
   DomainRouteRepository,
   AuditEventRepository,
+  ConversationActivityRepository,
 ];
 
 const dalService = {
@@ -191,6 +197,8 @@ const PROVIDERS = [
   // The hook every config or access change calls; it does nothing unless @novu/ee-audit-logs is loaded.
   AuditLogService,
   CredentialsViewService,
+  SensitiveFieldsReader,
+  RequestLogSensitiveFields,
   SubscriberSessionAuthStatsService,
   SubscriberTokensRequirement,
   analyticsService,
@@ -214,6 +222,9 @@ const PROVIDERS = [
   GetDecryptedSecretKey,
   HttpClientService,
   SafeOutboundHttpService,
+  // SENSITIVE_FIELD_FILTER: filters a run's and a conversation's stored copies; a no-op outside Enterprise.
+  sensitiveFieldFilterProvider,
+  FilterRunIfDone,
   ...ANALYTICS_PROVIDERS,
 ];
 
