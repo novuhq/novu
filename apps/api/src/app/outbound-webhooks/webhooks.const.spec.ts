@@ -40,6 +40,7 @@ interface WebhookOperation {
         };
       };
     };
+    'x-svix-feature-flags': string[];
   };
 }
 
@@ -229,6 +230,13 @@ describe('outbound webhook OpenAPI schemas', () => {
       expect(wrapper.properties?.object?.enum).to.deep.equal([webhook.objectType]);
       expect(wrapper.properties?.data?.$ref).to.equal(`#/components/schemas/${webhook.payloadDto.name}`);
       expect(wrapper.required).to.have.members(['id', 'type', 'data', 'timestamp', 'environmentId', 'object']);
+    }
+  });
+
+  it('gives every event the Svix flag that environment portals open with, so the audit log portal leaves it out', () => {
+    for (const { event } of webhookEvents) {
+      // Written out, not read from the constant: Svix keeps this value, so changing it only in code empties the portals.
+      expect(webhookDefinitions[event].post['x-svix-feature-flags'], event).to.deep.equal(['environment-webhooks']);
     }
   });
 
