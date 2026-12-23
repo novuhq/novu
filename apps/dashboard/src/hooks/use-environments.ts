@@ -56,8 +56,13 @@ export const useDiffEnvironments = ({
 }) => {
   return useQuery<IEnvironmentDiffResponse>({
     queryKey: [QueryKeys.diffEnvironments, sourceEnvironmentId, targetEnvironmentId],
-    queryFn: () =>
-      diffEnvironments({ sourceEnvironmentId: sourceEnvironmentId!, targetEnvironmentId: targetEnvironmentId! }),
+    queryFn: () => {
+      if (!sourceEnvironmentId || !targetEnvironmentId) {
+        throw new Error('The diff needs a source and a target environment');
+      }
+
+      return diffEnvironments({ sourceEnvironmentId, targetEnvironmentId });
+    },
     enabled: enabled && !!sourceEnvironmentId && !!targetEnvironmentId && sourceEnvironmentId !== targetEnvironmentId,
     staleTime: 2 * 60 * 1000, // 2 minutes - prevent constant refetching
     gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
@@ -78,8 +83,10 @@ export const usePublishEnvironments = () => {
     }
   >({
     mutationFn: publishEnvironments,
-    onSuccess: () => {
+    onSuccess: (_data, { targetEnvironmentId }) => {
       queryClient.invalidateQueries({ queryKey: [QueryKeys.diffEnvironments] });
+      // The target now has other workflows than the lists of it that are on screen, such as the Get started steps.
+      queryClient.invalidateQueries({ queryKey: [QueryKeys.fetchWorkflows, targetEnvironmentId] });
     },
   });
 };

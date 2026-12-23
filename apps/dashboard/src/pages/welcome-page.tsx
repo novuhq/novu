@@ -74,7 +74,10 @@ export function WelcomePage(): ReactElement {
                 </motion.div>
                 <motion.div variants={sectionVariants}>
                   <GoLiveCards
-                    prompts={buildGoLivePrompts(getStarted.workflowId)}
+                    prompts={buildGoLivePrompts({
+                      apiUrl: apiHostnameManager.getHostname(),
+                      workflowId: getStarted.workflowId,
+                    })}
                     onPromptCopied={getStarted.trackPromptCopied}
                   />
                 </motion.div>

@@ -23,6 +23,7 @@ import {
 } from './get-started-steps';
 
 const PRODUCTION_ENVIRONMENT = 'Production';
+const DEVELOPMENT_ENVIRONMENT = 'Development';
 
 export type UseGetStartedSetupResult = {
   steps: GetStartedStep[];
@@ -41,7 +42,13 @@ export function useGetStartedSetup({ enabled }: { enabled: boolean }): UseGetSta
   const navigate = useNavigate();
   const telemetry = useTelemetry();
   const { currentEnvironment, environments } = useEnvironment();
-  const environmentSlug = currentEnvironment?.slug ?? '';
+
+  // The steps before publishing are done in Development, also when the user reads the screen in Production.
+  const developmentEnvironment = useMemo(
+    () => environments?.find((environment) => environment.name === DEVELOPMENT_ENVIRONMENT) ?? currentEnvironment,
+    [currentEnvironment, environments]
+  );
+  const environmentSlug = developmentEnvironment?.slug ?? '';
 
   const workflowsQuery = useFetchWorkflows({ limit: 12 });
   const { integrations } = useFetchIntegrations();
@@ -51,7 +58,8 @@ export function useGetStartedSetup({ enabled }: { enabled: boolean }): UseGetSta
     [environments]
   );
 
-  // One workflow in Production is enough to know that the user published.
+  // One workflow in Production is enough to know that the user published. Publishing refreshes this list: see
+  // `usePublishEnvironments`.
   const productionWorkflowsQuery = useQuery({
     queryKey: [QueryKeys.fetchWorkflows, productionEnvironment?._id, { limit: 1, purpose: 'get-started' }],
     queryFn: () => {
@@ -67,15 +75,15 @@ export function useGetStartedSetup({ enabled }: { enabled: boolean }): UseGetSta
 
   // The API reads this from its request log. Without an answer the step shows as not done.
   const signalsQuery = useQuery({
-    queryKey: ['get-started-next-step-signals', currentEnvironment?._id],
+    queryKey: ['get-started-next-step-signals', developmentEnvironment?._id],
     queryFn: () => {
-      if (!currentEnvironment) {
-        throw new Error('No environment selected');
+      if (!developmentEnvironment) {
+        throw new Error('No Development environment');
       }
 
-      return getNextStepSignals({ environment: currentEnvironment });
+      return getNextStepSignals({ environment: developmentEnvironment });
     },
-    enabled: enabled && Boolean(currentEnvironment?._id),
+    enabled: enabled && Boolean(developmentEnvironment?._id),
     refetchOnWindowFocus: true,
     retry: false,
   });
