@@ -8,14 +8,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { BaseRepository, EnvironmentRepository } from '@novu/dal';
-import { ApiAuthSchemeEnum, EnvironmentTypeEnum, type UserSessionData } from '@novu/shared';
-import { parseSlugId } from '../pipes/parse-slug-id';
+import { EnvironmentRepository } from '@novu/dal';
+import type { UserSessionData } from '@novu/shared';
+import { actsAsEnvironment, isInDevelopment } from './environment-access';
 
 const EXCEPT_FIELDS_METADATA_KEY = 'api_key_outside_development_except_fields';
-
-/** Schemes that act as an environment, not as a member: they may write directly to the environment they belong to. */
-const ENVIRONMENT_CREDENTIAL_SCHEMES = new Set<string>([ApiAuthSchemeEnum.API_KEY, ApiAuthSchemeEnum.KEYLESS]);
 
 type ApiKeyOutsideDevelopmentOptions = {
   /** Body fields a member may still change in any environment, when the request changes nothing else. */
@@ -40,7 +37,8 @@ export class ApiKeyOutsideDevelopmentGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<{ user: UserSessionData; body?: unknown }>();
     const { user } = request;
 
-    if (ENVIRONMENT_CREDENTIAL_SCHEMES.has(user.scheme)) {
+    // An API key may write directly to the environment it belongs to.
+    if (actsAsEnvironment(user)) {
       return true;
     }
 
@@ -49,7 +47,7 @@ export class ApiKeyOutsideDevelopmentGuard implements CanActivate {
       return true;
     }
 
-    if (await this.isDevelopment(user)) {
+    if (await isInDevelopment(this.environmentRepository, user)) {
       return true;
     }
 
@@ -57,22 +55,6 @@ export class ApiKeyOutsideDevelopmentGuard implements CanActivate {
       'This change can only be made in a development environment. Make it there and publish it, ' +
         'or use the API key of the target environment.'
     );
-  }
-
-  private async isDevelopment(user: UserSessionData): Promise<boolean> {
-    // The dashboard can send the environment as a slug.
-    const environmentId = parseSlugId(user.environmentId);
-    if (!BaseRepository.isInternalId(environmentId)) {
-      return false;
-    }
-
-    // Environments saved before `type` existed get theirs from `name`, so both are read.
-    const environment = await this.environmentRepository.findOne(
-      { _id: environmentId, _organizationId: user.organizationId },
-      'type name'
-    );
-
-    return environment?.type === EnvironmentTypeEnum.DEV;
   }
 }
 

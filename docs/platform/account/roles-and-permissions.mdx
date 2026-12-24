@@ -44,7 +44,7 @@ Compare access across roles at a glance.
 | **Integrations and webhooks** | | | | |
 | Manage integrations | <AccessRead /> | <AccessWrite /> | <AccessWrite /> | <AccessWrite /> |
 | Create and manage webhooks | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
-| Manage bridges | <AccessNone /> | <AccessWrite /> | <AccessWrite /> | <AccessWrite /> |
+| Manage bridges | <AccessNone /> | <AccessWrite /> Development only | <AccessWrite /> | <AccessWrite /> |
 | Manage partner integrations | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
 | **Subscribers and agents** | | | | |
 | Manage subscribers | <AccessRead /> | <AccessWrite /> | <AccessWrite /> | <AccessWrite /> |
@@ -56,6 +56,10 @@ Compare access across roles at a glance.
 | Manage organization profile | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
 | View and manage team members | <AccessRead /> | <AccessRead /> | <AccessWrite /> | <AccessWrite /> |
 | Manage billing | <AccessNone /> | <AccessNone /> | <AccessNone /> | <AccessWrite /> |
+
+## Bridge URLs in Production
+
+Novu sends subscriber details to your bridge URL, so in Production only **Owners** and **Admins** can set, change, or clear one. This applies to syncs, agents, contexts, and the `bridgeUrl` of a trigger. Requests that use a [Secret Key](https://dashboard.novu.co/api-keys), such as a sync from CI, are not limited by role.
 
 ## Billing access
 
