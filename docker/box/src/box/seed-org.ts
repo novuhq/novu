@@ -2,7 +2,7 @@ import { log } from '../node/main.ts';
 import { ApiOrganization, StripeCustomers, WithId } from '../shared/contracts.ts';
 import { api, stripe } from './api.ts';
 import { clerk, findSeedUser, SEED, seedPassword, userToken } from './clerk.ts';
-import { checkoutMongoose, redis } from './migrate.ts';
+import { checkoutMongoose, type MongoCollection, redis } from './migrate.ts';
 import { API_HEALTH, REDIS_PORTS, WORKER_HEALTH } from './paths.ts';
 import { step, vars, waitForHttp } from './runtime.ts';
 import { pc, stopRunning } from './supervisor.ts';
@@ -57,6 +57,25 @@ export async function seedClerk(): Promise<string> {
   return seeded.token;
 }
 
+// Every bake, base and every box made from it share one Stripe customer for the seed org, tagged with its fixed ID.
+// The sign-up made a new customer for the org's first ID: the first bake keeps it and tags it, a later bake goes
+// back to the earlier one and deletes the new one, so the sandbox doesn't fill up with a customer per bake.
+async function keepOneSeedCustomer(organizations: MongoCollection, to: object): Promise<void> {
+  const stored = (await organizations.findOne({ _id: to }))?.stripeCustomerId;
+  const created = typeof stored === 'string' ? stored : null;
+  const query = encodeURIComponent(`metadata['organizationId']:'${SEED.novuOrgId}'`);
+  const [previous] = (await stripe(`/customers/search?query=${query}`, StripeCustomers)).data;
+  if (!previous || previous.id === created) {
+    if (created) await stripe(`/customers/${created}`, WithId, { 'metadata[organizationId]': SEED.novuOrgId });
+    log(`Stripe customer ${created ?? 'none yet'} is the seed org's`);
+
+    return;
+  }
+  await organizations.updateOne({ _id: to }, { $set: { stripeCustomerId: previous.id } });
+  if (created) await stripe(`/customers/${created}`, WithId, undefined, 'DELETE');
+  log(`Stripe customer ${previous.id} (from an earlier bake)${created ? `; deleted the sign-up's ${created}` : ''}`);
+}
+
 async function moveSeedOrg(oldId: string): Promise<void> {
   await stopRunning(['api', 'worker']);
   const { mongo } = checkoutMongoose().mongoose;
@@ -79,15 +98,8 @@ async function moveSeedOrg(oldId: string): Promise<void> {
         moved++;
       }
     }
-    const organizations = db.collection('organizations');
-    const query = encodeURIComponent(`metadata['organizationId']:'${SEED.novuOrgId}'`);
-    const [previous] = (await stripe(`/customers/search?query=${query}`, StripeCustomers)).data;
-    const stripeCustomerId = (await organizations.findOne({ _id: to }))?.stripeCustomerId;
-    if (previous) await organizations.updateOne({ _id: to }, { $set: { stripeCustomerId: previous.id } });
-    else if (typeof stripeCustomerId === 'string')
-      await stripe(`/customers/${stripeCustomerId}`, WithId, { 'metadata[organizationId]': SEED.novuOrgId });
-    const customer = previous ? `${previous.id} (from an earlier bake)` : String(stripeCustomerId ?? 'none yet');
-    log(`moved ${moved} documents from ${oldId} to ${SEED.novuOrgId}; Stripe customer ${customer}`);
+    log(`moved ${moved} documents from ${oldId} to ${SEED.novuOrgId}`);
+    await keepOneSeedCustomer(db.collection('organizations'), to);
   } finally {
     await client.close();
   }

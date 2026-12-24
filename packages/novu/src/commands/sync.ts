@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { createHmac } from 'crypto';
+import { NOVU_USER_AGENT_HEADERS } from './shared/novu-user-agent';
 
 interface DiscoverResponse {
   workflows: unknown[];
@@ -54,6 +55,7 @@ export async function executeSync(apiUrl: string, bridgeUrl: string, secretKey: 
       headers: {
         'Content-Type': 'application/json',
         Authorization: `ApiKey ${secretKey}`,
+        ...NOVU_USER_AGENT_HEADERS,
       },
       // Resolve non-2xx responses so `sync` can report the API error body instead of throwing
       validateStatus: () => true,
@@ -85,6 +87,7 @@ async function syncAgentBridgeUrls(bridgeUrl: string, secretKey: string, apiUrl:
             headers: {
               'Content-Type': 'application/json',
               Authorization: `ApiKey ${secretKey}`,
+              ...NOVU_USER_AGENT_HEADERS,
             },
           }
         )

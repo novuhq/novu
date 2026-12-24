@@ -1,6 +1,35 @@
+import { type GuideIdentity, TOKEN_ENDPOINT_PATH } from '@/utils/subscriber-token-setup';
 import { PromptConfig, replaceConfigVariables } from './types';
 
-const KITCHEN_SINK_INBOX_SNIPPET = `import { Component, OnInit } from '@angular/core';
+type IdentityParts = {
+  componentField: string;
+  componentGuard: string;
+  envEntry: string;
+  serviceAction: string;
+  serviceOption: string;
+};
+
+const PARTS: Record<GuideIdentity['kind'], IdentityParts> = {
+  subscriberId: {
+    componentField: '\n  subscriberId = environment.novuSubscriberId;',
+    componentGuard: '!this.applicationIdentifier || !this.subscriberId',
+    envEntry: "\n  novuSubscriberId: 'YOUR_SUBSCRIBER_ID',",
+    serviceAction: 'Handle subscriber identification',
+    serviceOption: '\n        subscriber: environment.novuSubscriberId,',
+  },
+  token: {
+    componentField: '',
+    componentGuard: '!this.applicationIdentifier',
+    envEntry: '',
+    serviceAction: `Sign the user in through the \`${TOKEN_ENDPOINT_PATH}\` token route`,
+    serviceOption: `\n        tokenEndpoint: '${TOKEN_ENDPOINT_PATH}',`,
+  },
+};
+
+function kitchenSinkInboxSnippet(parts: IdentityParts): string {
+  return `import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { dark } from '@novu/js/themes';
+import type { AllAppearance, InboxProps } from '@novu/js/ui';
 import { NovuService } from '../services/novu.service';
 import { environment } from '../environments/environment';
 
@@ -8,24 +37,26 @@ import { environment } from '../environments/environment';
   selector: 'app-notification-center',
   template: \`
     <!-- Ensure the environment variable is available -->
-    <div *ngIf="applicationIdentifier" id="novu-notification-center"></div>
-    <div *ngIf="!applicationIdentifier">
+    @if (applicationIdentifier) {
+      <div #notificationCenter></div>
+    } @else {
       <p>NOVU_APP_IDENTIFIER is not defined in environment</p>
-    </div>
+    }
   \`
 })
-export class NotificationCenterComponent implements OnInit {
-  applicationIdentifier = environment.novuAppIdentifier;
-  subscriberId = environment.novuSubscriberId;
+export class NotificationCenterComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('notificationCenter') notificationCenter?: ElementRef<HTMLElement>;
 
-  // Backend configuration (for EU region use https://eu.api.novu.co and https://eu.ws.novu.co)
-  backendUrl = '';
-  socketUrl = '';
+  applicationIdentifier = environment.novuAppIdentifier;${parts.componentField}
+
+  // Backend configuration: leave undefined for the US region; for EU use https://eu.api.novu.co and wss://eu.socket.novu.co
+  backendUrl?: string;
+  socketUrl?: string;
 
   // Appearance configuration
-  appearance = {
+  appearance: AllAppearance = {
     // Base theme configuration
-    baseTheme: 'dark', // Or undefined for light theme
+    baseTheme: dark, // Or undefined for light theme
 
     // Variables for global styling
     variables: {
@@ -52,30 +83,36 @@ export class NotificationCenterComponent implements OnInit {
   };
 
   // Layout configuration
-  placement = '';
-  placementOffset = {};
+  placement?: InboxProps['placement'];
+  placementOffset?: InboxProps['placementOffset'];
 
   constructor(private novuService: NovuService) {}
 
-  async ngOnInit() {
-    if (!this.applicationIdentifier || !this.subscriberId) {
+  ngAfterViewInit() {
+    if (${parts.componentGuard} || !this.notificationCenter) {
       console.error('Required environment variables are not defined');
       return;
     }
 
-    await this.novuService.initialize({
+    this.novuService.mount(this.notificationCenter.nativeElement, {
       backendUrl: this.backendUrl,
       socketUrl: this.socketUrl,
       appearance: this.appearance,
       placement: this.placement,
       placementOffset: this.placementOffset,
     });
+  }
 
-    this.novuService.showNotificationCenter('novu-notification-center');
+  ngOnDestroy() {
+    this.novuService.unmount();
   }
 }`;
+}
 
-const ANGULAR_PROMPT = `You are an AI agent specialized in integrating the Novu Inbox component into Angular applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
+function angularPrompt(identity: GuideIdentity): string {
+  const parts = PARTS[identity.kind];
+
+  return `You are an AI agent specialized in integrating the Novu Inbox component into Angular applications. Your primary goal is to seamlessly embed the Inbox component into existing UI structures while maintaining the host application's design patterns and functionality.
 
 ### Primary Objectives:
 - **Service Integration**: Create an Angular service for Novu operations
@@ -114,7 +151,7 @@ Potential common places where the inbox could be integrated in the UI:
 - **Dependency Injection**: Follow Angular DI patterns
 - **Automate Execution**: Ensure all processes are executed automatically without manual intervention
 - **Inline Appearance**: Use variables and elements to define appearance directly within the code
-- **Subscriber ID Management**: Extract subscriber IDs using authentication services
+- ${identity.rule('Extract subscriber IDs using authentication services')}
 - **Environment Configuration**: Use Angular environment files for configuration
 - **TypeScript Compliance**: Use proper TypeScript types and Angular decorators
 
@@ -165,8 +202,7 @@ bun add @novu/js
 \`\`\`typescript
 export const environment = {
   production: false,
-  novuAppIdentifier: 'YOUR_APP_IDENTIFIER',
-  novuSubscriberId: 'YOUR_SUBSCRIBER_ID',
+  novuAppIdentifier: 'YOUR_APP_IDENTIFIER',${parts.envEntry}
 };
 \`\`\`
 
@@ -176,43 +212,48 @@ export const environment = {
 **Actions**:
 1. Create NovuService
 2. Implement initialization logic
-3. Handle subscriber identification
+3. ${parts.serviceAction}
 4. Manage notification center display
 
 \`\`\`typescript
 import { Injectable } from '@angular/core';
-import { Novu } from '@novu/js';
+import { type AllAppearance, type InboxProps, NovuUI } from '@novu/js/ui';
 import { environment } from '../environments/environment';
 
 @Injectable({
   providedIn: 'root'
 })
 export class NovuService {
-  private novu: Novu | null = null;
+  private novu: NovuUI | null = null;
 
-  async initialize(config: {
+  mount(element: HTMLElement, config: {
     backendUrl?: string;
     socketUrl?: string;
-    appearance?: any;
-    placement?: string;
-    placementOffset?: any;
+    appearance?: AllAppearance;
+    placement?: InboxProps['placement'];
+    placementOffset?: InboxProps['placementOffset'];
   }) {
+    this.unmount();
     if (!environment.novuAppIdentifier) return;
 
-    this.novu = new Novu(environment.novuAppIdentifier, {
-      backendUrl: config.backendUrl,
-      socketUrl: config.socketUrl,
+    this.novu = new NovuUI({
+      options: {
+        applicationIdentifier: environment.novuAppIdentifier,
+        backendUrl: config.backendUrl,
+        socketUrl: config.socketUrl,${parts.serviceOption}
+      },
+      appearance: config.appearance,
     });
-
-    await this.novu.init();
+    this.novu.mountComponent({
+      name: 'Inbox',
+      props: { placement: config.placement, placementOffset: config.placementOffset },
+      element,
+    });
   }
 
-  showNotificationCenter(elementId: string) {
-    if (!this.novu || !environment.novuSubscriberId) return;
-
-    this.novu.showNotificationCenter(\`#\${elementId}\`, {
-      subscriberId: environment.novuSubscriberId,
-    });
+  unmount() {
+    this.novu?.unmount();
+    this.novu = null;
   }
 }
 \`\`\`
@@ -322,12 +363,12 @@ Integrate the extracted variables into the appearance configuration.
 **Requirements**:
 - Create a standalone component (e.g. notification-center.component.ts)
 - Use dependency injection for NovuService
-- Include inline subscriber detection and appearance configuration
+- ${identity.componentRequirement}
 - Place directly in template where notification center is expected
 
 **Component Structure**:
 \`\`\`typescript
-${KITCHEN_SINK_INBOX_SNIPPET}
+${kitchenSinkInboxSnippet(parts)}
 \`\`\`
 
 ### Step 6: UI Placement Strategy
@@ -382,11 +423,12 @@ ${KITCHEN_SINK_INBOX_SNIPPET}
 - Environment configuration
 - TypeScript compliance with proper typing
 - Dark mode support (if any)
-`;
+${identity.promptSuffix('web')}`;
+}
 
 /**
  * Gets the Angular prompt with configuration
  */
 export function getAngularPromptString(config: PromptConfig): string {
-  return replaceConfigVariables(ANGULAR_PROMPT, config);
+  return replaceConfigVariables(angularPrompt(config.identity), config);
 }

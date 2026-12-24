@@ -1,5 +1,8 @@
-import { AIMessage } from '@langchain/core/messages';
+import { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import { AIMessage, type BaseMessage, SystemMessage } from '@langchain/core/messages';
+import type { ChatResult } from '@langchain/core/outputs';
 import type { StructuredToolInterface } from '@langchain/core/tools';
+import { type AgentMiddleware, createMiddleware } from 'langchain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AgentRuntimeContext, RUNTIME_CONTEXT_BRAND } from '../../resources/agent/agent.runtime';
 import type { AgentHistoryEntry, MessageContent } from '../../resources/agent/agent.types';
@@ -39,6 +42,33 @@ function fakeRuntimeCtx(history: AgentHistoryEntry[] = [], signal: AbortSignal =
     emitToolApprovalRequest: ReturnType<typeof vi.fn>;
     typing: { stop: ReturnType<typeof vi.fn> };
   };
+}
+
+/** A chat model that records the messages each call gets and answers with fixed text. */
+class RecordingChatModel extends BaseChatModel {
+  calls: BaseMessage[][] = [];
+
+  _llmType() {
+    return 'recording';
+  }
+
+  bindTools() {
+    return this;
+  }
+
+  async _generate(messages: BaseMessage[]): Promise<ChatResult> {
+    this.calls.push(messages);
+
+    return { generations: [{ text: 'done', message: new AIMessage('done') }] };
+  }
+}
+
+/** Runs the real `createAgent` with a recording model, so the test sees what LangChain sends the model. */
+async function realAgentModel(): Promise<RecordingChatModel> {
+  const { createAgent } = await vi.importActual<typeof import('langchain')>('langchain');
+  createAgentMock.mockImplementation(createAgent);
+
+  return new RecordingChatModel({});
 }
 
 function fakeTool(name: string, run: (input: unknown) => unknown): StructuredToolInterface {
@@ -122,6 +152,52 @@ describe('handleLangChainResult', () => {
       expect(ctx.sent).toHaveBeenCalledWith('final answer');
     });
 
+    it("sends the handler's system prompt to the model, before the conversation", async () => {
+      const model = await realAgentModel();
+      const ctx = fakeRuntimeCtx([{ role: 'user', type: 'message', content: 'hi', createdAt: '1' }]);
+
+      await handleLangChainResult(config({ model, system: 'You are the support agent.' }), ctx, undefined);
+
+      const [first, ...rest] = model.calls[0];
+      expect(SystemMessage.isInstance(first)).toBe(true);
+      expect(first.text).toBe('You are the support agent.');
+      expect(rest.map((message) => message.text)).toEqual(['hi']);
+      expect(ctx.sent).toHaveBeenCalledWith('done');
+    });
+
+    it('sends no system message when the handler sets no system prompt', async () => {
+      const model = await realAgentModel();
+      const ctx = fakeRuntimeCtx([{ role: 'user', type: 'message', content: 'hi', createdAt: '1' }]);
+
+      await handleLangChainResult(config({ model }), ctx, undefined);
+
+      expect(model.calls[0].some((message) => SystemMessage.isInstance(message))).toBe(false);
+    });
+
+    it('leaves out a blank system prompt, so a middleware that adds to the system message sends no empty text', async () => {
+      const model = await realAgentModel();
+      const ctx = fakeRuntimeCtx([{ role: 'user', type: 'message', content: 'hi', createdAt: '1' }]);
+      const addSection = createMiddleware({
+        name: 'AddSection',
+        wrapModelCall: (request, handler) =>
+          handler({ ...request, systemMessage: request.systemMessage.concat('SECTION') }),
+      });
+
+      await handleLangChainResult(
+        config({ model, system: ' \n', middleware: [addSection as unknown as AgentMiddleware] }),
+        ctx,
+        undefined
+      );
+
+      const [first] = model.calls[0];
+      const texts =
+        typeof first.content === 'string'
+          ? [first.content]
+          : first.content.map((block) => ('text' in block ? String(block.text) : ''));
+      expect(first.text).toContain('SECTION');
+      expect(texts.every((text) => text.trim() !== '')).toBe(true);
+    });
+
     it('joins content-block arrays into a single reply', async () => {
       const ctx = fakeRuntimeCtx();
       streams([
@@ -168,6 +244,23 @@ describe('handleLangChainResult', () => {
       });
       expect(ctx.replyApprovalCard).toHaveBeenCalledTimes(1);
       expect(ctx.sent).not.toHaveBeenCalled();
+    });
+
+    it('addresses the approval card to approvalTo, so only the sender in a shared thread can answer it', async () => {
+      const ctx = fakeRuntimeCtx();
+      streams([], {
+        error: new NovuToolApprovalRequired({ toolCallId: 'tc_9', toolName: 'issueRefund', input: { amount: 300 } }),
+      });
+
+      await handleLangChainResult(config({ needsApproval: () => true, approvalTo: 'sub_jane' }), ctx, undefined);
+
+      expect(ctx.emitToolApprovalRequest).toHaveBeenCalledWith({
+        approvalId: 'tc_9',
+        toolCallId: 'tc_9',
+        name: 'issueRefund',
+        input: { amount: 300 },
+        to: 'sub_jane',
+      });
     });
 
     it('posts the card even when LangChain/LangGraph wraps the pause error in a cause chain', async () => {

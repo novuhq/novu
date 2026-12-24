@@ -18,7 +18,7 @@ export class FilterTopicsCommand extends EnvironmentCommand {
 
   @IsOptional()
   @IsInt()
-  @Min(0)
+  @Min(1)
   @Max(10)
   pageSize?: number = 10;
 }

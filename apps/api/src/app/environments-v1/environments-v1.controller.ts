@@ -10,11 +10,13 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import {
   FeatureFlagsService,
+  NoCustomerData,
   ProductFeature,
   RequirePermissions,
   SkipPermissionsCheck,
@@ -23,6 +25,7 @@ import { CommunityOrganizationRepository } from '@novu/dal';
 import {
   ApiAuthSchemeEnum,
   ApiServiceLevelEnum,
+  buildDashboardSubscriberId,
   FeatureFlagsKeysEnum,
   FeatureNameEnum,
   getFeatureForTierAsBoolean,
@@ -37,14 +40,24 @@ import { ApiKey } from '../shared/dtos/api-key';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
+import { assertSubscriberTokensEnabled } from '../shared/utils/assert-subscriber-tokens-enabled';
 import {
   assertEnvironmentScopedAccess,
   isEnvironmentScopedAuthScheme,
   isInternalAuthScheme,
 } from '../shared/utils/auth.utils';
+import { CreateSubscriberTokenResponseDto } from '../subscribers-v2/dtos/create-subscriber-token-response.dto';
+import { CreateSubscriberTokenCommand } from '../subscribers-v2/usecases/create-subscriber-token/create-subscriber-token.command';
+import { CreateSubscriberToken } from '../subscribers-v2/usecases/create-subscriber-token/create-subscriber-token.usecase';
+import { CreateDashboardInboxTokenRequestDto } from './dtos/create-dashboard-inbox-token-request.dto';
 import { CreateEnvironmentRequestDto } from './dtos/create-environment-request.dto';
 import { DashboardInboxHashesResponseDto } from './dtos/dashboard-inbox-hashes-response.dto';
 import { EnvironmentResponseDto } from './dtos/environment-response.dto';
+import { SubscriberSessionStatsQueryDto, SubscriberSessionStatsResponseDto } from './dtos/subscriber-session-stats.dto';
+import {
+  SubscriberTokensSettingResponseDto,
+  UpdateSubscriberTokensSettingRequestDto,
+} from './dtos/subscriber-tokens-setting.dto';
 import { UpdateEnvironmentRequestDto } from './dtos/update-environment-request.dto';
 import { BuildDashboardInboxHashesCommand } from './usecases/build-dashboard-inbox-hashes/build-dashboard-inbox-hashes.command';
 import { BuildDashboardInboxHashes } from './usecases/build-dashboard-inbox-hashes/build-dashboard-inbox-hashes.usecase';
@@ -60,9 +73,13 @@ import { GetApiKeys } from './usecases/get-api-keys/get-api-keys.usecase';
 import { GetEnvironment, GetEnvironmentCommand } from './usecases/get-environment';
 import { GetMyEnvironmentsCommand } from './usecases/get-my-environments/get-my-environments.command';
 import { GetMyEnvironments } from './usecases/get-my-environments/get-my-environments.usecase';
+import { GetSubscriberSessionStatsCommand } from './usecases/get-subscriber-session-stats/get-subscriber-session-stats.command';
+import { GetSubscriberSessionStats } from './usecases/get-subscriber-session-stats/get-subscriber-session-stats.usecase';
 import { RegenerateApiKeys } from './usecases/regenerate-api-keys/regenerate-api-keys.usecase';
 import { UpdateEnvironmentCommand } from './usecases/update-environment/update-environment.command';
 import { UpdateEnvironment } from './usecases/update-environment/update-environment.usecase';
+import { UpdateSubscriberTokensSettingCommand } from './usecases/update-subscriber-tokens-setting/update-subscriber-tokens-setting.command';
+import { UpdateSubscriberTokensSetting } from './usecases/update-subscriber-tokens-setting/update-subscriber-tokens-setting.usecase';
 
 /**
  * @deprecated use EnvironmentsControllerV2
@@ -84,11 +101,15 @@ export class EnvironmentsControllerV1 {
     private getMyEnvironmentsUsecase: GetMyEnvironments,
     private deleteEnvironmentUsecase: DeleteEnvironment,
     private buildDashboardInboxHashesUsecase: BuildDashboardInboxHashes,
+    private updateSubscriberTokensSettingUsecase: UpdateSubscriberTokensSetting,
+    private getSubscriberSessionStatsUsecase: GetSubscriberSessionStats,
+    private createSubscriberTokenUsecase: CreateSubscriberToken,
     private organizationRepository: CommunityOrganizationRepository,
     private featureFlagService: FeatureFlagsService
   ) {}
 
   @Get('/me')
+  @NoCustomerData('the current environment’s settings')
   @ApiOperation({
     summary: 'Get current environment',
   })
@@ -107,6 +128,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Get('/me/dashboard-inbox-hashes')
+  @NoCustomerData('hmac hashes of the team member’s dashboard subscriber ids')
   @ApiOperation({
     summary: 'Sign the dashboard Inbox and web chat identities of the current environment',
     description:
@@ -126,7 +148,62 @@ export class EnvironmentsControllerV1 {
     );
   }
 
+  @Get('/me/subscriber-session-stats')
+  @NoCustomerData('subscriber session counts by sdk client')
+  @ApiOperation({ summary: 'Count subscriber sessions of the current environment by auth method and SDK client' })
+  @ApiResponse(SubscriberSessionStatsResponseDto)
+  @ApiExcludeEndpoint()
+  @RequirePermissions(PermissionsEnum.API_KEY_READ)
+  async getSubscriberSessionStats(
+    @UserSession() user: UserSessionData,
+    @Query() query: SubscriberSessionStatsQueryDto
+  ): Promise<SubscriberSessionStatsResponseDto> {
+    return await this.getSubscriberSessionStatsUsecase.execute(
+      GetSubscriberSessionStatsCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        days: query.days,
+      })
+    );
+  }
+
+  @Post('/me/dashboard-inbox-token')
+  @NoCustomerData('a subscriber token for the signed-in team member')
+  @ApiOperation({
+    summary: 'Create a subscriber token for the dashboard Inbox of the current environment',
+    description:
+      'Signs a subscriber login token for the authenticated user, or their Web Chat tester, in the current ' +
+      'environment, so the dashboard Inbox, Web Chat tester and Novu Connect sign in without the environment ' +
+      'API key. Only subscribers derived from the session user can be signed.',
+  })
+  @ApiResponse(CreateSubscriberTokenResponseDto, 201)
+  @ApiExcludeEndpoint()
+  @SkipPermissionsCheck()
+  async createDashboardInboxToken(
+    @UserSession() user: UserSessionData,
+    @Body() body: CreateDashboardInboxTokenRequestDto
+  ): Promise<CreateSubscriberTokenResponseDto> {
+    return await this.createSubscriberTokenUsecase.execute(
+      CreateSubscriberTokenCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        userId: user._id,
+        subscriberId: buildDashboardSubscriberId({ userId: user._id, identity: body.identity ?? 'user' }),
+        request: {
+          subscriber: {
+            firstName: user.firstName || undefined,
+            lastName: user.lastName || undefined,
+            email: user.email || undefined,
+            avatar: user.profilePicture || undefined,
+            timezone: body.timezone,
+          },
+        },
+      })
+    );
+  }
+
   @Post('/')
+  @NoCustomerData('the new environment’s settings')
   @ApiOperation({
     summary: 'Create an environment',
     description: `Creates a new environment within the current organization. 
@@ -161,6 +238,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Get('/')
+  @NoCustomerData('environment settings')
   @OAuthAccessible()
   @ApiOperation({
     summary: 'List all environments',
@@ -205,6 +283,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Put('/:environmentId')
+  @NoCustomerData('the update result counts')
   @ApiOperation({
     summary: 'Update an environment',
     description: `Update an environment by its unique identifier **environmentId**. 
@@ -238,7 +317,43 @@ export class EnvironmentsControllerV1 {
     );
   }
 
+  @Put('/:environmentId/subscriber-tokens')
+  @NoCustomerData('the environment’s subscriber token setting')
+  @ApiOperation({ summary: 'Require signed subscriber tokens for an environment' })
+  @ApiParam({ name: 'environmentId', description: 'The unique identifier of the environment', type: String })
+  @ApiResponse(SubscriberTokensSettingResponseDto)
+  @ApiExcludeEndpoint()
+  @RequirePermissions(PermissionsEnum.ENVIRONMENT_WRITE)
+  async updateSubscriberTokensSetting(
+    @UserSession() user: UserSessionData,
+    @Param('environmentId') environmentId: string,
+    @Body() body: UpdateSubscriberTokensSettingRequestDto
+  ): Promise<SubscriberTokensSettingResponseDto> {
+    assertEnvironmentScopedAccess(user.scheme, user.environmentId, environmentId);
+    // Turning off skips the flag check, so an environment can be cleared while the flag is off. A locked environment
+    // stays locked either way: the lock outlives the flag on purpose.
+    if (body.required) {
+      await assertSubscriberTokensEnabled({
+        featureFlagsService: this.featureFlagService,
+        environmentId,
+        organizationId: user.organizationId,
+      });
+    }
+
+    return await this.updateSubscriberTokensSettingUsecase.execute(
+      UpdateSubscriberTokensSettingCommand.create({
+        environmentId,
+        organizationId: user.organizationId,
+        userId: user._id,
+        impersonatorId: user.impersonatorId,
+        canOverrideLock: Boolean(user.impersonatorId),
+        required: body.required,
+      })
+    );
+  }
+
   @Get('/api-keys')
+  @NoCustomerData('the environment’s api keys')
   @ApiOperation({
     summary: 'Get api keys',
   })
@@ -260,6 +375,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Post('/api-keys')
+  @NoCustomerData('the environment’s api keys')
   @ApiOperation({
     summary: 'Create an additional api key',
     description:
@@ -281,6 +397,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Delete('/api-keys/:hash')
+  @NoCustomerData('no body')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Delete an api key',
@@ -303,6 +420,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Post('/api-keys/regenerate')
+  @NoCustomerData('the environment’s api keys')
   @ApiResponse(ApiKey, 201, true)
   @ApiExcludeEndpoint()
   @RequirePermissions(PermissionsEnum.API_KEY_WRITE)
@@ -319,6 +437,7 @@ export class EnvironmentsControllerV1 {
   }
 
   @Delete('/:environmentId')
+  @NoCustomerData('no body')
   @ApiOperation({
     summary: 'Delete an environment',
     description: `Delete an environment by its unique identifier **environmentId**. 

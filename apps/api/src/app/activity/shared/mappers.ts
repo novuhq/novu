@@ -1,29 +1,52 @@
-import { Trace, TraceStatus, WorkflowRunStatusEnum } from '@novu/application-generic';
-import { DeliveryLifecycleDetail, ExecutionDetailsStatusEnum } from '@novu/shared';
+import { RedactionNoteDto, RequestLogSource } from '@novu/application-generic';
+import { SensitiveFieldMatcher } from '@novu/shared';
+import { listFilteredFields, listFilteredUrlParameters, toFilteredNote } from '../../shared/utils/filtered-fields';
+import { listFilteredErrorFields } from '../../shared/utils/mappers';
 import { TraceResponseDto } from '../dtos/get-request.response.dto';
-import { WorkflowRunStatusDtoEnum } from '../dtos/shared.dto';
-import { StepExecutionDetailDto } from '../dtos/workflow-run-response.dto';
+import { RequestLogResponseDto } from '../dtos/get-requests.response.dto';
+import { GetRequestLogFetchResult } from './select.const';
 
-export function mapWorkflowRunStatusToDto(workflowRunStatus: WorkflowRunStatusEnum): WorkflowRunStatusDtoEnum {
-  switch (workflowRunStatus) {
-    case WorkflowRunStatusEnum.COMPLETED:
-    case WorkflowRunStatusEnum.SUCCESS:
-      return WorkflowRunStatusDtoEnum.COMPLETED;
-    case WorkflowRunStatusEnum.ERROR:
-      return WorkflowRunStatusDtoEnum.ERROR;
-    case WorkflowRunStatusEnum.PENDING:
-    case WorkflowRunStatusEnum.PROCESSING:
-      return WorkflowRunStatusDtoEnum.PROCESSING;
-    default:
-      return WorkflowRunStatusDtoEnum.PROCESSING;
-  }
+/** `matcher` holds the organization's current sensitive fields, for the note of what Filter replaced. */
+export function mapRequestLogToResponseDto(
+  request: GetRequestLogFetchResult,
+  matcher?: SensitiveFieldMatcher
+): RequestLogResponseDto {
+  return {
+    id: request.id,
+    createdAt: new Date(`${request.created_at} UTC`).toISOString(),
+    url: request.url,
+    urlPattern: request.url_pattern,
+    method: request.method,
+    statusCode: request.status_code,
+    path: request.path,
+    hostname: request.hostname,
+    // ClickHouse stores '' for a request without a transaction or a secret key; the response says null.
+    transactionId: request.transaction_id || null,
+    apiKeyLast4: request.api_key_last4 || null,
+    ip: request.ip,
+    userAgent: request.user_agent,
+    requestBody: request.request_body,
+    responseBody: request.response_body,
+    userId: request.user_id,
+    organizationId: request.organization_id,
+    environmentId: request.environment_id,
+    authType: request.auth_type,
+    durationMs: request.duration_ms,
+    source: request.source as RequestLogSource,
+    redaction: matcher && getFilteredNote(request, matcher),
+  };
 }
 
-const DELIVERY_LIFECYCLE_DETAILS = new Set<string>(Object.values(DeliveryLifecycleDetail));
-
-/** ClickHouse stores an unset detail as ''; only known values reach the response. */
-export function toDeliveryLifecycleDetail(value: string | null | undefined): DeliveryLifecycleDetail | undefined {
-  return value && DELIVERY_LIFECYCLE_DETAILS.has(value) ? (value as DeliveryLifecycleDetail) : undefined;
+/** The values Filter replaced in the request's bodies and URL query (see `RequestLogResponseDto.redaction`). */
+function getFilteredNote(
+  request: GetRequestLogFetchResult,
+  matcher: SensitiveFieldMatcher
+): RedactionNoteDto | undefined {
+  return toFilteredNote([
+    ...listFilteredFields({ requestBody: request.request_body, responseBody: request.response_body }, matcher),
+    ...listFilteredErrorFields('responseBody', request.response_body, matcher),
+    ...listFilteredUrlParameters(request.url, request.url_pattern, matcher),
+  ]);
 }
 
 export function mapTraceToResponseDto({
@@ -73,33 +96,4 @@ export function mapTraceToResponseDto({
     externalSubscriberId,
     subscriberId,
   };
-}
-
-export function mapTraceToExecutionDetailDto(
-  traces: Pick<Trace, 'entity_id' | 'id' | 'status' | 'title' | 'raw_data' | 'created_at' | 'event_type'>[],
-  includeRaw: boolean
-): StepExecutionDetailDto[] {
-  return traces.map((trace) => ({
-    _id: trace.id,
-    createdAt: new Date(`${trace.created_at} UTC`).toISOString(),
-    status: mapTraceStatusToExecutionDetailsStatus(trace.status),
-    detail: trace.title,
-    raw: includeRaw ? trace.raw_data : undefined,
-    eventType: trace.event_type,
-  }));
-}
-
-function mapTraceStatusToExecutionDetailsStatus(traceStatus: TraceStatus): ExecutionDetailsStatusEnum {
-  switch (traceStatus) {
-    case 'success':
-      return ExecutionDetailsStatusEnum.SUCCESS;
-    case 'error':
-      return ExecutionDetailsStatusEnum.FAILED;
-    case 'warning':
-      return ExecutionDetailsStatusEnum.WARNING;
-    case 'pending':
-      return ExecutionDetailsStatusEnum.PENDING;
-    default:
-      return ExecutionDetailsStatusEnum.FAILED;
-  }
 }

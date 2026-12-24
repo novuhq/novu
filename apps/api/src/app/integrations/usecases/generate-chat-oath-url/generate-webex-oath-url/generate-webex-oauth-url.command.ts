@@ -3,7 +3,7 @@ import { IntegrationEntity } from '@novu/dal';
 import { ConnectionMode, ContextPayload } from '@novu/shared';
 import { IsArray, IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
 import { EnvironmentCommand } from '../../../../shared/commands/project.command';
-import { OAuthMode } from './generate-webex-oauth-url.usecase';
+import { OAuthMode } from '../chat-oauth-state';
 
 export class GenerateWebexOauthUrlCommand extends EnvironmentCommand {
   @IsOptional()
@@ -48,4 +48,8 @@ export class GenerateWebexOauthUrlCommand extends EnvironmentCommand {
   @IsOptional()
   @IsBoolean()
   readonly autoLinkUser?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  readonly canManageSharedConnections?: boolean;
 }

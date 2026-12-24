@@ -36,6 +36,7 @@ import { GenerateUniqueApiKey } from '../../../environments-v1/usecases/generate
 import { CreateNovuIntegrations } from '../../../integrations/usecases/create-novu-integrations/create-novu-integrations.usecase';
 import { KeylessAbuseGuardService } from '../../../keyless/keyless-abuse-guard.service';
 import { GetOrganizationSettings } from '../../../organization/usecases/get-organization-settings/get-organization-settings.usecase';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
 import {
   SubscriberSessionAuthStatsService,
   SubscriberSessionSourceEnum,
@@ -78,7 +79,6 @@ describe('Session', () => {
   let notificationsCount: sinon.SinonStubbedInstance<NotificationsCount>;
   let integrationRepository: sinon.SinonStubbedInstance<IntegrationRepository>;
   let organizationRepository: sinon.SinonStubbedInstance<CommunityOrganizationRepository>;
-  let communityOrganizationRepository: sinon.SinonStubbedInstance<CommunityOrganizationRepository>;
   let contextRepository: sinon.SinonStubbedInstance<ContextRepository>;
   let generateUniqueApiKey: sinon.SinonStubbedInstance<GenerateUniqueApiKey>;
   let createNovuIntegrationsUsecase: sinon.SinonStubbedInstance<CreateNovuIntegrations>;
@@ -106,7 +106,6 @@ describe('Session', () => {
     notificationsCount = sinon.createStubInstance(NotificationsCount);
     integrationRepository = sinon.createStubInstance(IntegrationRepository);
     organizationRepository = sinon.createStubInstance(CommunityOrganizationRepository);
-    communityOrganizationRepository = sinon.createStubInstance(CommunityOrganizationRepository);
     contextRepository = sinon.createStubInstance(ContextRepository);
     generateUniqueApiKey = sinon.createStubInstance(GenerateUniqueApiKey);
     createNovuIntegrationsUsecase = sinon.createStubInstance(CreateNovuIntegrations);
@@ -135,7 +134,6 @@ describe('Session', () => {
       notificationsCount as any,
       integrationRepository as any,
       organizationRepository as any,
-      communityOrganizationRepository as any,
       contextRepository as any,
       generateUniqueApiKey as any,
       createNovuIntegrationsUsecase as any,
@@ -152,7 +150,9 @@ describe('Session', () => {
       updatePreferencesUsecase as any,
       keylessAbuseGuard as any,
       subscriberSessionAuthStatsService as any,
-      apiKeyRevocationService as any
+      apiKeyRevocationService as any,
+      sinon.createStubInstance(NovuTokens) as any,
+      { isRequired: async () => false } as any
     );
 
     messageRepository.getCountBySeverity.resolves(mockSeverityCounts);

@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { ICredentials, TWILIO_AUTH_METHODS, TwilioAuthMethod } from '@novu/shared';
+import { ICredentials, SES_AUTH_METHODS, SesAuthMethod, TWILIO_AUTH_METHODS, TwilioAuthMethod } from '@novu/shared';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsEmail, IsIn, IsObject, IsOptional, IsString, Matches, ValidateIf } from 'class-validator';
 import { TransformToBoolean } from '../decorators/to-boolean';
@@ -40,13 +40,15 @@ export class CredentialsDto implements ICredentials {
   @ApiPropertyOptional({
     description:
       'Twilio: `apiKey` authenticates with `apiKey` (API Key SID) and `secretKey` (API Key Secret) ' +
-      'on behalf of `accountSid`. When omitted, `token` (Auth Token) is used.',
-    enum: [...TWILIO_AUTH_METHODS],
+      'on behalf of `accountSid`. When omitted, `token` (Auth Token) is used. ' +
+      'Amazon SES: `smtp` sends through SES SMTP with `user` and `password` (SMTP credentials) at `host`, or at ' +
+      "the region's SES SMTP endpoint. When omitted, `apiKey` and `secretKey` (IAM access key) are used.",
+    enum: [...TWILIO_AUTH_METHODS, ...SES_AUTH_METHODS],
   })
   @IsString()
-  @IsIn(TWILIO_AUTH_METHODS)
+  @IsIn([...TWILIO_AUTH_METHODS, ...SES_AUTH_METHODS])
   @IsOptional()
-  authMethod?: TwilioAuthMethod;
+  authMethod?: TwilioAuthMethod | SesAuthMethod;
 
   @ApiPropertyOptional()
   @IsString()

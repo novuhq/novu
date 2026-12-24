@@ -68,8 +68,11 @@ regional endpoint:
 **1. OAuth (recommended)** — No API key to copy/paste. When your MCP client first
 connects, the server responds with a `401` and an OAuth discovery document
 (`/.well-known/oauth-protected-resource`) that points the client at Novu's
-authorization server (Clerk). Your client opens the Novu sign-in + consent screen,
-you pick an organization, and the client receives an access token automatically.
+authorization server (Clerk). The client registers with Clerk directly, opens the
+Novu sign-in + consent screen, you pick an organization, and the client receives
+an access token automatically. The server verifies every token with Clerk,
+including that it was issued for this server's URL, using Clerk's
+[`@clerk/mcp-tools`](https://github.com/clerk/mcp-tools).
 
 Any MCP client that supports remote OAuth (Cursor, Claude, ChatGPT, Windsurf, …)
 handles this flow for you — just add the server URL with no header.
@@ -105,7 +108,7 @@ How requests map to a Novu environment depends on how you authenticate:
 - **OAuth** — the token is bound to your **organization**, and the Novu API
   defaults to the **Development** environment.
 
-For OAuth sessions, every tool except `whoami`, `get_step_schema` and `submit_feedback` accepts an optional `environmentId` parameter to
+For OAuth sessions, every tool except `whoami`, `get_step_schema`, `get_integration_setup_link` and `submit_feedback` accepts an optional `environmentId` parameter to
 target a specific environment (forwarded to the Novu API as the
 `Novu-Environment-Id` header). Call `get_environments` first to list your
 environments, then pass the `_id` of the one you want — for example, to inspect
@@ -172,7 +175,8 @@ For the EU region, swap the URL for `https://eu.mcp.novu.co/`.
 | `get_agent` | Retrieve a single agent by identifier |
 | `update_agent` | Update an agent's name, status, bridge URL, or behavior |
 | `get_conversations` | List agent conversations with optional filters (agent, subscriber, status, provider) |
-| `get_conversation_activities` | Inspect a conversation timeline (compact debug digest; `verbose` for raw JSON) |
+| `get_conversation_activities` | Inspect a conversation timeline (compact debug digest; `verbose` for each activity's fields as JSON) |
+| `get_agent_readiness` | Check whether an agent can reply on each of its channels and why not, and its bridge, without credentials |
 | `get_environments` | List all environments with their details and API keys |
 | `get_notifications` | Fetch events with filtering by channel, template, subscriber, date, and more |
 | `get_notification` | Get a specific notification with detailed execution logs |
@@ -180,14 +184,15 @@ For the EU region, swap the URL for `https://eu.mcp.novu.co/`.
 | `get_workflow_run` | Get one run's step statuses, error codes and messages, trimmed execution details and its trigger request (read-only) |
 | `get_trigger_requests` | List trigger API requests with status code, workflow and error; matches workflow and subscriber in request bodies, scanning at most 500 (read-only) |
 | `find_subscribers` | Search subscribers by email, name, phone, or ID |
-| `get_subscriber` | Get a single subscriber by ID |
+| `get_subscriber` | Get a single subscriber by ID (push tokens and webhook URLs masked) |
+| `get_subscriber_reachability` | Check which channels can reach a subscriber and why not, without phone numbers or credentials |
 | `create_subscriber` | Create a subscriber |
 | `update_subscriber` | Update a subscriber's profile fields |
 | `delete_subscriber` | Delete a subscriber |
 | `get_subscriber_preferences` | Get a subscriber's preferences across all channels and workflows |
-| `update_subscriber_preferences` | Update a subscriber's channel preferences globally or per workflow |
+| `update_subscriber_preferences` | Update some of a subscriber's channel preferences, globally or per workflow |
 | `get_workflows` | List all workflows with their basic information |
-| `get_workflow` | Get a workflow's full definition, steps, and payload schema |
+| `get_workflow` | Get a workflow's full definition, steps, and payload schema, with the secrets of HTTP request steps hidden |
 | `create_workflow` | Create a workflow with steps, payload schema, preferences, and optional agent assignment |
 | `update_workflow` | Replace a workflow's definition (full update) |
 | `get_step_schema` | Get one step type's full `controlValues` JSON Schema and a valid example (read-only, no API call) |
@@ -204,12 +209,17 @@ For the EU region, swap the URL for `https://eu.mcp.novu.co/`.
 | `bulk_trigger_workflow` | Trigger several workflows in one call |
 | `submit_feedback` | Report a missing, broken or confusing tool to the Novu team (hosted only; registered when `CLERK_SECRET_KEY` is set) |
 | `cancel_triggered_event` | Cancel a pending (delayed or digested) event by `transactionId` |
-| `get_integrations` | List configured provider integrations across channels |
+| `get_integrations` | List configured provider integrations across channels, with each one's environment name; never credentials or webhook signing keys |
 | `get_active_integrations` | List only the active integrations |
+| `update_integration` | Rename an integration, change its identifier, or turn it on or off |
+| `set_activity_tracking` | Turn delivery event tracking on or off, setting up the provider's webhook when Novu can |
+| `get_integration_setup_link` | Get the dashboard link where the user enters an integration's credentials (calls no API) |
 | `set_primary_integration` | Make an integration the primary one for its channel |
 | `delete_integration` | Delete an integration |
 
 `add_workflow_step`, `insert_workflow_step`, `update_workflow_step_content`, `update_workflow_step_conditions` and `update_workflow_metadata` take an optional `addPayloadProperties` list that declares payload properties in the same save, as `update_workflow_payload_schema`'s `addProperties` does. Payload property names are relative to the trigger payload (`orderId` for `{{payload.orderId}}`); one leading `payload.` is ignored, so `payload.orderId` names the same property.
+
+`get_workflow` and every workflow write tool show the header, body and URL values of an HTTP request step that can hold a credential as `••••••••`. A write that sends the placeholder back unchanged, in the same header, body field or URL of the same step, keeps the stored value. A placeholder with no stored value at that place is refused, with a message that says what to send.
 
 The tools that write steps advertise `controlValues` as a free-form object with a short per-step-type guide, which keeps `tools/list` small enough for clients that cap schema sizes. Every call is still validated against the full per-type schema, and `get_step_schema` returns that schema (including every Maily email-body node) on demand.
 
@@ -255,12 +265,12 @@ Configuration is read from `.dev.vars` (gitignored) — copy
 - `NOVU_API_URL` — the Novu API this server proxies to (e.g. `http://localhost:3000`
   for a self-hosted API, or `https://api.novu.co` / `https://eu.api.novu.co` for cloud).
 - `NOVU_REGION` — the display label surfaced by `whoami`.
-- `CLERK_OAUTH_ISSUER` — the Clerk authorization server for OAuth. Leave empty to
-  disable OAuth entirely and run API-key-only (the self-hosted mode).
-- `CLERK_SECRET_KEY` — secret key of the Clerk instance that stores agent feedback.
-  When set, the server registers Clerk's `submit_feedback` tool and reports show in
-  that instance's Clerk Dashboard. Leave empty to omit the tool. In deployed
-  environments set it with `wrangler secret put CLERK_SECRET_KEY --env <us|eu|staging>`.
+- `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` — keys of the Clerk instance
+  that issues this deployment's OAuth tokens (the one your Novu API trusts). With
+  both set, the server offers OAuth; leave either empty to run API-key-only (the
+  self-hosted mode). The secret key also registers Clerk's `submit_feedback` tool,
+  and reports show in that instance's Clerk Dashboard. In deployed environments
+  set them with `wrangler secret put <name> --env <us|eu|staging>`.
 
 For local development against a **self-hosted Novu API** on `http://localhost:3000`,
 set `NOVU_API_URL="http://localhost:3000"` in `.dev.vars` and use your instance's
@@ -284,16 +294,16 @@ API key (OAuth is Novu Cloud only):
 
 ### OAuth in local development
 
-To exercise OAuth locally, set `CLERK_OAUTH_ISSUER` in `.dev.vars` to a Clerk
-authorization server your Novu API trusts (e.g. `https://clerk.dashboard.novu.co`
-for US). The MCP endpoint origin is derived from the request URL, so run the dev
-server and point your MCP client at the same URL (e.g. `http://localhost:8787/`).
-RFC 9728 requires the PRM `resource` field to exactly match the MCP endpoint URL;
-connecting via a different host/port than the server is bound to causes clients
-like Cursor to discard the metadata and register without the `user:org:read` scope.
+To exercise OAuth locally, set `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in
+`.dev.vars` to the keys of a Clerk instance your Novu API trusts. The MCP endpoint
+origin is derived from the request URL, so run the dev server and point your MCP
+client at the same URL (e.g. `http://localhost:8787/`). RFC 9728 requires the PRM
+`resource` field to exactly match the MCP endpoint URL, and Clerk only accepts a
+token whose audience is that URL, so add it as an MCP server in the Clerk
+Dashboard (**Agents → MCP servers**) and connect through the same host and port.
 
-When `CLERK_OAUTH_ISSUER` is empty, the OAuth discovery endpoints return `404` and
-`401` responses omit the OAuth metadata, so clients fall back to API-key auth.
+When either key is empty, the OAuth discovery endpoints return `404` and `401`
+responses omit the OAuth metadata, so clients fall back to API-key auth.
 
 ### Deploying your own instance
 
@@ -309,18 +319,25 @@ deployments live under named environments:
 Use staging to test changes against the Novu staging API before deploying US or
 EU. It is a separate worker (`novu-mcp-server-staging`) with its own Durable
 Object sessions, so deploying it never touches production. For OAuth on staging,
-set its issuer once with `wrangler secret put CLERK_OAUTH_ISSUER --env staging`
-to the Clerk instance the staging dashboard signs in with; until then staging
-accepts API keys only.
+set `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` once with
+`wrangler secret put <name> --env staging` to the keys of the Clerk instance the
+staging dashboard signs in with; until then staging accepts API keys only.
+
+Each deployment's URL must also be registered in its Clerk instance under
+**Agents → MCP servers**. That turns on the `aud` claim Clerk verifies tokens
+against. Clients register through Clerk's Client ID Metadata Documents or dynamic
+client registration, so both should be published on the instance's OAuth
+applications page, with default scopes for dynamic clients that include
+`user:org:read`.
 
 To deploy your own instance, fork the [Novu repo](https://github.com/novuhq/novu), and in `apps/mcp-server` add an environment under `env`
 (or edit an existing one) with your own `routes`, `NOVU_API_URL`, and
 `NOVU_REGION`, then deploy it with `wrangler deploy --env <name>`. A self-deployed
 instance works out of the box with API-key authentication against whatever
 `NOVU_API_URL` points at — including a self-hosted Novu API. OAuth on your own
-deployment requires setting the `CLERK_OAUTH_ISSUER` secret
-(`wrangler secret put CLERK_OAUTH_ISSUER --env <name>`) to an authorization
-server that your Novu API trusts; leave it unset for API-key-only.
+deployment requires setting the `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`
+secrets (`wrangler secret put <name> --env <name>`) to a Clerk instance your
+Novu API trusts; leave them unset for API-key-only.
 
 ### Scripts
 
@@ -337,8 +354,9 @@ server that your Novu API trusts; leave it unset for API-key-only.
 
 ```text
 src/
-├── index.ts            # Worker entry — auth extraction and routing
-├── oauth/              # OAuth discovery, DCR, 401 bootstrap, initialize-time probe
+├── index.ts            # Worker entry — wires the app to the Durable Object
+├── app.ts              # Hono app — routing, CORS, OAuth discovery, forwarding
+├── auth.ts             # Clerk token verification (`@clerk/mcp-tools`), API-key probe
 ├── server/NovuMCP.ts   # Durable Object hosting the MCP agent
 ├── tools/              # One file per tool group (workflows, subscribers, …)
 ├── utils/              # API client, validation, tool factory
@@ -355,23 +373,26 @@ the `ToolAccessors` type and the `WORKFLOW_TOOL_NAMES` and `ACTIVITY_TOOL_NAMES`
 constants, so a Node service can register the workflow and activity tools on its
 own `McpServer`. Pass `getAuthorization()` in the accessors to send
 a custom `Authorization` header; it is called before every request. Write tools
-return `structuredContent.workflow`; failures return `isError` with
+return `structuredContent.workflow`, with the secrets of HTTP request steps
+hidden as above; failures return `isError` with
 `structuredContent.error.status`. Code under `src/tools` and `src/utils` must not
 import Worker-only modules (Biome enforces this).
 
 ## 🔒 Security
 
-- The server is a **pure OAuth pass-through**: it does not mint, exchange, or
-  re-sign tokens. It never validates tokens itself — it advertises Novu's Clerk
-  authorization server and forwards the caller's `Authorization` header verbatim
-  to the Novu API, which validates it and resolves the org/permissions.
+- The server does not mint, exchange, or re-sign tokens. It advertises Novu's
+  Clerk authorization server and verifies every OAuth access token with Clerk,
+  including that the token was issued for this server's URL, before forwarding
+  the caller's token to the Novu API, which validates it again and resolves the
+  org/permissions. API keys are checked against the Novu API when a session
+  starts.
 - OAuth access tokens (Clerk opaque `oat_…` tokens) are short-lived and revocable
   from the Novu side, so they are far safer than a long-lived API key.
 - Whether OAuth token or legacy API key, the credential is scoped to your MCP
   session: it is handed to the session's Durable Object via the runtime's props
   channel — never placed in URLs, where it would leak into request logs — and is
   discarded with the session. The server holds no ambient credentials.
-- Never commit API keys or issuer config. Use `.dev.vars` for local values
+- Never commit API keys or Clerk keys. Use `.dev.vars` for local values
   (already gitignored).
 - Treat your Novu API key like a password — rotate it from the dashboard if you
   suspect it has been exposed.

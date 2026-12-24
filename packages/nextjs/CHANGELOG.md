@@ -1,3 +1,21 @@
+## v3.22.0 (2026-12-15)
+
+### 🚀 Features
+
+- **js,react,api-service:** show a subscriber token notice in Novu components fixes NV-9833 ([#13712](https://github.com/novuhq/novu/pull/13712))
+
+### 🩹 Fixes
+
+- **react,nextjs,react-native:** export SignedOutError and NovuError as values fixes NV-9823 ([#13707](https://github.com/novuhq/novu/pull/13707))
+
+### ❤️ Thank You
+
+- Adam Chmara @ChmaraX
+
+## v3.21.1 (2026-11-30)
+
+This was a version bump only for @novu/nextjs to align it with other projects, there were no code changes.
+
 ## v3.21.0 (2026-11-23)
 
 This was a version bump only for @novu/nextjs to align it with other projects, there were no code changes.

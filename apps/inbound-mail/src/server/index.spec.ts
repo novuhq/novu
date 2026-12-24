@@ -5,7 +5,7 @@ import { InboundParseQueueService } from '@novu/application-generic';
 import { expect } from 'chai';
 import sinon from 'sinon';
 
-import mailinServer from './index';
+import mailinServer, { DEFAULT_MAX_MESSAGE_SIZE_BYTES } from './index';
 
 /*
  * Validates the data-loss fix in apps/inbound-mail/src/server/index.ts.
@@ -22,7 +22,13 @@ describe('Mailin SMTP DATA handler — queue persistence', () => {
   const SMTP_HOST = '127.0.0.1';
   const SMTP_PORT = Number(process.env.PORT || 2525);
 
-  function sendInboundMessage(): Promise<string[]> {
+  function sendInboundMessage({
+    body = 'Hello world',
+    mailFromParams = '',
+  }: {
+    body?: string;
+    mailFromParams?: string;
+  } = {}): Promise<string[]> {
     return new Promise((resolve, reject) => {
       const socket = net.connect(SMTP_PORT, SMTP_HOST);
       const transcript: string[] = [];
@@ -34,13 +40,13 @@ describe('Mailin SMTP DATA handler — queue persistence', () => {
         'Subject: Test inbound mail',
         'Message-ID: <test-message-id@example.com>',
         '',
-        'Hello world',
+        body,
         '.',
       ].join('\r\n');
 
       const script = [
         'EHLO test.local',
-        'MAIL FROM:<sender@example.com>',
+        `MAIL FROM:<sender@example.com>${mailFromParams}`,
         'RCPT TO:<support@customer.com>',
         'DATA',
         dataLines,
@@ -183,5 +189,69 @@ describe('Mailin SMTP DATA handler — queue persistence', () => {
     const [job] = add.firstCall.args as unknown as [{ data: Record<string, unknown> }];
     expect(job.data).to.include({ dkim: 'failed', spfDomain: 'example.com' });
     expect(job.data.dkimDomains).to.deep.equal([]);
+  });
+
+  describe('message size limit', () => {
+    const TEST_LIMIT_BYTES = 4096;
+    let originalSize: number | undefined;
+
+    function smtpOptions(): { size?: number } {
+      return (mailinServer as unknown as { _smtp: { options: { size?: number } } })._smtp.options;
+    }
+
+    beforeEach(() => {
+      originalSize = smtpOptions().size;
+      smtpOptions().size = TEST_LIMIT_BYTES;
+    });
+
+    afterEach(() => {
+      smtpOptions().size = originalSize;
+    });
+
+    it('enables the default size limit on the running server', () => {
+      expect(originalSize).to.equal(DEFAULT_MAX_MESSAGE_SIZE_BYTES);
+    });
+
+    it('rejects an oversized DATA body with a permanent 552, never queues it, and removes the temp file', async () => {
+      const add = sinon.stub(InboundParseQueueService.prototype, 'add').resolves(undefined as never);
+
+      const before = new Set(listTmpFiles());
+      // No SIZE= on MAIL FROM, so only the byte counter in onData can stop it.
+      const transcript = await sendInboundMessage({ body: 'A'.repeat(76).concat('\r\n').repeat(200) });
+      const postDataReply = findPostDataReply(transcript) ?? '';
+
+      expect(postDataReply.startsWith('552 '), `expected 552, got: ${transcript.join(' | ')}`).to.equal(true);
+      expect(add.called, 'oversized message must not be queued').to.equal(false);
+
+      await new Promise((r) => setTimeout(r, 250));
+      const after = listTmpFiles().filter((name) => !before.has(name));
+      expect(after, `temp files leaked on oversize path: ${after.join(', ')}`).to.deep.equal([]);
+    });
+
+    it('rejects MAIL FROM that declares a SIZE over the limit before any DATA is sent', async () => {
+      const add = sinon.stub(InboundParseQueueService.prototype, 'add').resolves(undefined as never);
+
+      const transcript = await sendInboundMessage({ mailFromParams: ` SIZE=${TEST_LIMIT_BYTES + 1}` });
+
+      expect(
+        transcript.some((line) => line.startsWith('552 ')),
+        `transcript: ${transcript.join(' | ')}`
+      ).to.equal(true);
+      expect(
+        transcript.some((line) => /^354[ -]/.test(line)),
+        'DATA must not be accepted'
+      ).to.equal(false);
+      expect(add.called).to.equal(false);
+    });
+
+    it('still accepts a message under the limit', async () => {
+      const add = sinon.stub(InboundParseQueueService.prototype, 'add').resolves(undefined as never);
+
+      const transcript = await sendInboundMessage({ body: 'A'.repeat(1024) });
+      const postDataReply = findPostDataReply(transcript) ?? '';
+
+      expect(postDataReply.startsWith('250 '), `expected 250, got: ${transcript.join(' | ')}`).to.equal(true);
+      expect(add.calledOnce).to.equal(true);
+    });
   });
 });

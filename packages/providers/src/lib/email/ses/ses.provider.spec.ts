@@ -1,7 +1,8 @@
-import { SESv2Client } from '@aws-sdk/client-sesv2';
-import { EmailEventStatusEnum } from '@novu/stateless';
+import { GetAccountCommand, SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { EmailEventStatusEnum, VerifyCredentialsStatusEnum } from '@novu/stateless';
+import nodemailer from 'nodemailer';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { SESEmailProvider } from './ses.provider';
+import { SES_VERIFY_RECIPIENT, SESEmailProvider } from './ses.provider';
 
 // Restore spies between tests so each `vi.spyOn(SESv2Client.prototype, 'send')` starts with a
 // fresh call history. Without this, repeated spyOn calls share one accumulating mock and
@@ -500,5 +501,281 @@ describe('Certificate URL Security Validation', () => {
 
     expect(result.success).toBe(false);
     expect(result.message).toContain('Unsupported signature version');
+  });
+});
+
+describe('verifyCredentials', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const awsError = (name: string, httpStatusCode: number, message = name) =>
+    Object.assign(new Error(message), { name, $metadata: { httpStatusCode } });
+
+  test('sends a test email from the From address to the SES mailbox simulator', async () => {
+    const send = vi.spyOn(SESv2Client.prototype, 'send').mockResolvedValue({} as never);
+    const provider = new SESEmailProvider({ ...mockConfig, configurationSetName: 'novu-tracking' });
+
+    expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    const command = send.mock.calls[0][0] as SendEmailCommand;
+    expect(command).toBeInstanceOf(SendEmailCommand);
+    expect(command.input.FromEmailAddress).toBe(mockConfig.from);
+    expect(command.input.Destination?.ToAddresses).toEqual([SES_VERIFY_RECIPIENT]);
+    expect(command.input.ConfigurationSetName).toBe('novu-tracking');
+  });
+
+  test('says which identity is missing when SES refuses an unverified sender', async () => {
+    vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(
+      awsError(
+        'MessageRejected',
+        400,
+        'Email address is not verified. The following identities failed the check in region US-EAST-1: test@test.com'
+      ) as never
+    );
+    const provider = new SESEmailProvider(mockConfig);
+    const result = await provider.verifyCredentials();
+
+    expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+    expect(result.message).toBe(
+      'test@test.com isn’t a verified identity in SES in us-east-1. Verify the address or its domain in that region, then check again.'
+    );
+  });
+
+  test.each([
+    ['UnrecognizedClientException', 403, VerifyCredentialsStatusEnum.INVALID],
+    ['SignatureDoesNotMatch', 403, VerifyCredentialsStatusEnum.INVALID],
+    // The key is known but can't send, so every real send would fail too.
+    ['AccessDeniedException', 403, VerifyCredentialsStatusEnum.INVALID],
+    ['MailFromDomainNotVerifiedException', 400, VerifyCredentialsStatusEnum.INVALID],
+    ['SendingPausedException', 400, VerifyCredentialsStatusEnum.INVALID],
+    ['AccountSuspendedException', 400, VerifyCredentialsStatusEnum.INVALID],
+    ['TooManyRequestsException', 429, VerifyCredentialsStatusEnum.UNREACHABLE],
+    ['BadRequestException', 400, VerifyCredentialsStatusEnum.INCONCLUSIVE],
+  ])('reports %s as %s', async (name, httpStatusCode, expected) => {
+    vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(awsError(name, httpStatusCode) as never);
+    const provider = new SESEmailProvider(mockConfig);
+
+    expect((await provider.verifyCredentials()).status).toBe(expected);
+  });
+
+  test('names a configuration set SES doesn’t have', async () => {
+    vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(awsError('NotFoundException', 404) as never);
+    const provider = new SESEmailProvider({ ...mockConfig, configurationSetName: 'novu-tracking' });
+    const result = await provider.verifyCredentials();
+
+    expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+    expect(result.message).toContain('novu-tracking');
+  });
+
+  test('never passes AWS’s own error text to the user', async () => {
+    vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(
+      awsError('MessageRejected', 400, 'Something AWS said with arn:aws:iam::123456789012:user/x') as never
+    );
+    const result = await new SESEmailProvider(mockConfig).verifyCredentials();
+
+    expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+    expect(result.message).not.toContain('arn:aws');
+  });
+
+  describe('without a From address', () => {
+    test('reads the account to check the key alone', async () => {
+      const send = vi.spyOn(SESv2Client.prototype, 'send').mockResolvedValue({} as never);
+      const provider = new SESEmailProvider({ ...mockConfig, from: '' });
+
+      expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+      expect(send.mock.calls[0][0]).toBeInstanceOf(GetAccountCommand);
+    });
+
+    test('takes a send-only key AWS knows as valid', async () => {
+      vi.spyOn(SESv2Client.prototype, 'send').mockRejectedValue(awsError('AccessDeniedException', 403) as never);
+      const provider = new SESEmailProvider({ ...mockConfig, from: '' });
+
+      expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+    });
+  });
+});
+
+describe('SMTP credentials', () => {
+  const smtpConfig = {
+    region: 'eu-west-1',
+    senderName: 'Test',
+    from: 'test@test.com',
+    authMethod: 'smtp' as const,
+    user: 'smtp-user',
+    password: 'smtp-password',
+  };
+
+  function mockTransport(overrides: Partial<Record<'sendMail' | 'verify', ReturnType<typeof vi.fn>>> = {}) {
+    const transport = {
+      sendMail: vi.fn().mockResolvedValue({ messageId: '<local@test>', response: '250 Ok 0102abc-def-000000' }),
+      verify: vi.fn().mockResolvedValue(true),
+      close: vi.fn(),
+      ...overrides,
+    };
+    const createTransport = vi.spyOn(nodemailer, 'createTransport').mockReturnValue(transport as never);
+
+    return { transport, createTransport };
+  }
+
+  const smtpError = (responseCode: number, response: string, code = 'EMESSAGE') =>
+    Object.assign(new Error(response), { responseCode, response, code });
+
+  test('sends through the region’s SES SMTP endpoint over required TLS, not the SES API', async () => {
+    const api = vi.spyOn(SESv2Client.prototype, 'send');
+    const { transport, createTransport } = mockTransport();
+
+    const response = await new SESEmailProvider(smtpConfig).sendMessage(mockNovuMessage);
+
+    expect(api).not.toHaveBeenCalled();
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        host: 'email-smtp.eu-west-1.amazonaws.com',
+        port: 587,
+        secure: false,
+        requireTLS: true,
+        auth: { user: 'smtp-user', pass: 'smtp-password' },
+        disableFileAccess: true,
+        disableUrlAccess: true,
+      })
+    );
+    expect(transport.sendMail).toHaveBeenCalledTimes(1);
+    expect(transport.close).toHaveBeenCalled();
+    // SES's own ID from the SMTP reply, in the form its delivery events are matched by
+    expect(response.id).toBe('<0102abc-def-000000@eu-west-1.amazonses.com>');
+  });
+
+  test('matches delivery events to the ID stored for an SMTP send', async () => {
+    mockTransport({
+      sendMail: vi.fn().mockResolvedValue({ messageId: '<local@test>', response: '250 Ok EXAMPLE-000000' }),
+    });
+    const provider = new SESEmailProvider({ ...smtpConfig, region: 'us-east-1' });
+    const { id } = await provider.sendMessage(mockNovuMessage);
+    const event = {
+      Type: 'Notification',
+      Message: JSON.stringify({ eventType: 'Delivery', mail: { messageId: 'EXAMPLE-000000' } }),
+    };
+
+    expect(provider.getMessageId(event)).toEqual([id]);
+  });
+
+  test('applies the configuration set with SES’s SMTP header', async () => {
+    const { transport } = mockTransport();
+
+    await new SESEmailProvider({ ...smtpConfig, configurationSetName: 'novu-tracking' }).sendMessage(mockNovuMessage);
+
+    const options = transport.sendMail.mock.calls[0][0];
+    expect(options.headers).toEqual({ 'X-SES-CONFIGURATION-SET': 'novu-tracking' });
+    expect(options.ses).toBeUndefined();
+  });
+
+  test('sends to a Mail Manager SMTP endpoint it is given', async () => {
+    const { createTransport } = mockTransport();
+    const host = 'inp-abc123.fips.wmjb.mail-manager-smtp.amazonaws.com';
+
+    await new SESEmailProvider({ ...smtpConfig, host }).sendMessage(mockNovuMessage);
+
+    expect(createTransport).toHaveBeenCalledWith(expect.objectContaining({ host }));
+  });
+
+  test('refuses to send to a host that isn’t an AWS SMTP endpoint', async () => {
+    const { createTransport } = mockTransport();
+
+    await expect(
+      new SESEmailProvider({ ...smtpConfig, host: 'smtp.attacker.com' }).sendMessage(mockNovuMessage)
+    ).rejects.toThrow('not an Amazon SES or Mail Manager SMTP endpoint');
+    expect(createTransport).not.toHaveBeenCalled();
+  });
+
+  describe('verifyCredentials', () => {
+    test('sends a test email to the SES mailbox simulator over SMTP', async () => {
+      const { transport } = mockTransport();
+
+      const result = await new SESEmailProvider({
+        ...smtpConfig,
+        configurationSetName: 'novu-tracking',
+      }).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.VALID);
+      expect(transport.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          from: 'test@test.com',
+          to: SES_VERIFY_RECIPIENT,
+          headers: { 'X-SES-CONFIGURATION-SET': 'novu-tracking' },
+        })
+      );
+    });
+
+    test('only logs in without a From address', async () => {
+      const { transport } = mockTransport();
+
+      expect((await new SESEmailProvider({ ...smtpConfig, from: '' }).verifyCredentials()).status).toBe(
+        VerifyCredentialsStatusEnum.VALID
+      );
+      expect(transport.verify).toHaveBeenCalled();
+      expect(transport.sendMail).not.toHaveBeenCalled();
+    });
+
+    test('says SMTP credentials work only in their region when SES refuses the login', async () => {
+      mockTransport({
+        sendMail: vi.fn().mockRejectedValue(smtpError(535, '535 Authentication Credentials Invalid', 'EAUTH')),
+      });
+      const result = await new SESEmailProvider(smtpConfig).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+      expect(result.message).toContain('work only in the region they were created in');
+      expect(result.message).not.toContain('535');
+    });
+
+    test('says which identity is missing when SES refuses an unverified sender', async () => {
+      mockTransport({
+        sendMail: vi
+          .fn()
+          .mockRejectedValue(
+            smtpError(
+              554,
+              '554 Message rejected: Email address is not verified. The following identities failed the check in region EU-WEST-1: test@test.com'
+            )
+          ),
+      });
+      const result = await new SESEmailProvider(smtpConfig).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+      expect(result.message).toBe(
+        'test@test.com isn’t a verified identity in SES in eu-west-1. Verify the address or its domain in that region, then check again.'
+      );
+    });
+
+    test('says sending is paused when SES pauses the configuration set', async () => {
+      mockTransport({
+        sendMail: vi
+          .fn()
+          .mockRejectedValue(smtpError(554, '554 Message rejected: Sending paused for this configuration set.')),
+      });
+      const result = await new SESEmailProvider({
+        ...smtpConfig,
+        configurationSetName: 'novu-tracking',
+      }).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+      expect(result.message).toContain('Sending is paused');
+    });
+
+    test('treats a temporary SMTP reply as unreachable', async () => {
+      mockTransport({ sendMail: vi.fn().mockRejectedValue(smtpError(454, '454 Throttling failure')) });
+
+      expect((await new SESEmailProvider(smtpConfig).verifyCredentials()).status).toBe(
+        VerifyCredentialsStatusEnum.UNREACHABLE
+      );
+    });
+
+    test('rejects a host that isn’t an AWS SMTP endpoint without connecting', async () => {
+      const { createTransport } = mockTransport();
+      const result = await new SESEmailProvider({ ...smtpConfig, host: '10.0.0.1' }).verifyCredentials();
+
+      expect(result.status).toBe(VerifyCredentialsStatusEnum.INVALID);
+      expect(createTransport).not.toHaveBeenCalled();
+    });
   });
 });

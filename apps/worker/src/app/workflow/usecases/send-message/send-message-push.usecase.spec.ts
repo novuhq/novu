@@ -1,6 +1,8 @@
-import { PushFactory } from '@novu/application-generic';
+import { Logger } from '@nestjs/common';
+import { DetailEnum, PushFactory } from '@novu/application-generic';
 import {
   ChannelTypeEnum,
+  FILTERED_VALUE,
   INTEGRATION_OVERRIDES_OUTPUT_KEY,
   PushProviderIdEnum,
   TriggerOverrides,
@@ -11,11 +13,26 @@ import sinon from 'sinon';
 import { SendMessageChannelCommand } from './send-message-channel.command';
 import {
   isSubscriberError,
+  maskDeviceToken,
   SendMessagePush,
   SUBSCRIBER_ERROR_PATTERNS,
   serializePushProviderError,
 } from './send-message-push.usecase';
 import { SendMessageStatus } from './send-message-type.usecase';
+
+describe('maskDeviceToken', () => {
+  it('masks every occurrence of the device token in a provider error message', () => {
+    const token = 'ExponentPushToken[abc123]';
+
+    expect(maskDeviceToken(`"${token}" is not a registered push notification recipient (${token})`, token)).to.equal(
+      '"[device token]" is not a registered push notification recipient ([device token])'
+    );
+  });
+
+  it('leaves the message as it is without a device token', () => {
+    expect(maskDeviceToken('Unexpected Expo status', undefined)).to.equal('Unexpected Expo status');
+  });
+});
 
 describe('isSubscriberError', () => {
   for (const pattern of SUBSCRIBER_ERROR_PATTERNS) {
@@ -126,12 +143,13 @@ describe('SendMessagePush - provider content overrides', () => {
   function buildUsecase(
     messageRepository = buildMessageRepository(),
     selectIntegrationExecute = sinon.stub().resolves({ integration: fcmIntegration }),
-    sendWebhookExecute = sinon.stub().resolves(undefined)
+    sendWebhookExecute = sinon.stub().resolves(undefined),
+    createExecutionDetails = { execute: sinon.stub().resolves(undefined) }
   ) {
     const usecase = new SendMessagePush(
       {} as never, // subscriberRepository
       messageRepository as never,
-      { execute: sinon.stub().resolves(undefined) } as never, // createExecutionDetails
+      createExecutionDetails as never,
       {} as never, // compileTemplate
       { execute: selectIntegrationExecute } as never, // selectIntegration
       {} as never, // getNovuProviderCredentials
@@ -237,6 +255,24 @@ describe('SendMessagePush - provider content overrides', () => {
     expect(sendStub.secondCall.args[0].target).to.deep.equal(['device-token-2']);
   });
 
+  it('records FCM on the sent trace when the job snapshot is another push provider', async () => {
+    sinon.stub(PushFactory.prototype, 'getHandler').returns({ send: sinon.stub().resolves({ id: 'fcm_1' }) } as never);
+    const createExecutionDetails = { execute: sinon.stub().resolves(undefined) };
+    const command = buildCommand();
+    command.job.providerId = PushProviderIdEnum.APNS;
+
+    const result = await buildUsecase(undefined, undefined, undefined, createExecutionDetails).execute(command);
+
+    expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+
+    const sentTrace = createExecutionDetails.execute
+      .getCalls()
+      .map((call) => call.args[0])
+      .find((detail) => detail.detail === DetailEnum.MESSAGE_SENT);
+
+    expect(sentTrace?.providerId).to.equal(PushProviderIdEnum.FCM);
+  });
+
   it('delivers persisted FCM bridge provider overrides as bridgeProviderData', async () => {
     const sendStub = sinon.stub().resolves({ id: 'fcm_1' });
     sinon.stub(PushFactory.prototype, 'getHandler').returns({ send: sendStub } as never);
@@ -246,6 +282,40 @@ describe('SendMessagePush - provider content overrides', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
     sinon.assert.calledOnce(sendStub);
     expect(sendStub.firstCall.args[0].bridgeProviderData).to.deep.equal(persistedFcmOverride);
+  });
+
+  it('logs a failed send without the device token the provider wrote into its error', async () => {
+    sinon
+      .stub(PushFactory.prototype, 'getHandler')
+      .returns({ send: sinon.stub().rejects(new Error('device-token-1 failed for reason: BadDeviceToken')) } as never);
+    const loggerStubs = (['log', 'debug', 'error'] as const).map((method) => sinon.stub(Logger, method));
+    const messageRepository = { ...buildMessageRepository(), updateMessageStatus: sinon.stub().resolves(undefined) };
+
+    await buildUsecase(messageRepository).execute(buildCommand());
+
+    const logged = loggerStubs.flatMap((stub) => stub.getCalls().map((call) => JSON.stringify(call.args))).join('\n');
+    expect(logged).to.contain('[device token] failed for reason: BadDeviceToken');
+    expect(logged).not.to.contain('device-token-1');
+  });
+
+  it("stores the message's payload and overrides filtered and sends the real values", async () => {
+    const loginLink = 'https://novu.co/login?token=abc';
+    const sendStub = sinon.stub().resolves({ id: 'fcm_1' });
+    sinon.stub(PushFactory.prototype, 'getHandler').returns({ send: sendStub } as never);
+    const messageRepository = buildMessageRepository();
+    const command = buildCommand({
+      overrides: { [PushProviderIdEnum.FCM]: { data: { loginLink } } } as TriggerOverrides,
+    });
+    command.payload = { loginLink, name: 'Ada' };
+    command.job.sensitiveFields = ['loginLink'];
+
+    await buildUsecase(messageRepository).execute(command);
+
+    const stored = messageRepository.create.firstCall.args[0];
+    expect(stored.payload).to.deep.equal({ loginLink: FILTERED_VALUE, name: 'Ada' });
+    expect(stored.overrides).to.deep.equal({ data: { loginLink: FILTERED_VALUE } });
+    expect(sendStub.firstCall.args[0].overrides).to.deep.equal({ data: { loginLink } });
+    expect(sendStub.firstCall.args[0].payload).to.include({ loginLink });
   });
 
   it('lets a step-scoped trigger override win over the persisted FCM bridge override', async () => {
@@ -1071,7 +1141,7 @@ describe('SendMessagePush - provider content overrides', () => {
   });
 
   describe('invalid device token removal', () => {
-    function buildRemovalUsecase(isTokenInvalid: boolean, isRemovalEnabled: boolean) {
+    function buildRemovalUsecase(isTokenInvalid: boolean) {
       const sendStub = sinon
         .stub()
         .rejects(
@@ -1106,7 +1176,7 @@ describe('SendMessagePush - provider content overrides', () => {
         } as never,
         { execute: sendWebhookExecute } as never,
         invalidateCache as never,
-        { getFlag: sinon.stub().resolves(isRemovalEnabled) } as never
+        { getFlag: sinon.stub().resolves(false) } as never
       );
 
       return { usecase, getHandlerStub, isTokenInvalidStub, subscriberRepository, sendWebhookExecute };
@@ -1114,7 +1184,7 @@ describe('SendMessagePush - provider content overrides', () => {
 
     it('pulls the token from the subscriber and reuses the send handler', async () => {
       const { usecase, getHandlerStub, isTokenInvalidStub, subscriberRepository, sendWebhookExecute } =
-        buildRemovalUsecase(true, true);
+        buildRemovalUsecase(true);
 
       const result = await usecase.execute(buildCommand());
 
@@ -1132,16 +1202,8 @@ describe('SendMessagePush - provider content overrides', () => {
       expect(sendWebhookExecute.firstCall.args[0].payload.error.push.reason).to.equal('token_invalid');
     });
 
-    it('keeps the token while expired-token removal is disabled', async () => {
-      const { usecase, subscriberRepository } = buildRemovalUsecase(true, false);
-
-      await usecase.execute(buildCommand());
-
-      sinon.assert.notCalled(subscriberRepository.update);
-    });
-
     it('keeps the token when the provider does not flag it as invalid', async () => {
-      const { usecase, subscriberRepository, sendWebhookExecute } = buildRemovalUsecase(false, true);
+      const { usecase, subscriberRepository, sendWebhookExecute } = buildRemovalUsecase(false);
 
       await usecase.execute(buildCommand());
 

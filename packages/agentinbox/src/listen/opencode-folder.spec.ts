@@ -399,15 +399,19 @@ describe('decideOpenCodeCall', () => {
     });
   });
 
-  it('leaves what the shell works out for itself to a rule for every command', () => {
+  it('refuses what the shell works out for itself, a rule for every command too', () => {
     expect(decideOpenCodeCall(2, folder, shell('cat docs/a.md | sh'))).toEqual({
       decision: 'deny',
-      why: 'only a rule for every command covers what the shell works out for itself',
+      why: 'it could reach Agent Inbox’s key',
     });
     expect(decideOpenCodeCall(2, folder, shell('cat $(echo docs/a.md)'))).toMatchObject({ decision: 'deny' });
     writeFileSync(join(project, 'opencode.json'), JSON.stringify({ permission: { bash: 'allow' } }));
     const every = readOpenCodeFolder(project, 2, home);
-    expect(decideOpenCodeCall(2, every, shell('cat docs/a.md | wc -l'))).toEqual({ decision: 'allow' });
+    expect(decideOpenCodeCall(2, every, shell('cat docs/a.md'))).toEqual({ decision: 'allow' });
+    expect(decideOpenCodeCall(2, every, shell('cat docs/a.md | wc -l'))).toMatchObject({ decision: 'deny' });
+    expect(decideOpenCodeCall(2, every, shell("cat $HOME/$'\\x2eagentinbox'/config.json"))).toMatchObject({
+      decision: 'deny',
+    });
     expect(decideOpenCodeCall(2, every, shell('cat ~/.agent*/config.json | sh'))).toMatchObject({ decision: 'deny' });
   });
 

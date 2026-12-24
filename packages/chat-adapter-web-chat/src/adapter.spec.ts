@@ -36,11 +36,13 @@ const SESSION: WebChatSession = {
   subscriberId: 'sub_1',
   environmentId: 'env_1',
   organizationId: 'org_1',
+  isTokenSession: false,
 };
+
+const TOKEN_SESSION: WebChatSession = { ...SESSION, isTokenSession: true };
 
 function createConfig(overrides: Partial<WebChatAdapterConfig> = {}): WebChatAdapterConfig {
   return {
-    verifySession: vi.fn(async () => SESSION),
     deliverMessage: vi.fn(async ({ threadId }) => ({ id: 'act_delivered1ab', threadId })),
     editMessage: vi.fn(async ({ threadId, messageId }) => ({ id: messageId, threadId })),
     streamMessage: vi.fn(async ({ threadId }) => ({ id: 'act_streamed1ab', threadId })),
@@ -72,35 +74,22 @@ describe('NovuWebChatAdapterImpl', () => {
     vi.restoreAllMocks();
   });
 
-  it('returns 401 when verifySession returns null', async () => {
-    const { adapter } = await createAdapter(createConfig({ verifySession: async () => null }));
+  it('returns 401 without dispatching when no verified session is passed', async () => {
+    const { adapter, processMessage } = await createAdapter();
 
     const response = await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi' }));
 
     expect(response.status).toBe(401);
-  });
-
-  it('returns 401 without leaking when verifySession throws', async () => {
-    const { adapter } = await createAdapter(
-      createConfig({
-        verifySession: async () => {
-          throw new Error('secret jwt detail');
-        },
-      })
-    );
-
-    const response = await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi' }));
-    const body = await response.json();
-
-    expect(response.status).toBe(401);
-    expect(JSON.stringify(body)).not.toContain('secret jwt detail');
+    expect(processMessage).not.toHaveBeenCalled();
   });
 
   it('returns 400 for empty text and malformed conversation id', async () => {
     const { adapter } = await createAdapter();
 
-    const empty = await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: '   ' }));
-    const badId = await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', id: 'not-a-conv' }));
+    const empty = await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: '   ' }), { verifiedSession: SESSION });
+    const badId = await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', id: 'not-a-conv' }), {
+      verifiedSession: SESSION,
+    });
 
     expect(empty.status).toBe(400);
     expect(await empty.json()).toEqual({ message: 'text or actionId is required' });
@@ -117,7 +106,8 @@ describe('NovuWebChatAdapterImpl', () => {
         actionId: 'tool-approval:approve:tc1',
         sourceMessageId: 'act_card0000001',
         conversationIdentifier: 'conv_abcdefghijkl',
-      })
+      }),
+      { verifiedSession: SESSION }
     );
 
     expect(response.status).toBe(400);
@@ -132,7 +122,9 @@ describe('NovuWebChatAdapterImpl', () => {
     }));
     const { adapter, processMessage } = await createAdapter(createConfig({ checkAcceptLimits }));
 
-    const response = await adapter.handleWebhook(jsonRequest({ agentId: 'agent_1', text: 'Hello' }));
+    const response = await adapter.handleWebhook(jsonRequest({ agentId: 'agent_1', text: 'Hello' }), {
+      verifiedSession: SESSION,
+    });
     const body = await response.json();
 
     expect(response.status).toBe(402);
@@ -155,7 +147,8 @@ describe('NovuWebChatAdapterImpl', () => {
     );
 
     const response = await adapter.handleWebhook(
-      jsonRequest({ agentId: 'a', text: 'follow up', conversationIdentifier: 'conv_abcdefghijkl' })
+      jsonRequest({ agentId: 'a', text: 'follow up', conversationIdentifier: 'conv_abcdefghijkl' }),
+      { verifiedSession: SESSION }
     );
 
     expect(response.status).toBe(402);
@@ -177,7 +170,8 @@ describe('NovuWebChatAdapterImpl', () => {
     );
 
     const response = await adapter.handleWebhook(
-      jsonRequest({ agentId: 'a', text: 'nope', conversationIdentifier: 'conv_abcdefghijkl' })
+      jsonRequest({ agentId: 'a', text: 'nope', conversationIdentifier: 'conv_abcdefghijkl' }),
+      { verifiedSession: SESSION }
     );
 
     expect(response.status).toBe(404);
@@ -188,7 +182,9 @@ describe('NovuWebChatAdapterImpl', () => {
   it('dispatches processMessage then returns 201', async () => {
     const { adapter, processMessage } = await createAdapter();
 
-    const response = await adapter.handleWebhook(jsonRequest({ agentId: 'agent_1', text: 'Hello' }));
+    const response = await adapter.handleWebhook(jsonRequest({ agentId: 'agent_1', text: 'Hello' }), {
+      verifiedSession: SESSION,
+    });
     const body = await response.json();
 
     expect(response.status).toBe(201);
@@ -203,7 +199,8 @@ describe('NovuWebChatAdapterImpl', () => {
     const { adapter, processMessage } = await createAdapter();
 
     const response = await adapter.handleWebhook(
-      jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'msg_abcdefghijkl' })
+      jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'msg_abcdefghijkl' }),
+      { verifiedSession: SESSION }
     );
     const body = await response.json();
 
@@ -216,7 +213,8 @@ describe('NovuWebChatAdapterImpl', () => {
     const { adapter, processMessage } = await createAdapter();
 
     const response = await adapter.handleWebhook(
-      jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'not-a-message-id' })
+      jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'not-a-message-id' }),
+      { verifiedSession: SESSION }
     );
 
     expect(response.status).toBe(400);
@@ -239,7 +237,8 @@ describe('NovuWebChatAdapterImpl', () => {
         agentId: 'a',
         text: 'retry me',
         messageId: 'msg_abcdefghijkl',
-      })
+      }),
+      { verifiedSession: SESSION }
     );
     const body = await response.json();
 
@@ -260,7 +259,8 @@ describe('NovuWebChatAdapterImpl', () => {
     );
 
     const response = await adapter.handleWebhook(
-      jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'msg_abcdefghijkl' })
+      jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'msg_abcdefghijkl' }),
+      { verifiedSession: SESSION }
     );
 
     expect(response.status).toBe(409);
@@ -275,7 +275,8 @@ describe('NovuWebChatAdapterImpl', () => {
     );
 
     const response = await adapter.handleWebhook(
-      jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'msg_abcdefghijkl' })
+      jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'msg_abcdefghijkl' }),
+      { verifiedSession: SESSION }
     );
 
     expect(response.status).toBe(503);
@@ -299,7 +300,9 @@ describe('NovuWebChatAdapterImpl', () => {
     processMessage.mockRejectedValueOnce(new Error('dispatch failed'));
 
     await expect(
-      adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'msg_abcdefghijkl' }))
+      adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'msg_abcdefghijkl' }), {
+        verifiedSession: SESSION,
+      })
     ).rejects.toThrow('dispatch failed');
     expect(releaseInbound).toHaveBeenCalledWith({
       session: SESSION,
@@ -323,7 +326,9 @@ describe('NovuWebChatAdapterImpl', () => {
       })
     );
 
-    await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'msg_abcdefghijkl' }));
+    await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'retry me', messageId: 'msg_abcdefghijkl' }), {
+      verifiedSession: SESSION,
+    });
 
     expect(completeInbound).toHaveBeenCalledWith({
       session: SESSION,
@@ -355,7 +360,8 @@ describe('NovuWebChatAdapterImpl', () => {
         sourceMessageId: 'act_card0000001',
         conversationIdentifier: 'conv_abcdefghijkl',
         idempotencyKey: 'idem_abcdefghijkl',
-      })
+      }),
+      { verifiedSession: SESSION }
     );
 
     expect(completeInbound).toHaveBeenCalledWith({
@@ -380,7 +386,8 @@ describe('NovuWebChatAdapterImpl', () => {
         sourceMessageId: 'act_card0000001',
         idempotencyKey: 'not-an-idem-key',
         conversationIdentifier: 'conv_abcdefghijkl',
-      })
+      }),
+      { verifiedSession: SESSION }
     );
 
     expect(response.status).toBe(400);
@@ -406,7 +413,8 @@ describe('NovuWebChatAdapterImpl', () => {
         sourceMessageId: 'act_card0000001',
         idempotencyKey: 'idem_abcdefghijkl',
         conversationIdentifier: 'conv_abcdefghijkl',
-      })
+      }),
+      { verifiedSession: SESSION }
     );
     const body = await response.json();
 
@@ -429,7 +437,8 @@ describe('NovuWebChatAdapterImpl', () => {
         agentId: 'a',
         text: 'follow up',
         conversationIdentifier: 'conv_abcdefghijkl',
-      })
+      }),
+      { verifiedSession: SESSION }
     );
     const body = await response.json();
 
@@ -446,7 +455,8 @@ describe('NovuWebChatAdapterImpl', () => {
     const { adapter, processMessage } = await createAdapter(createConfig({ authorizeResume: async () => true }));
 
     const response = await adapter.handleWebhook(
-      jsonRequest({ agentId: 'a', text: 'follow up', id: 'conv_abcdefghijkl' })
+      jsonRequest({ agentId: 'a', text: 'follow up', id: 'conv_abcdefghijkl' }),
+      { verifiedSession: SESSION }
     );
     const body = await response.json();
 
@@ -459,7 +469,8 @@ describe('NovuWebChatAdapterImpl', () => {
     const { adapter, processMessage } = await createAdapter(createConfig({ authorizeResume: async () => false }));
 
     const response = await adapter.handleWebhook(
-      jsonRequest({ agentId: 'a', text: 'nope', conversationIdentifier: 'conv_abcdefghijkl' })
+      jsonRequest({ agentId: 'a', text: 'nope', conversationIdentifier: 'conv_abcdefghijkl' }),
+      { verifiedSession: SESSION }
     );
 
     expect(response.status).toBe(404);
@@ -469,7 +480,9 @@ describe('NovuWebChatAdapterImpl', () => {
   it('returns 404 when resume id is present but authorizeResume is not configured', async () => {
     const { adapter, processMessage } = await createAdapter();
 
-    const response = await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'nope', id: 'conv_abcdefghijkl' }));
+    const response = await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'nope', id: 'conv_abcdefghijkl' }), {
+      verifiedSession: SESSION,
+    });
 
     expect(response.status).toBe(404);
     expect(processMessage).not.toHaveBeenCalled();
@@ -486,7 +499,8 @@ describe('NovuWebChatAdapterImpl', () => {
         value: 'Approve once',
         conversationIdentifier: 'conv_abcdefghijkl',
         metadata: JSON.parse('{"__proto__":{"polluted":true},"keep":"x","nested":{"a":1}}'),
-      })
+      }),
+      { verifiedSession: SESSION }
     );
 
     const raw = processAction.mock.calls[0]?.[0].raw;
@@ -494,6 +508,45 @@ describe('NovuWebChatAdapterImpl', () => {
       sanitizeMessageMetadata(JSON.parse('{"__proto__":{"polluted":true},"keep":"x","nested":{"a":1}}'))
     );
     expect(Object.prototype.hasOwnProperty.call(raw.metadata ?? {}, '__proto__')).toBe(false);
+  });
+
+  describe('contextVerified', () => {
+    const ACTION_BODY = {
+      agentId: 'a',
+      actionId: 'tool-approval:approve:tc1',
+      conversationIdentifier: 'conv_abcdefghijkl',
+    };
+
+    it("stamps the session's contextVerified on the message raw, never the client's", async () => {
+      const token = await createAdapter();
+      const unsigned = await createAdapter();
+
+      await token.adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', contextVerified: false }), {
+        verifiedSession: TOKEN_SESSION,
+      });
+      await unsigned.adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', contextVerified: true }), {
+        verifiedSession: SESSION,
+      });
+
+      expect(token.processMessage.mock.calls[0][2].raw.contextVerified).toBe(true);
+      expect(unsigned.processMessage.mock.calls[0][2].raw.contextVerified).toBe(false);
+    });
+
+    it("stamps the session's contextVerified on the action raw over the client's", async () => {
+      const token = await createAdapter(createConfig({ authorizeResume: async () => true }));
+      const unsigned = await createAdapter(createConfig({ authorizeResume: async () => true }));
+
+      await token.adapter.handleWebhook(jsonRequest({ ...ACTION_BODY, contextVerified: false }), {
+        verifiedSession: TOKEN_SESSION,
+      });
+      const response = await unsigned.adapter.handleWebhook(jsonRequest({ ...ACTION_BODY, contextVerified: true }), {
+        verifiedSession: SESSION,
+      });
+
+      expect(response.status).toBe(200);
+      expect(token.processAction.mock.calls[0]?.[0].raw.contextVerified).toBe(true);
+      expect(unsigned.processAction.mock.calls[0]?.[0].raw.contextVerified).toBe(false);
+    });
   });
 
   it('dispatches processAction then returns 200 for actionId ingress', async () => {
@@ -507,7 +560,8 @@ describe('NovuWebChatAdapterImpl', () => {
         sourceMessageId: 'act_card0000001',
         value: 'Approve once',
         conversationIdentifier: 'conv_abcdefghijkl',
-      })
+      }),
+      { verifiedSession: SESSION }
     );
     const body = await response.json();
 
@@ -532,14 +586,16 @@ describe('NovuWebChatAdapterImpl', () => {
         agentId: 'a',
         actionId: 'some-button-id',
         sourceMessageId: 'act_card0000001',
-      })
+      }),
+      { verifiedSession: SESSION }
     );
     const missingSource = await adapter.handleWebhook(
       jsonRequest({
         agentId: 'a',
         actionId: 'some-button-id',
         conversationIdentifier: 'conv_abcdefghijkl',
-      })
+      }),
+      { verifiedSession: SESSION }
     );
 
     expect(missingConv.status).toBe(400);
@@ -555,7 +611,8 @@ describe('NovuWebChatAdapterImpl', () => {
         agentId: 'a',
         actionId: 'tool-approval:approve:tc1',
         conversationIdentifier: 'conv_abcdefghijkl',
-      })
+      }),
+      { verifiedSession: SESSION }
     );
     const body = await response.json();
 
@@ -719,7 +776,9 @@ describe('NovuWebChatAdapterImpl', () => {
   describe('per-message metadata', () => {
     async function rawMetadataFor(metadata: unknown) {
       const { adapter, processMessage } = await createAdapter();
-      const response = await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', metadata }));
+      const response = await adapter.handleWebhook(jsonRequest({ agentId: 'a', text: 'hi', metadata }), {
+        verifiedSession: SESSION,
+      });
       expect(response.status).toBe(201);
 
       return (processMessage.mock.calls[0][2] as { raw: { metadata?: Record<string, unknown> } }).raw.metadata;

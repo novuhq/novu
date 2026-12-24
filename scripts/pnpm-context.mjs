@@ -9,13 +9,12 @@ import { parsePackageSelector, readProjects } from '@pnpm/filter-workspace-packa
 import { promises as fs } from 'fs';
 import { globby } from 'globby';
 import meow from 'meow';
-import { pipe as rawPipe } from 'mississippi';
 import os from 'os';
 import { basename, dirname, join, relative, resolve } from 'path';
+import { Readable } from 'stream';
+import { pipeline } from 'stream/promises';
 import { create as createTar } from 'tar';
-import { promisify } from 'util';
 
-const pipe = promisify(rawPipe);
 const SCRIPT_PATH = basename(process.argv[1]);
 
 const cli = meow(
@@ -89,7 +88,7 @@ async function main(cli) {
     if (cli.listFiles) {
       for await (const path of files) console.log(path);
     } else {
-      await pipe(createTar({ gzip: true, cwd: tmpdir }, files), process.stdout);
+      await pipeline(Readable.fromWeb(createTar({ gzip: true, cwd: tmpdir }, files)), process.stdout);
     }
   });
 }

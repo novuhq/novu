@@ -2,7 +2,7 @@ import { type BaseMessage, isBaseMessage } from '@langchain/core/messages';
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import { type AgentMiddleware, createMiddleware } from 'langchain';
 import type { AgentRuntimeContext } from '../resources/agent/agent.runtime';
-import type { AgentToolCall, ToolApprovalConfig } from '../resources/agent/agent.types';
+import type { AgentToolCall, ToolApprovalConfig, ToolApprovalRequestOptions } from '../resources/agent/agent.types';
 import { postToolApprovalCard } from '../resources/agent/tool-approval/post-card';
 import {
   type ApprovedToolCall,
@@ -57,17 +57,20 @@ export function isToolApprovalRequired(error: unknown): error is NovuToolApprova
 }
 
 /**
- * Middleware that gates approval-required tools. When `needsApproval` returns true for a tool
- * call, it throws {@link NovuToolApprovalRequired} before the tool executes.
+ * Middleware that gates approval-required tools. When `needsApproval` returns (or resolves to)
+ * true for a tool call, it throws {@link NovuToolApprovalRequired} before the tool executes.
  */
-export function createApprovalMiddleware(needsApproval: (toolCall: LangChainToolCall) => boolean): AgentMiddleware {
+export function createApprovalMiddleware(
+  needsApproval: (toolCall: LangChainToolCall) => boolean | Promise<boolean>
+): AgentMiddleware {
+  // biome-ignore lint/plugin: createMiddleware's inferred generics don't match the AgentMiddleware the agent config takes
   return createMiddleware({
     name: 'novu-tool-approval',
     wrapToolCall: async (request, handler) => {
       const { id, name, args } = request.toolCall;
       const input = (args ?? {}) as Record<string, unknown>;
 
-      if (needsApproval({ id, name, args: input })) {
+      if (await needsApproval({ id, name, args: input })) {
         throw new NovuToolApprovalRequired({ toolCallId: id ?? name, toolName: name, input });
       }
 
@@ -76,16 +79,18 @@ export function createApprovalMiddleware(needsApproval: (toolCall: LangChainTool
   }) as unknown as AgentMiddleware;
 }
 
-/** Post the Novu approval card for a paused gated tool call. */
+/** Post the Novu approval card for a paused gated tool call, addressed to `opts.to` when set. */
 export async function postApprovalCard(
   ctx: AgentRuntimeContext,
   request: NovuToolApprovalRequired,
-  config: ToolApprovalConfig | undefined
+  config: ToolApprovalConfig | undefined,
+  opts?: ToolApprovalRequestOptions
 ): Promise<void> {
   const toolCall: AgentToolCall = { id: request.toolCallId, name: request.toolName, input: request.input };
-  await postToolApprovalCard(ctx, toolCall, config);
+  await postToolApprovalCard(ctx, toolCall, config, undefined, opts);
 }
 
+// biome-ignore lint/plugin: a tool's output is whatever the tool returns; the history mapper replays it as is
 function unwrapToolOutput(output: unknown): unknown {
   if (isBaseMessage(output as BaseMessage)) {
     return (output as BaseMessage).content;
@@ -126,13 +131,27 @@ export async function executeApprovedTools(
       continue;
     }
 
-    const output = unwrapToolOutput(await tool.invoke((call.input ?? {}) as never));
+    let output: unknown;
+    let failed = false;
+    try {
+      output = unwrapToolOutput(await tool.invoke((call.input ?? {}) as never));
+    } catch (error) {
+      if (ctx.signal?.aborted) {
+        throw error;
+      }
+
+      // The approved call runs outside the agent's tool node, so nothing else turns its error into a result. Thrown,
+      // it failed the whole turn with a generic error, and left the call unexecuted for the next turn to run again.
+      output = `Error: ${error instanceof Error ? error.message : String(error)}`;
+      failed = true;
+    }
+
     results.set(call.toolCallId, { toolCallId: call.toolCallId, toolName: call.toolName, output });
     ctx.emitToolResult({
       toolCallId: call.toolCallId,
       toolName: call.toolName,
       output,
-      preview: `Tool "${call.toolName}" result`,
+      preview: failed ? `Tool "${call.toolName}" failed` : `Tool "${call.toolName}" result`,
     });
   }
 

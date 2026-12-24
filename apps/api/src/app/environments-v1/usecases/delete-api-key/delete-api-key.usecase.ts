@@ -1,14 +1,16 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  AuditLogService,
   decryptApiKey,
   FeatureFlagsService,
   InMemoryLRUCacheService,
   InMemoryLRUCacheStore,
 } from '@novu/application-generic';
 import { EnvironmentRepository, IApiKey } from '@novu/dal';
-import { FeatureFlagsKeysEnum } from '@novu/shared';
+import { AuditActionEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { createHash } from 'crypto';
 import { getBridgeSecretKeysCacheKey } from '../../bridge-secret-keys-cache';
+import { apiKeyResource } from '../api-key-audit';
 import { DeleteApiKeyCommand } from './delete-api-key.command';
 
 @Injectable()
@@ -16,7 +18,8 @@ export class DeleteApiKey {
   constructor(
     private environmentRepository: EnvironmentRepository,
     private featureFlagsService: FeatureFlagsService,
-    private inMemoryLRUCacheService: InMemoryLRUCacheService
+    private inMemoryLRUCacheService: InMemoryLRUCacheService,
+    private auditLogService: AuditLogService
   ) {}
 
   async execute(command: DeleteApiKeyCommand): Promise<void> {
@@ -80,6 +83,12 @@ export class DeleteApiKey {
       InMemoryLRUCacheStore.VALIDATOR,
       getBridgeSecretKeysCacheKey(command.environmentId)
     );
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.API_KEY_DELETED,
+      environmentId: command.environmentId,
+      resource: apiKeyResource(command.hash, decryptApiKey(keyToDelete.key)),
+    }));
   }
 
   private getKeyHash(apiKey: IApiKey): string {

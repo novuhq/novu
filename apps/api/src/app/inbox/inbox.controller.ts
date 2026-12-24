@@ -19,6 +19,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { SubscriberTokensRequirement } from '@novu/application-generic';
 import { IntegrationRepository } from '@novu/dal';
 import {
   ChatProviderIdEnum,
@@ -29,7 +30,10 @@ import {
 } from '@novu/shared';
 import type { Request } from 'express';
 import { ListChannelConnectionsQueryDto } from '../channel-connections/dtos/list-channel-connections-query.dto';
-import { canCallerManageChannelConnection } from '../channel-connections/usecases/channel-connection.utils';
+import {
+  canCallerManageChannelConnection,
+  hasSharedConnectionsScope,
+} from '../channel-connections/usecases/channel-connection.utils';
 import { DeleteChannelConnectionCommand } from '../channel-connections/usecases/delete-channel-connection/delete-channel-connection.command';
 import { DeleteChannelConnection } from '../channel-connections/usecases/delete-channel-connection/delete-channel-connection.usecase';
 import { GetChannelConnectionCommand } from '../channel-connections/usecases/get-channel-connection/get-channel-connection.command';
@@ -56,6 +60,7 @@ import { ExcludeFromIdempotency } from '../shared/framework/exclude-from-idempot
 import { ApiCommonResponses } from '../shared/framework/response.decorator';
 import { KeylessAccessible } from '../shared/framework/swagger/keyless.security';
 import { SubscriberSession } from '../shared/framework/user.decorator';
+import type { WithAccessLogFacts } from '../shared/middleware/access-log-facts';
 import { RequestWithReqId } from '../shared/middleware/request-id.middleware';
 import { getClientIp } from '../shared/utils/client-ip';
 import {
@@ -119,6 +124,8 @@ import { UpdateNotificationActionCommand } from './usecases/update-notification-
 import { UpdateNotificationAction } from './usecases/update-notification-action/update-notification-action.usecase';
 import { UpdatePreferencesCommand } from './usecases/update-preferences/update-preferences.command';
 import { UpdatePreferences } from './usecases/update-preferences/update-preferences.usecase';
+import { InboxSessionAccessFacts } from './utils/inbox-session-access-facts';
+import { sessionConnectContext } from './utils/session-connect-context';
 import {
   stripHiddenChannelsFromInboxPreference,
   stripHiddenPreferenceChannels,
@@ -156,7 +163,8 @@ export class InboxController {
     private generateConnectOauthUrlUsecase: GenerateConnectOauthUrl,
     private generateLinkUserOauthUrlUsecase: GenerateLinkUserOauthUrl,
     private issueTelegramSubscriberLinkUsecase: IssueTelegramSubscriberLink,
-    private integrationRepository: IntegrationRepository
+    private integrationRepository: IntegrationRepository,
+    private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {}
 
   @KeylessAccessible()
@@ -165,16 +173,25 @@ export class InboxController {
     @Body() body: SubscriberSessionRequestDto,
     @Headers('origin') origin: string,
     @Headers('novu-client-version') clientVersion: string,
-    @Req() request: Request
+    @Req() request: Request & WithAccessLogFacts
   ): Promise<SubscriberSessionResponseDto> {
-    return await this.initializeSessionUsecase.execute(
-      SessionCommand.create({
-        requestData: body,
-        origin,
-        clientIp: getClientIp(request),
-        clientVersion,
-      })
-    );
+    const facts = new InboxSessionAccessFacts(body, clientVersion);
+    try {
+      return await this.initializeSessionUsecase.execute(
+        SessionCommand.create({
+          requestData: body,
+          origin,
+          clientIp: getClientIp(request),
+          clientVersion,
+        }),
+        facts.report
+      );
+    } catch (error) {
+      facts.refused(error);
+      throw error;
+    } finally {
+      request.accessLogFacts = facts.toAccessLogFacts();
+    }
   }
 
   @UseGuards(AuthGuard('subscriberJwt'))
@@ -780,8 +797,24 @@ export class InboxController {
         organizationId: subscriberSession._organizationId,
         identifier,
         channelConnectionId: channelConnection._id,
+        canManageSharedConnections: await this.canManageSharedConnections(subscriberSession),
       })
     );
+  }
+
+  /**
+   * A browser session may create, replace or delete a shared (subscriber-less) connection when its
+   * login token carried `channels:shared`, or when the environment does not require tokens.
+   */
+  private async canManageSharedConnections(session: SubscriberSession): Promise<boolean> {
+    if (hasSharedConnectionsScope(session)) {
+      return true;
+    }
+
+    return !(await this.subscriberTokensRequirement.isRequired({
+      organizationId: session._organizationId,
+      environmentId: session._environmentId,
+    }));
   }
 
   private async loadChannelConnectionForSubscriber(
@@ -883,21 +916,16 @@ export class InboxController {
   ): Promise<GenerateChatOAuthUrlResponseDto> {
     const url = await this.generateConnectOauthUrlUsecase.execute(
       GenerateConnectOauthUrlCommand.create({
+        ...sessionConnectContext(subscriberSession, body),
         environmentId: subscriberSession._environmentId,
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         integrationIdentifier: body.integrationIdentifier,
         connectionIdentifier: body.connectionIdentifier,
-        // A session that already carries resolved `contextKeys` is the trusted
-        // context source; the raw `body.context` is only used (and re-verified via
-        // `contextHash`) when the session has none.
-        context: body.context,
-        contextKeys: subscriberSession.contextKeys,
-        contextHash: body.contextHash,
-        isContextValidated: !!subscriberSession.contextKeys?.length,
         scope: body.scope,
         connectionMode: body.connectionMode,
         autoLinkUser: body.autoLinkUser,
+        canManageSharedConnections: await this.canManageSharedConnections(subscriberSession),
       })
     );
 
@@ -912,18 +940,12 @@ export class InboxController {
   ): Promise<GenerateChatOAuthUrlResponseDto> {
     const url = await this.generateLinkUserOauthUrlUsecase.execute(
       GenerateLinkUserOauthUrlCommand.create({
+        ...sessionConnectContext(subscriberSession, body),
         environmentId: subscriberSession._environmentId,
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         integrationIdentifier: body.integrationIdentifier,
         connectionIdentifier: body.connectionIdentifier,
-        // A session that already carries resolved `contextKeys` is the trusted
-        // context source; the raw `body.context` is only used (and re-verified via
-        // `contextHash`) when the session has none.
-        context: body.context,
-        contextKeys: subscriberSession.contextKeys,
-        contextHash: body.contextHash,
-        isContextValidated: !!subscriberSession.contextKeys?.length,
         userScope: body.userScope,
       })
     );
@@ -964,17 +986,11 @@ export class InboxController {
       case ChatProviderIdEnum.Telegram: {
         const result = await this.issueTelegramSubscriberLinkUsecase.execute(
           IssueTelegramSubscriberLinkCommand.create({
+            ...sessionConnectContext(subscriberSession, body),
             environmentId: subscriberSession._environmentId,
             organizationId: subscriberSession._organizationId,
             integrationIdentifier: body.integrationIdentifier,
             subscriberId: subscriberSession.subscriberId,
-            // A session that already carries resolved `contextKeys` is the trusted
-            // context source; the raw `body.context` is only used (and re-verified via
-            // `contextHash`) when the session has none.
-            context: body.context,
-            contextKeys: subscriberSession.contextKeys,
-            contextHash: body.contextHash,
-            isContextValidated: !!subscriberSession.contextKeys?.length,
           })
         );
 

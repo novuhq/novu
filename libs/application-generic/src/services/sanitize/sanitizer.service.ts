@@ -135,27 +135,25 @@ export const sanitizeHTML = (html: string): string => {
   return cleanHtmlWithDocType;
 };
 
+const sanitizeValue = <V>(value: V): V => {
+  if (typeof value === 'string') {
+    return sanitizeHTML(value) as V;
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(sanitizeValue) as V;
+  }
+
+  if (typeof value === 'object' && value !== null) {
+    return sanitizeHtmlInObject(value as Record<string, unknown>) as V;
+  }
+
+  return value;
+};
+
 export const sanitizeHtmlInObject = <T extends Record<string, unknown>>(object: T): T => {
   return Object.keys(object).reduce((acc, key: keyof T) => {
-    const value = object[key];
-
-    if (typeof value === 'string') {
-      acc[key] = sanitizeHTML(value) as T[keyof T];
-    } else if (Array.isArray(value)) {
-      acc[key] = value.map((item) => {
-        if (typeof item === 'string') {
-          return sanitizeHTML(item);
-        } else if (typeof item === 'object') {
-          return sanitizeHtmlInObject(item);
-        } else {
-          return item;
-        }
-      }) as T[keyof T];
-    } else if (typeof value === 'object' && value !== null) {
-      acc[key] = sanitizeHtmlInObject(value as Record<string, unknown>) as T[keyof T];
-    } else {
-      acc[key] = value;
-    }
+    acc[key] = sanitizeValue(object[key]);
 
     return acc;
   }, {} as T);

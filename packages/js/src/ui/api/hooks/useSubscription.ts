@@ -6,7 +6,8 @@ import {
   TopicSubscription,
 } from '../../../subscriptions';
 import { useNovu } from '../../context';
-import { buildSubscriptionIdentifier } from '../../internal';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
+import { buildSubscriptionIdentifier, isShownSubscription } from '../../internal';
 
 export const useSubscription = (options: GetSubscriptionArgs) => {
   const novuAccessor = useNovu();
@@ -36,6 +37,8 @@ export const useSubscription = (options: GetSubscriptionArgs) => {
     }
   );
 
+  createIdentitySwitchEffect(novuAccessor, { reset: () => mutate(undefined), refetch: () => void refetch() });
+
   const create = async (args: CreateSubscriptionArgs) => {
     setLoading(true);
     const response = await novuAccessor().subscriptions.create(args);
@@ -63,7 +66,13 @@ export const useSubscription = (options: GetSubscriptionArgs) => {
 
   onMount(() => {
     const listener = ({ data }: { data?: TopicSubscription }) => {
-      if (!data || data.topicKey !== options.topicKey || data.identifier !== identifier()) {
+      const shown = {
+        topicKey: options.topicKey,
+        identifier: options.identifier,
+        subscriberId: novuAccessor().subscriberId,
+        contextKey: novuAccessor().contextKey,
+      };
+      if (!data || !isShownSubscription(data, shown)) {
         return;
       }
 

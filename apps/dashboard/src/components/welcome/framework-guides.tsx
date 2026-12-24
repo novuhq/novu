@@ -2,13 +2,13 @@ import { motion } from 'motion/react';
 import { useState } from 'react';
 import { RiSparklingLine } from 'react-icons/ri';
 import { useTelemetry } from '../../hooks/use-telemetry';
+import { buildCursorPromptLink } from '../../utils/cursor-prompt-link';
+import type { InboxAuth } from '../../utils/subscriber-token-setup';
 import { TelemetryEvent } from '../../utils/telemetry';
 import { CodeBlock, Language } from '../primitives/code-block';
 import { InlineToast } from '../primitives/inline-toast';
-import { Tabs, TabsList, TabsTrigger } from '../primitives/tabs';
+import { buildCondensedPrompt } from './ai-prompts/condensed-prompt';
 import { Framework, InstallationStep } from './framework-guides.instructions';
-
-type PackageManager = 'npm' | 'pnpm' | 'yarn';
 
 const stepAnimation = (index: number) => ({
   initial: { opacity: 0, y: 20 },
@@ -57,58 +57,16 @@ function StepContent({
   title,
   description,
   tip,
-  packageManager,
-  onPackageManagerChange,
-  isInstallStep,
-  extra,
 }: {
   title: string;
   description: string;
   tip?: InstallationStep['tip'];
-  packageManager?: PackageManager;
-  onPackageManagerChange?: (manager: PackageManager) => void;
-  isInstallStep?: boolean;
-  extra?: React.ReactNode;
 }) {
-  const track = useTelemetry();
-
-  const handlePackageManagerChange = (value: string) => {
-    track(TelemetryEvent.INBOX_CUSTOMIZATION_CHANGED, { packageManager: value });
-    onPackageManagerChange?.(value as PackageManager);
-  };
-
   return (
     <div className="flex w-[344px] max-w-md flex-col gap-3">
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium">{title}</span>
-        {isInstallStep && packageManager && onPackageManagerChange && (
-          <Tabs defaultValue={packageManager} value={packageManager} onValueChange={handlePackageManagerChange}>
-            <TabsList className="inline-flex items-center gap-2 bg-transparent p-0">
-              <TabsTrigger
-                value="npm"
-                className="relative text-xs font-medium text-[#525866] transition-colors hover:text-[#dd2476] data-[state=active]:text-[#dd2476]"
-              >
-                npm
-              </TabsTrigger>
-              <TabsTrigger
-                value="yarn"
-                className="relative text-xs font-medium text-[#525866] transition-colors hover:text-[#dd2476] data-[state=active]:text-[#dd2476]"
-              >
-                yarn
-              </TabsTrigger>
-              <TabsTrigger
-                value="pnpm"
-                className="relative text-xs font-medium text-[#525866] transition-colors hover:text-[#dd2476] data-[state=active]:text-[#dd2476]"
-              >
-                pnpm
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        )}
-      </div>
+      <span className="text-sm font-medium">{title}</span>
       <p className="text-foreground-400 text-xs">{description}</p>
       {tip && <InlineToast variant="tip" title={tip.title} description={tip.description} />}
-      {extra && <div className="mt-2">{extra}</div>}
     </div>
   );
 }
@@ -118,43 +76,13 @@ function StepCodeBlock({
   language,
   title,
   index,
-  packageManager,
 }: {
   code: string;
   language: Language;
   title?: string;
   index: number;
-  packageManager?: PackageManager;
 }) {
   const track = useTelemetry();
-
-  const getCommand = (code: string) => {
-    if (!packageManager) return code;
-
-    if (code.includes('npx add-inbox@latest')) {
-      switch (packageManager) {
-        case 'pnpm':
-          return code.replace('npx add-inbox@latest', 'pnpm dlx add-inbox@latest');
-        case 'yarn':
-          return code.replace('npx add-inbox@latest', 'yarn dlx add-inbox@latest');
-        default:
-          return code;
-      }
-    }
-
-    if (code.includes('npx novu')) {
-      switch (packageManager) {
-        case 'pnpm':
-          return code.replace('npx novu', 'pnpm dlx novu');
-        case 'yarn':
-          return code.replace('npx novu', 'yarn dlx novu');
-        default:
-          return code;
-      }
-    }
-
-    return code;
-  };
 
   const handleCodeCopy = () => {
     track(TelemetryEvent.AI_PROMPT_COPIED, { type: 'code_snippet' });
@@ -163,7 +91,7 @@ function StepCodeBlock({
   return (
     <motion.div {...codeBlockAnimation(index)} className="w-full max-w-[500px]">
       <CodeBlock
-        code={getCommand(code)}
+        code={code}
         language={language === 'shell' ? 'shell' : language}
         title={title}
         actionButtons={
@@ -189,148 +117,6 @@ function StepCodeBlock({
   );
 }
 
-const FRAMEWORK_PACKAGES: Record<string, string> = {
-  'Next.js': '@novu/nextjs',
-  React: '@novu/react',
-  Remix: '@novu/react',
-  Native: '@novu/react-native',
-  Angular: '@novu/js',
-  JavaScript: '@novu/js',
-  Vue: '@novu/js',
-};
-
-const FRAMEWORK_DOCS: Record<string, string> = {
-  'Next.js': 'https://docs.novu.co/platform/quickstart/nextjs',
-  React: 'https://docs.novu.co/platform/quickstart/react',
-  Remix: 'https://docs.novu.co/platform/quickstart/remix',
-  Native: 'https://docs.novu.co/platform/sdks/react-native',
-  Angular: 'https://docs.novu.co/platform/quickstart/angular',
-  JavaScript: 'https://docs.novu.co/platform/quickstart/vanilla-js',
-  Vue: 'https://docs.novu.co/platform/quickstart/vue',
-};
-
-function getFrameworkCodeSnippet(frameworkName: string, applicationIdentifier: string, subscriberId: string): string {
-  switch (frameworkName) {
-    case 'Next.js':
-      return `'use client';
-import { Inbox } from '@novu/nextjs';
-
-export default function NotificationInbox() {
-  return (
-    <Inbox
-      applicationIdentifier="${applicationIdentifier}"
-      subscriberId="${subscriberId}"
-    />
-  );
-}`;
-    case 'React':
-      return `import { Inbox } from '@novu/react';
-import { useNavigate } from 'react-router-dom';
-
-export default function NotificationInbox() {
-  const navigate = useNavigate();
-
-  return (
-    <Inbox
-      applicationIdentifier="${applicationIdentifier}"
-      subscriberId="${subscriberId}"
-      routerPush={(path) => navigate(path)}
-    />
-  );
-}`;
-    default:
-      return `import { Inbox } from '${FRAMEWORK_PACKAGES[frameworkName] ?? '@novu/js'}';
-
-// applicationIdentifier: "${applicationIdentifier}"
-// subscriberId: "${subscriberId}"`;
-  }
-}
-
-function buildCondensedPrompt(frameworkName: string, applicationIdentifier: string, subscriberId: string): string {
-  const pkg = FRAMEWORK_PACKAGES[frameworkName] ?? '@novu/js';
-  const docs = FRAMEWORK_DOCS[frameworkName] ?? 'https://docs.novu.co';
-  const snippet = getFrameworkCodeSnippet(frameworkName, applicationIdentifier, subscriberId);
-
-  return `# Add Novu Inbox to ${frameworkName} App
-
-Install \`${pkg}\`. Add the \`<Inbox />\` component to your header, navbar, or sidebar.
-
-Latest docs: ${docs}
-
-## Install
-
-\`\`\`bash
-npm install ${pkg}
-\`\`\`
-
-## Component
-
-\`\`\`tsx
-${snippet}
-\`\`\`
-
-## Subscriber ID
-
-Use the app's existing auth system to get a unique user identifier for subscriberId. Check for Clerk, NextAuth, Firebase, Supabase, or custom auth. If no auth system exists, use the provided subscriberId "${subscriberId}".
-
-## Appearance
-
-Extract design tokens from the host app (Tailwind config, CSS variables, theme objects) and apply via the appearance prop:
-
-\`\`\`tsx
-<Inbox
-  appearance={{
-    variables: {
-      colorPrimary: '',
-      colorForeground: '',
-      colorBackground: '',
-    },
-  }}
-/>
-\`\`\`
-
-Only set values extracted from the host app's design system. Do not add empty or placeholder values.
-
-## Rules
-
-ALWAYS:
-
-- Detect the project's package manager and use it for installation
-- Extract design tokens and apply via the appearance prop
-- Place <Inbox /> inline in existing UI - no new pages or wrappers
-- Use TypeScript, no comments, no empty props
-- Follow ${frameworkName} conventions
-- Use the existing auth system to source subscriberId when available
-
-NEVER:
-
-- Add empty appearance values or placeholder props
-- Create wrapper components or new pages just for the inbox
-- Add code comments
-- Introduce styles not in the host app
-- Add unused props or imports
-
-## Verify Before Responding
-
-1. Is \`${pkg}\` installed with the project's package manager?
-2. Is <Inbox /> placed inline in existing UI?
-3. Are design tokens extracted and applied?
-4. Are all props non-empty and properly typed?
-5. Is subscriberId sourced from the auth system when available?
-
-If any fails, revise.`;
-}
-
-function safeCursorEncode(text: string): string {
-  return encodeURIComponent(text).replace(/[!'()*~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-}
-
-function buildCursorDeepLink(frameworkName: string, applicationIdentifier: string, subscriberId: string): string {
-  const prompt = buildCondensedPrompt(frameworkName, applicationIdentifier, subscriberId);
-
-  return `https://cursor.com/link/prompt?text=${safeCursorEncode(prompt)}`;
-}
-
 function StepButton({
   buttonText,
   copyText,
@@ -338,6 +124,7 @@ function StepButton({
   frameworkName,
   applicationIdentifier,
   subscriberId,
+  auth,
 }: {
   buttonText: string;
   copyText: string;
@@ -345,6 +132,7 @@ function StepButton({
   frameworkName?: string;
   applicationIdentifier?: string;
   subscriberId?: string;
+  auth: InboxAuth;
 }) {
   const [copied, setCopied] = useState(false);
   const track = useTelemetry();
@@ -360,10 +148,13 @@ function StepButton({
     }
   };
 
-  const cursorDeepLink = buildCursorDeepLink(
-    frameworkName ?? 'Next.js',
-    applicationIdentifier ?? 'YOUR_APPLICATION_IDENTIFIER',
-    subscriberId ?? 'YOUR_SUBSCRIBER_ID'
+  const cursorDeepLink = buildCursorPromptLink(
+    buildCondensedPrompt({
+      frameworkName: frameworkName ?? 'Next.js',
+      applicationIdentifier: applicationIdentifier ?? 'YOUR_APPLICATION_IDENTIFIER',
+      subscriberId: subscriberId ?? 'YOUR_SUBSCRIBER_ID',
+      auth,
+    })
   );
 
   return (
@@ -427,8 +218,6 @@ function InstallationStepRow({
   step,
   index,
   frameworkName,
-  packageManager,
-  onPackageManagerChange,
   showStepNumber = true,
   rightExtra,
   hideCopyButton,
@@ -436,14 +225,10 @@ function InstallationStepRow({
   step: InstallationStep;
   index: number;
   frameworkName: string;
-  packageManager?: PackageManager;
-  onPackageManagerChange?: (manager: PackageManager) => void;
   showStepNumber?: boolean;
   rightExtra?: React.ReactNode;
   hideCopyButton?: boolean;
 }) {
-  const isInstallStep = step.title.toLowerCase().includes('install');
-
   return (
     <motion.div
       key={`${frameworkName}-step-${index}`}
@@ -451,23 +236,10 @@ function InstallationStepRow({
       className="relative mt-8 flex gap-8 first:mt-0"
     >
       {showStepNumber && <StepNumber index={index} />}
-      <StepContent
-        title={step.title}
-        description={step.description}
-        tip={step.tip}
-        packageManager={packageManager}
-        onPackageManagerChange={onPackageManagerChange}
-        isInstallStep={isInstallStep}
-      />
+      <StepContent title={step.title} description={step.description} tip={step.tip} />
       {step.code ? (
         <div className="flex w-full max-w-[500px] flex-col gap-2">
-          <StepCodeBlock
-            code={step.code}
-            language={step.codeLanguage}
-            title={step.codeTitle}
-            index={index}
-            packageManager={packageManager}
-          />
+          <StepCodeBlock code={step.code} language={step.codeLanguage} title={step.codeTitle} index={index} />
           {rightExtra}
         </div>
       ) : step.buttonText && step.copyText && !hideCopyButton ? (
@@ -479,6 +251,7 @@ function InstallationStepRow({
             frameworkName={frameworkName}
             applicationIdentifier={step.applicationIdentifier}
             subscriberId={step.subscriberId}
+            auth={step.auth ?? 'none'}
           />
           {rightExtra}
         </div>
@@ -492,14 +265,10 @@ function InstallationStepRow({
 function InstallationStepsList({
   framework,
   showStepNumbers,
-  packageManager,
-  onPackageManagerChange,
   hideCopyButton,
 }: {
   framework: Framework;
   showStepNumbers: boolean;
-  packageManager?: PackageManager;
-  onPackageManagerChange?: (manager: PackageManager) => void;
   hideCopyButton?: boolean;
 }) {
   return (
@@ -510,8 +279,6 @@ function InstallationStepsList({
           step={step}
           index={index}
           frameworkName={framework.name}
-          packageManager={packageManager}
-          onPackageManagerChange={onPackageManagerChange}
           showStepNumber={showStepNumbers}
           hideCopyButton={hideCopyButton}
         />
@@ -540,32 +307,6 @@ export function FrameworkInstructions({
     >
       <div className="relative border-l border-[#eeeef0] p-8 pt-[12px] pb-12">
         <InstallationStepsList framework={framework} showStepNumbers={showNumbers} hideCopyButton={hideCopyButton} />
-      </div>
-    </motion.div>
-  );
-}
-
-export function FrameworkCliInstructions({ framework }: { framework: Framework }) {
-  const [packageManager, setPackageManager] = useState<PackageManager>('npm');
-
-  const showNumbers = framework.installSteps.length > 1;
-
-  return (
-    <motion.div
-      key={framework.name}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0 } }}
-      transition={{ duration: 0.12 }}
-      className="flex flex-col gap-7 pl-12"
-    >
-      <div className="relative border-l border-[#eeeef0] p-8 pt-[12px] pb-12">
-        <InstallationStepsList
-          framework={framework}
-          showStepNumbers={showNumbers}
-          packageManager={packageManager}
-          onPackageManagerChange={setPackageManager}
-        />
       </div>
     </motion.div>
   );

@@ -20,6 +20,7 @@ import {
   PinoLogger,
   SelectIntegration,
   SelectIntegrationCommand,
+  SubscriberTokensRequirement,
   shortId,
   UpsertControlValuesCommand,
   UpsertControlValuesUseCase,
@@ -30,6 +31,7 @@ import {
   ContextRepository,
   EnvironmentEntity,
   EnvironmentRepository,
+  IntegrationEntity,
   IntegrationRepository,
   MessageRepository,
   MessageTemplateRepository,
@@ -55,6 +57,7 @@ import {
   ResourceTypeEnum,
   Schedule,
   StepTypeEnum,
+  SubscriberSessionAuthMethodEnum,
 } from '@novu/shared';
 import { env } from '../../../../config/env';
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
@@ -69,9 +72,16 @@ import { GetOrganizationSettings } from '../../../organization/usecases/get-orga
 import { ScheduleDto } from '../../../shared/dtos/schedule';
 import { isHmacValidForAnyKey } from '../../../shared/helpers/is-valid-hmac';
 import {
+  NovuTokens,
+  SubscriberLoginProfile,
+  SubscriberTokenScopeEnum,
+} from '../../../shared/services/novu-tokens.service';
+import {
   SubscriberSessionAuthStatsService,
   SubscriberSessionSourceEnum,
 } from '../../../shared/services/subscriber-session-auth-stats.service';
+import { assertSubscriberTokensEnabled } from '../../../shared/utils/assert-subscriber-tokens-enabled';
+import { subscriberTokenRequiredForInboxSession } from '../../../shared/utils/subscriber-token-required.error';
 import { SubscriberDto, SubscriberSessionRequestDto } from '../../dtos/subscriber-session-request.dto';
 import { SubscriberSessionResponseDto } from '../../dtos/subscriber-session-response.dto';
 import {
@@ -87,9 +97,45 @@ import { NotificationsCount } from '../notifications-count/notifications-count.u
 import { UpdatePreferencesCommand } from '../update-preferences/update-preferences.command';
 import { UpdatePreferences } from '../update-preferences/update-preferences.usecase';
 import { SessionCommand } from './session.command';
+import {
+  parseSubscriberLoginGrant,
+  signTokenSession,
+  subscriberTokenExpiredError,
+  subscriberTokenInvalidError,
+} from './token-session';
 
 const ALLOWED_ORIGINS_REGEX = new RegExp(env.FRONT_BASE_URL || '');
 const MAX_NOTIFICATIONS_COUNT = 100;
+
+type SessionAuth =
+  | { method: SubscriberSessionAuthMethodEnum.HMAC | SubscriberSessionAuthMethodEnum.NONE }
+  | { method: SubscriberSessionAuthMethodEnum.TOKEN; expiresAt: number; scope: SubscriberTokenScopeEnum[] };
+
+/** What a sign-in reveals about itself, piece by piece. Never the token, the hash or the subscriber. */
+export type SessionSignInFacts = {
+  organizationId?: string;
+  environmentId?: string;
+  environmentType?: EnvironmentTypeEnum;
+  subscriberAuthMethod?: SubscriberSessionAuthMethodEnum;
+};
+
+export type SessionSignInReporter = (facts: SessionSignInFacts) => void;
+
+function environmentOf(environment: EnvironmentEntity): SessionSignInFacts {
+  return {
+    organizationId: environment._organizationId,
+    environmentId: environment._id,
+    environmentType: environment.type,
+  };
+}
+
+interface SessionIdentity {
+  environment: EnvironmentEntity;
+  inAppIntegration: IntegrationEntity;
+  subscriber: { subscriberId: string } & SubscriberLoginProfile;
+  context?: ContextPayload;
+  auth: SessionAuth;
+}
 
 @Injectable()
 export class Session {
@@ -104,7 +150,6 @@ export class Session {
     private notificationsCount: NotificationsCount,
     private integrationRepository: IntegrationRepository,
     private organizationRepository: CommunityOrganizationRepository,
-    private communityOrganizationRepository: CommunityOrganizationRepository,
     private contextRepository: ContextRepository,
     private generateUniqueApiKey: GenerateUniqueApiKey,
     private createNovuIntegrationsUsecase: CreateNovuIntegrations,
@@ -121,81 +166,30 @@ export class Session {
     private updatePreferencesUsecase: UpdatePreferences,
     private keylessAbuseGuard: KeylessAbuseGuardService,
     private subscriberSessionAuthStatsService: SubscriberSessionAuthStatsService,
-    private apiKeyRevocationService: ApiKeyRevocationService
+    private apiKeyRevocationService: ApiKeyRevocationService,
+    private novuTokens: NovuTokens,
+    private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {
     this.logger.setContext(this.constructor.name);
   }
 
+  /**
+   * `report` hears what is known about the sign-in as soon as it is known: the environment once it is loaded, and how
+   * the subscriber proved who they are once that is checked. A sign-in refused after the environment loaded has
+   * already reported it.
+   */
   @LogDecorator()
-  async execute(command: SessionCommand): Promise<SubscriberSessionResponseDto> {
-    this.validateRequestData(command.requestData);
+  async execute(
+    command: SessionCommand,
+    report: SessionSignInReporter = () => {}
+  ): Promise<SubscriberSessionResponseDto> {
+    const { subscriberToken } = command.requestData;
+    const { environment, inAppIntegration, subscriber, context, auth } = subscriberToken
+      ? await this.resolveTokenIdentity(subscriberToken, command.requestData.applicationIdentifier, report)
+      : await this.resolveHashIdentity(command, report);
+    report({ subscriberAuthMethod: auth.method });
 
-    const subscriber = this.buildPlatformSubscriber(command.requestData);
-    const applicationIdentifier = await this.getApplicationIdentifier(command.requestData, command.clientIp);
-
-    const environment = await this.environmentRepository.findEnvironmentByIdentifier(applicationIdentifier);
-    if (!environment) {
-      throw new BadRequestException('Please provide a valid application identifier');
-    }
-
-    const selection = await this.selectIntegration.execute(
-      SelectIntegrationCommand.create({
-        environmentId: environment._id,
-        organizationId: environment._organizationId,
-        channelType: ChannelTypeEnum.IN_APP,
-        providerId: InAppProviderIdEnum.Novu,
-        filterData: {},
-      })
-    );
-
-    if (!selection) {
-      throw new NotFoundException('The active in-app integration could not be found');
-    }
-    const { integration: inAppIntegration } = selection;
-
-    const environmentApiKeys = await this.apiKeyRevocationService.getSigningKeys({
-      organizationId: environment._organizationId,
-      environmentId: environment._id,
-      apiKeys: environment.apiKeys,
-    });
-    const hmacValid = isHmacValidForAnyKey(
-      environmentApiKeys,
-      subscriber.subscriberId,
-      command.requestData.subscriberHash
-    );
-
-    // Before the checks below, so a hash rejected because its key no longer signs is recorded too.
-    await this.apiKeyRevocationService.recordOldKeySubscriberHash({
-      organizationId: environment._organizationId,
-      environmentId: environment._id,
-      apiKeys: environment.apiKeys,
-      signingKeys: environmentApiKeys,
-      subscriberId: subscriber.subscriberId,
-      subscriberHash: command.requestData.subscriberHash,
-      source: SubscriberSessionSourceEnum.INBOX,
-    });
-
-    if (inAppIntegration.credentials.hmac) {
-      validateHmacEncryption({
-        apiKeys: environmentApiKeys,
-        subscriberId: subscriber.subscriberId,
-        subscriberHash: command.requestData.subscriberHash,
-      });
-
-      if (command.requestData.context) {
-        validateContextHmacEncryption({
-          apiKeys: environmentApiKeys,
-          context: command.requestData.context,
-          contextHash: command.requestData.contextHash,
-        });
-      }
-    }
-
-    const contextKeys = await this.resolveContexts(
-      environment._id,
-      environment._organizationId,
-      command.requestData.context
-    );
+    const contextKeys = await this.resolveContexts(environment._id, environment._organizationId, context);
 
     const subscriberEntity = await this.createSubscriber.execute(
       CreateOrUpdateSubscriberCommand.create({
@@ -208,9 +202,10 @@ export class Session {
         email: subscriber.email,
         avatar: subscriber.avatar,
         locale: subscriber.locale,
-        data: subscriber.data as CustomDataType,
+        data: subscriber.data,
         timezone: subscriber.timezone,
-        allowUpdate: hmacValid,
+        allowUpdate:
+          auth.method === SubscriberSessionAuthMethodEnum.HMAC || auth.method === SubscriberSessionAuthMethodEnum.TOKEN,
       })
     );
 
@@ -253,7 +248,13 @@ export class Session {
     }
 
     const [token, organization] = await Promise.all([
-      this.authService.getSubscriberWidgetToken(subscriberEntity, contextKeys),
+      auth.method === SubscriberSessionAuthMethodEnum.TOKEN
+        ? signTokenSession(this.novuTokens, subscriberEntity, {
+            contextKeys,
+            expiresAt: auth.expiresAt,
+            scope: auth.scope,
+          })
+        : this.authService.getSubscriberWidgetToken(subscriberEntity, contextKeys),
       this.organizationRepository.findById(environment._organizationId),
     ]);
 
@@ -295,10 +296,19 @@ export class Session {
           _id: inAppIntegration._id,
           _organizationId: environment._organizationId,
           _environmentId: environment._id,
+          // Two first sessions can get here together. Only one of them saves the connection.
+          connected: { $ne: true },
         },
         {
           $set: {
             connected: true,
+            // Who connected and from where: the agent setup sends the first notification to this subscriber.
+            firstConnection: {
+              subscriberId: subscriberEntity.subscriberId,
+              _subscriberId: subscriberEntity._id,
+              ...(command.origin ? { origin: command.origin } : {}),
+              contextKeys,
+            },
           },
         }
       );
@@ -309,7 +319,7 @@ export class Session {
     if (!isDashboardSession) {
       void this.subscriberSessionAuthStatsService.record({
         environmentId: environment._id,
-        hmacValid,
+        authMethod: auth.method,
         clientVersion: command.clientVersion,
         source: SubscriberSessionSourceEnum.INBOX,
       });
@@ -326,6 +336,130 @@ export class Session {
       schedule,
       contextKeys,
     };
+  }
+
+  private async resolveHashIdentity(command: SessionCommand, report: SessionSignInReporter): Promise<SessionIdentity> {
+    this.validateRequestData(command.requestData);
+
+    const subscriber = this.buildPlatformSubscriber(command.requestData);
+    const applicationIdentifier = await this.getApplicationIdentifier(command.requestData, command.clientIp);
+
+    const environment = await this.environmentRepository.findEnvironmentByIdentifier(applicationIdentifier);
+    if (!environment) {
+      throw new BadRequestException('Please provide a valid application identifier');
+    }
+    report(environmentOf(environment));
+
+    if (
+      await this.subscriberTokensRequirement.isRequired({
+        organizationId: environment._organizationId,
+        environmentId: environment._id,
+      })
+    ) {
+      throw subscriberTokenRequiredForInboxSession(this.isInboxDevelopmentMode(environment));
+    }
+
+    const inAppIntegration = await this.selectInAppIntegration(environment);
+
+    const environmentApiKeys = await this.apiKeyRevocationService.getSigningKeys({
+      organizationId: environment._organizationId,
+      environmentId: environment._id,
+      apiKeys: environment.apiKeys,
+    });
+    const hmacValid = isHmacValidForAnyKey(
+      environmentApiKeys,
+      subscriber.subscriberId,
+      command.requestData.subscriberHash
+    );
+
+    await this.apiKeyRevocationService.recordOldKeySubscriberHash({
+      organizationId: environment._organizationId,
+      environmentId: environment._id,
+      apiKeys: environment.apiKeys,
+      signingKeys: environmentApiKeys,
+      subscriberId: subscriber.subscriberId,
+      subscriberHash: command.requestData.subscriberHash,
+      source: SubscriberSessionSourceEnum.INBOX,
+    });
+
+    if (inAppIntegration.credentials.hmac) {
+      validateHmacEncryption({
+        apiKeys: environmentApiKeys,
+        subscriberId: subscriber.subscriberId,
+        subscriberHash: command.requestData.subscriberHash,
+      });
+
+      if (command.requestData.context) {
+        validateContextHmacEncryption({
+          apiKeys: environmentApiKeys,
+          context: command.requestData.context,
+          contextHash: command.requestData.contextHash,
+        });
+      }
+    }
+
+    return {
+      environment,
+      inAppIntegration,
+      subscriber: { ...subscriber, data: subscriber.data as CustomDataType },
+      context: command.requestData.context,
+      auth: { method: hmacValid ? SubscriberSessionAuthMethodEnum.HMAC : SubscriberSessionAuthMethodEnum.NONE },
+    };
+  }
+
+  private async resolveTokenIdentity(
+    token: string,
+    applicationIdentifier: string | undefined,
+    report: SessionSignInReporter
+  ): Promise<SessionIdentity> {
+    const grant = parseSubscriberLoginGrant(this.novuTokens.verify('subscriberLogin', token));
+
+    const environment = await this.environmentRepository.findOne({ _id: grant.environmentId });
+    if (!environment) {
+      throw subscriberTokenInvalidError();
+    }
+    report(environmentOf(environment));
+    if (applicationIdentifier && applicationIdentifier !== environment.identifier) {
+      throw subscriberTokenInvalidError(
+        'The subscriber token was created for a different environment than the applicationIdentifier. Create the token with the secret key of the environment the applicationIdentifier belongs to.'
+      );
+    }
+
+    await assertSubscriberTokensEnabled({
+      featureFlagsService: this.featureFlagsService,
+      environmentId: environment._id,
+      organizationId: environment._organizationId,
+    });
+
+    if (grant.isExpired) {
+      throw subscriberTokenExpiredError();
+    }
+
+    return {
+      environment,
+      inAppIntegration: await this.selectInAppIntegration(environment),
+      subscriber: { ...grant.profile, subscriberId: grant.subscriberId },
+      context: grant.context,
+      auth: { method: SubscriberSessionAuthMethodEnum.TOKEN, expiresAt: grant.expiresAt, scope: grant.scope },
+    };
+  }
+
+  private async selectInAppIntegration(environment: EnvironmentEntity): Promise<IntegrationEntity> {
+    const selection = await this.selectIntegration.execute(
+      SelectIntegrationCommand.create({
+        environmentId: environment._id,
+        organizationId: environment._organizationId,
+        channelType: ChannelTypeEnum.IN_APP,
+        providerId: InAppProviderIdEnum.Novu,
+        filterData: {},
+      })
+    );
+
+    if (!selection) {
+      throw new NotFoundException('The active in-app integration could not be found');
+    }
+
+    return selection.integration;
   }
 
   private async createDefaultSchedule({
@@ -503,7 +637,7 @@ export class Session {
       throw new InternalServerErrorException('Keyless Organization ID is not configured');
     }
 
-    const organization = await this.communityOrganizationRepository.findById(keylessOrganizationId);
+    const organization = await this.organizationRepository.findById(keylessOrganizationId);
 
     if (!organization) {
       this.logger.error('Keyless Organization not found');

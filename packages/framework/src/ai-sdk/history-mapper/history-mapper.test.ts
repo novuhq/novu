@@ -76,9 +76,10 @@ function approvalRequest(params: {
   });
 }
 
-function approvalDecision(params: { approvalId: string; approved: boolean }): AgentHistoryEntry {
+/** A decision the user made, unless `role` is `'system'`: one the platform recorded (an expired request). */
+function approvalDecision(params: { approvalId: string; approved: boolean; role?: string }): AgentHistoryEntry {
   return entry({
-    role: 'system',
+    role: params.role ?? 'subscriber',
     type: 'tool_approval_decision',
     content: params.approved ? 'Approved' : 'Denied',
     toolData: { approvalId: params.approvalId, approved: params.approved },
@@ -408,6 +409,54 @@ describe('toModelMessages', () => {
         { role: 'user', content: 'refund $50' },
         { role: 'assistant', content: [toolCall('toolu_1', 'issueRefund', { amount: 50 })] },
         { role: 'tool', content: [executionDenied('toolu_1')] },
+      ]);
+    });
+
+    it('expired: the user sent a new message instead → execution-denied that says the user never approved it', () => {
+      const result = toModelMessages([
+        userMessage('refund $50'),
+        approvalRequest({ approvalId: 'a_1', toolCallId: 'toolu_1', toolName: 'issueRefund', input: { amount: 50 } }),
+        approvalDecision({ approvalId: 'a_1', approved: false, role: 'system' }),
+      ]);
+
+      expect(result[2]).toEqual({
+        role: 'tool',
+        content: [
+          {
+            ...executionDenied('toolu_1'),
+            output: {
+              type: 'execution-denied',
+              reason: "The approval request closed without the user approving it, so the call didn't run.",
+            },
+          },
+        ],
+      });
+    });
+
+    it('interrupted: approved, then cut off before its result → execution-denied that says it may have run', () => {
+      const result = toModelMessages([
+        userMessage('refund $50'),
+        approvalRequest({ approvalId: 'a_1', toolCallId: 'toolu_1', toolName: 'issueRefund', input: { amount: 50 } }),
+        approvalDecision({ approvalId: 'a_1', approved: true }),
+        approvalDecision({ approvalId: 'a_1', approved: false, role: 'system' }),
+      ]);
+
+      expect(result).toEqual([
+        { role: 'user', content: 'refund $50' },
+        { role: 'assistant', content: [toolCall('toolu_1', 'issueRefund', { amount: 50 })] },
+        {
+          role: 'tool',
+          content: [
+            {
+              ...executionDenied('toolu_1'),
+              output: {
+                type: 'execution-denied',
+                reason:
+                  'The user approved this call, but it was cut off before its result was recorded, so it may have run. Check before saying what it changed.',
+              },
+            },
+          ],
+        },
       ]);
     });
 

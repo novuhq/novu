@@ -6,9 +6,10 @@ import {
   RequestLogSource,
   RequestLogSourceEnum,
 } from '@novu/application-generic';
+import { ApiServiceLevelEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
-import { format, isAfter, subHours } from 'date-fns';
+import { format, isAfter, subDays, subHours } from 'date-fns';
 import { generateTransactionId } from '../../shared/helpers';
 import { initNovuClassSdk } from '../../shared/helpers/e2e/sdk/e2e-sdk.helper';
 import { RequestLogResponseDto } from '../dtos/get-requests.response.dto';
@@ -24,6 +25,38 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
     novuClient = initNovuClassSdk(session);
     requestLogRepository = session.testServer?.getService(RequestLogRepository);
   });
+
+  function buildRequestLog(createdAt: Date): Omit<RequestLog, 'id' | 'expires_at'> {
+    return {
+      user_id: session.user._id,
+      environment_id: session.environment._id,
+      organization_id: session.organization._id,
+      transaction_id: generateTransactionId(),
+      status_code: 200,
+      created_at: LogRepository.formatDateTime64(createdAt) as any,
+      path: '/test-path',
+      url: '/test-url',
+      url_pattern: '/test-url-pattern/:id',
+      hostname: 'localhost',
+      method: 'GET',
+      ip: '127.0.0.1',
+      user_agent: 'test-agent',
+      request_body: '{}',
+      response_body: '{}',
+      auth_type: 'ApiKey',
+      duration_ms: 42,
+      source: RequestLogSourceEnum.HTTP,
+      api_key_last4: session.apiKey.slice(-4),
+    };
+  }
+
+  async function seedRequestLogs(requestLogs: Omit<RequestLog, 'id' | 'expires_at'>[]) {
+    await requestLogRepository.createMany(requestLogs, {
+      organizationId: session.organization._id,
+      environmentId: session.environment._id,
+      userId: session.user._id,
+    });
+  }
 
   it('should return a list of http logs', async () => {
     const requestLog: Omit<RequestLog, 'id' | 'expires_at'> = {
@@ -45,6 +78,7 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       auth_type: 'ApiKey',
       duration_ms: 42,
       source: RequestLogSourceEnum.HTTP,
+      api_key_last4: session.apiKey.slice(-4),
     };
 
     await requestLogRepository.createMany([requestLog, requestLog], {
@@ -65,6 +99,7 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       method: requestLog.method,
       path: requestLog.path,
       transactionId: requestLog.transaction_id,
+      apiKeyLast4: requestLog.api_key_last4,
       requestBody: requestLog.request_body,
       responseBody: requestLog.response_body,
       url: requestLog.url,
@@ -102,6 +137,7 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       auth_type: 'ApiKey',
       duration_ms: 42,
       source: RequestLogSourceEnum.HTTP,
+      api_key_last4: session.apiKey.slice(-4),
     };
 
     // Create logs with different status codes, URLs, transaction IDs, and timestamps
@@ -237,6 +273,7 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       response_body: '{}',
       auth_type: 'ApiKey',
       duration_ms: 42,
+      api_key_last4: session.apiKey.slice(-4),
     };
 
     const httpLog = { ...baseRequestLog, transaction_id: generateTransactionId(), source: RequestLogSourceEnum.HTTP };
@@ -279,6 +316,173 @@ describe('Activity - /activity/requests (GET) #novu-v2', () => {
       .query({ source: 'not-a-valid-source' });
 
     expect(rejectedResponse.status).to.be.equal(422);
+  });
+
+  it('should filter requests by endpoint, method and secret key ending', async () => {
+    const triggerLog = {
+      ...buildRequestLog(new Date()),
+      url_pattern: '/v1/events/trigger',
+      method: 'POST',
+      api_key_last4: 'aaaa',
+    };
+    const bulkTriggerLog = {
+      ...buildRequestLog(new Date()),
+      url_pattern: '/v1/events/trigger/bulk',
+      method: 'POST',
+      api_key_last4: 'bbbb',
+    };
+    const subscriberLog = {
+      ...buildRequestLog(new Date()),
+      url_pattern: '/v2/subscribers/:subscriberId',
+      method: 'GET',
+      api_key_last4: 'aaaa',
+      transaction_id: '',
+    };
+    const underscoreLog = {
+      ...buildRequestLog(new Date()),
+      url_pattern: '/v1/test_endpoint',
+      method: 'DELETE',
+      api_key_last4: 'cccc',
+    };
+    await seedRequestLogs([triggerLog, bulkTriggerLog, subscriberLog, underscoreLog]);
+
+    async function listRequests(query: Record<string, string>): Promise<RequestLogResponseDto[]> {
+      const { body } = await session.testAgent.get('/v1/activity/requests').query(query).expect(200);
+      expect(body.total, JSON.stringify(query)).to.equal(body.data.length);
+
+      return body.data;
+    }
+
+    const byEndpoint = await listRequests({ endpoint: 'events/trigger' });
+    expect(byEndpoint.map((log) => log.urlPattern)).to.have.members(['/v1/events/trigger', '/v1/events/trigger/bulk']);
+
+    const byUnderscore = await listRequests({ endpoint: '_' });
+    expect(
+      byUnderscore.map((log) => log.urlPattern),
+      'an underscore is not a LIKE wildcard'
+    ).to.deep.equal(['/v1/test_endpoint']);
+
+    const byUrlPattern = await listRequests({ urlPattern: '/v1/events/trigger' });
+    expect(
+      byUrlPattern.map((log) => log.urlPattern),
+      'urlPattern stays an exact match'
+    ).to.deep.equal(['/v1/events/trigger']);
+
+    const byMethod = await listRequests({ method: 'post' });
+    expect(byMethod.map((log) => log.method)).to.deep.equal(['POST', 'POST']);
+
+    const byKeyEnding = await listRequests({ apiKeyLast4: 'aaaa' });
+    expect(byKeyEnding.map((log) => log.urlPattern)).to.have.members([
+      '/v1/events/trigger',
+      '/v2/subscribers/:subscriberId',
+    ]);
+    expect(byKeyEnding.map((log) => log.apiKeyLast4)).to.deep.equal(['aaaa', 'aaaa']);
+    const subscriberRow = byKeyEnding.find((log) => log.urlPattern === '/v2/subscribers/:subscriberId');
+    expect(subscriberRow?.transactionId, 'a request without a transaction').to.equal(null);
+
+    const combined = await listRequests({ endpoint: 'trigger', method: 'POST', apiKeyLast4: 'bbbb' });
+    expect(combined.map((log) => log.urlPattern)).to.deep.equal(['/v1/events/trigger/bulk']);
+
+    for (const query of [{ method: 'FETCH' }, { apiKeyLast4: 'abc' }, { apiKeyLast4: 'ab%c' }, { endpoint: 'a b' }]) {
+      await session.testAgent.get('/v1/activity/requests').query(query).expect(422);
+    }
+  });
+
+  it('should find a request by one transaction id of a bulk trigger, or by part of an id', async () => {
+    const bulkTransactionIds = [generateTransactionId(), generateTransactionId(), generateTransactionId()];
+    const bulkTriggerLog = {
+      ...buildRequestLog(new Date()),
+      url_pattern: '/v1/events/trigger/bulk',
+      transaction_id: bulkTransactionIds.join(','),
+    };
+    const triggerLog = buildRequestLog(new Date());
+    await seedRequestLogs([bulkTriggerLog, triggerLog]);
+
+    const { body: byBulkId } = await session.testAgent
+      .get('/v1/activity/requests')
+      .query({ transactionId: bulkTransactionIds[1] })
+      .expect(200);
+
+    expect(byBulkId.total).to.equal(1);
+    expect(byBulkId.data[0].transactionId).to.equal(bulkTriggerLog.transaction_id);
+
+    const partialId = triggerLog.transaction_id.slice(4, -2);
+    const { body: byPartialId } = await session.testAgent
+      .get('/v1/activity/requests')
+      .query({ transactionId: partialId })
+      .expect(200);
+
+    expect(byPartialId.total, 'a partial id falls back to a contains match').to.equal(1);
+    expect(byPartialId.data[0].transactionId).to.equal(triggerLog.transaction_id);
+  });
+
+  it("should only return logs inside the plan's retention window when createdGte is omitted", async () => {
+    const recentLog = buildRequestLog(new Date());
+    const threeDaysOldLog = buildRequestLog(subDays(new Date(), 3));
+    await seedRequestLogs([recentLog, threeDaysOldLog]);
+
+    const { body: freeBody } = await session.testAgent.get('/v1/activity/requests').expect(200);
+
+    expect(freeBody.total, 'free plan total').to.be.equal(1);
+    expect(freeBody.data.map((log: RequestLogResponseDto) => log.transactionId)).to.deep.equal([
+      recentLog.transaction_id,
+    ]);
+
+    await session.updateOrganizationServiceLevel(ApiServiceLevelEnum.BUSINESS);
+
+    const { body: businessBody } = await session.testAgent.get('/v1/activity/requests').expect(200);
+
+    expect(businessBody.total, 'business plan total').to.be.equal(2);
+    expect(businessBody.data.map((log: RequestLogResponseDto) => log.transactionId)).to.have.members([
+      recentLog.transaction_id,
+      threeDaysOldLog.transaction_id,
+    ]);
+  });
+
+  it("should reject a createdGte older than the plan's retention window", async () => {
+    const { body } = await session.testAgent
+      .get('/v1/activity/requests')
+      .query({ createdGte: subDays(new Date(), 2).getTime() })
+      .expect(402);
+
+    expect(body.message).to.contain("exceeds your plan's retention period");
+
+    await session.testAgent
+      .get('/v1/activity/requests')
+      .query({ createdGte: subHours(new Date(), 2).getTime() })
+      .expect(200);
+
+    const { body: aheadBody } = await session.testAgent
+      .get('/v1/activity/requests')
+      .query({ createdGte: Date.now() + 60 * 1000 })
+      .expect(200);
+
+    expect(aheadBody.total, 'a createdGte ahead of the server clock').to.equal(0);
+  });
+
+  it("should reject a request log older than the plan's retention window by ID", async () => {
+    const threeDaysOldLog = buildRequestLog(subDays(new Date(), 3));
+    await seedRequestLogs([threeDaysOldLog]);
+    const storedLog = await requestLogRepository.findOne({
+      where: {
+        enforced: { environmentId: session.environment._id },
+        conditions: [{ field: 'transaction_id', operator: '=', value: threeDaysOldLog.transaction_id }],
+      },
+      select: ['id'],
+    });
+    const requestId = storedLog.data?.id;
+    expect(requestId, 'seeded request log id').to.be.a('string');
+
+    const { body } = await session.testAgent.get(`/v1/activity/requests/${requestId}`).expect(402);
+
+    expect(body.message).to.contain("older than your plan's retention period");
+
+    await session.updateOrganizationServiceLevel(ApiServiceLevelEnum.BUSINESS);
+
+    const { body: businessBody } = await session.testAgent.get(`/v1/activity/requests/${requestId}`).expect(200);
+
+    expect(businessBody.data.request.transactionId).to.equal(threeDaysOldLog.transaction_id);
+    expect(businessBody.data.request.apiKeyLast4).to.equal(session.apiKey.slice(-4));
   });
 });
 

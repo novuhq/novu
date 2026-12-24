@@ -44,6 +44,8 @@ export const resolveStyle = ({ key, className, iconKey, context }: ResolveStyleA
     (appearanceKeys as readonly string[]).includes(className)
   );
 
+  const ownKeys = new Set(finalAppearanceKeys);
+
   // Remove duplicates
   finalAppearanceKeys = Array.from(
     new Set([...finalAppearanceKeys, ...appearanceKeysInClasses])
@@ -68,7 +70,8 @@ export const resolveStyle = ({ key, className, iconKey, context }: ResolveStyleA
     const elementStyles = source.elements[reversedFinalAppearanceKeys[i]];
     if (typeof elementStyles === 'string') {
       appearanceClassnames.push(elementStyles);
-    } else if (typeof elementStyles === 'function') {
+    } else if (typeof elementStyles === 'function' && ownKeys.has(reversedFinalAppearanceKeys[i])) {
+      // A key found only in className was resolved, with its own context, by whoever wrote that class.
       // The callbacks form a union over every key's context; the caller passes the context its key declares.
       appearanceClassnames.push((elementStyles as (context?: AllAppearanceCallbackContext) => string)(context));
     }

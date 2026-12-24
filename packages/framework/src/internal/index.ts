@@ -18,6 +18,7 @@ export type {
   TriggerSignal,
 } from '../resources/agent/agent.types';
 export { AgentEventEnum } from '../resources/agent/agent.types';
+export type { AgentPlatformEventBridgeRequest } from '../resources/agent/platform-event.types';
 export type { ParsedApprovalAction, ToolApprovalRequestPayload } from '../resources/agent/tool-approval/action-id';
 export { buildApprovalActionId, parseApprovalActionId } from '../resources/agent/tool-approval/action-id';
 export {
@@ -27,6 +28,7 @@ export {
 } from '../resources/agent/workflow-origin-injection';
 export { actionStepSchemas, channelStepSchemas } from '../schemas';
 export * from '../types';
+export { verifyBridgeSignature } from '../utils/bridge-signature';
 export {
   compileJsonControlValues,
   parseLiquidControlValue,

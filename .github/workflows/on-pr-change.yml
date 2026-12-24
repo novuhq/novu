@@ -1,11 +1,15 @@
 name: Check pull request source branch
+# `pull_request`, not `pull_request_target`: GitHub blocks `pull_request_target` on public
+# repositories unless an Actions policy allows it, and this check only compares two branch
+# names, so it needs no secrets, checkout or write access.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
       - synchronize
       - edited
+permissions: {}
 jobs:
   check-branches:
     runs-on: ubuntu-latest
@@ -14,8 +18,19 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
           BASE_REF: ${{ github.base_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          # Prepare Cloud Release opens its prod PRs from release_* and
+          # release_hotfix_* branches as this GitHub App.
+          RELEASE_BOT: novu-release-bot[bot]
         run: |
-          if [ $HEAD_REF != "next" ] && [ $BASE_REF == "prod" ]; then
-            echo "Merge requests to prod branch are only allowed from next branch."
-            exit 1
+          if [ "$BASE_REF" != "prod" ] || [ "$HEAD_REF" == "next" ]; then
+            exit 0
           fi
+          if [ "$HEAD_REPO" == "$GITHUB_REPOSITORY" ] && [ "$PR_AUTHOR" == "$RELEASE_BOT" ] \
+            && [[ "$HEAD_REF" =~ ^release_(hotfix_)?[0-9]{4}_[0-9]{2}_[0-9]{2}_[0-9]{2}_[0-9]{2}$ ]]; then
+            echo "Release PR from $HEAD_REF opened by $PR_AUTHOR is allowed into prod."
+            exit 0
+          fi
+          echo "Merge requests to prod branch are only allowed from next branch, or from release branches opened by $RELEASE_BOT."
+          exit 1

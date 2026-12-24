@@ -64,3 +64,42 @@ test('should trigger emailjs checkIntegration correctly', async () => {
   expect(response.message).toEqual('Integrated successfully!');
   expect(response.code).toEqual(CheckIntegrationResponseEnum.SUCCESS);
 });
+
+test('strips local file paths and streams from passthrough attachments', async () => {
+  const sendAsync = vi.fn(async (message: { header: Record<string, unknown> }) => ({
+    header: { 'message-id': 'id', date: 'now' },
+    message,
+  }));
+  const MessageCtor = vi.fn(function (this: { header: unknown }, header: unknown) {
+    this.header = header;
+  });
+  vi.doMock('emailjs', () => ({
+    SMTPClient: vi.fn(function () {
+      return { sendAsync };
+    }),
+    Message: MessageCtor,
+  }));
+
+  const provider = new EmailJsProvider(mockConfig);
+  await provider.sendMessage(mockNovuMessage as never, {
+    _passthrough: {
+      body: {
+        attachment: [
+          { name: 'leak.txt', path: '/etc/passwd' },
+          { name: 'stream.txt', stream: { readable: true } },
+          { data: '<p>x</p>', alternative: { path: '/etc/hosts', related: [{ path: '/proc/self/environ' }] } },
+        ],
+      },
+    },
+  });
+
+  const header = MessageCtor.mock.calls[0][0] as { attachment: Record<string, unknown>[] };
+  const serialized = JSON.stringify(header.attachment);
+  expect(serialized).not.toContain('/etc/passwd');
+  expect(serialized).not.toContain('/etc/hosts');
+  expect(serialized).not.toContain('/proc/self/environ');
+  expect(header.attachment.some((attachment) => 'stream' in attachment)).toBe(false);
+  expect(header.attachment.some((attachment) => attachment.name === 'leak.txt')).toBe(true);
+
+  vi.doUnmock('emailjs');
+});

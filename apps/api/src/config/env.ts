@@ -176,6 +176,12 @@ export const appEnvSchema = {
     description:
       'Agent Inbox dashboard URL used in human interaction links. Features that link there stay off while it is unset.',
   },
+  HUMAN_LISTEN_SETTLE_MS: {
+    format: 'number',
+    boot: { api: 'checked' },
+    description:
+      'Milliseconds a message must be stored before the listen wait reads it. Unset or not a non-negative integer uses 2000.',
+  },
   HUMAN_PENDING_CAP: {
     description:
       'Pending human interactions a subscriber can have at once. Unset or not a positive number uses the built-in cap.',
@@ -183,6 +189,11 @@ export const appEnvSchema = {
   INSTANCE_ADMIN_EMAILS: {
     readBy: ['@novu/ee-auth'],
     description: 'Comma-separated emails of the instance admins on self-hosted enterprise. They need a verified email.',
+  },
+  IS_API_ACCESS_LOG_ENABLED: {
+    format: 'boolean',
+    boot: { api: 'checked' },
+    description: 'Logs one line per API request. On unless set to false, f, no, off or 0.',
   },
   KEYLESS_DEMO_REPLY_CAP: {
     description:
@@ -239,6 +250,9 @@ export const appEnvSchema = {
     readBy: ['LangSmith SDK'],
     description: '"true" sends LangChain traces to LangSmith.',
   },
+  LOCAL_SWAGGER_GENERATION: {
+    description: 'Set to "true" by exportOpenAPIJSON.ts, so the exported SDK spec lists only the Novu Cloud servers.',
+  },
   MAIL_SERVER_DOMAIN: {
     description: 'Inbound mail server host, shown as the MX target in the DNS records for custom domains.',
   },
@@ -262,9 +276,9 @@ export const appEnvSchema = {
     description: "Client secret of Novu's Azure app for the guided Microsoft Teams setup.",
   },
   NOVU_DASHBOARD_URL: {
-    readBy: ['@novu/ee-agents'],
+    readBy: ['@novu/ee-ai'],
     description:
-      'Dashboard URL in Copilot links when FRONT_BASE_URL is unset. Unset too uses https://dashboard.novu.co.',
+      'Dashboard URL in Copilot links when DASHBOARD_URL and FRONT_BASE_URL are unset. Unset too uses https://dashboard.novu.co.',
   },
   NOVU_GITHUB_MCP_APP_CLIENT_ID: {
     description:
@@ -329,14 +343,6 @@ export const appEnvSchema = {
     type: 'boolean',
     description: 'Turns on strict authentication for the internal Novu bridge. Always on in dev and production.',
   },
-  NOVU_TEMPLATEID_INVITE_ACCEPTED: {
-    default: 'invite-accepted-dEQAsKD1E',
-    description: 'Workflow triggered when an organization invite is accepted.',
-  },
-  NOVU_TEMPLATEID_INVITE_TO_ORGANISATION: {
-    default: 'invite-to-organization-wBnO8NpDn',
-    description: 'Workflow triggered to invite a member to an organization.',
-  },
   NOVU_TOKEN_SIGNING_KEYS: {
     description:
       'Comma- or space-separated private keys for Novu tokens. The first signs, all verify. Unset derives a key from JWT_SECRET.',
@@ -383,8 +389,13 @@ export const appEnvSchema = {
     description:
       'Public tunnel URL that portless sets in local development when PORTLESS_NGROK=1. Copied to AGENT_API_HOSTNAME while that is unset.',
   },
+  SEGMENT_TOKEN: {
+    readBy: ['@novu/ee-api'],
+    description:
+      'Legacy Segment write key. The inbound webhooks module still passes it to AnalyticsService, which expects MIXPANEL_TOKEN.',
+  },
   SLACK_API_URL: {
-    description: 'Slack Web API URL override, used to point agents at a Slack emulator in tests.',
+    description: 'Slack Web API URL override, such as a Slack emulator in tests, the proxy in a Novu Box, or GovSlack.',
   },
   SSO_OIDC_AUTHORIZATION_ENDPOINT: {
     readBy: ['@novu/ee-auth'],
@@ -526,6 +537,10 @@ export const appEnvSchema = {
   SUBSCRIBER_WIDGET_JWT_EXPIRATION_TIME: {
     default: '15 days',
     description: 'Lifetime of subscriber session JWTs, as a jsonwebtoken duration such as "15 days".',
+  },
+  SVIX_OPERATIONAL_WEBHOOK_SECRET: {
+    description:
+      'Secret that verifies Svix operational webhooks, which record outbound webhook endpoint changes in the audit log. Unset refuses them.',
   },
   SYSTEM_NOTIFICATIONS_AWS_ACCESS_KEY_ID: {
     readBy: ['@novu/ee-auth'],

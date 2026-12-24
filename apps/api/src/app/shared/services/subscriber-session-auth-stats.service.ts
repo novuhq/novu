@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { CacheService, PinoLogger } from '@novu/application-generic';
+import { SubscriberSessionAuthMethodEnum } from '@novu/shared';
+import { parseSessionClient, SubscriberSessionSourceEnum, sessionClientLabel } from '../utils/session-client';
+
+export { SubscriberSessionSourceEnum };
 
 const DAY_SECONDS = 24 * 60 * 60;
-const RETENTION_DAYS = 35;
-const TTL_SECONDS = RETENTION_DAYS * DAY_SECONDS;
+export const SUBSCRIBER_SESSION_STATS_RETENTION_DAYS = 35;
+const TTL_SECONDS = SUBSCRIBER_SESSION_STATS_RETENTION_DAYS * DAY_SECONDS;
 const MAX_CLIENTS = 100;
 const OTHER_CLIENT = 'other';
 const FIELD_SEPARATOR = '|';
@@ -35,23 +39,6 @@ redis.call('EXPIRE', KEYS[1], countsTtl)
 return 1
 `;
 
-const SESSION_CLIENT_RE = /^@novu\/([a-z0-9-]{1,32})@(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})(?:[-+].*)?$/;
-
-export enum SubscriberSessionAuthMethodEnum {
-  HMAC = 'hmac',
-  NONE = 'none',
-}
-
-export enum SubscriberSessionSourceEnum {
-  INBOX = 'inbox',
-  LEGACY_WIDGET = 'legacy-widget',
-}
-
-const FALLBACK_CLIENT: Record<SubscriberSessionSourceEnum, string> = {
-  [SubscriberSessionSourceEnum.INBOX]: 'unknown',
-  [SubscriberSessionSourceEnum.LEGACY_WIDGET]: 'legacy-widget',
-};
-
 const AUTH_METHODS = new Set<string>(Object.values(SubscriberSessionAuthMethodEnum));
 
 export interface SubscriberSessionAuthCount {
@@ -60,9 +47,15 @@ export interface SubscriberSessionAuthCount {
   count: number;
 }
 
+export interface SubscriberSessionDayCounts {
+  /** UTC day, YYYY-MM-DD. */
+  day: string;
+  counts: SubscriberSessionAuthCount[];
+}
+
 export interface RecordSubscriberSessionParams {
   environmentId: string;
-  hmacValid: boolean;
+  authMethod: SubscriberSessionAuthMethodEnum;
   clientVersion?: string;
   source: SubscriberSessionSourceEnum;
 }
@@ -81,9 +74,9 @@ export class SubscriberSessionAuthStatsService {
       return;
     }
 
-    const authMethod = params.hmacValid ? SubscriberSessionAuthMethodEnum.HMAC : SubscriberSessionAuthMethodEnum.NONE;
+    const { authMethod } = params;
     const parsedClient = parseSessionClient(params.clientVersion);
-    const client = parsedClient ?? FALLBACK_CLIENT[params.source];
+    const client = sessionClientLabel(params.clientVersion, params.source);
 
     try {
       const now = new Date();
@@ -109,48 +102,38 @@ export class SubscriberSessionAuthStatsService {
     }
   }
 
-  /** `null` means the counts are unavailable, which callers must not read as zero sessions. */
-  async countLastDays(environmentId: string, days: number): Promise<SubscriberSessionAuthCount[] | null> {
+  /**
+   * One entry per UTC day of the window, newest first. `null` means the counts are unavailable, which callers must not
+   * read as zero sessions.
+   */
+  async countByDay(environmentId: string, days: number): Promise<SubscriberSessionDayCounts[] | null> {
     const client = this.cacheService.client;
     if (!client || !this.cacheService.cacheEnabled()) {
       return null;
     }
 
-    const window = Math.min(RETENTION_DAYS, Math.max(1, Math.trunc(days) || 1));
+    const window = Math.min(SUBSCRIBER_SESSION_STATS_RETENTION_DAYS, Math.max(1, Math.trunc(days) || 1));
     const now = new Date();
-    const keys = Array.from({ length: window }, (_, index) => dayKey(environmentId, utcDayOffset(now, index)));
+    const dates = Array.from({ length: window }, (_, index) => utcDayOffset(now, index));
 
     let hashes: Record<string, string>[];
     try {
-      hashes = await Promise.all(keys.map((key) => client.hgetall(key)));
+      hashes = await Promise.all(dates.map((date) => client.hgetall(dayKey(environmentId, date))));
     } catch (err) {
       this.logger.warn({ err, environmentId }, 'Failed to read subscriber session auth stats');
 
       return null;
     }
 
-    const totals = new Map<string, number>();
-    for (const hash of hashes) {
-      for (const [field, count] of Object.entries(hash)) {
-        totals.set(field, (totals.get(field) ?? 0) + Number(count));
-      }
-    }
+    return hashes.map((hash, index) => ({
+      day: utcDate(dates[index]),
+      counts: Object.entries(hash).flatMap(([field, count]) => {
+        const decoded = decodeField(field);
 
-    return [...totals.entries()].flatMap(([field, count]) => {
-      const decoded = decodeField(field);
-
-      return decoded ? [{ ...decoded, count }] : [];
-    });
+        return decoded ? [{ ...decoded, count: Number(count) }] : [];
+      }),
+    }));
   }
-}
-
-function parseSessionClient(clientVersionHeader?: string): string | undefined {
-  const match = clientVersionHeader ? SESSION_CLIENT_RE.exec(clientVersionHeader) : null;
-  if (!match) {
-    return undefined;
-  }
-
-  return `@novu/${match[1]}@${match[2]}.${match[3]}.${match[4]}`;
 }
 
 function encodeField(authMethod: SubscriberSessionAuthMethodEnum, client: string): string {

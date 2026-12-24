@@ -357,7 +357,8 @@ function doubleQuoted(command: string, at: number): [string, number] | null {
       return null;
     }
     if (char === '\\' && next !== undefined && '"\\$`\n'.includes(next)) {
-      text += next;
+      // A backslash before a newline joins the lines: the shell drops both.
+      text += next === '\n' ? '' : next;
       index += 1;
     } else {
       text += char;

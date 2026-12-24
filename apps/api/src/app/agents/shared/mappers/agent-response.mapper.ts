@@ -163,6 +163,7 @@ export function toAgentIntegrationResponse(
     _environmentId: link._environmentId,
     _organizationId: link._organizationId,
     connectedAt: formatAgentLinkConnectedAt(link.connectedAt),
+    ...(link.platformEvents?.forward?.length ? { platformEvents: { forward: [...link.platformEvents.forward] } } : {}),
     createdAt: link.createdAt,
     updatedAt: link.updatedAt,
   };

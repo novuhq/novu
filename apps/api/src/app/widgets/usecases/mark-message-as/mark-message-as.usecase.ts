@@ -55,15 +55,26 @@ export class MarkMessageAs {
 
     if (!subscriber) throw new NotFoundException(`Subscriber ${command.subscriberId} not found`);
 
-    await this.messageRepository.changeStatus(command.environmentId, subscriber._id, command.messageIds, command.mark);
+    await this.messageRepository.changeStatus(
+      command.environmentId,
+      subscriber._id,
+      command.messageIds,
+      command.mark,
+      command.contextKeys
+    );
 
-    const updatedMessages = await this.messageRepository.find({
-      _environmentId: command.environmentId,
-      _subscriberId: subscriber._id,
-      _id: {
-        $in: command.messageIds,
-      },
-    });
+    const updatedMessages = await this.messageRepository.find(
+      this.messageRepository.withContextKeysFilter(
+        {
+          _environmentId: command.environmentId,
+          _subscriberId: subscriber._id,
+          _id: {
+            $in: command.messageIds,
+          },
+        },
+        command.contextKeys
+      )
+    );
 
     const allTraceData: MessageInteractionTrace[] = [];
 
@@ -167,6 +178,7 @@ export class MarkMessageAs {
         event: eventMessage,
         userId: subscriber._id,
         _environmentId: subscriber._environmentId,
+        _organizationId: subscriber._organizationId,
         contextKeys: [],
       },
       groupId: subscriber._organizationId,

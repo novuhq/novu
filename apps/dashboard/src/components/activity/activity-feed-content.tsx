@@ -1,5 +1,5 @@
 /** biome-ignore-all lint/correctness/useUniqueElementIds: expected */
-import { CopilotPageEnum, JobStatusEnum } from '@novu/shared';
+import { CopilotPageEnum, type IActivity, JobStatusEnum } from '@novu/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -48,7 +48,7 @@ export function ActivityFeedContent({
   onTriggerWorkflow,
 }: ActivityFeedContentProps) {
   const { activityItemId, filters, filterValues, handleActivitySelect, handleFiltersChange } = useActivityUrlState();
-  const { activity, isPending, isPlaceholderData, error } = usePullActivity(activityItemId);
+  const { activity, isPending, error } = usePullActivity(activityItemId);
   const [searchParams] = useSearchParams();
   const [showDetailPanel, setShowDetailPanel] = useState(false);
   const onListStateChange = useCallback((hasActivities: boolean) => setShowDetailPanel(hasActivities), []);
@@ -162,6 +162,14 @@ export function ActivityFeedContent({
   const isActivityCopilotShown = useActiveCopilotPage() === CopilotPageEnum.ACTIVITY;
   const handleAskCopilot =
     isActivityCopilotShown && openCopilot && runQuestion ? () => openCopilot({ prefill: runQuestion }) : undefined;
+  // Opening the run attaches it, as the side panel registers it with the Copilot. Selecting the open run would close it.
+  const handleAskCopilotAboutRun =
+    isActivityCopilotShown && openCopilot
+      ? (run: Pick<IActivity, '_id' | 'jobs'>) => {
+          if (run._id !== activityItemId) handleActivitySelect(run._id);
+          openCopilot({ prefill: getWorkflowRunQuestion(getActivityStatus(run.jobs) === JobStatusEnum.FAILED) });
+        }
+      : undefined;
 
   return (
     <div className={cn('p-2.5', className)}>
@@ -192,6 +200,7 @@ export function ActivityFeedContent({
               onClearFilters={handleClearFilters}
               onTriggerWorkflow={onTriggerWorkflow}
               onListStateChange={onListStateChange}
+              onAskCopilot={handleAskCopilotAboutRun}
             />
           </ResizablePanel>
 
@@ -221,7 +230,6 @@ export function ActivityFeedContent({
                         <>
                           <ActivityHeader
                             activity={activity}
-                            isPlaceholder={isPlaceholderData}
                             onTransactionIdChange={handleTransactionIdChange}
                             onAskCopilot={handleAskCopilot}
                           />

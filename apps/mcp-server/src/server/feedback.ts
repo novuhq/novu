@@ -1,7 +1,8 @@
-import { submitFeedbackTool } from "@clerk/mcp-tools/feedback";
+import { submitFeedbackTool } from "@clerk/mcp-tools/tools";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { MCP_SERVER_VERSION } from "../utils/api";
 
-export const FEEDBACK_SERVER_INFO = { name: "Novu MCP Server", version: "1.0.0" };
+export const FEEDBACK_SERVER_INFO = { name: "Novu MCP Server", version: MCP_SERVER_VERSION };
 
 /**
  * Registers Clerk's `submit_feedback` tool, which agents call once per task to

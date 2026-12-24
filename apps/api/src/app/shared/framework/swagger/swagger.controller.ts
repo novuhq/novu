@@ -12,6 +12,7 @@ import {
   removeEndpointsWithoutApiKey,
   sortOpenAPIDocument,
 } from './open.api.manipulation.component';
+import { getSwaggerServerUrls } from './swagger-servers';
 
 type ApiKeySecurityScheme = SecuritySchemeObject & {
   'x-speakeasy-example': string;
@@ -39,8 +40,6 @@ function buildBaseOptions() {
     .setExternalDoc('Novu Documentation', 'https://docs.novu.co')
     .setTermsOfService('https://novu.co/terms')
     .setLicense('MIT', 'https://opensource.org/license/mit')
-    .addServer('https://api.novu.co')
-    .addServer('https://eu.api.novu.co')
     .addSecurity(API_KEY_SWAGGER_SECURITY_NAME, API_KEY_SECURITY_DEFINITIONS)
     .addSecurityRequirements(API_KEY_SWAGGER_SECURITY_NAME)
     .addTag(
@@ -92,6 +91,10 @@ function buildBaseOptions() {
       `Agents are conversational assistants that receive inbound messages from connected channels and respond through a custom code bridge or a managed runtime provider.`,
       { url: 'https://docs.novu.co/agents' }
     );
+
+  for (const serverUrl of getSwaggerServerUrls()) {
+    options.addServer(serverUrl);
+  }
 
   return options;
 }

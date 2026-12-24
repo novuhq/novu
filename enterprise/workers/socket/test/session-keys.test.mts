@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, before, mock, test } from 'node:test';
+
+// The one-hour trust window is too long for the workerd harness: this runs the worker's own cache in Node, with
+// Web Crypto and fetch against a JWKS server over HTTP, and only the clock mocked.
+const REFETCH_INTERVAL_MS = 30_000;
+
+const { publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const { crv, kty, x, y } = publicKey.export({ format: 'jwk' });
+const kid = createHash('sha256').update(JSON.stringify({ crv, kty, x, y })).digest('base64url');
+
+let failing = false;
+const server = createServer((_req, res) => {
+  if (failing) {
+    res.writeHead(503).end();
+
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ keys: [{ crv, kty, x, y, kid, alg: 'ES256', use: 'sig' }] }));
+});
+let env: { API_URL: string };
+type GetPublicKey = (env: { API_URL: string }, alg: 'ES256', kid: string) => Promise<CryptoKey | undefined>;
+let getPublicKey: GetPublicKey;
+
+before(async () => {
+  // Loaded by path at runtime: its Workers types belong to the worker tsconfig, not this Node test's.
+  ({ getPublicKey } = (await import(new URL('../src/session-keys.ts', import.meta.url).href)) as {
+    getPublicKey: GetPublicKey;
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  env = { API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+});
+
+after(() => {
+  mock.timers.reset();
+  server.close();
+});
+
+test('loaded keys stop verifying once no refresh has succeeded for an hour, until one succeeds again', async () => {
+  const lookup = () => getPublicKey(env, 'ES256', kid);
+  assert.ok(await lookup(), 'loaded');
+
+  failing = true;
+  mock.timers.tick(59 * 60_000);
+  assert.ok(await lookup(), 'outage for 59 min: the last keys still verify');
+  mock.timers.tick(2 * 60_000);
+  assert.equal(await lookup(), undefined, 'outage for 61 min: removed keys must not stay trusted');
+
+  failing = false;
+  mock.timers.tick(REFETCH_INTERVAL_MS);
+  assert.ok(await lookup(), 'endpoint back: keys verify again');
+});

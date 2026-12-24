@@ -1,4 +1,13 @@
-import { DynamicModule, FactoryProvider, Logger, Module, OnApplicationShutdown, Provider, Type } from '@nestjs/common';
+import {
+  DynamicModule,
+  FactoryProvider,
+  InjectionToken,
+  Logger,
+  Module,
+  OnApplicationShutdown,
+  Provider,
+  Type,
+} from '@nestjs/common';
 import { ForwardReference } from '@nestjs/common/interfaces/modules/forward-reference.interface';
 import {
   AttachmentRehydrator,
@@ -11,6 +20,7 @@ import {
   CreateExecutionDetails,
   CreateStepConditionEvaluationDetail,
   ExecuteStepResolverRequest,
+  FilterRunIfDone,
   GetDecryptedIntegrations,
   GetLayoutUseCaseV0,
   GetNovuLayout,
@@ -19,7 +29,6 @@ import {
   GetSubscriberSchedule,
   GetSubscriberTemplatePreference,
   GetTopicSubscribersUseCase,
-  INovuWorker,
   InboundDomainRouteDelivery,
   InMemoryProviderService,
   MsTeamsTokenService,
@@ -32,6 +41,7 @@ import {
   SelectIntegration,
   SelectVariant,
   SendWebhookMessage,
+  sensitiveFieldFilterProvider,
   TierRestrictionsValidateUsecase,
   TriggerBroadcast,
   TriggerEvent,
@@ -60,6 +70,7 @@ import { env } from '../../config/env';
 import { ACTIVE_WORKERS, workersToProcess } from '../../config/worker-init.config';
 import { SharedModule } from '../shared/shared.module';
 import {
+  CancelPendingSteps,
   Digest,
   ExecuteBridgeJob,
   GetDigestEventsBackoff,
@@ -175,6 +186,7 @@ const USE_CASES = [
   MergeOrCreateDigest,
   AddJob,
   CalculateLimitNovuIntegration,
+  CancelPendingSteps,
   CompileEmailTemplate,
   CompileTemplate,
   CreateExecutionDetails,
@@ -212,6 +224,7 @@ const USE_CASES = [
   StoreSubscriberJobs,
   SetJobAsCompleted,
   SetJobAsFailed,
+  FilterRunIfDone,
   TriggerEvent,
   VerifyPayload,
   UpdateJobStatus,
@@ -236,11 +249,14 @@ const USE_CASES = [
 ];
 
 const PROVIDERS: Provider[] = [RedisThrottleService, MsTeamsTokenService, RotatingConnectionTokenService];
-const activeWorkersToken: FactoryProvider<INovuWorker[]> = {
+const activeWorkersToken = {
   provide: 'ACTIVE_WORKERS',
-  useFactory: (...workers: INovuWorker[]) => workers,
-  inject: ACTIVE_WORKERS,
-};
+  useFactory: (...args: unknown[]) => {
+    return args;
+  },
+  // The active workers are classes, so each is its own injection token.
+  inject: ACTIVE_WORKERS as InjectionToken[],
+} satisfies FactoryProvider<unknown[]>;
 
 const memoryQueueService = {
   provide: WorkflowInMemoryProviderService,
@@ -274,6 +290,7 @@ const inMemoryProviderService = {
     activeWorkersToken,
     webhookProvider,
     svixProvider,
+    sensitiveFieldFilterProvider,
   ],
   exports: [...PROVIDERS, ...USE_CASES, ...REPOSITORIES, activeWorkersToken],
 })

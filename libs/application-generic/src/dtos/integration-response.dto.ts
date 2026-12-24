@@ -4,6 +4,14 @@ import { ConfigurationsDto } from './configurations.dto';
 import { CredentialsDto } from './credentials.dto';
 import { StepFilterDto } from './step-filter-dto';
 
+export class IntegrationVerificationErrorDto {
+  @ApiProperty({ description: 'What the provider said when it rejected the saved credentials.', type: String })
+  message: string;
+
+  @ApiProperty({ description: 'When the check ran, as an ISO 8601 date.', type: String })
+  checkedAt: string;
+}
+
 export class IntegrationResponseDto {
   @ApiPropertyOptional({
     description: 'The unique identifier of the integration record in the database. This is automatically generated.',
@@ -106,16 +114,14 @@ export class IntegrationResponseDto {
   primary: boolean;
 
   @ApiPropertyOptional({
-    description:
-      'Legacy StepFilter conditions. Ignored when `rules` is also set.',
+    description: 'Legacy StepFilter conditions. Ignored when `rules` is also set.',
     type: [StepFilterDto],
     deprecated: true,
   })
   conditions?: StepFilterDto[];
 
   @ApiPropertyOptional({
-    description:
-      'JSONLogic used at send time to select this integration. Takes precedence over `conditions`.',
+    description: 'JSONLogic used at send time to select this integration. Takes precedence over `conditions`.',
     type: 'object',
     additionalProperties: true,
     nullable: true,
@@ -124,4 +130,12 @@ export class IntegrationResponseDto {
     },
   })
   rules?: object | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Set when the last connection test of the saved credentials was rejected by the provider. ' +
+      'Removed once a later test passes or the credentials change.',
+    type: () => IntegrationVerificationErrorDto,
+  })
+  verificationError?: IntegrationVerificationErrorDto;
 }

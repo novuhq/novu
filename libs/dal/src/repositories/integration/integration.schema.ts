@@ -160,6 +160,16 @@ const integrationSchema = new Schema<IntegrationDBModel>(
       required: false,
     },
     connected: Schema.Types.Boolean,
+    firstConnection: {
+      subscriberId: Schema.Types.String,
+      _subscriberId: Schema.Types.ObjectId,
+      origin: Schema.Types.String,
+      contextKeys: { type: [Schema.Types.String], default: undefined },
+    },
+    verificationError: {
+      message: Schema.Types.String,
+      checkedAt: Schema.Types.String,
+    },
     _parentId: {
       type: Schema.Types.ObjectId,
       required: false,

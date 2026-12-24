@@ -39,6 +39,8 @@ void runWithHydratedSecrets(async () => {
       profile: env.profile,
       disableDNSValidation: !env.enableDnsValidation,
       smtpOptions: env.smtpOptions,
+      maxMessageSizeBytes: env.INBOUND_MAIL_MAX_MESSAGE_SIZE_BYTES,
+      maxClients: env.INBOUND_MAIL_MAX_CLIENTS,
     },
     (err) => {
       if (err) {

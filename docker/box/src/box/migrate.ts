@@ -15,7 +15,7 @@ interface MongoDb {
   listCollections(filter: object, options: object): { toArray(): Promise<Array<{ name: string }>> };
   collection(name: string): MongoCollection;
 }
-interface MongoCollection {
+export interface MongoCollection {
   find(): { toArray(): Promise<Array<MongoDoc>> };
   findOne(filter: object): Promise<MongoDoc | null>;
   insertOne(doc: MongoDoc): Promise<object>;

@@ -12,14 +12,14 @@ const today = new Date();
 
 export type UseSubscriptionType = GetSubscriptionDto & { daysLeft: number; isLoading: boolean };
 
-export const useFetchSubscription = () => {
+export const useFetchSubscription = ({ enabled = true }: { enabled?: boolean } = {}) => {
   const { currentOrganization } = useAuth();
   const { currentEnvironment } = useEnvironment();
 
   const { data: subscription, isLoading: isLoadingSubscription } = useQuery<GetSubscriptionDto>({
     queryKey: [QueryKeys.billingSubscription, currentOrganization?._id],
-    queryFn: () => getSubscription({ environment: currentEnvironment! }),
-    enabled: !!currentOrganization && !IS_SELF_HOSTED_CE,
+    queryFn: () => getSubscription({ environment: currentEnvironment }),
+    enabled: enabled && !!currentOrganization && !IS_SELF_HOSTED_CE,
     meta: {
       showError: false,
     },

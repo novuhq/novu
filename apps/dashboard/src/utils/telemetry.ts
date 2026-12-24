@@ -13,7 +13,6 @@ export enum TelemetryEvent {
   WELCOME_STEP_COMPLETED = 'Welcome step completed - [Welcome]',
   WELCOME_MENU_HIDDEN = 'Welcome menu hidden - [Welcome]',
   INBOX_NOTIFICATION_SENT = 'Inbox notification sent - [Onboarding]',
-  INBOX_CUSTOMIZATION_CHANGED = 'Inbox customization changed - [Onboarding]',
   INBOX_NEXT_STEP_CLICKED = 'Inbox next step clicked - [Onboarding]',
   INBOX_IMPLEMENTATION_CLICKED = 'Implement Inbox clicked - [Onboarding]',
   INBOX_PREVIEW_STYLE_CHANGED = 'Inbox preview style changed - [Onboarding]',
@@ -123,6 +122,10 @@ export enum TelemetryEvent {
   COPILOT_SUGGESTION_CLICKED = 'Copilot suggestion clicked - [AI Copilot]',
   COPILOT_TAB_SWITCHED = 'Copilot tab switched - [AI Copilot]',
   COPILOT_SUGGESTIONS_REFRESHED = 'Copilot suggestions refreshed - [AI Copilot]',
+  COPILOT_FOLLOW_UP_USED = 'Copilot follow-up used - [AI Copilot]',
+  COPILOT_ANSWER_COPIED = 'Copilot answer copied - [AI Copilot]',
+  COPILOT_ANSWER_RETRIED = 'Copilot answer retried - [AI Copilot]',
+  COPILOT_RESULT_ACTION_CLICKED = 'Copilot result action clicked - [AI Copilot]',
 
   STEP_RESOLVER_CUSTOM_CODE_CLICKED = 'Custom code clicked - [Workflow Editor]',
 

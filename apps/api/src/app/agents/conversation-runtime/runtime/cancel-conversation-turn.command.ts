@@ -1,4 +1,4 @@
-import { IsArray, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { EnvironmentCommand } from '../../../shared/commands/project.command';
 
 export class CancelConversationTurnCommand extends EnvironmentCommand {
@@ -12,4 +12,8 @@ export class CancelConversationTurnCommand extends EnvironmentCommand {
   @IsArray()
   @IsString({ each: true })
   contextKeys?: string[];
+
+  /** A token session: the customer's server signed `contextKeys`. */
+  @IsBoolean()
+  contextVerified: boolean;
 }

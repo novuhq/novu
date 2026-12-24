@@ -1,6 +1,7 @@
 export * from './agent-email-inbox-quota';
 export * from './analytic-logs';
 export { AnalyticsService } from './analytics.service';
+export * from './audit-log';
 export * from './auth';
 export {
   BullMqConnectionOptions,
@@ -20,12 +21,14 @@ export * from './calculate-delay';
 export * from './content.service';
 export * from './control-value-sanitizer.service';
 export * from './cron';
+export * from './data-privacy';
 export * from './feature-flags';
 export * from './helper-service';
 export * from './http-client';
 export * from './in-memory-lru-cache';
 export * from './in-memory-provider';
 export * from './inbound-mail-logging';
+export * from './job-expiry';
 export {
   MessageInteractionResult,
   MessageInteractionService,
@@ -58,6 +61,8 @@ export {
   toLeanStep,
 } from './step-template-hydration.service';
 export * from './storage';
+export * from './subscriber-sessions';
+export * from './subscriber-tokens';
 export { SupportService } from './support.service';
 export * from './throttle';
 export * from './tls';

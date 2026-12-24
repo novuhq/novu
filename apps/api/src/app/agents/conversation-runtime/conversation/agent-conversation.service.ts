@@ -1,5 +1,11 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { PinoLogger, shortId } from '@novu/application-generic';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  type ISensitiveFieldFilter,
+  PinoLogger,
+  SENSITIVE_FIELD_FILTER,
+  SensitiveFieldsReader,
+  shortId,
+} from '@novu/application-generic';
 import {
   ActivityView,
   ConversationActivityEntity,
@@ -14,7 +20,7 @@ import type {
   ConversationActivityContext,
   DeleteInboundMessageParams,
   FindToolCallParams,
-  ImportInboundMessage,
+  ImportedInboundMessage,
   ImportInboundMessagesParams,
   PersistAgentActivityParams,
   PersistAgentMessageResult,
@@ -44,10 +50,12 @@ export {
   getConversationTitle,
   getInboundActivityPreview,
   INBOUND_ATTACHMENT_ONLY_PREVIEW,
+  normalizeAgentConversationTitle,
 } from './agent-conversation.helpers';
 
 export type {
   ConversationActivityContext,
+  ImportedInboundMessage,
   ImportInboundMessage,
   ImportInboundMessagesParams,
   MetadataOp,
@@ -98,7 +106,9 @@ export class AgentConversationService {
   constructor(
     private readonly conversationRepository: ConversationRepository,
     private readonly ledger: ConversationActivityLedger,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly sensitiveFieldsReader: SensitiveFieldsReader,
+    @Inject(SENSITIVE_FIELD_FILTER) private readonly sensitiveFieldFilter: ISensitiveFieldFilter
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -324,7 +334,14 @@ export class AgentConversationService {
     ]);
   }
 
-  async resolveConversation(params: ResolveConversationParams): Promise<void> {
+  /**
+   * Resolves the conversation, then filters its sensitive tool data. With `skipSensitiveFieldFilter`, the caller must
+   * call `filterResolvedConversation` itself once nothing it still delivers needs the real values.
+   */
+  async resolveConversation(
+    params: ResolveConversationParams,
+    options: { skipSensitiveFieldFilter?: boolean } = {}
+  ): Promise<void> {
     await Promise.all([
       this.conversationRepository.updateStatus(
         params.environmentId,
@@ -346,6 +363,39 @@ export class AgentConversationService {
         content: params.summary ?? 'Conversation resolved',
       }),
     ]);
+
+    if (!options.skipSensitiveFieldFilter) {
+      await this.filterResolvedConversation(params);
+    }
+  }
+
+  /**
+   * Filters the resolved conversation's tool data and signal payloads with the words Filter uses now, if any. Logs a
+   * failure and never throws.
+   */
+  async filterResolvedConversation({
+    conversationId,
+    environmentId,
+    organizationId,
+  }: Pick<ResolveConversationParams, 'conversationId' | 'environmentId' | 'organizationId'>): Promise<void> {
+    try {
+      const sensitiveFields = await this.sensitiveFieldsReader.getWords({ organizationId, environmentId });
+      if (!sensitiveFields) {
+        return;
+      }
+
+      await this.sensitiveFieldFilter.filterConversation({
+        conversationId,
+        environmentId,
+        organizationId,
+        sensitiveFields,
+      });
+    } catch (error) {
+      this.logger.error(
+        { err: error, conversationId, environmentId, organizationId },
+        'Failed to filter the sensitive fields of a resolved conversation'
+      );
+    }
   }
 
   // --- Messages ---
@@ -376,7 +426,7 @@ export class AgentConversationService {
     return this.ledger.persistInboundReaction(params);
   }
 
-  async importInboundMessages(params: ImportInboundMessagesParams): Promise<ImportInboundMessage[]> {
+  async importInboundMessages(params: ImportInboundMessagesParams): Promise<ImportedInboundMessage[]> {
     return this.ledger.importInboundMessages(params);
   }
 
@@ -613,6 +663,14 @@ export class AgentConversationService {
     conversationId: string;
   }): Promise<number> {
     return this.ledger.mint(params);
+  }
+
+  /** Saves a changed title with its live event's sequence as `eventSequence`; `null` when the title is unchanged. */
+  async updateTitleAndMintEventSequence(
+    params: { environmentId: string; organizationId: string; conversationId: string },
+    title: string
+  ): Promise<ConversationEntity | null> {
+    return this.ledger.updateTitleAndMint(params, title);
   }
 
   private async ensureParticipant(conversation: ConversationEntity, params: CreateOrGetConversationParams) {

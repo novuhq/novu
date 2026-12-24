@@ -2,7 +2,13 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { CommunityOrganizationRepository, OrganizationEntity } from '@novu/dal';
 import { IMessageButton } from '@novu/shared';
-import { CompileTemplate, CompileTemplateBase } from '../compile-template';
+import type { i18n } from 'i18next';
+import {
+  CompileTemplate,
+  CompileTemplateBase,
+  CompileTemplateContext,
+  HandlebarsDisabledException,
+} from '../compile-template';
 import { CompileInAppTemplateCommand } from './compile-in-app-template.command';
 
 @Injectable()
@@ -18,8 +24,11 @@ export class CompileInAppTemplate extends CompileTemplateBase {
   public async execute(
     command: CompileInAppTemplateCommand,
     // we need i18nInstance outside the command on order to avoid command serialization on it.
-    i18nInstance?: any
+    i18nInstance?: i18n
   ) {
+    const context: CompileTemplateContext = { organizationId: command.organizationId, source: command.source };
+    await this.compileTemplate.assertAllowed(context);
+
     const organization = await this.getOrganization(command.organizationId);
     const payload = command.payload || {};
 
@@ -29,21 +38,29 @@ export class CompileInAppTemplate extends CompileTemplateBase {
 
     try {
       content = command.content
-        ? await this.compileInAppTemplate(command.content, payload, organization, i18nInstance)
+        ? await this.compileInAppTemplate(command.content, payload, organization, context, i18nInstance)
         : '';
 
       if (command.cta?.data?.url) {
-        url = await this.compileInAppTemplate(command.cta?.data?.url, payload, organization, i18nInstance);
+        url = await this.compileInAppTemplate(command.cta?.data?.url, payload, organization, context, i18nInstance);
       }
 
       if (command.cta?.action?.buttons) {
         for (const action of command.cta.action.buttons) {
-          const buttonContent = await this.compileInAppTemplate(action.content, payload, organization, i18nInstance);
+          const buttonContent = await this.compileInAppTemplate(
+            action.content,
+            payload,
+            organization,
+            context,
+            i18nInstance
+          );
           ctaButtons.push({ type: action.type, content: buttonContent });
         }
       }
-    } catch (e: any) {
-      throw new BadRequestException(e?.message || `In-App Message content could not be generated`);
+    } catch (e: unknown) {
+      if (e instanceof HandlebarsDisabledException) throw e;
+      const message = e instanceof Error ? e.message : undefined;
+      throw new BadRequestException(message || `In-App Message content could not be generated`);
     }
 
     return { content, ctaButtons, url };
@@ -51,12 +68,14 @@ export class CompileInAppTemplate extends CompileTemplateBase {
 
   private async compileInAppTemplate(
     content: string,
-    payload: any,
+    payload: Record<string, unknown>,
     organization: OrganizationEntity | null,
-    i18nInstance: any
+    context: CompileTemplateContext,
+    i18nInstance?: i18n
   ): Promise<string> {
     return await this.compileTemplate.execute(
       {
+        context,
         template: content as string,
         data: {
           ...payload,

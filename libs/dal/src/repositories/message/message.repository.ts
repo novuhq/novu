@@ -52,11 +52,18 @@ const getEntries = (obj: object, prefix = '', currentDepth = 0, maxDepth: number
 
     const newKeySegment = prefix ? `${prefix}.${key}` : key;
 
-    if (currentDepth < maxDepth && typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const isNestedObject = typeof value === 'object' && value !== null && !Array.isArray(value);
+
+    if (isNestedObject && currentDepth < maxDepth) {
       return getEntries(value, newKeySegment, currentDepth + 1, maxDepth);
-    } else {
-      return [[newKeySegment, value]];
     }
+
+    // An object past max depth would be read by Mongo as an operator expression (e.g. `{ $regex }`), so drop it.
+    if (isNestedObject) {
+      return [];
+    }
+
+    return [[newKeySegment, value]];
   });
 
 const getFlatObject = (obj: object) => {
@@ -296,9 +303,10 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     subscriberId: string,
     channel: ChannelTypeEnum,
     query: { feedId?: string[]; seen?: boolean; read?: boolean; payload?: object } = {},
-    options: { limit: number; skip?: number } = { limit: 10 }
+    options: { limit: number; skip?: number } = { limit: 10 },
+    contextKeys?: string[]
   ) {
-    const requestQuery = await this.getFilterQueryForMessage(environmentId, subscriberId, channel, query);
+    const requestQuery = await this.getFilterQueryForMessage(environmentId, subscriberId, channel, query, contextKeys);
 
     const messages = await this.MongooseModel.find(requestQuery, '', {
       limit: options.limit,
@@ -590,12 +598,14 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     markAs,
     channel,
     feedIdentifiers,
+    contextKeys,
   }: {
     subscriberId: string;
     environmentId: string;
     markAs: MessagesStatusEnum;
     channel?: ChannelTypeEnum;
     feedIdentifiers?: string[];
+    contextKeys?: string[];
   }) {
     let feedQuery;
 
@@ -628,7 +638,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     const updatePayload = this.getReadSeenUpdatePayload(markAs);
 
     // Find documents that will be updated (only fetch IDs for performance)
-    const documentsToUpdate = await this.find(updateQuery, '_id');
+    const documentsToUpdate = await this.find(this.withContextKeysFilter(updateQuery, contextKeys), '_id');
 
     if (documentsToUpdate.length === 0) {
       return [];
@@ -698,35 +708,45 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     subscriberId,
     messageIds,
     markAs,
+    contextKeys,
   }: {
     environmentId: string;
     subscriberId: string;
     messageIds: string[];
     markAs: MessagesStatusEnum;
+    contextKeys?: string[];
   }): Promise<MessageEntity[]> {
     const updatePayload = this.getReadSeenUpdatePayload(markAs);
     const chunks = this.chunkArray(messageIds);
 
     for (const chunk of chunks) {
       await this.update(
-        {
-          _environmentId: environmentId,
-          _subscriberId: subscriberId,
-          _id: {
-            $in: chunk.map((id) => new Types.ObjectId(id)),
+        this.withContextKeysFilter(
+          {
+            _environmentId: environmentId,
+            _subscriberId: subscriberId,
+            _id: {
+              $in: chunk.map((id) => new Types.ObjectId(id)),
+            },
           },
-        },
+          contextKeys
+        ),
         {
           $set: updatePayload,
         }
       );
     }
 
-    return this.find({
-      _environmentId: environmentId,
-      _subscriberId: subscriberId,
-      _id: { $in: messageIds.map((id) => new Types.ObjectId(id)) },
-    });
+    return this.find(
+      this.withContextKeysFilter(
+        {
+          _environmentId: environmentId,
+          _subscriberId: subscriberId,
+          _id: { $in: messageIds.map((id) => new Types.ObjectId(id)) },
+        },
+        contextKeys
+      )
+    );
   }
 
   /**
@@ -736,7 +756,8 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     environmentId: string,
     subscriberId: string,
     messageIds: string[],
-    mark: { seen?: boolean; read?: boolean }
+    mark: { seen?: boolean; read?: boolean },
+    contextKeys?: string[]
   ) {
     const requestQuery: FilterQuery<MessageEntity> = {};
 
@@ -754,13 +775,16 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
 
     for (const chunk of chunks) {
       await this.update(
-        {
-          _environmentId: environmentId,
-          _subscriberId: subscriberId,
-          _id: {
-            $in: chunk.map((id) => new Types.ObjectId(id)),
+        this.withContextKeysFilter(
+          {
+            _environmentId: environmentId,
+            _subscriberId: subscriberId,
+            _id: {
+              $in: chunk.map((id) => new Types.ObjectId(id)),
+            },
           },
-        },
+          contextKeys
+        ),
         {
           $set: requestQuery,
         }
@@ -1246,6 +1270,21 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     await this.delete(query);
 
     return messagesToDelete;
+  }
+
+  /**
+   * Narrows a query to messages whose context exactly matches `contextKeys`, the same match the inbox reads use.
+   * `undefined` leaves the query as is, for callers without a subscriber session context (server-side API calls).
+   */
+  public withContextKeysFilter<Q extends FilterQuery<MessageDBModel>>(query: Q, contextKeys?: string[]): Q {
+    if (contextKeys === undefined) {
+      return query;
+    }
+
+    return {
+      ...query,
+      $and: [...(query.$and ?? []), this.buildContextExactMatchQuery(contextKeys)],
+    } as Q;
   }
 
   private transformContextKeysQuery(query: FilterQuery<MessageDBModel>): FilterQuery<MessageDBModel> {

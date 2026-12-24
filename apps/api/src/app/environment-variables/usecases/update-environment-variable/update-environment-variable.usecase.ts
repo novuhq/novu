@@ -1,8 +1,13 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { encryptSecret } from '@novu/application-generic';
+import { AuditLogService, encryptSecret } from '@novu/application-generic';
 import { EnvironmentRepository, EnvironmentVariableRepository } from '@novu/dal';
-import { SECRET_MASK } from '@novu/shared';
+import { AuditActionEnum, SECRET_MASK } from '@novu/shared';
 import { EnvironmentVariableResponseDto } from '../../dtos/environment-variable-response.dto';
+import {
+  environmentVariableResource,
+  environmentVariableUpdate,
+  findValueEnvironmentNames,
+} from '../environment-variable-audit';
 import { toEnvironmentVariableResponseDto } from '../get-environment-variables/get-environment-variables.usecase';
 import { validateEnvironmentVariableValues } from '../validate-environment-variable-values';
 import { UpdateEnvironmentVariableCommand } from './update-environment-variable.command';
@@ -11,7 +16,8 @@ import { UpdateEnvironmentVariableCommand } from './update-environment-variable.
 export class UpdateEnvironmentVariable {
   constructor(
     private environmentVariableRepository: EnvironmentVariableRepository,
-    private environmentRepository: EnvironmentRepository
+    private environmentRepository: EnvironmentRepository,
+    private auditLogService: AuditLogService
   ) {}
 
   async execute(command: UpdateEnvironmentVariableCommand): Promise<EnvironmentVariableResponseDto> {
@@ -109,6 +115,21 @@ export class UpdateEnvironmentVariable {
     if (!updated) {
       throw new NotFoundException(`Environment variable with key "${updatedKey}" not found`);
     }
+
+    await this.auditLogService.record(command.organizationId, async () => {
+      const environmentNames = await findValueEnvironmentNames(
+        this.environmentRepository,
+        command.organizationId,
+        existing,
+        updated
+      );
+
+      return {
+        action: AuditActionEnum.ENVIRONMENT_VARIABLE_UPDATED,
+        resource: environmentVariableResource(updated),
+        ...environmentVariableUpdate(existing, updated, environmentNames),
+      };
+    });
 
     return toEnvironmentVariableResponseDto(updated, {
       scopeToEnvironmentId: command.restrictToUserEnvironment ? command.environmentId : undefined,

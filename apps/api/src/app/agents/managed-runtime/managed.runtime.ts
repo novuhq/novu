@@ -10,7 +10,12 @@ import { AgentEventEnum } from '../shared/enums/agent-event.enum';
 import { AgentPlatformEnum } from '../shared/enums/agent-platform.enum';
 import { parseToolApprovalActionId } from '../shared/tool-approval/action-id';
 import { ManagedAgentService } from './managed-agent.service';
-import { isMissingReadToolForSkillsError, MISSING_READ_TOOL_FOR_SKILLS_REPLY } from './managed-agent-errors';
+import {
+  isLinkedAgentNotFoundError,
+  isMissingReadToolForSkillsError,
+  LINKED_AGENT_NOT_FOUND_REPLY,
+  MISSING_READ_TOOL_FOR_SKILLS_REPLY,
+} from './managed-agent-errors';
 import { ConfirmToolApprovalCommand } from './tool-approval/confirm-tool-approval.command';
 import { ConfirmToolApproval } from './tool-approval/confirm-tool-approval.usecase';
 
@@ -65,6 +70,7 @@ export class ManagedRuntime implements AgentRuntime {
           userMessageText: turn.message?.text ?? '',
           senderName: turn.message?.author.fullName,
           storedAttachments: turn.storedAttachments,
+          receivedAttachmentCount: turn.message?.attachments?.length,
           workflowOrigin: turn.workflowOrigin,
           unseenThreadMessages: turn.unseenThreadMessages,
           platformThreadId: turn.platformThreadId,
@@ -93,31 +99,51 @@ export class ManagedRuntime implements AgentRuntime {
         await this.inboundAck.showQueuedSignal(ackParams);
       }
     } catch (err) {
-      if (err instanceof DemoQuotaExhaustedError) {
-        await this.replyOnThread(turn, DEMO_QUOTA_EXHAUSTED_REPLY);
-
-        return;
+      const reply = this.getDispatchErrorReply(turn, err);
+      if (!reply) {
+        throw err;
       }
 
-      // Sync createSession / events.send failures never reach the async
-      // session.error webhook path — without this catch the ChatInstanceRegistry
-      // logs+swallows the error and Slack gets no agent reply.
-      if (isMissingReadToolForSkillsError(err)) {
-        this.logger.warn(
-          {
-            agentId: turn.agentId,
-            conversationId: turn.conversation._id,
-            err: err instanceof Error ? err.message : err,
-          },
-          'Managed dispatch rejected: skills require the read tool'
-        );
-        await this.replyOnThread(turn, MISSING_READ_TOOL_FOR_SKILLS_REPLY);
-
-        return;
-      }
-
-      throw err;
+      await this.replyOnThread(turn, reply);
     }
+  }
+
+  /**
+   * Copy for dispatch failures the user can act on. Sync createSession / events.send
+   * failures never reach the async session.error webhook path, so without a reply
+   * here the ChatInstanceRegistry logs+swallows the error and the user gets nothing.
+   * Returns undefined for anything else, which the caller re-throws.
+   */
+  private getDispatchErrorReply(turn: ConversationTurn, err: unknown): string | undefined {
+    if (err instanceof DemoQuotaExhaustedError) {
+      return DEMO_QUOTA_EXHAUSTED_REPLY;
+    }
+
+    const logContext = {
+      agentId: turn.agentId,
+      conversationId: turn.conversation._id,
+      err: err instanceof Error ? err.message : err,
+    };
+
+    if (isMissingReadToolForSkillsError(err)) {
+      this.logger.warn(logContext, 'Managed dispatch rejected: skills require the read tool');
+
+      return MISSING_READ_TOOL_FOR_SKILLS_REPLY;
+    }
+
+    // The stored externalAgentId is gone from the integration's Anthropic workspace
+    // (deleted in Claude Console, or the API key now points at another workspace).
+    // A customer configuration problem, not a Novu bug: reply instead of re-throwing to Sentry.
+    if (isLinkedAgentNotFoundError(err)) {
+      this.logger.warn(
+        logContext,
+        'Managed dispatch rejected: linked Claude agent not found in the Anthropic workspace'
+      );
+
+      return LINKED_AGENT_NOT_FOUND_REPLY;
+    }
+
+    return undefined;
   }
 
   /**

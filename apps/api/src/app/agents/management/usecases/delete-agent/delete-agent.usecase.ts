@@ -1,14 +1,15 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { AnalyticsService, resolveAgentRuntime } from '@novu/application-generic';
+import { AnalyticsService, AuditLogService, resolveAgentRuntime } from '@novu/application-generic';
 import {
   AgentIntegrationRepository,
   AgentRepository,
   IntegrationRepository,
   NotificationTemplateRepository,
 } from '@novu/dal';
-import { AgentRuntimeProviderIdEnum } from '@novu/shared';
+import { AgentRuntimeProviderIdEnum, AuditActionEnum } from '@novu/shared';
 import { NovuEmailCleanupService } from '../../../email/novu-email/cleanup-novu-email/cleanup-novu-email.service';
 import { trackAgentDeleted } from '../../../shared/analytics/agent-analytics';
+import { agentResource } from '../../../shared/util/agent-audit';
 import { DeleteAgentCommand } from './delete-agent.command';
 
 @Injectable()
@@ -19,7 +20,8 @@ export class DeleteAgent {
     private readonly integrationRepository: IntegrationRepository,
     private readonly workflowRepository: NotificationTemplateRepository,
     private readonly cleanupNovuEmail: NovuEmailCleanupService,
-    private readonly analyticsService: AnalyticsService
+    private readonly analyticsService: AnalyticsService,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: DeleteAgentCommand): Promise<void> {
@@ -29,7 +31,7 @@ export class DeleteAgent {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id', 'runtime', 'managedRuntime']
+      ['_id', 'identifier', 'name', 'runtime', 'managedRuntime']
     );
 
     if (!agent) {
@@ -77,6 +79,13 @@ export class DeleteAgent {
         { session }
       );
     });
+
+    // Its links, inbox and routes go with it: one deleted agent.
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.AGENT_DELETED,
+      environmentId: command.environmentId,
+      resource: agentResource(agent),
+    }));
 
     trackAgentDeleted(this.analyticsService, {
       userId: command.userId,

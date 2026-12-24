@@ -1,9 +1,10 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { AnalyticsService, GetLayoutCommandV0, GetLayoutUseCaseV0 } from '@novu/application-generic';
+import { AnalyticsService, AuditLogService, GetLayoutCommandV0, GetLayoutUseCaseV0 } from '@novu/application-generic';
 import { LayoutRepository } from '@novu/dal';
-import { ResourceOriginEnum } from '@novu/shared';
+import { AuditActionEnum, ResourceOriginEnum } from '@novu/shared';
 import { CheckLayoutIsUsedCommand, CheckLayoutIsUsedUseCase } from '../check-layout-is-used';
 import { CreateLayoutChangeCommand, CreateLayoutChangeUseCase } from '../create-layout-change';
+import { layoutResource } from '../layout-audit';
 import { DeleteLayoutCommand } from './delete-layout.command';
 
 @Injectable()
@@ -13,7 +14,8 @@ export class DeleteLayoutUseCase {
     private checkLayoutIsUsed: CheckLayoutIsUsedUseCase,
     private createLayoutChange: CreateLayoutChangeUseCase,
     private layoutRepository: LayoutRepository,
-    private analyticsService: AnalyticsService
+    private analyticsService: AnalyticsService,
+    private auditLogService: AuditLogService
   ) {}
 
   async execute(command: DeleteLayoutCommand): Promise<void> {
@@ -44,6 +46,12 @@ export class DeleteLayoutUseCase {
     }
 
     await this.layoutRepository.deleteLayout(command.layoutId, layout._environmentId, layout._organizationId);
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.LAYOUT_DELETED,
+      environmentId: command.environmentId,
+      resource: layoutResource(layout),
+    }));
 
     await this.createChange(command, layout.origin);
 

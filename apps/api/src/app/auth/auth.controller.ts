@@ -18,7 +18,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiExcludeController, ApiTags } from '@nestjs/swagger';
-import { buildOauthRedirectUrl, PinoLogger } from '@novu/application-generic';
+import { buildOauthRedirectUrl, NoCustomerData, PinoLogger } from '@novu/application-generic';
 import { MemberEntity, MemberRepository, UserRepository } from '@novu/dal';
 import { PasswordResetFlowEnum, UserSessionData } from '@novu/shared';
 import { env } from '../../config/env';
@@ -65,6 +65,7 @@ export class AuthController {
   }
 
   @Get('/github')
+  @NoCustomerData('an acknowledgement')
   githubAuth() {
     this.logger.trace('Checking Github Auth');
 
@@ -82,6 +83,7 @@ export class AuthController {
   }
 
   @Get('/github/callback')
+  @NoCustomerData('a redirect to the dashboard')
   @UseGuards(AuthGuard('github'))
   async githubCallback(@Req() request, @Res() response) {
     const url = buildOauthRedirectUrl(request);
@@ -90,6 +92,7 @@ export class AuthController {
   }
 
   @Get('/refresh')
+  @NoCustomerData('a session token')
   @RequireAuthentication()
   @Header('Cache-Control', 'no-store')
   refreshToken(@UserSession() user: UserSessionData) {
@@ -99,6 +102,7 @@ export class AuthController {
   }
 
   @Post('/register')
+  @NoCustomerData('the new team member’s profile and a session token')
   @Header('Cache-Control', 'no-store')
   async userRegistration(@Body() body: UserRegistrationBodyDto) {
     return await this.userRegisterUsecase.execute(
@@ -118,6 +122,7 @@ export class AuthController {
   }
 
   @Post('/reset/request')
+  @NoCustomerData('an acknowledgement')
   async forgotPasswordRequest(@Body() body: PasswordResetRequestBodyDto, @Query('src') src?: string) {
     return await this.passwordResetRequestUsecase.execute(
       PasswordResetRequestCommand.create({
@@ -128,6 +133,7 @@ export class AuthController {
   }
 
   @Post('/reset')
+  @NoCustomerData('a session token')
   async passwordReset(@Body() body: PasswordResetBodyDto) {
     return await this.passwordResetUsecase.execute(
       PasswordResetCommand.create({
@@ -138,6 +144,7 @@ export class AuthController {
   }
 
   @Post('/login')
+  @NoCustomerData('a session token')
   @Header('Cache-Control', 'no-store')
   async userLogin(@Body() body: LoginBodyDto) {
     return await this.loginUsecase.execute(
@@ -149,6 +156,7 @@ export class AuthController {
   }
 
   @Post('/organizations/:organizationId/switch')
+  @NoCustomerData('a session token')
   @RequireAuthentication()
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
@@ -162,6 +170,7 @@ export class AuthController {
   }
 
   @Post('/update-password')
+  @NoCustomerData('no body')
   @Header('Cache-Control', 'no-store')
   @RequireAuthentication()
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -179,6 +188,7 @@ export class AuthController {
   }
 
   @Get('/test/token/:userId')
+  @NoCustomerData('a session token')
   async authenticateTest(@Param('userId') userId: string, @Query('organizationId') organizationId: string) {
     if (env.NODE_ENV !== 'test') throw new NotFoundException();
 

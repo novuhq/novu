@@ -1,46 +1,142 @@
-import { ChatProviderIdEnum } from '@novu/shared';
+import { ChatProviderIdEnum, CopilotPageEnum, EmailProviderIdEnum } from '@novu/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { RiSearchLine } from 'react-icons/ri';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { autoConfigureIntegration, getIntegrations, slackQuickSetup, updateIntegration } from '@/api/integrations';
+import { useRegisterCopilotPageView } from '@/components/copilot-web-chat';
+import { useEnvironment } from '@/context/environment/hooks';
 import { useCreateIntegration } from '@/hooks/use-create-integration';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
-import { showSuccessToast } from '../../../components/primitives/sonner-helpers';
+import { showErrorToast, showSuccessToast, showWarningToast } from '../../../components/primitives/sonner-helpers';
 import { useSetPrimaryIntegration } from '../../../hooks/use-set-primary-integration';
+import { QueryKeys } from '../../../utils/query-keys';
 import { buildRoute, ROUTES } from '../../../utils/routes';
 import { Button } from '../../primitives/button';
-import { Input } from '../../primitives/input';
 import { UnsavedChangesAlertDialog } from '../../unsaved-changes-alert-dialog';
-import { IntegrationFormData } from '../types';
-import { ChannelTabs } from './channel-tabs';
+import { IntegrationFormData, type NewWebhookSecretState, type QuickSetupResult } from '../types';
+import { AddProviderPicker, type ChannelFilter } from './add-provider-picker';
+import { useCustomSmtpCreated } from './hooks/use-custom-smtp-created';
 import { useIntegrationList } from './hooks/use-integration-list';
 import { useIntegrationPrimaryModal } from './hooks/use-integration-primary-modal';
+import { useIsActivityTrackingAvailable } from './hooks/use-is-activity-tracking-available';
+import { useMsTeamsStoreSetup } from './hooks/use-msteams-store-setup';
 import { useSidebarNavigationManager } from './hooks/use-sidebar-navigation-manager';
+import { useWhatsAppStoreSignup } from './hooks/use-whatsapp-store-signup';
 import { IntegrationSettings } from './integration-settings';
 import { IntegrationSheet } from './integration-sheet';
 import { SelectPrimaryIntegrationModal } from './modals/select-primary-integration-modal';
+import { ProviderSetupFooter } from './provider-setup-layout';
 import { handleIntegrationError } from './utils/handle-integration-error';
-import { cleanCredentials } from './utils/helpers';
+import {
+  ACTIVITY_TRACKING_ENABLER,
+  cleanCredentials,
+  tracksDeliveryAfterCreate,
+  usesProviderSetupLayout,
+} from './utils/helpers';
+
+const SIGNING_KEY = 'inboundWebhookSigningKey';
+
+/** "manual": the user chose to add the webhook by hand (Postmark's Manual setup), so Novu didn't try. */
+type DeliveryWebhookOutcome = 'added' | 'unsigned' | 'failed' | 'manual';
+
+/** What is left for the user to do in the provider when Novu couldn't finish delivery tracking itself. */
+function getTrackingWarning(outcome: DeliveryWebhookOutcome, providerName: string) {
+  if (outcome === 'manual') {
+    return `Copy the webhook URL from the integration and add it in ${providerName}, with the secret header, to track delivery.`;
+  }
+
+  return outcome === 'unsigned'
+    ? `Novu added the webhooks but couldn’t read the signing key. Add it on the integration so ${providerName}’s events are verified.`
+    : `Copy the webhook URL from the integration and add it in ${providerName} to track delivery.`;
+}
+
+function isTrackingOn(data: IntegrationFormData) {
+  const value = data.configurations?.[ACTIVITY_TRACKING_ENABLER];
+
+  return Boolean(value) && value !== 'false';
+}
+
+/**
+ * Tells the Copilot which provider's connect form is open: a filter, since no integration exists yet. The setup
+ * drawer has its own footer actions, so the Ask Copilot pill stays out of the way while it is open.
+ */
+function useCopilotProviderView(isOpened: boolean, providerId: string | undefined) {
+  useRegisterCopilotPageView(CopilotPageEnum.INTEGRATIONS, {
+    viewing: isOpened && providerId ? { filters: { provider: providerId } } : undefined,
+    overSheet: isOpened,
+    hideLauncher: isOpened,
+  });
+}
+
+/**
+ * A Copilot setup link's environment, the picker's channel chip, and the name and identifier an integration's drawer
+ * passes to add it to another environment, kept in the URL so they survive opening a provider and going back.
+ * `search` is the query string to carry onto those navigations.
+ */
+function useConnectDrawerSearch() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { state } = useLocation();
+  const linkedEnvironmentId = searchParams.get('environmentId');
+  const channel = searchParams.get('channel');
+  const linkedName = searchParams.get('name');
+  const linkedIdentifier = searchParams.get('identifier');
+  const keptParams = new URLSearchParams({
+    ...(linkedEnvironmentId && { environmentId: linkedEnvironmentId }),
+    ...(channel && { channel }),
+    ...(linkedName && { name: linkedName }),
+    ...(linkedIdentifier && { identifier: linkedIdentifier }),
+  }).toString();
+
+  const onChannelChange = (nextChannel: ChannelFilter) => {
+    setSearchParams(
+      (params) => {
+        if (nextChannel === 'all') {
+          params.delete('channel');
+        } else {
+          params.set('channel', nextChannel);
+        }
+
+        return params;
+      },
+      // Keep the router state, which holds where the back arrow returns to.
+      { replace: true, state }
+    );
+  };
+
+  return { search: keptParams ? `?${keptParams}` : '', channel, onChannelChange };
+}
 
 export type CreateIntegrationSidebarProps = {
   isOpened: boolean;
 };
 
+/** Router state for opening the form from an integration's drawer, so the back arrow returns to it. */
+export type ConnectReturnState = { returnToIntegrationId?: string };
+
 export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarProps) {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnToIntegrationId = (state as ConnectReturnState | null)?.returnToIntegrationId;
   const { providerId } = useParams();
+  const { search, channel, onChannelChange: handleChannelChange } = useConnectDrawerSearch();
 
   const { mutateAsync: createIntegration, isPending } = useCreateIntegration();
   const { mutateAsync: setPrimaryIntegration, isPending: isSettingPrimary } = useSetPrimaryIntegration();
   const [formState, setFormState] = useState({ isValid: true, errors: {} as Record<string, unknown>, isDirty: false });
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(isOpened);
+  const [isAddingWebhook, setIsAddingWebhook] = useState(false);
 
   const handleIntegrationSelect = (integrationId: string) => {
-    navigate(buildRoute(ROUTES.INTEGRATIONS_CONNECT_PROVIDER, { providerId: integrationId }), { replace: true });
+    // The router state carries where the back arrow returns to, so it survives picking another provider.
+    navigate(buildRoute(ROUTES.INTEGRATIONS_CONNECT_PROVIDER, { providerId: integrationId }) + search, {
+      replace: true,
+      state,
+    });
   };
 
   const handleBack = () => {
-    navigate(ROUTES.INTEGRATIONS_CONNECT, { replace: true });
+    navigate(ROUTES.INTEGRATIONS_CONNECT + search, { replace: true, state });
   };
 
   const { selectedIntegration, step, searchQuery, setSearchQuery, onIntegrationSelect, onBack } =
@@ -51,10 +147,158 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
       onBack: handleBack,
     });
 
-  const { catalogProviders, integrationsByChannel } = useIntegrationList(searchQuery);
+  // Opened from an integration's drawer to add it to another environment: the back arrow returns to that integration.
+  // "Pick a different provider" still opens the picker.
+  const handleHeaderBack = returnToIntegrationId
+    ? () =>
+        navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId: returnToIntegrationId }), { replace: true })
+    : onBack;
+
+  const { catalogProviders } = useIntegrationList();
   const provider = catalogProviders.find((providerItem) => providerItem.id === (selectedIntegration || providerId));
 
+  useCopilotProviderView(isOpened, provider?.id);
+
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
+  const { environments } = useEnvironment();
+  const usesSetupLayout = step === 'configure' && usesProviderSetupLayout(provider?.id);
+  const isTrackingAvailable = useIsActivityTrackingAvailable();
+  const customSmtpCreated = useCustomSmtpCreated(provider?.id, usesSetupLayout);
+
+  /**
+   * The integration "Create app" made, with the environment it lives in. "Connect provider" then saves the
+   * rest of the form onto it, and a retry after a failed Slack call reuses it.
+   */
+  const [quickSetupResult, setQuickSetupResult] = useState<QuickSetupResult>();
+  /** Bumped on every reset, so a reply from an abandoned setup can tell it is stale and do nothing. */
+  const setupAttemptRef = useRef(0);
+
+  // A new provider, or going back to the list, starts a fresh setup.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the provider or step changes.
+  useEffect(() => {
+    setupAttemptRef.current += 1;
+    setQuickSetupResult(undefined);
+  }, [provider?.id, step]);
+
+  const refreshIntegrations = () => {
+    queryClient.invalidateQueries({ queryKey: [QueryKeys.fetchIntegrations] });
+    queryClient.invalidateQueries({ queryKey: [QueryKeys.fetchWorkflow] });
+  };
+
+  const { mutate: createSlackApp, isPending: isCreatingSlackApp } = useMutation({
+    mutationFn: async ({
+      data,
+      configToken,
+      appName,
+    }: {
+      data: IntegrationFormData;
+      configToken: string;
+      appName: string;
+    }) => {
+      const attempt = setupAttemptRef.current;
+      const isCurrent = () => attempt === setupAttemptRef.current;
+      // Once the integration exists, it stays in the environment it was created in.
+      const environmentId = quickSetupResult?.environmentId ?? data.environmentId;
+      const environment = environments?.find((env) => env._id === environmentId);
+      if (!provider || !environment) throw new Error('Pick an environment first.');
+
+      // Reuse the integration from an earlier attempt, so a retry doesn't create a second one.
+      let integrationId = quickSetupResult?.integrationId;
+      let integrationIdentifier = quickSetupResult?.integrationIdentifier;
+      if (!integrationId) {
+        const created = await createIntegration({
+          providerId: provider.id,
+          channel: provider.channel,
+          credentials: {},
+          configurations: data.configurations,
+          name: data.name,
+          identifier: data.identifier,
+          // Paused until setup finishes: an unfinished one with no credentials mustn't take over sends.
+          // "Connect provider" then saves the form's own Active setting.
+          active: false,
+          _environmentId: environment._id,
+          rules: data.rules ?? null,
+        });
+        integrationId = created.data._id;
+        integrationIdentifier = created.data.identifier;
+        if (isCurrent()) setQuickSetupResult({ integrationId, environmentId: environment._id, integrationIdentifier });
+      }
+
+      const { appId } = await slackQuickSetup(integrationId, { configToken, appName }, environment);
+
+      return { attempt, result: { integrationId, environmentId: environment._id, integrationIdentifier, appId } };
+    },
+    onSuccess: ({ attempt, result }) => {
+      refreshIntegrations();
+      // The user moved on to another provider meanwhile: the Slack integration stays, but this sheet isn't its.
+      if (attempt !== setupAttemptRef.current) return;
+      setQuickSetupResult(result);
+      showSuccessToast('Slack app created. Its credentials are saved.');
+    },
+    onError: (error: unknown) =>
+      showErrorToast(error instanceof Error ? error.message : "Couldn't create the Slack app. Try again."),
+  });
+
+  const whatsAppSignup = useWhatsAppStoreSignup({
+    enabled: usesSetupLayout,
+    provider,
+    environments,
+    quickSetupResult,
+    setQuickSetupResult,
+    setupAttemptRef,
+    createIntegration,
+    onSaved: refreshIntegrations,
+  });
+  const msTeamsSetup = useMsTeamsStoreSetup({
+    enabled: usesSetupLayout,
+    provider,
+    environments,
+    quickSetupResult,
+    setQuickSetupResult,
+    setupAttemptRef,
+    createIntegration,
+    onSaved: refreshIntegrations,
+  });
+
+  /** Saves the general settings, and any credentials typed in Manual, onto the integration "Create app" made. */
+  const { mutate: finishQuickSetup, isPending: isFinishingQuickSetup } = useMutation({
+    mutationFn: async ({ integrationId, data }: { integrationId: string; data: IntegrationFormData }) => {
+      const environment = environments?.find((env) => env._id === quickSetupResult?.environmentId);
+      if (!environment) throw new Error('The integration has no environment.');
+
+      const typedCredentials = cleanCredentials(data.credentials);
+      const hasTypedCredentials = Object.keys(typedCredentials ?? {}).length > 0;
+      /*
+       * Quick setup saved credentials this form never loaded, and saving credentials replaces them all. So the typed
+       * ones go on top of the saved ones; the API sends secrets back as masks and swaps each mask for the stored secret.
+       */
+      const savedCredentials = hasTypedCredentials
+        ? (await getIntegrations({ environment })).find((item) => item._id === integrationId)?.credentials
+        : undefined;
+      const credentials = { ...savedCredentials, ...typedCredentials };
+
+      return updateIntegration(
+        integrationId,
+        {
+          name: data.name,
+          identifier: data.identifier,
+          active: data.active,
+          configurations: data.configurations,
+          rules: data.rules ?? null,
+          ...(hasTypedCredentials && { credentials, check: false }),
+        },
+        environment
+      );
+    },
+    onSuccess: () => {
+      refreshIntegrations();
+      showSuccessToast(`${provider?.displayName ?? 'Integration'} connected`);
+      setIsSheetOpen(false);
+      navigate(ROUTES.INTEGRATIONS);
+    },
+    onError: (error: unknown) => handleIntegrationError(error, 'update'),
+  });
 
   useEffect(() => {
     if (isOpened && step === 'select') {
@@ -138,6 +382,12 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
   async function handleCreateIntegration(data: IntegrationFormData) {
     if (!provider) return;
 
+    if (quickSetupResult) {
+      if (!isFinishingQuickSetup) finishQuickSetup({ integrationId: quickSetupResult.integrationId, data });
+
+      return;
+    }
+
     try {
       const integration = await createIntegration({
         providerId: provider.id,
@@ -155,12 +405,75 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         await setPrimaryIntegration({ integrationId: integration.data._id });
       }
 
-      showSuccessToast('Integration created successfully');
+      // The form made this one, so the watch for a bot connected from a phone leaves it alone.
+      hasHandledAutoConnectRef.current = true;
+
+      if (usesSetupLayout && tracksDeliveryAfterCreate(provider.id) && isTrackingAvailable && isTrackingOn(data)) {
+        const webhook =
+          data.setupMode === 'manual' ? 'manual' : await addDeliveryWebhook(integration.data._id, data.environmentId);
+        setIsSheetOpen(false);
+        reportDeliveryTracking(webhook, integration.data._id, data.configurations?.[SIGNING_KEY]);
+
+        return;
+      }
+
+      showSuccessToast(customSmtpCreated.createdMessage);
+      void customSmtpCreated.reportLogin(integration.data);
 
       setIsSheetOpen(false);
       navigate(ROUTES.INTEGRATIONS);
     } catch (error: unknown) {
       handleIntegrationError(error, 'create');
+    }
+  }
+
+  /**
+   * Says how delivery tracking ended up and opens the integration where there is a webhook URL left to add. A Manual
+   * setup's generated secret goes along, since the integration only returns it masked.
+   */
+  function reportDeliveryTracking(webhook: DeliveryWebhookOutcome, integrationId: string, generatedSecret?: string) {
+    const providerName = provider?.displayName ?? 'Provider';
+
+    if (webhook === 'added') {
+      showSuccessToast(`${providerName} connected. Delivery tracking is on.`);
+      navigate(ROUTES.INTEGRATIONS);
+
+      return;
+    }
+
+    // The integration's drawer shows the URL to add in the provider: by choice, or because Novu couldn't.
+    const show = webhook === 'manual' ? showSuccessToast : showWarningToast;
+    show(getTrackingWarning(webhook, providerName), `${providerName} connected`);
+    const state: NewWebhookSecretState | undefined =
+      webhook === 'manual' && generatedSecret
+        ? { newWebhookSecret: { integrationId, value: generatedSecret } }
+        : undefined;
+    navigate(buildRoute(ROUTES.INTEGRATIONS_UPDATE, { integrationId }), { state });
+  }
+
+  /**
+   * Has Novu add the delivery webhook in the provider with the saved API key. "failed" when it couldn't;
+   * "unsigned" when the webhook is there but the key that verifies its events isn't saved (Mailgun, whose setup
+   * leaves the signing key to Novu to read).
+   */
+  async function addDeliveryWebhook(integrationId: string, environmentId: string): Promise<DeliveryWebhookOutcome> {
+    const environment = environments?.find((env) => env._id === environmentId);
+    // SES tracking is wired by hand in AWS (a configuration set and an SNS topic), so there is nothing to add.
+    if (!environment || provider?.id === EmailProviderIdEnum.SES) return 'failed';
+
+    setIsAddingWebhook(true);
+    try {
+      const result = await autoConfigureIntegration(integrationId, environment);
+      if (!result.success) return 'failed';
+
+      const hasSigningKey = !!result.integration?.configurations?.[SIGNING_KEY];
+
+      return provider?.id === EmailProviderIdEnum.Mailgun && !hasSigningKey ? 'unsigned' : 'added';
+    } catch {
+      return 'failed';
+    } finally {
+      setIsAddingWebhook(false);
+      refreshIntegrations();
     }
   }
 
@@ -199,28 +512,17 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
         provider={provider}
         mode="create"
         step={step}
-        onBack={onBack}
+        onBack={handleHeaderBack}
       >
         {step === 'select' ? (
-          <div className="flex flex-1 flex-col overflow-hidden">
-            <div className="border-b p-3">
-              <Input
-                ref={searchInputRef}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search providers across channels..."
-                leadingIcon={RiSearchLine}
-                size="xs"
-              />
-            </div>
-            <div className="scrollbar-custom flex-1 overflow-y-auto">
-              <ChannelTabs
-                integrationsByChannel={integrationsByChannel}
-                searchQuery={searchQuery}
-                onIntegrationSelect={onIntegrationSelect}
-              />
-            </div>
-          </div>
+          <AddProviderPicker
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchInputRef={searchInputRef}
+            onProviderSelect={onIntegrationSelect}
+            channel={channel}
+            onChannelChange={handleChannelChange}
+          />
         ) : provider ? (
           <>
             <div className="scrollbar-custom flex-1 overflow-y-auto">
@@ -230,20 +532,52 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
                 onSubmit={handleSubmitWithPrimaryCheck}
                 mode="create"
                 onFormStateChange={setFormState}
+                setupLayout={usesSetupLayout}
+                slackQuickSetup={
+                  usesSetupLayout && provider.id === ChatProviderIdEnum.Slack
+                    ? {
+                        appId: quickSetupResult?.appId,
+                        integrationId: quickSetupResult?.integrationId,
+                        integrationIdentifier: quickSetupResult?.integrationIdentifier,
+                        environmentId: quickSetupResult?.environmentId,
+                        isCreating: isCreatingSlackApp,
+                        onCreateApp: (data, configToken, appName) => createSlackApp({ data, configToken, appName }),
+                      }
+                    : undefined
+                }
+                whatsAppQuickSetup={whatsAppSignup.quickSetup}
+                msTeamsQuickSetup={msTeamsSetup.quickSetup}
+                msTeamsManualSetup={msTeamsSetup.manualSetup}
               />
             </div>
-            <div className="bg-background flex justify-end gap-2 border-t p-3">
-              <Button
-                type="submit"
-                variant="secondary"
-                form={`integration-configuration-form-${provider.id}`}
-                isLoading={isPending || isSettingPrimary}
-                size="xs"
-                disabled={!formState.isValid}
-              >
-                Create Integration
-              </Button>
-            </div>
+            {usesSetupLayout ? (
+              <ProviderSetupFooter
+                onPickDifferentProvider={onBack}
+                onCancel={handleClose}
+                formId={`integration-configuration-form-${provider.id}`}
+                isSubmitting={isPending || isSettingPrimary || isFinishingQuickSetup || isAddingWebhook}
+                canSubmit={
+                  formState.isValid &&
+                  !isCreatingSlackApp &&
+                  !whatsAppSignup.isConnecting &&
+                  !msTeamsSetup.isStarting &&
+                  !isFinishingQuickSetup
+                }
+              />
+            ) : (
+              <div className="bg-background flex justify-end gap-2 border-t p-3">
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  form={`integration-configuration-form-${provider.id}`}
+                  isLoading={isPending || isSettingPrimary}
+                  size="xs"
+                  disabled={!formState.isValid}
+                >
+                  Create Integration
+                </Button>
+              </div>
+            )}
           </>
         ) : null}
       </IntegrationSheet>

@@ -34,7 +34,8 @@ const CLICKHOUSE_OPERATORS = [
 ] as const;
 
 // Define array operators that require array values
-type ArrayOperators = 'IN' | 'NOT IN' | 'GLOBAL IN' | 'GLOBAL NOT IN' | 'hasAny' | 'hasAll';
+const ARRAY_OPERATORS = ['IN', 'NOT IN', 'GLOBAL IN', 'GLOBAL NOT IN', 'hasAny', 'hasAll'] as const;
+type ArrayOperators = (typeof ARRAY_OPERATORS)[number];
 
 // Define null operators that don't require values
 type NullOperators = 'IS NULL' | 'IS NOT NULL';
@@ -88,10 +89,10 @@ export interface UnsafeWhere<T> {
 
 export type Where<T> = EnforcedWhere<T> | UnsafeWhere<T>;
 
-// biome-ignore lint/suspicious/noExplicitAny: Existing any is outside this change.
+// biome-ignore lint/suspicious/noExplicitAny: any schema; its row type comes from InferClickhouseSchemaType
 export type SchemaKeys<T extends ClickhouseSchema<any>> = keyof InferClickhouseSchemaType<T>;
 
-// biome-ignore lint/suspicious/noExplicitAny: Existing any is outside this change.
+// biome-ignore lint/suspicious/noExplicitAny: a narrower schema type breaks the Pick<TEnhancedType, ...> in find()
 export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnhancedType> {
   readonly table: string;
   readonly identifierPrefix: string;
@@ -104,7 +105,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
     protected readonly featureFlagsService: FeatureFlagsService,
     protected readonly batchService?: ClickHouseBatchService
   ) {
-    this.initialize();
+    void this.initialize();
   }
 
   private async initialize() {
@@ -112,14 +113,20 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
       return;
     }
 
-    const query = this.schema.GetCreateTableQuery();
-
     try {
-      await this.clickhouseService.exec({ query });
+      await this.clickhouseService.exec({ query: this.getCreateTableQuery() });
       console.log('Table created', this.table);
     } catch (error) {
       this.logger.error('Failed to create ClickHouse table', error);
     }
+  }
+
+  /**
+   * Local and test runs create the table from this; production uses the migrations. Override it for a table the
+   * schema can't express. The base constructor calls it, so an override must not read instance fields.
+   */
+  protected getCreateTableQuery(): string {
+    return this.schema.GetCreateTableQuery();
   }
 
   private getColumnType(column: string): string {
@@ -181,7 +188,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
     params: Record<string, unknown>;
   } {
     // Cast enhanced type to raw schema type only at this lowest level
-    // biome-ignore lint/plugin: Existing type assertion is outside this change.
+    // biome-ignore lint/plugin: TEnhancedType is an unconstrained generic, unrelated to the schema's inferred row type
     const rawWhere = where as unknown as Where<InferClickhouseSchemaType<TSchema>>;
     let allConditions: WhereCondition<InferClickhouseSchemaType<TSchema>>[] = [];
 
@@ -258,17 +265,8 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
       paramIndex++;
       params[paramName] = value;
 
-      let paramType = this.getColumnType(String(field));
-      const arrayOperators: ArrayOperators[] = ['IN', 'NOT IN', 'GLOBAL IN', 'GLOBAL NOT IN', 'hasAny', 'hasAll'];
+      const paramType = this.getParamType(String(field), operator, Array.isArray(value));
       const arrayFunctionOperators = ['has', 'hasAny', 'hasAll'];
-
-      // For array operators with array values, wrap non-array columns with Array()
-      // Array columns (e.g., context_keys: Array(String)) should not be double-wrapped
-      if (arrayOperators.includes(operator as ArrayOperators) && Array.isArray(value)) {
-        if (!this.isArrayColumn(String(field))) {
-          paramType = `Array(${paramType})`;
-        }
-      }
 
       // ClickHouse array functions use function syntax: has(array, value)
       if (arrayFunctionOperators.includes(operator)) {
@@ -281,6 +279,23 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
     const clauses = conditions.map((condition) => buildSingleCondition(condition)).join(' AND ');
 
     return { clause: clauses ? `WHERE ${clauses}` : '', params };
+  }
+
+  private getParamType(column: string, operator: ClickhouseOperator, isArrayValue: boolean): string {
+    const columnType = this.getColumnType(column);
+
+    // has(array, value) looks for one element, so its parameter takes the array's element type
+    if (operator === 'has' && this.isArrayColumn(column)) {
+      return columnType.slice('Array('.length, -1);
+    }
+
+    // For array operators with array values, wrap non-array columns with Array()
+    // Array columns (e.g., context_keys: Array(String)) should not be double-wrapped
+    if (ARRAY_OPERATORS.includes(operator as ArrayOperators) && isArrayValue && !this.isArrayColumn(column)) {
+      return `Array(${columnType})`;
+    }
+
+    return columnType;
   }
 
   protected async insert(
@@ -581,7 +596,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
     const isoString = date.toISOString();
 
     // Remove the 'Z' suffix since ClickHouse DateTime64 with UTC timezone handles it
-    // biome-ignore lint/plugin: Existing type assertion is outside this change.
+    // biome-ignore lint/plugin: rows type DateTime64 columns as Date, but ClickHouse is sent this string
     return isoString.slice(0, -1) as unknown as Date;
   }
 }
@@ -592,7 +607,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
  * @example Basic usage with OR conditions:
  * ```typescript
  * // Using the fluent callback approach
- * const query1 = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+ * const query1 = new QueryBuilder<Trace>({ environmentId: 'env123' })
  *   .whereEquals('organization_id', 'org456')
  *   .whereIn('status', ['pending', 'running'])
  *   .or(builder => {
@@ -603,7 +618,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
  *   .build();
  *
  * // Using the direct array approach
- * const query2 = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+ * const query2 = new QueryBuilder<Trace>({ environmentId: 'env123' })
  *   .whereEquals('organization_id', 'org456')
  *   .orWhere([
  *     { field: 'priority', operator: '=', value: 'high' },
@@ -621,7 +636,7 @@ export abstract class LogRepository<TSchema extends ClickhouseSchema<any>, TEnha
  *
  * @example Real-world usage (from GetWorkflowRuns use case):
  * ```typescript
- * const queryBuilder = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+ * const queryBuilder = new QueryBuilder<Trace>({ environmentId: 'env123' })
  *   .whereEquals('organization_id', 'org456')
  *   .whereIn('status', ['completed', 'failed'])
  *   .whereGreaterThanOrEqual('created_at', new Date('2024-01-01'))
@@ -712,7 +727,7 @@ export class QueryBuilder<T> {
    * // Generates SQL: WHERE has(context_keys, 'tenant:org-123')
    * ```
    */
-  whereHas<K extends keyof T>(field: K, value: T[K] extends readonly (infer U)[] ? U : T[K]): this {
+  whereHas<K extends keyof T>(field: K, value: NonNullable<T[K]> extends readonly (infer U)[] ? U : T[K]): this {
     return this.where(field, 'has', value as T[K]);
   }
 
@@ -733,8 +748,7 @@ export class QueryBuilder<T> {
   whereHasAny<K extends keyof T>(field: K, values: T[K]): this {
     // Type assertion needed because where() expects T[K][] for ArrayOperators,
     // but for array fields T[K] is already an array (e.g., string[])
-    // biome-ignore lint/suspicious/noExplicitAny: Existing any is outside this change.
-    return this.where(field, 'hasAny', values as any);
+    return this.where(field, 'hasAny', values as T[K][]);
   }
 
   /**
@@ -754,8 +768,7 @@ export class QueryBuilder<T> {
   whereHasAll<K extends keyof T>(field: K, values: T[K]): this {
     // Type assertion needed because where() expects T[K][] for ArrayOperators,
     // but for array fields T[K] is already an array (e.g., string[])
-    // biome-ignore lint/suspicious/noExplicitAny: Existing any is outside this change.
-    return this.where(field, 'hasAll', values as any);
+    return this.where(field, 'hasAll', values as T[K][]);
   }
 
   /**
@@ -768,7 +781,7 @@ export class QueryBuilder<T> {
    *
    * @example
    * ```typescript
-   * const query = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+   * const query = new QueryBuilder<Trace>({ environmentId: 'env123' })
    *   .whereEquals('status', 'active')
    *   .or(builder => {
    *     builder
@@ -809,7 +822,7 @@ export class QueryBuilder<T> {
    * @example Simple filtering (recommended approach):
    * ```typescript
    * // Filtering by multiple channels
-   * const query = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+   * const query = new QueryBuilder<Trace>({ environmentId: 'env123' })
    *   .whereEquals('organization_id', 'org456')
    *   .orWhere(
    *     channels.map(channel => ({
@@ -823,7 +836,7 @@ export class QueryBuilder<T> {
    *
    * @example Multiple status filtering:
    * ```typescript
-   * const query = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+   * const query = new QueryBuilder<Trace>({ environmentId: 'env123' })
    *   .whereEquals('organization_id', 'org456')
    *   .orWhere([
    *     { field: 'status', operator: '=', value: 'completed' },
@@ -839,7 +852,7 @@ export class QueryBuilder<T> {
    *
    * @example Array operators (IN, NOT IN):
    * ```typescript
-   * const query = new QueryBuilder<WorkflowRun>({ environmentId: 'env123' })
+   * const query = new QueryBuilder<Trace>({ environmentId: 'env123' })
    *   .orWhere([
    *     { field: 'workflow_id', operator: 'IN', value: ['wf1', 'wf2'] },
    *     { field: 'status', operator: '=', value: 'urgent' }

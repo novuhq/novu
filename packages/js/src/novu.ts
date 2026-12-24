@@ -5,23 +5,57 @@ import type { EventHandler, EventNames, Events } from './event-emitter';
 import { NovuEventEmitter } from './event-emitter';
 import { Notifications } from './notifications';
 import { Preferences } from './preferences';
-import { Session } from './session';
+import { Session, type SessionState } from './session';
+import {
+  type IdentityChange,
+  resolveSessionIdentity,
+  type SessionIdentity,
+  warnOnce,
+  withContext,
+  withSubscriber,
+} from './session/identity';
 import { Subscriptions } from './subscriptions';
-import type { Context, NovuOptions, Subscriber } from './types';
-import { buildContextKey } from './utils/build-context-key';
-import { buildSubscriber } from './utils/build-subscriber';
+import type {
+  Context,
+  ContextIdsInput,
+  NovuOptions,
+  Session as SessionData,
+  StandardNovuOptions,
+  Subscriber,
+  TokenNovuOptions,
+} from './types';
 import type { WebChat } from './web-chat';
 import { createSocket } from './ws';
 import type { BaseSocketInterface } from './ws/base-socket';
 
-export class Novu {
+type KeysOfEach<T> = T extends unknown ? keyof T : never;
+type NovuOptionKey = KeysOfEach<StandardNovuOptions | TokenNovuOptions>;
+
+type KnownOptionKeysOnly<O> = { [K in keyof O]: string extends K ? O[K] : K extends NovuOptionKey ? O[K] : never };
+
+type ChangeContextOptions<O extends NovuOptions> = O extends TokenNovuOptions
+  ? {
+      context: ContextIdsInput;
+      /** @deprecated Not allowed with a token source: the token replaces HMAC hashes. Remove `contextHash`. */
+      contextHash?: never;
+    }
+  : {
+      context: Context;
+      /**
+       * @deprecated Sign in with subscriber tokens (`tokenEndpoint` or `getToken`) instead; the token signs the context.
+       * See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
+       */
+      contextHash?: string;
+    };
+
+export class Novu<O extends NovuOptions = NovuOptions> {
   #emitter: NovuEventEmitter;
   #session: Session;
   #httpClient: HttpClient;
   #inboxService: InboxService;
   #webChat?: WebChat;
   #webChatLoad?: Promise<WebChat>;
-  #options: NovuOptions;
+  #options: O;
 
   public readonly notifications: Notifications;
   public readonly preferences: Preferences;
@@ -49,16 +83,38 @@ export class Novu {
     return this.#session.context;
   }
 
+  /**
+   * True after `signOut()`, or after the token source answered that nobody is signed in, until `signIn()`.
+   * While it is true, calls fail with a `NovuError` whose `originalError` is a `SignedOutError`.
+   */
+  public get isSignedOut(): boolean {
+    return this.#session.isSignedOut;
+  }
+
+  /** @internal */
+  public get sessionState(): SessionState {
+    return this.#session.state;
+  }
+
   public get contextHash() {
     return this.#session.contextHash;
   }
 
-  public get options() {
+  public get options(): O {
     return this.#options;
   }
 
   public get contextKey() {
-    return buildContextKey(this.#session.context);
+    return this.#session.contextKey;
+  }
+
+  /**
+   * The latest session the server returned for the current subscriber and context (branding, development mode,
+   * snooze limit, context keys), or `undefined` until it has resolved. Read it when you start listening after
+   * `session.initialize.resolved` may already have fired.
+   */
+  public get session(): SessionData | undefined {
+    return this.#session.data;
   }
 
   /**
@@ -113,7 +169,7 @@ export class Novu {
     return this.#webChatLoad;
   }
 
-  constructor(options: NovuOptions) {
+  constructor(options: O & KnownOptionKeysOnly<O>) {
     this.#options = options;
     this.#httpClient = new HttpClient({
       apiUrl: options.apiUrl || options.backendUrl,
@@ -122,22 +178,24 @@ export class Novu {
       httpClient: this.#httpClient,
     });
     this.#emitter = new NovuEventEmitter();
-    const subscriber = buildSubscriber({ subscriberId: options.subscriberId, subscriber: options.subscriber });
-    const contextKey = buildContextKey(options.context);
+    const { identity, warnings } = resolveSessionIdentity(options);
+    warnings.forEach(warnOnce);
     this.#session = new Session(
       {
-        applicationIdentifier: options.applicationIdentifier || '',
-        subscriberHash: options.subscriberHash,
-        subscriber,
+        identity,
         defaultSchedule: options.defaultSchedule,
-        context: options.context,
-        contextHash: options.contextHash,
+        onSubscriberChange: () => void this.#resetForNewSubscriber(),
+        onDrop: () => {
+          this.clearCache();
+          void this.socket.disconnect();
+        },
       },
       this.#inboxService,
       this.#emitter
     );
 
-    this.#session.initialize();
+    this.#session.start();
+    this.#httpClient.setSession(this.#session);
     this.notifications = new Notifications({
       useCache: options.useCache ?? true,
       inboxServiceInstance: this.#inboxService,
@@ -149,8 +207,7 @@ export class Novu {
       eventEmitterInstance: this.#emitter,
     });
     this.subscriptions = new Subscriptions({
-      subscriber,
-      contextKey,
+      session: this.#session,
       useCache: options.useCache ?? true,
       inboxServiceInstance: this.#inboxService,
       eventEmitterInstance: this.#emitter,
@@ -168,6 +225,7 @@ export class Novu {
       socketOptions: options.socketOptions,
       eventEmitterInstance: this.#emitter,
       inboxServiceInstance: this.#inboxService,
+      session: this.#session,
     });
     this.on = (eventName, listener) => {
       if (this.socket.isSocketEvent(eventName)) {
@@ -195,22 +253,12 @@ export class Novu {
   }
 
   /**
-   * @deprecated
+   * Drops the previous subscriber's data and closes the socket before the new session reaches listeners. The socket
+   * reconnects once that session has handed it the new token.
    */
-  public async changeSubscriber(options: { subscriber: Subscriber; subscriberHash?: string }): Promise<void> {
-    await this.#session.initialize({
-      applicationIdentifier: this.#session.applicationIdentifier || '',
-      subscriberHash: options.subscriberHash,
-      subscriber: options.subscriber,
-      // Preserve existing context and contextHash
-      context: this.#session.context,
-      contextHash: this.#session.contextHash,
-    });
-
-    // Clear cache and reconnect socket with new token
+  async #resetForNewSubscriber(): Promise<void> {
     this.clearCache();
 
-    // Disconnect and reconnect socket to use new JWT token
     const disconnectResult = await this.socket.disconnect();
     if (!disconnectResult.error) {
       await this.socket.connect();
@@ -218,30 +266,70 @@ export class Novu {
   }
 
   /**
-   * @deprecated
+   * Signs the user out: drops their session and cached data, closes the socket and stops renewing in the background.
+   * Calls made meanwhile fail with a `NovuError` whose `originalError` is a `SignedOutError` and ask nobody for a
+   * token, and `session.initialize.resolved` fires with a `SignedOutError`. The client stays signed out until
+   * `signIn()`. When the next user logs in, call it. `changeContext`, and `changeSubscriber` with a hash, also sign in
+   * again.
    */
-  public async changeContext(options: { context: Context; contextHash?: string }): Promise<void> {
-    const currentSubscriber = this.#session.subscriber;
-    if (!currentSubscriber) {
-      throw new Error('Cannot change context without an active subscriber');
-    }
+  public async signOut(): Promise<void> {
+    this.#session.signOut();
+  }
 
-    await this.#session.initialize({
-      applicationIdentifier: this.#session.applicationIdentifier || '',
-      // Preserve existing subscriber and subscriberHash
-      subscriberHash: this.#session.subscriberHash,
-      subscriber: currentSubscriber,
-      context: options.context,
-      contextHash: options.contextHash,
+  /**
+   * Call it when your app's login changes: after a login, or a switch to another account. With a token source it asks
+   * for a token at once, even within the 10 seconds after an outage, and shows whoever the token is for: the same user
+   * keeps their data, another user replaces it, and nobody signs the client out. With a hash it signs the same
+   * subscriber in again after `signOut()`. It resolves after `session.initialize.resolved` and does not throw.
+   */
+  public signIn(): Promise<void> {
+    return this.#session.signIn();
+  }
+
+  /**
+   * Switches to another subscriber signed in with a hash: drops the current subscriber's session, cached data and
+   * socket at once, then signs the new one in with a new session and socket.
+   *
+   * With a token source it rejects with a `NovuError`: the token decides the subscriber. When your app's login
+   * changes, call `signIn()`, which asks your token route again for whoever is signed in.
+   */
+  public async changeSubscriber(options: {
+    subscriber: Subscriber;
+    /**
+     * @deprecated Sign in with subscriber tokens (`tokenEndpoint` or `getToken`) instead.
+     * See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac
+     */
+    subscriberHash?: string;
+  }): Promise<void> {
+    await this.#changeIdentity((current) => withSubscriber(current, options));
+  }
+
+  /**
+   * Switches context, for example when the user switches organization. It drops the current context's session,
+   * cached data and socket at once, even if signing in to the new context then fails or is refused, and signs in to
+   * the new one with a new session and socket. Answers of the old context that arrive later are dropped. Switching to
+   * the context already signed in does nothing.
+   *
+   * With a token source, the token route is asked for `{ context }` with the new context's ids, and its answer is
+   * handled as at sign-in: a 401 or 403 (or `null` from `getToken`) signs the client out, and another failure retries
+   * 10 seconds later. Pass ids only: the token route signs any context `data`, so `data` and `contextHash` are dropped
+   * with a warning. With a hash, pass the new context's `contextHash`.
+   *
+   * @example
+   * const novu = new Novu({ applicationIdentifier, tokenEndpoint: '/api/novu-token', context: { tenant: 'acme' } });
+   * // The user picks another organization:
+   * await novu.changeContext({ context: { tenant: 'globex' } });
+   */
+  public async changeContext(options: ChangeContextOptions<O>): Promise<void> {
+    await this.#changeIdentity((current) => withContext(current, options));
+  }
+
+  #changeIdentity(change: (current: SessionIdentity) => IdentityChange): Promise<void> {
+    return this.#session.changeIdentity((current) => {
+      const { identity, warnings } = change(current);
+      warnings.forEach(warnOnce);
+
+      return identity;
     });
-
-    // Clear cache and reconnect socket with new token
-    this.clearCache();
-
-    // Disconnect and reconnect socket to use new JWT token
-    const disconnectResult = await this.socket.disconnect();
-    if (!disconnectResult.error) {
-      await this.socket.connect();
-    }
   }
 }

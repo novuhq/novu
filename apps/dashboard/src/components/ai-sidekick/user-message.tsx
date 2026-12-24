@@ -27,7 +27,8 @@ export const UserMessage = ({
 }: {
   message: UIMessage;
   onRevert: (messageId: string) => void;
-  onTryAgain: (messageId: string) => void;
+  /** Hides Try again when not set. */
+  onTryAgain?: (messageId: string) => void;
   isGenerating?: boolean;
   isActionPending?: boolean;
 }) => {
@@ -54,23 +55,25 @@ export const UserMessage = ({
               <p>Revert</p>
             </TooltipContent>
           </Tooltip>
-          <Tooltip delayDuration={2000}>
-            <TooltipTrigger asChild>
-              <Button
-                variant="secondary"
-                mode="ghost"
-                size="2xs"
-                className="p-1 h-auto hover:bg-transparent [&:disabled:not(.loading)]:bg-transparent [&>svg]:size-3"
-                onClick={() => onTryAgain(message.id)}
-                disabled={isGenerating || isActionPending}
-                trailingIcon={RefreshIcon}
-                aria-label="Try again"
-              />
-            </TooltipTrigger>
-            <TooltipContent>
-              <p>Try again</p>
-            </TooltipContent>
-          </Tooltip>
+          {onTryAgain && (
+            <Tooltip delayDuration={2000}>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="secondary"
+                  mode="ghost"
+                  size="2xs"
+                  className="p-1 h-auto hover:bg-transparent [&:disabled:not(.loading)]:bg-transparent [&>svg]:size-3"
+                  onClick={() => onTryAgain(message.id)}
+                  disabled={isGenerating || isActionPending}
+                  trailingIcon={RefreshIcon}
+                  aria-label="Try again"
+                />
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Try again</p>
+              </TooltipContent>
+            </Tooltip>
+          )}
         </div>
       )}
       <div className="flex justify-end bg-[#F1F1F1] rounded-lg p-2 max-w-full self-end">

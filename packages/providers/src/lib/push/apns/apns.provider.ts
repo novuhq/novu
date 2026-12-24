@@ -42,7 +42,12 @@ export class APNSPushProvider extends PushBaseProvider implements IPushProvider 
     this.config = config;
     this.provider = new apn.Provider({
       token: {
-        key: config.key,
+        /*
+         * node-apn treats a string key without a `-----BEGIN` header as a FILE PATH and calls
+         * `fs.readFileSync` on it. The key is a tenant-supplied integration credential, so always
+         * hand it over as a Buffer: it is used as key material only and never read from disk.
+         */
+        key: Buffer.from(config.key ?? '', 'utf8'),
         keyId: config.keyId,
         teamId: config.teamId,
       },

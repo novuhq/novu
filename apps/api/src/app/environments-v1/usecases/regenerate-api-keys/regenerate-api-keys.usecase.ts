@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
+  AuditLogService,
   decryptApiKey,
   encryptApiKey,
   InMemoryLRUCacheService,
@@ -7,9 +8,11 @@ import {
 } from '@novu/application-generic';
 
 import { EnvironmentRepository } from '@novu/dal';
+import { AuditActionEnum } from '@novu/shared';
 import { createHash } from 'crypto';
 import { getBridgeSecretKeysCacheKey } from '../../bridge-secret-keys-cache';
 import { ApiKeyDto } from '../../dtos/api-key.dto';
+import { apiKeyDisplayName, apiKeyResource } from '../api-key-audit';
 import { GenerateUniqueApiKey } from '../generate-unique-api-key/generate-unique-api-key.usecase';
 import { GetApiKeysCommand } from '../get-api-keys/get-api-keys.command';
 import { GetApiKeys } from '../get-api-keys/get-api-keys.usecase';
@@ -20,7 +23,8 @@ export class RegenerateApiKeys {
     private environmentRepository: EnvironmentRepository,
     private generateUniqueApiKey: GenerateUniqueApiKey,
     private getApiKeys: GetApiKeys,
-    private inMemoryLRUCacheService: InMemoryLRUCacheService
+    private inMemoryLRUCacheService: InMemoryLRUCacheService,
+    private auditLogService: AuditLogService
   ) {}
 
   async execute(command: GetApiKeysCommand): Promise<ApiKeyDto[]> {
@@ -31,9 +35,8 @@ export class RegenerateApiKeys {
     }
 
     // Read before the update: the stored hashes are the auth cache keys of the keys being replaced.
-    const replacedKeyHashes = (await this.getApiKeys.execute(command)).flatMap((apiKey) =>
-      apiKey.hash ? [apiKey.hash] : []
-    );
+    const replacedKeys = await this.getApiKeys.execute(command);
+    const replacedKeyHashes = replacedKeys.flatMap((apiKey) => (apiKey.hash ? [apiKey.hash] : []));
 
     const key = await this.generateUniqueApiKey.execute();
     const encryptedApiKey = encryptApiKey(key);
@@ -47,6 +50,13 @@ export class RegenerateApiKeys {
     );
 
     this.invalidateReplacedKeys(command.environmentId, replacedKeyHashes);
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.API_KEY_REGENERATED,
+      environmentId: command.environmentId,
+      resource: apiKeyResource(hashedApiKey, key),
+      details: { replacedKeys: replacedKeys.map((apiKey) => apiKeyDisplayName(apiKey.key)) },
+    }));
 
     return environments.map((item) => {
       return {

@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { bridgeSigningScope, clearAcceptedSigningKeys } from '@novu/application-generic';
+import { bridgeSigningScope, clearAcceptedSigningKeys, runWithAuditRequest } from '@novu/application-generic';
 import { AgentEventEnum, HttpHeaderKeysEnum } from '@novu/framework/internal';
 import * as safeOutboundHttp from '@novu/shared/utils/safe-outbound-http';
 import * as ssrfUrlValidation from '@novu/shared/utils/ssrf-url-validation';
@@ -169,6 +169,18 @@ describe('BridgeExecutorService', () => {
       expect(payload.eventsUrl.replace(/\/v1\/agents\/events\/ingest$/, '')).to.equal(
         payload.replyUrl.replace(/\/v1\/agents\/agent-1\/reply$/, '')
       );
+    });
+
+    it('sends the conversation title so the agent can tell whether to rename it', async () => {
+      const { service } = makeService();
+      const params = makeExecutionParams();
+
+      const payload = await (service as any).buildPayload({
+        ...params,
+        conversation: { ...params.conversation, title: 'Welcome email flow' },
+      });
+
+      expect(payload.conversation.title).to.equal('Welcome email flow');
     });
 
     describe('reply origin scheme', () => {
@@ -437,6 +449,82 @@ describe('BridgeExecutorService', () => {
 
       expect(logger.warn.calledOnce).to.equal(true);
       expect(logger.error.called).to.equal(false);
+    });
+  });
+
+  describe("the IP address and browser of the person's request, for Novu's own agents", () => {
+    const NOVU_KEY = 'novu-own-secret-key';
+    const fromTheBrowser = { ip: '198.51.100.7', userAgent: 'Mozilla/5.0' };
+    const savedKeys = { internal: process.env.NOVU_INTERNAL_SECRET_KEY, alias: process.env.NOVU_SECRET_API_KEY };
+
+    function restore(key: string, value: string | undefined): void {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+
+    beforeEach(() => {
+      process.env.NOVU_INTERNAL_SECRET_KEY = NOVU_KEY;
+      delete process.env.NOVU_SECRET_API_KEY;
+    });
+
+    afterEach(() => {
+      restore('NOVU_INTERNAL_SECRET_KEY', savedKeys.internal);
+      restore('NOVU_SECRET_API_KEY', savedKeys.alias);
+    });
+
+    /** The turn `execute` sends from inside the person's request to the chat, signed with `secretKeys`. */
+    async function sentTurn(overrides: Record<string, unknown> = {}, secretKeys = [NOVU_KEY]) {
+      const { service } = makeService();
+      (service as any).getDecryptedSecretKey = { executeAll: sinon.stub().resolves(secretKeys) };
+      sinon.stub(service as any, 'resolveBridgeUrl').returns('https://api.novu.co/v1/bridge/novu');
+      const fire = sinon
+        .stub(service as any, 'fireWithRetries')
+        .resolves({ headers: {}, body: { resume: sinon.stub() } });
+      const base = makeExecutionParams();
+      const params = {
+        ...base,
+        message: makeMessage(),
+        config: { ...base.config, platform: AgentPlatformEnum.WEB_CHAT },
+        ...overrides,
+      };
+
+      await runWithAuditRequest(
+        { headers: { 'user-agent': fromTheBrowser.userAgent } },
+        () => fromTheBrowser.ip,
+        () => service.execute(params as any)
+      );
+
+      return fire.firstCall.args[1];
+    }
+
+    it('sends them with a web-chat message or click to a bridge that verifies with Novu’s own key', async () => {
+      expect((await sentTurn()).requestOrigin).to.deep.equal(fromTheBrowser);
+      expect((await sentTurn({ event: AgentEventEnum.ON_ACTION })).requestOrigin).to.deep.equal(fromTheBrowser);
+
+      process.env.NOVU_SECRET_API_KEY = 'alias-key';
+      expect((await sentTurn({}, ['alias-key'])).requestOrigin).to.deep.equal(fromTheBrowser);
+    });
+
+    it("never sends them to another organization's agent", async () => {
+      expect(await sentTurn({}, ['customer-secret-key'])).not.to.have.property('requestOrigin');
+    });
+
+    it("never sends a platform's webhook or Novu's own follow-up as the person's request", async () => {
+      const base = makeExecutionParams();
+
+      expect(await sentTurn({ config: { ...base.config, platform: AgentPlatformEnum.SLACK } })).not.to.have.property(
+        'requestOrigin'
+      );
+      expect(await sentTurn({ event: AgentEventEnum.ON_RESOLVE, message: null })).not.to.have.property('requestOrigin');
+    });
+
+    it('sends nothing when no key is set for Novu’s own bridges', async () => {
+      delete process.env.NOVU_INTERNAL_SECRET_KEY;
+
+      expect(await sentTurn({}, [''])).not.to.have.property('requestOrigin');
     });
   });
 

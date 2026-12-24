@@ -154,3 +154,60 @@ describe('ManagedAgentService workflow-origin', () => {
     });
   });
 });
+
+describe('ManagedAgentService dispatch with no message text', () => {
+  function setup() {
+    const send = sinon.stub().resolves({ sessionId: 'sesn-1', status: 'active' });
+    const logger = { warn: sinon.stub(), setContext: sinon.stub() };
+    const service = new ManagedAgentService(
+      {} as any,
+      { getOrCreate: sinon.stub().resolves({ provider: { send }, runtimeProvider: {} }) } as any,
+      {} as any,
+      { setExternalSessionIdIfMissing: sinon.stub().resolves() } as any,
+      {} as any,
+      {} as any,
+      {
+        resolveVaultIds: sinon.stub().resolves(['vault-1']),
+        resolveConnectedMcps: sinon.stub().resolves(undefined),
+      } as any,
+      { assertAllowed: sinon.stub().resolves() } as any,
+      {} as any,
+      { reconcileIfStale: sinon.stub().resolves() } as any,
+      { getBytes: sinon.stub().resolves(Buffer.from('a,b')) } as any,
+      logger as any
+    );
+    const context = {
+      config: { environmentId: 'env-1', organizationId: 'org-1', platform: 'slack' },
+      conversation: { _id: 'conv-1', externalSessionId: 'sesn-1', managedSessionVaultId: 'vault-1', channels: [] },
+      subscriber: { _id: 'sub-mongo', subscriberId: 'sub-1' },
+      userMessageText: '',
+    };
+    const dispatch = (overrides: Record<string, unknown> = {}) =>
+      service.dispatch({ ...context, ...overrides } as any, { _id: 'agent-1', managedRuntime: {} } as any);
+
+    return { dispatch, send };
+  }
+
+  it('sends the CSV contents for a file-only message', async () => {
+    const { dispatch, send } = setup();
+
+    const result = await dispatch({
+      storedAttachments: [{ type: 'file', name: 'export.csv', mimeType: 'text/csv', size: 3, storageKey: 'key' }],
+      receivedAttachmentCount: 1,
+    });
+
+    expect(result.status).to.equal('active');
+    expect(send.firstCall.args[0].messages).to.deep.equal([
+      { role: MessageRole.USER, content: 'Attached file "export.csv":\na,b' },
+    ]);
+  });
+
+  it('does not call the provider when there is no text and no attachment', async () => {
+    const { dispatch, send } = setup();
+
+    const result = await dispatch();
+
+    expect(result.status).to.equal('skipped');
+    expect(send.called).to.equal(false);
+  });
+});

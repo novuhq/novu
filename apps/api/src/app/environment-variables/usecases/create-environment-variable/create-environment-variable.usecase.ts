@@ -1,8 +1,13 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import { encryptSecret, ResourceValidatorService } from '@novu/application-generic';
+import { AuditLogService, encryptSecret, ResourceValidatorService } from '@novu/application-generic';
 import { EnvironmentRepository, EnvironmentVariableRepository, ErrorCodesEnum } from '@novu/dal';
-import { EnvironmentVariableType, SECRET_MASK } from '@novu/shared';
+import { AuditActionEnum, EnvironmentVariableType, SECRET_MASK } from '@novu/shared';
 import { EnvironmentVariableResponseDto } from '../../dtos/environment-variable-response.dto';
+import {
+  environmentVariableEnvironments,
+  environmentVariableResource,
+  findValueEnvironmentNames,
+} from '../environment-variable-audit';
 import { toEnvironmentVariableResponseDto } from '../get-environment-variables/get-environment-variables.usecase';
 import { validateEnvironmentVariableValues } from '../validate-environment-variable-values';
 import { CreateEnvironmentVariableCommand } from './create-environment-variable.command';
@@ -12,7 +17,8 @@ export class CreateEnvironmentVariable {
   constructor(
     private environmentVariableRepository: EnvironmentVariableRepository,
     private environmentRepository: EnvironmentRepository,
-    private resourceValidatorService: ResourceValidatorService
+    private resourceValidatorService: ResourceValidatorService,
+    private auditLogService: AuditLogService
   ) {}
 
   async execute(command: CreateEnvironmentVariableCommand): Promise<EnvironmentVariableResponseDto> {
@@ -55,6 +61,15 @@ export class CreateEnvironmentVariable {
         values,
         _updatedBy: command.userId,
       });
+
+      await this.auditLogService.record(command.organizationId, async () => ({
+        action: AuditActionEnum.ENVIRONMENT_VARIABLE_CREATED,
+        resource: environmentVariableResource(created),
+        ...environmentVariableEnvironments(
+          created,
+          await findValueEnvironmentNames(this.environmentRepository, command.organizationId, created)
+        ),
+      }));
 
       return toEnvironmentVariableResponseDto(created);
     } catch (error: unknown) {

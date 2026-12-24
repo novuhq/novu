@@ -491,6 +491,16 @@
       "plugins": ["./biome-plugins/no-process-env.grit"]
     },
     {
+      "includes": [
+        "apps/api/**/*.{ts,tsx,js}",
+        "apps/worker/**/*.{ts,tsx,js}",
+        "apps/ws/**/*.{ts,tsx,js}",
+        "libs/application-generic/**/*.{ts,tsx,js}",
+        "!**/*.{test,spec,e2e,e2e-ee}.{ts,tsx,js}"
+      ],
+      "plugins": ["./biome-plugins/no-spread-after-trusted-fields.grit"]
+    },
+    {
       "includes": ["**/*.dto.ts"],
       "plugins": [
         "./biome-plugins/api-property-record-type.grit",

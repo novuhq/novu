@@ -42,12 +42,12 @@ If the integration is configured to **require a Grafana service account bearer t
 ## Add Grafana in Novu
 
 <Steps>
-  <Step title="Open the Integrations Store">
-    In the Novu dashboard, click **Integrations Store** in the sidebar.
+  <Step title="Open the Integration Store">
+    In the Novu dashboard, click **Integration Store** in the sidebar.
   </Step>
 
   <Step title="Add Grafana">
-    Click **Connect Provider**, select **Tool**, then choose **Grafana**.
+    Click **Add provider**, select **Tool**, then choose **Grafana**.
   </Step>
 
   <Step title="Create the integration">
@@ -224,7 +224,7 @@ curl -L -X POST 'https://api.novu.co/v1/channel-endpoints' \
 | Field | Type | Description |
 | --- | --- | --- |
 | `type` | `"grafana_oncall_integration"` | Discriminator for the endpoint variant. |
-| `integrationIdentifier` | `string` | Identifier of the Grafana integration created in the Integrations Store. |
+| `integrationIdentifier` | `string` | Identifier of the Grafana integration created in the Integration Store. |
 | `subscriberId` | `string` | The subscriber to alert when a workflow selects this endpoint. |
 | `createSubscriberIfMissing` | `boolean` | Optional. When `true`, Novu creates the subscriber on the fly if it does not exist yet. Existing subscribers are never modified. Defaults to `false`. |
 | `endpoint.url` | `string` | The HTTPS Formatted Webhook URL from Grafana, ending in `/integrations/v1/formatted_webhook/<token>/`. Stored encrypted. |
@@ -245,9 +245,11 @@ curl -L -X PATCH 'https://api.novu.co/v1/channel-endpoints/<ENDPOINT_IDENTIFIER>
 }'
 ```
 
+If the endpoint has an `authToken`, send it again in full next to the new URL. A masked `authToken` sent with a new URL is refused with `400`, so a stored token never goes to a new address.
+
 ### Reading and disconnecting
 
-Reads return the full wire shape (including the webhook URL), so you can display connection status. Mask it in your UI (the Novu dashboard shows only the last four characters).
+Reads with your secret key return the full wire shape (including the webhook URL), so you can display connection status. Mask it in your UI. The Novu dashboard never receives it in full; see [Subscriber credentials are masked](/platform/integrations#subscriber-credentials-are-masked).
 
 ```bash
 curl -L 'https://api.novu.co/v1/channel-endpoints?subscriberId=<SUBSCRIBER_ID>&integrationIdentifier=grafana' \

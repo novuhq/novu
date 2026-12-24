@@ -1,3 +1,4 @@
+import { VerifyCredentialsStatusEnum } from '@novu/stateless';
 import { expect, test, vi } from 'vitest';
 import { MailjetEmailProvider } from './mailjet.provider';
 
@@ -32,6 +33,7 @@ const response = {
 };
 
 const requestFn = vi.fn().mockResolvedValue(response);
+const getFn = vi.fn();
 
 vi.mock('node-mailjet', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node-mailjet')>();
@@ -45,6 +47,7 @@ vi.mock('node-mailjet', async (importOriginal) => {
             request: requestFn,
           };
         }),
+        get: getFn,
       };
     }),
   };
@@ -119,4 +122,24 @@ test('should check provider integration correctly', async () => {
 
   expect(requestFn).toHaveBeenCalled();
   expect(messageResponse.success).toBe(true);
+});
+
+test('verifies credentials by reading the user, without sending an email', async () => {
+  const userRequest = vi.fn().mockResolvedValue({ body: { Data: [] } });
+  getFn.mockReturnValue({ request: userRequest });
+  requestFn.mockClear();
+  const provider = new MailjetEmailProvider(mockConfig);
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+  expect(getFn).toHaveBeenCalledWith('user', { version: 'v3' });
+  expect(requestFn).not.toHaveBeenCalled();
+});
+
+test('reports keys Mailjet rejects as invalid', async () => {
+  getFn.mockReturnValue({
+    request: vi.fn().mockRejectedValue(Object.assign(new Error('Unsuccessful'), { statusCode: 401 })),
+  });
+  const provider = new MailjetEmailProvider(mockConfig);
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.INVALID);
 });

@@ -30,6 +30,7 @@ import { buildLiveSessionMessages, buildOriginAssistantMessage } from './build-l
 import {
   applyUserContentToLatestUserTurn,
   buildUserMessageContent,
+  isBlankTurn,
   preserveMediaThroughThalamusPacking,
 } from './build-user-message-content';
 import { collapseHistoryForNewSession } from './collapse-history-for-new-session';
@@ -45,6 +46,8 @@ export interface ManagedAgentContext {
   userMessageText: string;
   senderName?: string | null;
   storedAttachments?: StoredAttachment[];
+  /** Attachments on the inbound message, including any that could not be stored. */
+  receivedAttachmentCount?: number;
   workflowOrigin?: WorkflowOriginSnapshot | null;
   unseenThreadMessages?: UnseenThreadMessage[];
   platformThreadId?: string;
@@ -71,7 +74,7 @@ interface WebhookSessionMetadata {
   suppressReply?: boolean;
 }
 
-export type ManagedAgentDispatchStatus = 'active' | 'queued';
+export type ManagedAgentDispatchStatus = 'active' | 'queued' | 'skipped';
 
 export interface ManagedAgentDispatchResult {
   status: ManagedAgentDispatchStatus;
@@ -138,6 +141,7 @@ export class ManagedAgentService implements OnModuleInit {
     const userContent = await buildUserMessageContent({
       userMessageText: labeledUserText,
       attachments: context.storedAttachments,
+      receivedAttachmentCount: context.receivedAttachmentCount,
       getBytes: (storageKey) =>
         this.attachmentStorage.getBytes(storageKey, {
           organizationId: context.config.organizationId,
@@ -159,6 +163,15 @@ export class ManagedAgentService implements OnModuleInit {
           )
         : await this.buildMessagesWithHistory(context, userContent)
     );
+
+    if (isBlankTurn(messages)) {
+      this.logger.warn(
+        { agentId: agent._id, conversationId: String(context.conversation._id), platform: context.config.platform },
+        'Skipping managed dispatch: inbound message has no text or attachments'
+      );
+
+      return { status: 'skipped' };
+    }
 
     const sendResult = await provider.send({
       messages,

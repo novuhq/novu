@@ -8,24 +8,90 @@ You can use the [AWS SNS](https://aws.amazon.com/sns/) provider to send SMS me
 
 ## Getting Started
 
-To integrate AWS SNS on the Novu platform, you will need to have in AWS, an IAM user who has the `sns:Publish` permission.
+To integrate AWS SNS with Novu, you need an IAM user that is allowed to publish through SNS, and an access key for that user. The setup panel in the Novu dashboard gives you the policy to use and links to the right pages in the AWS console.
 
-## Create User
-
-To create a user, log in to AWS Console and follow these steps:
-
-- Go to the `IAM` service page.
-- Create a new user with `sns:Publish` permission, or add `sns:Publish` permission to an existing user.
-- Add the `Access Key` credential to the user and copy the `Access key ID` and the `Secret access key`.
-
-For security reasons, it is suggested that you create a new User to use with Novu.
+For security reasons, create a new IAM user only for Novu instead of reusing an existing one.
 
 ## Create an AWS SNS integration with Novu
 
-- Visit the [Integrations](https://dashboard.novu.co/integrations?utm_campaign=docs-sms-sns) page on Novu.
-- Click the "Add a provider" button.
-- Locate **Amazon SNS** and click on the **Connect** button.
-- Enter your `Access Key ID`, `Secret Access key`, and `AWS region`.
-- Click on the `Disabled` button and mark it as `Active`.
-- Click on the **Save** button.
-- You should now be able to send SMS notifications using **Amazon SNS** in Novu.
+<Steps>
+  <Step title="Open the AWS SNS setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-sms-sns) and click **Add provider**. Search for **SNS** and select it.
+
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Create a text-messaging policy">
+    Click **Copy text-messaging policy**, then **Open IAM policies**. In IAM, create a policy, switch the editor to JSON, and paste the policy. Name it `Novu-SNS-Publish`.
+
+    ```json
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "sns:Publish",
+            "sns:GetSMSSandboxAccountStatus",
+            "sns:ListSMSSandboxPhoneNumbers",
+            "sns:CheckIfPhoneNumberIsOptedOut"
+          ],
+          "Resource": "*"
+        }
+      ]
+    }
+    ```
+
+    `sns:Publish` is what sends the SMS. The other three permissions are read-only, and let Novu tell you why a test message won't arrive (see [Troubleshooting](#troubleshooting)). If you already created the policy for another environment, skip this step.
+
+    This is the least-privilege policy for Novu. Novu calls only these four SNS actions. It doesn't create or manage topics, subscriptions, or SMS settings. For the smallest possible policy, keep only `sns:Publish`: Novu still sends, but the test send can no longer check the sandbox and opt-outs. Don't attach a managed policy such as `AmazonSNSFullAccess`.
+  </Step>
+  <Step title="Create an IAM user for Novu">
+    Click **Open IAM users** and create a user named after the environment, for example `Novu-Development`. Under **Set permissions**, choose **Attach policies directly** and select `Novu-SNS-Publish`.
+
+    Then, on the user's **Security credentials** tab, create an access key for an application running outside AWS and download the `.csv` file.
+  </Step>
+  <Step title="Add the access key">
+    Fill in the following fields:
+
+    - **Access key file**: drop the `.csv` file AWS downloaded, or click to choose it. Novu reads the access key ID and secret access key from it in your browser, and the file is not uploaded. You can also paste the key, or click **Type the key instead**.
+    - **Region**: the AWS region you send text messages from, for example `us-east-1`.
+
+    <Note>
+      A new AWS account is in the SMS sandbox. It can only text verified numbers, under a USD 1 monthly spend limit, until you request production access in the region you choose.
+    </Note>
+  </Step>
+  <Step title="Send a test SMS">
+    Enter your phone number with the country code, like `+14155550123`, and click **Send test SMS**. Novu sends one SMS through SNS to that number. Nothing is saved at this point.
+
+    SNS bills the test like any other SMS. Trial and sandbox accounts only reach numbers verified with the provider.
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
+</Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/sms/sns/connect-sns.png" alt="Connect SNS panel in the Novu dashboard with the IAM policy steps and access key upload" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
+
+## Troubleshooting
+
+### The test message was sent, but nothing arrived
+
+AWS SNS accepts a message first and delivers it afterwards. A successful send means AWS accepted the message, not that the phone received it. AWS drops an accepted message without an error when:
+
+- **The account is in the SMS sandbox.** A new AWS account can text only the phone numbers verified in its sandbox, in each region separately. Verify the number under **SNS → Text messaging (SMS) → Sandbox destination phone numbers**, or request production access.
+- **The number has opted out.** Someone who replied STOP no longer receives messages from your account. See **SNS → Text messaging (SMS) → Opted-out phone numbers**.
+- **The monthly spend limit is reached.** The default limit is USD 1.
+- **The number isn't in E.164 format**, such as `+14155550132`.
+- **The destination country needs a sender ID or an origination number** that the account doesn't have.
+
+When the IAM user has the three read-only permissions above, the test send in the integration store checks the sandbox and opt-outs before it sends, and names the problem instead of reporting success. Without them, Novu sends the message and tells you it couldn't check.
+
+For other cases, turn on **Delivery status logging** under **SNS → Text messaging (SMS) → Text messaging preferences**. AWS then writes the result of each message, with the carrier's reason on failure, to CloudWatch Logs.

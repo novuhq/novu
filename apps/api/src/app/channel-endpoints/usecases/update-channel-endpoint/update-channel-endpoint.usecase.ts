@@ -3,9 +3,11 @@ import {
   decryptChannelEndpoint,
   encryptChannelEndpoint,
   InstrumentUsecase,
+  restoreMaskedChannelEndpoint,
   validateEndpointForType,
 } from '@novu/application-generic';
 import { ChannelEndpointEntity, ChannelEndpointRepository } from '@novu/dal';
+import { assertNoMaskedSecrets, assertNoMasksForNewUrl } from '../../../shared/services/credentials-view.service';
 import { UpdateChannelEndpointCommand } from './update-channel-endpoint.command';
 
 @Injectable()
@@ -27,17 +29,28 @@ export class UpdateChannelEndpoint {
       );
     }
 
-    // Validate that the new endpoint matches the existing type
-    validateEndpointForType(existingChannelEndpoint.type, command.endpoint);
+    // Clients see stored secrets only as masks, and send a mask back to keep its secret. Restored before validating,
+    // as a masked url isn't a valid url.
+    const { endpoint, unresolvedKeys, urlChangedKeys } = restoreMaskedChannelEndpoint(
+      existingChannelEndpoint.type,
+      command.endpoint,
+      decryptChannelEndpoint(existingChannelEndpoint.type, existingChannelEndpoint.endpoint)
+    );
+    assertNoMaskedSecrets(unresolvedKeys);
+    assertNoMasksForNewUrl(urlChangedKeys);
 
-    const updatedChannelEndpoint = await this.updateChannelEndpoint(command, existingChannelEndpoint);
+    // Validate that the new endpoint matches the existing type
+    validateEndpointForType(existingChannelEndpoint.type, endpoint);
+
+    const updatedChannelEndpoint = await this.updateChannelEndpoint(command, existingChannelEndpoint, endpoint);
 
     return updatedChannelEndpoint;
   }
 
   private async updateChannelEndpoint(
     command: UpdateChannelEndpointCommand,
-    existing: ChannelEndpointEntity
+    existing: ChannelEndpointEntity,
+    endpoint: UpdateChannelEndpointCommand['endpoint']
   ): Promise<ChannelEndpointEntity> {
     const channelEndpoint = await this.channelEndpointRepository.findOneAndUpdate(
       {
@@ -46,7 +59,7 @@ export class UpdateChannelEndpoint {
         _environmentId: command.environmentId,
       },
       {
-        endpoint: encryptChannelEndpoint(existing.type, command.endpoint),
+        endpoint: encryptChannelEndpoint(existing.type, endpoint),
       },
       {
         new: true,

@@ -144,8 +144,11 @@ processes:
   # NODE_COMPILE_CACHE keeps V8's compiled code on /data, so a restart doesn't recompile the unchanged modules.
   # A fresh PM2_HOME per start: on a restart the old pm2-runtime is still shutting down, and on exit it
   # deletes the sockets in its PM2_HOME, which would orphan a new one sharing the folder.
+  # FEATURE_FLAG_OVERRIDES: the flags this box forces (`box flag`), read at every start.
   api:
-    command: PM2_HOME=$(mktemp -d /data/run/pm2-api.XXXXXX) exec pm2-runtime start dist/main.js -i $PM2_INSTANCES
+    command: >-
+      FEATURE_FLAG_OVERRIDES=$(cat /data/flags.json 2>/dev/null) PM2_HOME=$(mktemp -d /data/run/pm2-api.XXXXXX)
+      exec pm2-runtime start dist/main.js -i $PM2_INSTANCES
     working_dir: /data/deploy/api
     environment:
       - PORT=3000
@@ -166,7 +169,9 @@ processes:
       backoff_seconds: 2
 
   worker:
-    command: PM2_HOME=$(mktemp -d /data/run/pm2-worker.XXXXXX) exec pm2-runtime start dist/main.js -i $PM2_INSTANCES
+    command: >-
+      FEATURE_FLAG_OVERRIDES=$(cat /data/flags.json 2>/dev/null) PM2_HOME=$(mktemp -d /data/run/pm2-worker.XXXXXX)
+      exec pm2-runtime start dist/main.js -i $PM2_INSTANCES
     working_dir: /data/deploy/worker
     environment:
       - PORT=3004
@@ -206,7 +211,11 @@ processes:
   # an esbuild watch running, which polls the sources (~4% of a core per worker at idle). -c keeps wrangler on
   # this config; it otherwise looks for one next to the bundle.
   socket:
+    # Write .dev.vars from the environment (never committed to disk by prepareRuntime and removed by `quiesce`
+    # before every snapshot, so the per-boot JWT_SECRET and INTERNAL_API_KEY are never saved into a snapshot).
+    # Node reads process.env, so the secrets stay out of the command line; wrangler masks .dev.vars entries in logs.
     command: >-
+      node -e 'require("fs").writeFileSync(".dev.vars","JWT_SECRET="+process.env.JWT_SECRET+"\nINTERNAL_API_KEY="+process.env.INTERNAL_SERVICES_API_KEY+"\n")' &&
       WRANGLER_LOG=warn node_modules/.bin/wrangler deploy --dry-run --env local --outdir /data/run/workers/socket &&
       exec node_modules/.bin/wrangler dev /data/run/workers/socket/index.js -c wrangler.jsonc --no-bundle
       --env local --ip 0.0.0.0 --port 8887 --inspector-port 9329 --log-level warn

@@ -1,8 +1,9 @@
 import type { InboxService } from '../api';
+import { HttpError } from '../api/http-client';
 import type { SubscriptionsCache } from '../cache/subscriptions-cache';
 import type { NovuEventEmitter } from '../event-emitter';
 import type { Options, Result } from '../types';
-import { NovuError } from '../utils/errors';
+import { NovuError, SubscriptionNotAllowedError } from '../utils/errors';
 import { TopicSubscription } from './subscription';
 import { SubscriptionPreference } from './subscription-preference';
 import type {
@@ -98,28 +99,52 @@ export const getSubscription = async ({
   }
 };
 
+const TOPIC_GRANT_REFUSALS = ['topic_grant_invalid', 'topic_grant_expired', 'topic_grant_required'];
+
+const isTopicGrantRefusal = (error: unknown) =>
+  error instanceof HttpError &&
+  error.status === 403 &&
+  TOPIC_GRANT_REFUSALS.includes((error.body as { error?: unknown } | undefined)?.error as string);
+
+const toCreateSubscriptionError = (error: unknown, topicKey: string): NovuError => {
+  if (error instanceof SubscriptionNotAllowedError) {
+    return error;
+  }
+  if (isTopicGrantRefusal(error)) {
+    return new SubscriptionNotAllowedError(topicKey, error);
+  }
+
+  return new NovuError('Failed to create subscription', error);
+};
+
 export const createSubscription = async ({
   emitter,
   apiService,
   cache,
   useCache,
+  getTopicGrant,
   args,
 }: {
   emitter: NovuEventEmitter;
   apiService: InboxService;
   cache: SubscriptionsCache;
   useCache: boolean;
+  getTopicGrant: (topicKey: string) => Promise<string | undefined>;
   args: CreateSubscriptionArgs;
 }): Result<TopicSubscription> => {
   try {
     emitter.emit('subscription.create.pending', { args });
 
+    const sessionToken = apiService.sessionToken;
+    const topicGrant = await getTopicGrant(args.topicKey);
     const response = await apiService.createSubscription({
       identifier: args.identifier ?? '',
       name: args.name,
       topicKey: args.topicKey,
       topicName: args.topicName,
       preferences: args.preferences,
+      topicGrant,
+      sessionToken,
     });
 
     const subscription = new TopicSubscription(
@@ -133,10 +158,11 @@ export const createSubscription = async ({
     emitter.emit('subscription.create.resolved', { args, data: subscription });
 
     return { data: subscription };
-  } catch (error) {
+  } catch (caught) {
+    const error = toCreateSubscriptionError(caught, args.topicKey);
     emitter.emit('subscription.create.resolved', { args, error });
 
-    return { error: new NovuError('Failed to create subscription', error) };
+    return { error };
   }
 };
 

@@ -2,17 +2,18 @@ import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   BullMqService,
   FeatureFlagsService,
+  FilterRunIfDone,
   getStandardWorkerOptions,
   ISqsFailureOutcome,
   IStandardDataDto,
+  isCustomerCausedBridgeError,
   isWebhookFilterSsrfBlockedError,
   Job,
   PinoLogger,
+  RunFinalizer,
   SqsService,
   StandardWorkerService,
   StepRunV2Writer,
-  Store,
-  storage,
   UnrecoverableError,
   WorkerOptions,
   WorkflowInMemoryProviderService,
@@ -28,6 +29,7 @@ import {
   SetJobAsFailedCommand,
   WebhookFilterBackoffStrategy,
 } from '../usecases';
+import { runInJobTelemetryContext } from './job-telemetry-context';
 
 const nr = require('newrelic');
 
@@ -47,7 +49,9 @@ export class StandardWorker extends StandardWorkerService {
     sqsService: SqsService,
     logger: PinoLogger,
     private featureFlagsService: FeatureFlagsService,
-    private stepRunV2Writer: StepRunV2Writer
+    private stepRunV2Writer: StepRunV2Writer,
+    private filterRunIfDone: FilterRunIfDone,
+    private runFinalizer: RunFinalizer
   ) {
     super(new BullMqService(workflowInMemoryProviderService), sqsService, logger);
 
@@ -153,7 +157,11 @@ export class StandardWorker extends StandardWorkerService {
       const isKillSwitchEnabled = await this.isKillSwitchEnabled(data);
 
       if (isKillSwitchEnabled) {
-        Logger.log(`Kill switch enabled for organizationId ${data._organizationId}. Skipping job.`, LOG_CONTEXT);
+        Logger.log(
+          { organizationId: data._organizationId, environmentId: data._environmentId },
+          `Kill switch enabled for organizationId ${data._organizationId}. Skipping job.`,
+          LOG_CONTEXT
+        );
 
         return;
       }
@@ -176,12 +184,16 @@ export class StandardWorker extends StandardWorkerService {
         nr.startBackgroundTransaction(transactionName, 'Jobs Worker', function processTask() {
           const transaction = nr.getTransaction();
 
-          storage.run(new Store(PinoLogger.root), () => {
+          const { organizationId, environmentId } = minimalJobData;
+
+          // RunJob adds the transaction and job ids once it has loaded the job.
+          runInJobTelemetryContext({ organizationId, environmentId }, () => {
             _this.runJob
               .execute(RunJobCommand.create({ ...minimalJobData, job: job ?? undefined }))
               .then(resolve)
               .catch((error) => {
-                Logger.error(
+                const logLevel = isCustomerCausedBridgeError(error) ? 'warn' : 'error';
+                Logger[logLevel](
                   error,
                   `Failed to run the job ${minimalJobData.jobId} during worker processing`,
                   LOG_CONTEXT
@@ -227,6 +239,24 @@ export class StandardWorker extends StandardWorkerService {
         { new: true }
       );
       this.stepRunV2Writer.write(completedJob);
+
+      /*
+       * RunJob returns from an unsnooze job while it's still RUNNING, so its run-end filter waited on it. Filter here,
+       * once it's stored as completed. Every other job is left to RunJob, so the rest pay nothing.
+       */
+      if (completedJob && this.runJob.isUnsnoozeJob(completedJob)) {
+        await this.filterRunIfDone.execute({
+          notificationId: completedJob._notificationId,
+          environmentId: minimalData.environmentId,
+          organizationId: minimalData.organizationId,
+        });
+        // Confirms the unsnooze job's final status in ClickHouse before its own delete date passes.
+        await this.runFinalizer.finalizeRun({
+          notificationId: String(completedJob._notificationId),
+          environmentId: minimalData.environmentId,
+          organizationId: minimalData.organizationId,
+        });
+      }
     } catch (error) {
       Logger.error(error, `Failed to set job ${jobId} as completed`, LOG_CONTEXT);
     }
@@ -236,7 +266,10 @@ export class StandardWorker extends StandardWorkerService {
     let jobId;
     let hasToBackoff = false;
 
-    nr.noticeError(error);
+    // The customer already sees these in the activity feed, and they would bury our own failures.
+    if (!isCustomerCausedBridgeError(error)) {
+      nr.noticeError(error);
+    }
 
     try {
       const minimalData = this.extractMinimalJobData(job.data);

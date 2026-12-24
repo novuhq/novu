@@ -114,11 +114,12 @@ export class ZodValidator implements Validator<ZodSchema> {
 
   constructor() {
     /*
-     * The import above starts eagerly but is only awaited for Zod v3 schemas. Mark it handled so a
-     * missing `zod-to-json-schema` doesn't crash Zod v4 users with an unhandled rejection;
-     * `checkDependencies` still reports it when a v3 schema needs it.
+     * These imports start eagerly, when the validator is created at load time, but are only awaited when a schema
+     * needs them. Mark them handled so a missing optional peer (`zod` for apps without Zod schemas,
+     * `zod-to-json-schema` for Zod v4 users) doesn't crash the app with an unhandled rejection;
+     * `checkDependencies` still reports it when a schema needs it.
      */
-    for (const dependency of this.zodV3JsonSchemaImports) {
+    for (const dependency of [...this.requiredImports, ...this.zodV3JsonSchemaImports]) {
       dependency.import.catch(() => undefined);
     }
   }

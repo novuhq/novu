@@ -1,5 +1,5 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { EmailEventStatusEnum } from '@novu/stateless';
+import { EmailEventStatusEnum, VerifyCredentialsStatusEnum } from '@novu/stateless';
 import { Client } from '@sendgrid/client';
 import { MailService } from '@sendgrid/mail';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -382,4 +382,22 @@ test('verifySignature fails when a public key is configured and the raw body is 
 
   expect(result.success).toBe(false);
   expect(result.message).toContain('Body is undefined');
+});
+
+test('verifies credentials by listing the key scopes, without sending an email', async () => {
+  const provider = new SendgridEmailProvider(mockConfig);
+  const request = vi.spyOn(Client.prototype, 'request').mockResolvedValue([{ statusCode: 200 }, {}] as any);
+  const send = vi.spyOn(MailService.prototype, 'send');
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.VALID);
+  expect(request).toHaveBeenCalledWith({ url: '/v3/scopes', method: 'GET' });
+  expect(send).not.toHaveBeenCalled();
+});
+
+test('reports a key SendGrid rejects as invalid', async () => {
+  const provider = new SendgridEmailProvider(mockConfig);
+  // @sendgrid/client rejects with a ResponseError that carries the HTTP status as `code`.
+  vi.spyOn(Client.prototype, 'request').mockRejectedValue(Object.assign(new Error('Unauthorized'), { code: 401 }));
+
+  expect((await provider.verifyCredentials()).status).toBe(VerifyCredentialsStatusEnum.INVALID);
 });

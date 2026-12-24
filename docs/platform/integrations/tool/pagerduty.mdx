@@ -41,12 +41,12 @@ Every subscriber routes to their own PagerDuty service, so each subscriber needs
 ## Add PagerDuty in Novu
 
 <Steps>
-  <Step title="Open the Integrations Store">
-    In the Novu dashboard, click **Integrations Store** in the sidebar.
+  <Step title="Open the Integration Store">
+    In the Novu dashboard, click **Integration Store** in the sidebar.
   </Step>
 
   <Step title="Add PagerDuty">
-    Click **Connect Provider**, select **Tool**, then choose **PagerDuty**.
+    Click **Add provider**, select **Tool**, then choose **PagerDuty**.
   </Step>
 
   <Step title="Create the integration">
@@ -230,7 +230,7 @@ curl -L -X POST 'https://api.novu.co/v1/channel-endpoints' \
 | Field | Type | Description |
 | --- | --- | --- |
 | `type` | `"pagerduty_service"` | Discriminator for the endpoint variant. |
-| `integrationIdentifier` | `string` | Identifier of the PagerDuty integration created in the Integrations Store. |
+| `integrationIdentifier` | `string` | Identifier of the PagerDuty integration created in the Integration Store. |
 | `subscriberId` | `string` | The subscriber to page when a workflow selects this endpoint. |
 | `createSubscriberIfMissing` | `boolean` | Optional. When `true`, Novu creates the subscriber on the fly if it does not exist yet. Existing subscribers are never modified. Defaults to `false`. |
 | `endpoint.routingKey` | `string` | The 32-character Events API v2 integration key from PagerDuty. Stored encrypted. |
@@ -254,7 +254,7 @@ curl -L -X PATCH 'https://api.novu.co/v1/channel-endpoints/<ENDPOINT_IDENTIFIER>
 
 ### Reading and disconnecting
 
-Reads return the full wire shape (including the routing key), so you can display connection status. Mask it in your UI (the Novu dashboard shows only the last four characters).
+Reads with your secret key return the full wire shape (including the routing key), so you can display connection status. Mask it in your UI. The Novu dashboard never receives it in full; see [Subscriber credentials are masked](/platform/integrations#subscriber-credentials-are-masked).
 
 ```bash
 curl -L 'https://api.novu.co/v1/channel-endpoints?subscriberId=<SUBSCRIBER_ID>&integrationIdentifier=pagerduty' \

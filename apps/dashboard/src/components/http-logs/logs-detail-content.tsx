@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { RiArrowDownSLine, RiArrowUpSLine } from 'react-icons/ri';
+import type { FilteredValues } from '@/components/data-privacy/filtered-value';
+import type { WithRedaction } from '@/components/data-privacy/redaction-note';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import { formatDateSimple } from '@/utils/format-date';
 import { RequestLog, RequestLogSource } from '../../types/logs';
 import { CopyButton } from '../primitives/copy-button';
 import { Separator } from '../primitives/separator';
 import { EditableJsonViewer } from '../workflow-editor/steps/shared/editable-json-viewer/editable-json-viewer';
+import { formatApiKeyEnding } from './api-key-ending';
 import { HttpStatusBadge } from './http-status-badge';
 import { TransactionIdDisplay } from './transaction-id-display';
 
 type LogsDetailContentProps = {
-  log: RequestLog;
+  log: WithRedaction<RequestLog>;
 };
 
-function JsonDisplay({ content }: { content: string | object }) {
+function JsonDisplay({ content, filtered }: { content: string | object; filtered?: FilteredValues }) {
   let jsonData;
 
   try {
@@ -36,6 +39,7 @@ function JsonDisplay({ content }: { content: string | object }) {
       onChange={() => {}} // Read-only mode
       className="max-h-none min-h-0 border-none bg-transparent"
       isReadOnly={true}
+      filtered={filtered}
     />
   );
 }
@@ -45,11 +49,14 @@ export function CollapsibleSection({
   content,
   isExpanded,
   onToggle,
+  filtered,
 }: {
   title: string;
   content: string | object;
   isExpanded: boolean;
   onToggle: () => void;
+  /** Draws the values Filter replaced in `content` as the Filtered value chip. */
+  filtered?: FilteredValues;
 }) {
   const [isContentExpanded, setIsContentExpanded] = useState(false);
   const [contentRef, setContentRef] = useState<HTMLDivElement | null>(null);
@@ -98,7 +105,7 @@ export function CollapsibleSection({
               isContentExpanded ? 'max-h-none' : 'h-[90px]'
             }`}
           >
-            <JsonDisplay content={content} />
+            <JsonDisplay content={content} filtered={filtered} />
           </div>
 
           {isOverflowing && !isContentExpanded && (
@@ -138,6 +145,7 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
 
   const hasRequestBody = log.requestBody && log.requestBody !== '{}' && log.requestBody.toString().trim() !== '';
   const hasResponseBody = log.responseBody && log.responseBody !== '{}' && log.responseBody.toString().trim() !== '';
+  const apiKeyEnding = formatApiKeyEnding(log.apiKeyLast4);
 
   return (
     <div className="overflow-auto">
@@ -170,10 +178,19 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
               </span>
             </div>
 
-            <div className="flex items-center justify-between">
-              <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Transaction ID</span>
-              <TransactionIdDisplay transactionId={log.transactionId} />
-            </div>
+            {log.transactionId && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Transaction ID</span>
+                <TransactionIdDisplay transactionId={log.transactionId} />
+              </div>
+            )}
+
+            {apiKeyEnding && (
+              <div className="flex items-center justify-between">
+                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Secret key</span>
+                <span className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px]">{apiKeyEnding}</span>
+              </div>
+            )}
 
             {log.source === RequestLogSource.INBOUND_EMAIL ? (
               <div className="flex items-center justify-between">
@@ -199,6 +216,7 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
             content={log.requestBody}
             isExpanded={isRequestExpanded}
             onToggle={() => setIsRequestExpanded(!isRequestExpanded)}
+            filtered={{ note: log.redaction, root: 'requestBody', source: 'request' }}
           />
         )}
 
@@ -208,6 +226,7 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
             content={log.responseBody}
             isExpanded={isResponseExpanded}
             onToggle={() => setIsResponseExpanded(!isResponseExpanded)}
+            filtered={{ note: log.redaction, root: 'responseBody', source: 'request' }}
           />
         )}
       </div>

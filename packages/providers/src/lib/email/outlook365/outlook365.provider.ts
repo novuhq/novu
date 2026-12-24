@@ -6,10 +6,13 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
 } from '@novu/stateless';
 import nodemailer, { SendMailOptions, Transporter } from 'nodemailer';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWith } from '../../../utils/verify-credentials';
+import { classifySmtpVerification } from '../../../utils/verify-smtp-credentials';
 
 const SMTP_TIMEOUT_MS = 30_000;
 const SMTP_CONNECT_RETRY_LIMIT = 3;
@@ -112,6 +115,9 @@ export class Outlook365Provider extends BaseProvider implements IEmailProvider {
       tls: {
         ciphers: 'SSLv3',
       },
+      // Block local file reads / URL fetches from passthrough-supplied mail fields. See NodemailerProvider.
+      disableFileAccess: true,
+      disableUrlAccess: true,
     });
   }
 
@@ -127,6 +133,11 @@ export class Outlook365Provider extends BaseProvider implements IEmailProvider {
       id: info?.messageId,
       date: new Date().toISOString(),
     };
+  }
+
+  /** Connects and logs in to Office 365 without sending an email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWith(() => this.withConnectRetry(() => this.transports.verify()), classifySmtpVerification);
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {
@@ -149,11 +160,16 @@ export class Outlook365Provider extends BaseProvider implements IEmailProvider {
   }
 
   private async sendMailWithConnectRetry(mailData: SendMailOptions) {
+    return this.withConnectRetry(() => this.transports.sendMail(mailData));
+  }
+
+  /** Retries `operation` while Office 365 is still opening the session (see `isRetryableOutlookConnectError`). */
+  private async withConnectRetry<T>(operation: () => Promise<T>): Promise<T> {
     const lastAttemptIndex = SMTP_CONNECT_RETRY_LIMIT - 1;
 
     for (let attempt = 0; attempt < SMTP_CONNECT_RETRY_LIMIT; attempt += 1) {
       try {
-        return await this.transports.sendMail(mailData);
+        return await operation();
       } catch (error) {
         if (!isRetryableOutlookConnectError(error) || attempt === lastAttemptIndex) {
           throw error;

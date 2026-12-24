@@ -1,20 +1,21 @@
 import { useOrganization } from '@clerk/react';
 import { CalendarIcon } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/primitives/badge';
 import { FacetedFormFilter } from '@/components/primitives/form/faceted-filter/facated-form-filter';
 import { Tooltip, TooltipContent, TooltipPortal, TooltipTrigger } from '@/components/primitives/tooltip';
 import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
-import type { LogsFilters } from '@/hooks/use-logs-url-state';
 import { buildLogsDateFilters } from '@/utils/logs-filters.utils';
 import { ROUTES } from '@/utils/routes';
 import { IS_CLOUD } from '../../config';
+import { toApiKeyLast4, toApiKeyLast4Filter } from './api-key-ending';
+import { LogsTextFilter } from './logs-text-filter';
+import { type LogsFilters, REQUEST_METHODS, toRouteFilter } from './logs-url-params';
 
 interface RequestsFiltersProps {
   filters: LogsFilters;
-  onFiltersChange: (filters: LogsFilters) => void;
+  onFiltersChange: (changes: Partial<LogsFilters>) => void;
   onClearFilters: () => void;
   hasActiveFilters: boolean;
   showSourceFilter?: boolean;
@@ -40,11 +41,7 @@ const STATUS_OPTIONS = [
   { label: '503 Service Unavailable', value: '503' },
 ];
 
-const URL_PATTERN_OPTIONS = [
-  { label: '/v1/events/trigger', value: '/v1/events/trigger' },
-  { label: '/v1/events/trigger/bulk', value: '/v1/events/trigger/bulk' },
-  { label: '/v1/events/trigger/broadcast', value: '/v1/events/trigger/broadcast' },
-];
+const METHOD_OPTIONS = REQUEST_METHODS.map((method) => ({ label: method, value: method }));
 
 const UpgradeCtaIcon: React.ComponentType<{ className?: string }> = () => {
   return (
@@ -76,14 +73,6 @@ export function RequestsFilters({
   const { organization } = useOrganization();
   const { subscription } = useFetchSubscription();
 
-  const form = useForm<LogsFilters>({
-    defaultValues: filters,
-  });
-
-  useEffect(() => {
-    form.reset(filters);
-  }, [filters, form]);
-
   const maxLogsRetentionOptions = useMemo(() => {
     const missingSubscription = !subscription && IS_CLOUD;
 
@@ -100,66 +89,8 @@ export function RequestsFilters({
     }));
   }, [organization, subscription]);
 
-  const handleStatusChange = (values: string[]) => {
-    form.setValue('status', values);
-    onFiltersChange({
-      status: values,
-      transactionId: form.getValues('transactionId'),
-      urlPattern: form.getValues('urlPattern'),
-      createdGte: form.getValues('createdGte'),
-      source: form.getValues('source'),
-    });
-  };
-
-  const handleTransactionIdChange = (value: string) => {
-    form.setValue('transactionId', value);
-    onFiltersChange({
-      status: form.getValues('status'),
-      transactionId: value,
-      urlPattern: form.getValues('urlPattern'),
-      createdGte: form.getValues('createdGte'),
-      source: form.getValues('source'),
-    });
-  };
-
-  const handleCreatedChange = (values: string[]) => {
-    const selectedCreatedGte = values[0]; // Single selection
-    form.setValue('createdGte', selectedCreatedGte);
-    onFiltersChange({
-      status: form.getValues('status'),
-      transactionId: form.getValues('transactionId'),
-      urlPattern: form.getValues('urlPattern'),
-      createdGte: selectedCreatedGte,
-      source: form.getValues('source'),
-    });
-  };
-
-  const handleUrlPatternChange = (values: string[]) => {
-    const selectedUrlPattern = values[0]; // Single selection
-    form.setValue('urlPattern', selectedUrlPattern || '');
-    onFiltersChange({
-      status: form.getValues('status'),
-      transactionId: form.getValues('transactionId'),
-      urlPattern: selectedUrlPattern || '',
-      createdGte: form.getValues('createdGte'),
-      source: form.getValues('source'),
-    });
-  };
-
-  const handleSourceChange = (values: string[]) => {
-    const selectedSource = values[0] || ''; // Single selection
-    form.setValue('source', selectedSource);
-    onFiltersChange({
-      status: form.getValues('status'),
-      transactionId: form.getValues('transactionId'),
-      urlPattern: form.getValues('urlPattern'),
-      createdGte: form.getValues('createdGte'),
-      source: selectedSource,
-    });
-  };
-
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <FacetedFormFilter
         size="small"
         type="single"
@@ -168,16 +99,14 @@ export function RequestsFilters({
         hideTitle
         title="Time period"
         options={maxLogsRetentionOptions}
-        selected={filters.createdGte ? [filters.createdGte] : []}
-        onSelect={handleCreatedChange}
+        selected={filters.dateRange ? [filters.dateRange] : []}
+        onSelect={([dateRange]) => onFiltersChange({ dateRange })}
         icon={CalendarIcon}
       />
-      <FacetedFormFilter
-        type="text"
-        size="small"
+      <LogsTextFilter
         title="Transaction ID"
         value={filters.transactionId}
-        onChange={handleTransactionIdChange}
+        onChange={(transactionId) => onFiltersChange({ transactionId })}
         placeholder="Search by transaction ID..."
       />
       <FacetedFormFilter
@@ -187,16 +116,32 @@ export function RequestsFilters({
         placeholder="Filter by status"
         options={STATUS_OPTIONS}
         selected={filters.status}
-        onSelect={handleStatusChange}
+        onSelect={(status) => onFiltersChange({ status })}
+      />
+      <LogsTextFilter
+        title="Endpoint"
+        // A link's exact route shows here until the user types an endpoint.
+        value={filters.endpoint || filters.urlPattern}
+        toValue={toRouteFilter}
+        onChange={(endpoint) => onFiltersChange({ endpoint })}
+        placeholder="Search by endpoint, e.g. /v1/subscribers"
       />
       <FacetedFormFilter
         size="small"
         type="single"
-        title="API Endpoint"
-        placeholder="Filter by API endpoint"
-        options={URL_PATTERN_OPTIONS}
-        selected={filters.urlPattern ? [filters.urlPattern] : []}
-        onSelect={handleUrlPatternChange}
+        title="Method"
+        hideSearch
+        options={METHOD_OPTIONS}
+        selected={filters.method ? [filters.method] : []}
+        onSelect={([method = '']) => onFiltersChange({ method })}
+      />
+      <LogsTextFilter
+        title="Key ending"
+        value={filters.apiKeyLast4}
+        normalize={toApiKeyLast4}
+        toValue={toApiKeyLast4Filter}
+        onChange={(apiKeyLast4) => onFiltersChange({ apiKeyLast4 })}
+        placeholder="Last 4 characters of the secret key"
       />
       {showSourceFilter && (
         <FacetedFormFilter
@@ -206,7 +151,7 @@ export function RequestsFilters({
           placeholder="Filter by type"
           options={SOURCE_OPTIONS}
           selected={filters.source ? [filters.source] : []}
-          onSelect={handleSourceChange}
+          onSelect={([source = '']) => onFiltersChange({ source })}
         />
       )}
       {hasActiveFilters && (

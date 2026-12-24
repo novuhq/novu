@@ -130,15 +130,8 @@ async function buildSkillTarball(
     }
 
     const stream = createTar({ gzip: true, cwd: tempDir }, [topDirName]);
-    const chunks: Buffer[] = [];
 
-    await new Promise<void>((resolve, reject) => {
-      stream.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
-      stream.on('end', () => resolve());
-      stream.on('error', (err: Error) => reject(err));
-    });
-
-    return Buffer.concat(chunks);
+    return Buffer.from(await new Response(stream).arrayBuffer());
   } finally {
     rmSync(tempDir, { recursive: true, force: true });
   }
@@ -229,8 +222,8 @@ describe('POST /v1/agents/skills — upload custom skill #novu-v2', () => {
     headers?: Record<string, string>,
     options: { metadata?: MetadataStubConfig } = {}
   ): sinon.SinonStub {
-    // Construct a fresh `Response` per invocation: the production code streams
-    // `response.body` via `Readable.fromWeb(...)`, which locks the underlying
+    // Construct a fresh `Response` per invocation: the production code reads
+    // `response.body` with tar's `entries()`, which locks the underlying
     // `ReadableStream`. Re-using a single `Response` would cause the second
     // call from any "upload twice" test to fail with "ReadableStream is locked".
     // Cast through `any` because lib.dom's `fetch` typing on globalThis breaks the

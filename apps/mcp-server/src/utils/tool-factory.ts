@@ -19,6 +19,26 @@ export type ApiCallResult =
 	| { ok: true; status: number; data: unknown }
 	| { ok: false; status: number; errorText: string; retryAfter?: string };
 
+export type FailedApiCall = Extract<ApiCallResult, { ok: false }>;
+
+/** The `message` of a Novu API error body, or the raw text when the body has none. */
+export function apiMessage(result: FailedApiCall): string {
+	const body = safeParse(result.errorText);
+	const message =
+		body && typeof body === "object" ? (body as { message?: unknown }).message : undefined;
+	if (Array.isArray(message)) return message.join("; ");
+
+	return typeof message === "string" && message.length > 0 ? message : result.errorText;
+}
+
+function safeParse(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+}
+
 export interface ToolErrorDetails {
 	/** HTTP status of the failed Novu API call, or a 4xx for input the tool rejected. Absent for network errors. */
 	status?: number;
@@ -60,13 +80,14 @@ interface ApiRequestConfig {
  * API as the `Novu-Environment-Id` header for OAuth sessions only — they are
  * organization-bound and default to the Development environment. Legacy API
  * keys are already bound to a single environment, so the header is never sent
- * for them (see `NovuApiUtils.prepareHeaders`).
+ * for them (see `NovuApiUtils.prepareHeaders`). Every tool advertises this, so
+ * the text stays short; `get_environments` carries the full explanation.
  */
 export const environmentIdSchema = z
 	.string()
 	.optional()
 	.describe(
-		"Optional Novu environment ID (_id from get_environments) to run this request against. Only applies to OAuth sessions, which default to the Development environment — pass a different environment ID to target it (e.g. Production). Ignored for environment-bound API keys.",
+		"Novu environment _id from get_environments. Only for OAuth sessions, which default to Development; API keys ignore it.",
 	);
 
 export class ToolFactory {
@@ -180,7 +201,7 @@ export class ToolFactory {
 
 		if (!response.ok) {
 			const errorText = await response.text();
-			console.error("Novu API Error:", response.status, errorText);
+			console.error("Novu API Error:", response.status);
 			const retryAfter = response.headers.get("Retry-After") ?? undefined;
 
 			return { errorText, ok: false, retryAfter, status: response.status };
@@ -223,8 +244,10 @@ export class ToolFactory {
 	): Promise<ApiResponse> {
 		const url = `${context.apiUrl}${requestConfig.endpoint}`;
 
+		// The query string can carry search values such as an email address, so it stays out of the logs.
+		const loggedEndpoint = requestConfig.endpoint.split("?")[0];
 		console.log(
-			`Making ${requestConfig.method} request to ${requestConfig.endpoint}${requestConfig.identifier ? ` for ${requestConfig.identifier}` : ""}`,
+			`Making ${requestConfig.method} request to ${loggedEndpoint}${requestConfig.identifier ? ` for ${requestConfig.identifier}` : ""}`,
 		);
 
 		const headers = {
@@ -259,7 +282,7 @@ export class ToolFactory {
 
 		if (!response.ok) {
 			const errorText = await response.text();
-			console.error("Novu API Error:", response.status, errorText);
+			console.error("Novu API Error:", response.status);
 			const target = requestConfig.identifier ? ` ${requestConfig.identifier}` : "";
 			const message = requestConfig.formatError
 				? requestConfig.formatError(response.status, errorText, requestConfig.identifier)
@@ -273,13 +296,13 @@ export class ToolFactory {
 		}
 
 		const data = await response.json();
-		const message = requestConfig.formatSuccess
-			? requestConfig.formatSuccess(data)
-			: requestConfig.identifier
-				? `Successfully ${requestConfig.successMessage} ${requestConfig.identifier}`
-				: `Successfully ${requestConfig.successMessage}`;
+		const summary = requestConfig.identifier
+			? `Successfully ${requestConfig.successMessage} ${requestConfig.identifier}`
+			: `Successfully ${requestConfig.successMessage}`;
+		const message = requestConfig.formatSuccess ? requestConfig.formatSuccess(data) : summary;
 
-		console.log(message);
+		// A formatted message embeds the response data, which can hold subscriber details.
+		console.log(summary);
 
 		return {
 			content: [
@@ -426,6 +449,7 @@ export class ToolFactory {
 		successMessage: string,
 		idParamName = "id",
 		idDescription = "The ID to delete",
+		formatSuccess?: (data: unknown, id: string) => string,
 	) {
 		ToolFactory.createTool(server, accessors, {
 			description,
@@ -438,6 +462,9 @@ export class ToolFactory {
 					context,
 					{
 						endpoint,
+						formatSuccess: formatSuccess
+							? (data) => formatSuccess(data, idValue)
+							: undefined,
 						identifier: idValue,
 						method: "DELETE",
 						successMessage,

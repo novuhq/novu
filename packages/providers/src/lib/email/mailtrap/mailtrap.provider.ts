@@ -6,10 +6,12 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
 } from '@novu/stateless';
 import { Address, Attachment, Mail, MailtrapClient } from 'mailtrap';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWithTestEmail } from '../../../utils/verify-credentials';
 
 export class MailtrapEmailProvider extends BaseProvider implements IEmailProvider {
   id = EmailProviderIdEnum.Mailtrap;
@@ -27,6 +29,11 @@ export class MailtrapEmailProvider extends BaseProvider implements IEmailProvide
     this.mailtrapClient = new MailtrapClient({
       token: config.apiKey,
     });
+  }
+
+  /** There is no read-only call to check the key with, so this sends the test email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWithTestEmail((options) => this.checkIntegration(options));
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {

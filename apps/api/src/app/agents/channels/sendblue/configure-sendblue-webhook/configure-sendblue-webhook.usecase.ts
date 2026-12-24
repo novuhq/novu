@@ -1,8 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { decryptCredentials, encryptSecret, InstrumentUsecase, PinoLogger } from '@novu/application-generic';
+import {
+  AuditLogService,
+  decryptCredentials,
+  encryptSecret,
+  InstrumentUsecase,
+  PinoLogger,
+} from '@novu/application-generic';
 import { AgentIntegrationRepository, AgentRepository, IntegrationRepository } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { AuditActionEnum, ChatProviderIdEnum } from '@novu/shared';
+import { integrationResource } from '../../../../integrations/utils/integration-audit';
 
 import {
   isAgentWebhookUrl,
@@ -41,7 +48,8 @@ export class ConfigureSendblueWebhook {
     private readonly agentRepository: AgentRepository,
     private readonly integrationRepository: IntegrationRepository,
     private readonly agentIntegrationRepository: AgentIntegrationRepository,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -85,14 +93,24 @@ export class ConfigureSendblueWebhook {
     const webhookSecret = existingSecret || randomBytes(32).toString('hex');
 
     if (!existingSecret) {
+      const savedSecret = encryptSecret(webhookSecret);
       await this.integrationRepository.update(
         {
           _id: integration._id,
           _environmentId: command.environmentId,
           _organizationId: command.organizationId,
         },
-        { $set: { 'credentials.token': encryptSecret(webhookSecret) } }
+        { $set: { 'credentials.token': savedSecret } }
       );
+
+      // Set outside the integration update, so recorded here: a secret, shown only as changed.
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.INTEGRATION_UPDATED,
+        environmentId: command.environmentId,
+        resource: integrationResource(integration),
+        before: { credentials: { token: integration.credentials?.token } },
+        after: { credentials: { token: savedSecret } },
+      }));
     }
 
     let existingNovuWebhookUrls: string[] = [];

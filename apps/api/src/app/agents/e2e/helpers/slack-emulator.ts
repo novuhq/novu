@@ -36,6 +36,8 @@ interface EmulatorInstance {
 export interface RecordedSlackCall {
   method: string;
   options: Record<string, unknown>;
+  /** The bot token the client was built with. The emulator accepts any token, so this is the only place to check it. */
+  token?: string;
 }
 
 let emulator: EmulatorInstance | undefined;
@@ -285,11 +287,13 @@ function emulatorClientOptions(opts?: Record<string, unknown>): Record<string, u
 }
 
 type WebClientInstance = {
+  token?: string;
   slackApiUrl?: string;
   axios?: { defaults?: { baseURL?: string } };
+  retryConfig?: Record<string, unknown>;
 };
 
-/** Points a client constructed before the patch at the emulator too. */
+/** Points a client constructed before the patch at the emulator too, with no retries. */
 function redirectToEmulator(client: WebClientInstance): void {
   const apiUrl = process.env.SLACK_API_URL;
   if (!apiUrl) return;
@@ -300,6 +304,12 @@ function redirectToEmulator(client: WebClientInstance): void {
   }
   if (client.axios?.defaults && client.axios.defaults.baseURL !== normalized) {
     client.axios.defaults.baseURL = normalized;
+  }
+  // Such a client keeps the production `fiveRetriesInFiveMinutes`. The emulator 404s
+  // `assistant.threads.setStatus`, so typing calls would retry for minutes inside
+  // `/v1/agents/events/ingest`, and the API couldn't close before the root `after` hook times out.
+  if (client.retryConfig?.retries !== 0) {
+    client.retryConfig = { ...client.retryConfig, retries: 0 };
   }
 }
 
@@ -375,7 +385,7 @@ function applyWebClientPatch(webApi: SlackWebApiModule): void {
       // assert against what the production adapter handed off to the
       // WebClient, not against what the emulator stored.
       const [method, options] = args as [string, Record<string, unknown> | undefined];
-      recordedCalls.push({ method, options: { ...(options ?? {}) } });
+      recordedCalls.push({ method, options: { ...(options ?? {}) }, token: this.token });
 
       const stub = syntheticUserStub(method, options);
       if (stub) {

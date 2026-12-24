@@ -34,6 +34,20 @@ export enum FeatureFlagsKeysEnum {
   IS_CLOUDFLARE_SOCKETS_ENABLED = 'IS_CLOUDFLARE_SOCKETS_ENABLED',
   IS_LEGACY_WS_SERVICE_DISABLED = 'IS_LEGACY_WS_SERVICE_DISABLED',
   IS_EMAIL_INLINE_CSS_DISABLED = 'IS_EMAIL_INLINE_CSS_DISABLED',
+  /**
+   * Organization-scoped, read by `CompileTemplate` (every Handlebars render) for dashboard previews and test emails
+   * (`/v1/content-templates/preview/*`, `/v1/events/test/email`): refuses to render. Default off. On Novu Cloud
+   * it serves `true` to every organization; an organization can be exempted with an individual target.
+   */
+  IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED = 'IS_V1_CONTENT_TEMPLATES_PREVIEW_DISABLED',
+  /**
+   * Organization-scoped, read by `CompileTemplate` (every Handlebars render) during workflow execution: v1 message
+   * content, step and integration conditions, variants and inbound reply-callback URLs. A v1 channel step fails;
+   * a condition with a templated value fails (literal values still match). Default off. The organization context
+   * carries `createdAt` (derived from the organization's ObjectId, no database read), so a LaunchDarkly rule on
+   * `organization.createdAt` after a cutoff date turns Handlebars off for organizations created after it.
+   */
+  IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED = 'IS_V1_CONTENT_TEMPLATES_RUNTIME_DISABLED',
   IS_EVENT_QUOTA_THROTTLER_ENABLED = 'IS_EVENT_QUOTA_THROTTLER_ENABLED',
   IS_NEW_MESSAGES_API_RESPONSE_ENABLED = 'IS_NEW_MESSAGES_API_RESPONSE_ENABLED',
   IS_USAGE_ALERTS_ENABLED = 'IS_USAGE_ALERTS_ENABLED',
@@ -89,8 +103,6 @@ export enum FeatureFlagsKeysEnum {
   IS_INBOUND_WEBHOOKS_ENABLED = 'IS_INBOUND_WEBHOOKS_ENABLED',
   IS_INBOUND_WEBHOOK_ATTACHMENT_URLS_ENABLED = 'IS_INBOUND_WEBHOOK_ATTACHMENT_URLS_ENABLED',
   IS_INBOUND_WEBHOOKS_CONFIGURATION_ENABLED = 'IS_INBOUND_WEBHOOKS_CONFIGURATION_ENABLED',
-  IS_STEP_RUN_LOGS_READ_ENABLED = 'IS_STEP_RUN_LOGS_READ_ENABLED',
-  IS_STEP_RUN_LOGS_WRITE_ENABLED = 'IS_STEP_RUN_LOGS_WRITE_ENABLED',
   /** Per-environment write of every job status change to ClickHouse `step_runs_v2`. Cloud only, default false. */
   IS_STEP_RUNS_V2_WRITE_ENABLED = 'IS_STEP_RUNS_V2_WRITE_ENABLED',
   /**
@@ -99,17 +111,26 @@ export enum FeatureFlagsKeysEnum {
    * events from traces. Needs IS_STEP_RUNS_V2_WRITE_ENABLED on for the runs it reads. Default false.
    */
   IS_ACTIVITY_STEP_RUNS_V2_READ_ENABLED = 'IS_ACTIVITY_STEP_RUNS_V2_READ_ENABLED',
-  IS_WORKFLOW_RUN_LOGS_WRITE_ENABLED = 'IS_WORKFLOW_RUN_LOGS_WRITE_ENABLED',
-  IS_WORKFLOW_RUN_LOGS_READ_ENABLED = 'IS_WORKFLOW_RUN_LOGS_READ_ENABLED',
+  /**
+   * Stops reading a job after its workflow run has finished, so finished jobs can later expire from Mongo:
+   * the transactionId uniqueness check reads notifications, reply-to inbound email resolves from the email
+   * message, snooze builds its unsnooze job from the message and notification, and delivery lifecycle updates
+   * with a provided status skip the jobs read. Default false.
+   */
+  IS_FINISHED_JOB_READS_DISABLED = 'IS_FINISHED_JOB_READS_DISABLED',
+  /**
+   * Gives new jobs an `expireAt`, so Mongo deletes them about 7 days after their workflow run is over. Needs
+   * ClickHouse, step_runs_v2 writes, IS_ACTIVITY_STEP_RUNS_V2_READ_ENABLED and IS_FINISHED_JOB_READS_DISABLED on for
+   * the same organizations, and the TTL index on `jobs.expireAt`. Turning it off stops dating new jobs; jobs that
+   * already have a date still expire. Default false.
+   */
+  IS_JOB_EXPIRY_ENABLED = 'IS_JOB_EXPIRY_ENABLED',
   IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED = 'IS_WORKFLOW_RUN_TRACES_WRITE_ENABLED',
-  IS_WORKFLOW_RUN_PAGE_MIGRATION_ENABLED = 'IS_WORKFLOW_RUN_PAGE_MIGRATION_ENABLED',
-  IS_WORKFLOW_RUN_COUNT_ENABLED = 'IS_WORKFLOW_RUN_COUNT_ENABLED',
   IS_DELIVERY_LIFECYCLE_TRANSITION_ENABLED = 'IS_DELIVERY_LIFECYCLE_TRANSITION_ENABLED',
   IS_EXECUTION_DETAILS_CLICKHOUSE_ONLY_ENABLED = 'IS_EXECUTION_DETAILS_CLICKHOUSE_ONLY_ENABLED',
   IS_GET_PREFERENCES_DISABLED = 'IS_GET_PREFERENCES_DISABLED',
   IS_REGION_SELECTOR_ENABLED = 'IS_REGION_SELECTOR_ENABLED',
   IS_PUSH_UNREAD_COUNT_ENABLED = 'IS_PUSH_UNREAD_COUNT_ENABLED',
-  IS_EXPIRED_TOKENS_REMOVAL_ENABLED = 'IS_EXPIRED_TOKENS_REMOVAL_ENABLED',
   IS_ANALYTICS_WORKFLOW_FILTER_ENABLED = 'IS_ANALYTICS_WORKFLOW_FILTER_ENABLED',
   IS_CONTEXTUAL_HELP_DRAWER_ENABLED = 'IS_CONTEXTUAL_HELP_DRAWER_ENABLED',
   IS_SUBSCRIPTION_PREFERENCES_ENABLED = 'IS_SUBSCRIPTION_PREFERENCES_ENABLED',
@@ -147,6 +168,12 @@ export enum FeatureFlagsKeysEnum {
    * LaunchDarkly for cloud, or set `IS_AGENT_HUMAN_HITL_ENABLED` when self-hosted.
    */
   IS_AGENT_HUMAN_HITL_ENABLED = 'IS_AGENT_HUMAN_HITL_ENABLED',
+  /**
+   * Forward platform events Novu does not handle to the agent bridge (`onPlatformEvent`) and enable the platform API
+   * proxy (`ctx.platformApi`). Create the boolean in LaunchDarkly for cloud, or set `IS_AGENT_PLATFORM_EVENTS_ENABLED`
+   * when self-hosted (`VITE_IS_AGENT_PLATFORM_EVENTS_ENABLED` for the dashboard).
+   */
+  IS_AGENT_PLATFORM_EVENTS_ENABLED = 'IS_AGENT_PLATFORM_EVENTS_ENABLED',
   /**
    * Offer WhatsApp as an Agent Inbox channel (the `whatsapp` human via). Off means absent from
    * channel lists, invite pages and via validation. Create the boolean in LaunchDarkly for cloud,
@@ -309,6 +336,14 @@ export enum FeatureFlagsKeysEnum {
    */
   IS_AGENT_INBOX_NEW_ONBOARDING_ENABLED = 'IS_AGENT_INBOX_NEW_ONBOARDING_ENABLED',
   /**
+   * Organization-scoped, Novu Cloud only: the onboarding a new organization gets right after sign-up, where the
+   * user's own coding agent sets up workflows and `<Inbox />` from one prompt and the dashboard shows its progress
+   * until the first notification is delivered. Off keeps today's onboarding. Organizations that already finished
+   * onboarding are not affected. Create the boolean in LaunchDarkly; self-hosted deployments ignore this flag.
+   * Default off.
+   */
+  IS_AGENT_SETUP_ONBOARDING_ENABLED = 'IS_AGENT_SETUP_ONBOARDING_ENABLED',
+  /**
    * Organization-scoped: short-lived subscriber tokens signed by Novu (ES256) for the browser components, accepted
    * alongside `subscriberHash`. Create the boolean in LaunchDarkly for cloud, or set
    * `IS_SUBSCRIBER_TOKENS_ENABLED=true` for the API when self-hosted. Default off.
@@ -322,6 +357,16 @@ export enum FeatureFlagsKeysEnum {
    * when self-hosted. Default off.
    */
   IS_API_KEY_REVOCATION_HMAC_BLOCK_ENABLED = 'IS_API_KEY_REVOCATION_HMAC_BLOCK_ENABLED',
+  /**
+   * Organization-scoped: besides the trigger requests, logs every API request made with a secret key, success or
+   * error, to ClickHouse (`requests_v2`) and lists it in Activity → Requests. These rows keep the route, status,
+   * duration, IP, user agent and key ending, but no request body, query string or success response body; an error
+   * keeps only what failed, and integration routes keep no body. Dashboard sessions, Inbox subscribers and keyless
+   * calls are never logged this way. The API still needs `IS_ANALYTICS_LOGS_ENABLED=true`, which gates all request
+   * logging. Create the boolean in LaunchDarkly for cloud, or set `IS_API_KEY_REQUEST_LOGS_ENABLED=true` for the API
+   * when self-hosted. Default off.
+   */
+  IS_API_KEY_REQUEST_LOGS_ENABLED = 'IS_API_KEY_REQUEST_LOGS_ENABLED',
 
   // String flags
   USAGE_REPORT_TRIGGER_SECRET = 'USAGE_REPORT_TRIGGER_SECRET',
@@ -376,6 +421,34 @@ export enum FeatureFlagsKeysEnum {
   USAGE_ALERTS_ALLOWANCE_OVERRIDE_NUMBER = 'USAGE_ALERTS_ALLOWANCE_OVERRIDE_NUMBER',
   IS_ANALYTICS_PAGE_ENABLED = 'IS_ANALYTICS_PAGE_ENABLED',
   IS_LEGACY_SELECTOR_BUTTON_VISIBLE = 'IS_LEGACY_SELECTOR_BUTTON_VISIBLE',
+  /**
+   * Shows the redesigned Integration Store (tabs, new cards, the manage drawer, connection tests) in place of the
+   * previous one, on the same routes. Dashboard only; masking saved secrets is `IS_INTEGRATION_CREDENTIALS_MASK_ENABLED`.
+   * Create the boolean in LaunchDarkly for cloud and make it available to client-side SDKs. Self-hosted, set
+   * `VITE_IS_INTEGRATION_STORE_V_2_ENABLED=true` (dashboard). Default off.
+   */
+  IS_INTEGRATION_STORE_V_2_ENABLED = 'IS_INTEGRATION_STORE_V_2_ENABLED',
+  /**
+   * Has the API return saved integration secrets masked to dashboard members instead of decrypted. Either
+   * Integration Store works with it on or off: a mask sent back on save is restored to the stored value. Create the
+   * boolean in LaunchDarkly for cloud. Self-hosted, set `IS_INTEGRATION_CREDENTIALS_MASK_ENABLED=true` (API).
+   * Default off.
+   */
+  IS_INTEGRATION_CREDENTIALS_MASK_ENABLED = 'IS_INTEGRATION_CREDENTIALS_MASK_ENABLED',
+  /**
+   * Records config and access changes in the audit log, for an organization whose plan includes audit logs, and
+   * shows the Audit logs tab under Activity. Organization-scoped. Create the boolean in LaunchDarkly for cloud and
+   * make it available to client-side SDKs. Self-hosted Enterprise, set `IS_AUDIT_LOGS_ENABLED=true` (API) and
+   * `VITE_IS_AUDIT_LOGS_ENABLED=true` (dashboard). Default off.
+   */
+  IS_AUDIT_LOGS_ENABLED = 'IS_AUDIT_LOGS_ENABLED',
+  /**
+   * Shows the Data privacy section in Organization settings and lets Owners and Admins turn on Hide and Filter, for an
+   * organization whose plan includes Data privacy and that has RBAC on. Organization-scoped. Create the boolean in
+   * LaunchDarkly for cloud and make it available to client-side SDKs. Self-hosted Enterprise, set
+   * `IS_DATA_PRIVACY_ENABLED=true` (API) and `VITE_IS_DATA_PRIVACY_ENABLED=true` (dashboard). Default off.
+   */
+  IS_DATA_PRIVACY_ENABLED = 'IS_DATA_PRIVACY_ENABLED',
 }
 
 export type FeatureFlags = {

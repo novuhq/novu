@@ -51,9 +51,14 @@ export const BoxState = z.object({
 });
 export type BoxState = z.infer<typeof BoxState>;
 
+// Flag key to the value the box forces (`box flag`).
+export const FlagOverrides = z.record(z.string(), z.unknown());
+export type FlagOverrides = z.infer<typeof FlagOverrides>;
+
 export const DoctorReport = z.object({
   ok: z.boolean(),
   problems: z.array(z.string()),
+  flags: FlagOverrides.optional(),
   baked: Baked.nullable(),
   applied: Applied.nullable(),
   lock: LockHolder.nullable(),
@@ -269,14 +274,11 @@ export const ApiSynced = data(z.array(z.unknown()));
 export const BridgeDiscovery = z.object({ agents: z.array(z.object({ agentId: z.string() })).default([]) });
 
 const Usage = z.object({ recurring: z.object({ usage_type: z.string() }) });
-export const StripeCustomers = data(
-  z.array(
-    WithId.extend({
-      metadata: z.record(z.string(), z.string()),
-      subscriptions: data(z.array(WithId.extend({ items: data(z.array(WithId.extend({ price: Usage }))) }))).optional(),
-    })
-  )
-);
+export const StripeCustomer = WithId.extend({
+  metadata: z.record(z.string(), z.string()),
+  subscriptions: data(z.array(WithId.extend({ items: data(z.array(WithId.extend({ price: Usage }))) }))).optional(),
+});
+export const StripeCustomers = data(z.array(StripeCustomer));
 export const StripePrices = data(z.array(WithId.extend(Usage.shape)));
 
 export const ProviderRequest = z.record(z.string(), z.unknown());

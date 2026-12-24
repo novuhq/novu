@@ -1,4 +1,4 @@
-import { IApiKey, IEnvironment, ITagsResponse } from '@novu/shared';
+import { type DashboardSubscriberIdentity, IApiKey, IEnvironment, ITagsResponse } from '@novu/shared';
 import { del, get, getV2, post, postV2, put } from './api.client';
 
 export interface IDiffSummary {
@@ -115,6 +115,58 @@ export async function updateBridgeUrl({ environment, url }: { environment: IEnvi
   return put(`/environments/${environment._id}`, { body: { bridge: { url } } });
 }
 
+export type SubscriberTokensSetting = {
+  required: boolean;
+  requiredAt?: string;
+};
+
+export async function updateSubscriberTokensSetting({
+  environment,
+  required,
+}: {
+  environment: IEnvironment;
+  required: boolean;
+}): Promise<SubscriberTokensSetting> {
+  const { data } = await put<{ data: SubscriberTokensSetting }>(`/environments/${environment._id}/subscriber-tokens`, {
+    body: { required },
+  });
+
+  return data;
+}
+
+export type SubscriberSessionClientStats = {
+  client: string;
+  token: number;
+  withoutToken: number;
+  lastSeenWithoutTokenDaysAgo: number | null;
+};
+
+export type SubscriberSessionStats = {
+  days: number;
+  available: boolean;
+  clients: SubscriberSessionClientStats[];
+};
+
+export async function getSubscriberSessionStats({
+  environment,
+  days,
+  signal,
+}: {
+  environment: IEnvironment;
+  days: number;
+  signal?: AbortSignal;
+}): Promise<SubscriberSessionStats> {
+  const { data } = await get<{ data: SubscriberSessionStats }>(
+    `/environments/me/subscriber-session-stats?days=${days}`,
+    {
+      environment,
+      signal,
+    }
+  );
+
+  return data;
+}
+
 export async function getApiKeys({ environment }: { environment: IEnvironment }): Promise<{ data: IApiKey[] }> {
   // TODO: This is a technical debt on the API side.
   // This endpoints should be /environments/:environmentId/api-keys
@@ -139,6 +191,23 @@ export async function getDashboardInboxHashes({
   });
 
   return data;
+}
+
+export async function createDashboardSubscriberToken({
+  environment,
+  identity,
+  signal,
+}: {
+  environment: IEnvironment;
+  identity: DashboardSubscriberIdentity;
+  signal?: AbortSignal;
+}): Promise<string> {
+  const { data } = await post<{ data: { token: string; expiresAt: string } }>(
+    `/environments/me/dashboard-inbox-token`,
+    { environment, signal, body: { identity, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }
+  );
+
+  return data.token;
 }
 
 export async function getTags({ environment }: { environment: IEnvironment }): Promise<ITagsResponse> {

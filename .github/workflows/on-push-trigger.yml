@@ -63,6 +63,7 @@ jobs:
           DEPLOY_WEBHOOK=false
           DEPLOY_INBOUND_MAIL=false
           DEPLOY_THALAMUS_OBSERVER=false
+          DEPLOY_MCP_SERVER=false
           SKIP_DEPLOYMENT=false
 
           # Check if only CI/CD label exists (standalone)
@@ -105,8 +106,14 @@ jobs:
               DEPLOY_THALAMUS_OBSERVER=true
               echo "Found @novu/thalamus-observer label"
             fi
-            
-            # If no service labels found, deploy api and worker by default
+
+            if echo "$LABELS" | grep -q "@novu/mcp-server"; then
+              DEPLOY_MCP_SERVER=true
+              echo "Found @novu/mcp-server label"
+            fi
+
+            # If no service labels found, deploy api and worker by default.
+            # The MCP server label doesn't count, so a PR that also changes shared code still deploys them.
             if [ "$DEPLOY_API" = "false" ] && [ "$DEPLOY_WORKER" = "false" ] && [ "$DEPLOY_WS" = "false" ] && \
                [ "$DEPLOY_WEBHOOK" = "false" ] && [ "$DEPLOY_INBOUND_MAIL" = "false" ] && \
                [ "$DEPLOY_THALAMUS_OBSERVER" = "false" ]; then
@@ -119,7 +126,7 @@ jobs:
           TRIGGER_DEPLOY=false
           if [ "$DEPLOY_API" = "true" ] || [ "$DEPLOY_WORKER" = "true" ] || [ "$DEPLOY_WS" = "true" ] || \
              [ "$DEPLOY_WEBHOOK" = "true" ] || [ "$DEPLOY_INBOUND_MAIL" = "true" ] || \
-             [ "$DEPLOY_THALAMUS_OBSERVER" = "true" ]; then
+             [ "$DEPLOY_THALAMUS_OBSERVER" = "true" ] || [ "$DEPLOY_MCP_SERVER" = "true" ]; then
             TRIGGER_DEPLOY=true
           fi
 
@@ -131,6 +138,7 @@ jobs:
           echo "deploy_webhook=$DEPLOY_WEBHOOK" >> $GITHUB_OUTPUT
           echo "deploy_inbound_mail=$DEPLOY_INBOUND_MAIL" >> $GITHUB_OUTPUT
           echo "deploy_thalamus_observer=$DEPLOY_THALAMUS_OBSERVER" >> $GITHUB_OUTPUT
+          echo "deploy_mcp_server=$DEPLOY_MCP_SERVER" >> $GITHUB_OUTPUT
 
           echo "Final deployment configuration:"
           echo "  Skip: $SKIP_DEPLOYMENT"
@@ -140,6 +148,7 @@ jobs:
           echo "  Webhook: $DEPLOY_WEBHOOK"
           echo "  Inbound Mail: $DEPLOY_INBOUND_MAIL"
           echo "  Thalamus Observer: $DEPLOY_THALAMUS_OBSERVER"
+          echo "  MCP Server: $DEPLOY_MCP_SERVER"
 
       - name: Trigger Deploy Workflow via GitHub CLI
         if: steps.determine-services.outputs.skip_deployment == 'false' && steps.determine-services.outputs.trigger_deploy == 'true'
@@ -155,4 +164,5 @@ jobs:
             -f deploy_ws=${{ steps.determine-services.outputs.deploy_ws }} \
             -f deploy_webhook=${{ steps.determine-services.outputs.deploy_webhook }} \
             -f deploy_inbound_mail=${{ steps.determine-services.outputs.deploy_inbound_mail }} \
-            -f deploy_thalamus_observer=${{ steps.determine-services.outputs.deploy_thalamus_observer }}
+            -f deploy_thalamus_observer=${{ steps.determine-services.outputs.deploy_thalamus_observer }} \
+            -f deploy_mcp_server=${{ steps.determine-services.outputs.deploy_mcp_server }}

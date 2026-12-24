@@ -14,7 +14,8 @@ export const STEP_RUNS_V2_DROPPED_METRIC = 'step_runs_v2.dropped';
 /** Rows accepted but not yet inserted; beyond this, new rows are dropped rather than queued in memory. */
 export const STEP_RUNS_V2_MAX_PENDING_ROWS = 10_000;
 
-const REREAD_JOB_PROJECTION =
+/** Every job field a step_runs_v2 row is built from. A job read with fewer would map to a row that loses data. */
+export const STEP_RUN_V2_JOB_PROJECTION =
   '_id _environmentId _organizationId _notificationId type status providerId step._id step.stepId step.name ' +
   'step.template.type step.metadata digest scheduleExtensionsCount waitUntil createdAt updatedAt';
 
@@ -96,7 +97,7 @@ export class StepRunV2Writer {
     this.runInBackground(jobIds.map(String), String(environmentId), String(organizationId), async () => {
       const reread = await this.jobRepository.find(
         { _environmentId: environmentId, _id: { $in: jobIds } },
-        REREAD_JOB_PROJECTION
+        STEP_RUN_V2_JOB_PROJECTION
       );
 
       return reread.map((job) => mapJobToStepRunV2(job));

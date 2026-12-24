@@ -27,15 +27,21 @@ import { GenerateSlackOauthUrl } from './generate-chat-oath-url/generate-slack-o
 import { GenerateWebexOauthUrl } from './generate-chat-oath-url/generate-webex-oath-url/generate-webex-oauth-url.usecase';
 import { GenerateMsTeamsArmTemplate } from './generate-msteams-arm-template/generate-msteams-arm-template.usecase';
 import { GetMsTeamsArmTemplate } from './generate-msteams-arm-template/get-msteams-arm-template.usecase';
+import { GetBrevoAccount } from './get-brevo-account/get-brevo-account.usecase';
 import { GetInAppActivated } from './get-in-app-activated/get-in-app-activated.usecase';
 import { GetIntegrationStoreTelegramMobileLinkStatus } from './get-integration-store-telegram-mobile-link-status/get-integration-store-telegram-mobile-link-status.usecase';
 import { GetIntegrations } from './get-integrations/get-integrations.usecase';
+import { GetPostmarkServer } from './get-postmark-server/get-postmark-server.usecase';
 import { GetWebhookSupportStatus } from './get-webhook-support-status/get-webhook-support-status.usecase';
 import { IssueIntegrationStoreTelegramMobileLink } from './issue-integration-store-telegram-mobile-link/issue-integration-store-telegram-mobile-link.usecase';
+import { ListMailgunDomains } from './list-mailgun-domains/list-mailgun-domains.usecase';
 import { MsTeamsHealthCheck } from './msteams-health-check/msteams-health-check.usecase';
 import { RemoveIntegration } from './remove-integration/remove-integration.usecase';
+import { SendIntegrationTestMessage } from './send-integration-test-message/send-integration-test-message.usecase';
 import { SetIntegrationAsPrimary } from './set-integration-as-primary/set-integration-as-primary.usecase';
 import { SlackQuickSetup } from './slack-quick-setup/slack-quick-setup.usecase';
+import { SlackTestMessage } from './slack-test-message/slack-test-message.usecase';
+import { TestIntegrationConnection } from './test-integration-connection/test-integration-connection.usecase';
 import { UpdateIntegration } from './update-integration/update-integration.usecase';
 import { CompleteWhatsAppSignupLink } from './whatsapp/complete-whatsapp-signup-link.usecase';
 import { GetWhatsAppSignupLinkStatus } from './whatsapp/get-whatsapp-signup-link-status.usecase';
@@ -78,7 +84,13 @@ export const USE_CASES = [
   WebexOauthCallback,
   ChatOauthCallback,
   MsTeamsHealthCheck,
+  TestIntegrationConnection,
+  ListMailgunDomains,
+  GetPostmarkServer,
+  GetBrevoAccount,
   SlackQuickSetup,
+  SlackTestMessage,
+  SendIntegrationTestMessage,
   WhatsAppValidateToken,
   WhatsAppEmbeddedSignup,
   WhatsAppEmbeddedSignupAvailability,

@@ -76,6 +76,8 @@ These are the default values used for every email sent via this integration. You
 
 You must provide credentials specific to your email provider for a successful integration.
 
+For providers with a guided setup, the panel in the Integration Store walks you through where to get each credential, and for many of them lets you send a test before you connect. Other providers use a standard form. See [Connect a provider](/platform/integrations#connect-a-provider). Saved credentials are stored encrypted and shown as masks. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+
 <Note>
   For detailed setup guides for each integration, refer to the [Supported Providers](/platform/integrations/email#supported-providers) list at the bottom of this page.
 </Note>
@@ -95,6 +97,8 @@ Each attachment object requires three fields:
 | `file` | `Buffer` \| `string`| The file contents. Provide a `Buffer` or a **pure base64 string** — do not include a `data:<mime>;base64,` prefix. |
 | `name` | `string`            | The file name, including its extension (for example `report.pdf`).                            |
 | `mime` | `string`            | The MIME type of the file (for example `application/pdf`).                                    |
+
+An attachment can also set `channels`, the list of channels that send it. Without `channels`, email steps send the attachment. With `channels`, email steps send it only when the list includes `email`. To send the same file with Slack or Microsoft Teams messages too, use `channels: ['email', 'chat']`. See [Chat file attachments](/platform/integrations/chat#file-attachments).
 
 There is a total limit of 20MB for all attachments included in an email. Attachments are excluded from the 512KB trigger payload limit — see [Payload Limits](/api-reference/payload-limits).
 

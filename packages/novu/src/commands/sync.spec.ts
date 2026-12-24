@@ -39,7 +39,13 @@ describe('sync command', () => {
       expect(syncRestCallSpy).toHaveBeenCalledWith(
         expectBackendUrl,
         expect.objectContaining({ bridgeUrl }),
-        expect.objectContaining({ headers: { Authorization: expect.any(String), 'Content-Type': 'application/json' } })
+        expect.objectContaining({
+          headers: {
+            Authorization: expect.any(String),
+            'Content-Type': 'application/json',
+            'Novu-User-Agent': expect.stringMatching(/^novu-cli\/\d+\.\d+\.\d+/),
+          },
+        })
       );
       expect(response).toEqual(syncData);
     });

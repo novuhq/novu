@@ -309,7 +309,7 @@ export class InboundDomainRouteDelivery {
           if (att.content.data.length > MAX_INLINE_ATTACHMENT_BYTES || att.size > MAX_INLINE_ATTACHMENT_BYTES) {
             this.logger.warn(
               {
-                filename: att.filename,
+                contentType: att.contentType,
                 declaredSize: att.size,
                 actualByteLength: att.content.data.length,
                 cap: MAX_INLINE_ATTACHMENT_BYTES,

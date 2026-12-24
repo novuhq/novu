@@ -1,5 +1,6 @@
 import { NovuError, Schedule } from '@novu/js';
 import { useEffect, useState } from 'react';
+import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
 
 export type UseScheduleProps = {
@@ -18,7 +19,8 @@ export type UseScheduleResult = {
 export const useSchedule = (props?: UseScheduleProps): UseScheduleResult => {
   const { onSuccess, onError } = props || {};
   const [data, setData] = useState<Schedule>();
-  const { preferences, on } = useNovu();
+  const novu = useNovu();
+  const { preferences } = novu;
   const [error, setError] = useState<NovuError>();
   const [isLoading, setIsLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false);
@@ -30,23 +32,40 @@ export const useSchedule = (props?: UseScheduleProps): UseScheduleResult => {
     setData(event.data);
   };
 
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setData(undefined);
+      setError(undefined);
+      setIsLoading(!novu.isSignedOut);
+      setIsFetching(false);
+    },
+    refetch: () => void refetch(),
+  });
+
   useEffect(() => {
     fetchSchedule();
 
-    const listUpdatedCleanup = on('preference.schedule.get.updated', sync);
-    const listPendingCleanup = on('preference.schedule.get.pending', sync);
-    const listResolvedCleanup = on('preference.schedule.get.resolved', sync);
+    const listUpdatedCleanup = novu.on('preference.schedule.get.updated', sync);
+    const listPendingCleanup = novu.on('preference.schedule.get.pending', sync);
+    const listResolvedCleanup = novu.on('preference.schedule.get.resolved', sync);
 
     return () => {
       listUpdatedCleanup();
       listPendingCleanup();
       listResolvedCleanup();
     };
-  }, []);
+  }, [novu]);
 
   const fetchSchedule = async () => {
+    const isCurrent = begin();
+    if (!isCurrent) {
+      return;
+    }
     setIsFetching(true);
     const response = await preferences.schedule.get();
+    if (!isCurrent()) {
+      return;
+    }
     if (response.error) {
       setError(response.error);
       onError?.(response.error);

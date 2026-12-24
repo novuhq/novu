@@ -2,13 +2,15 @@ import { ChannelTypeEnum, ConfigConfigurationGroup, IIntegration, IProviderConfi
 import { useEffect, useRef, useState } from 'react';
 import { Control, useWatch } from 'react-hook-form';
 import { RiCheckLine, RiCloseLine } from 'react-icons/ri';
+import { useLocation } from 'react-router-dom';
 import { LoadingIndicator } from '@/components/primitives/loading-indicator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { useAutoConfigureIntegration } from '../../../hooks/use-auto-configure-integration';
-import { IntegrationFormData } from '../types';
+import { IntegrationFormData, NewWebhookSecretState } from '../types';
 import { CredentialSection } from './credential-section';
 import { InboundWebhookUrl } from './inbound-webhook-url';
 import { configurationToCredential } from './utils/helpers';
+import { WebhookSecretHeader } from './webhook-secret-fields';
 
 type InboundWebhookGroupProps = {
   integrationId?: string;
@@ -74,6 +76,10 @@ export function InboundWebhookGroup({
 }: InboundWebhookGroupProps) {
   const { configurations, enabler } = group;
   const { mutateAsync: autoConfigureIntegration } = useAutoConfigureIntegration();
+  // A Manual setup just created this integration: the secret it generated, which the API returns masked from now on.
+  const newWebhookSecret = (useLocation().state as NewWebhookSecretState | null)?.newWebhookSecret;
+  const shownSecret =
+    integrationId && newWebhookSecret?.integrationId === integrationId ? newWebhookSecret.value : undefined;
 
   // Track the previous enabled state to detect toggle changes
   const prevIsEnabledRef = useRef<boolean | null>(null);
@@ -108,6 +114,7 @@ export function InboundWebhookGroup({
         });
 
   useEffect(() => {
+    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: long-standing auto-configure flow; splitting it is out of scope here
     const handleIntegrationCreationOrUpdate = async () => {
       // Check if this is a toggle change from false to true
       const wasToggleJustEnabled = prevIsEnabledRef.current === false && isEnabled === true;
@@ -182,10 +189,19 @@ export function InboundWebhookGroup({
                 {provider?.channel !== ChannelTypeEnum.PUSH && (
                   <InboundWebhookUrl
                     integrationId={integrationId}
+                    integrationEnvironmentId={formData?.environmentId}
                     autoConfigureState={autoConfigureState}
                     provider={provider}
                     group={group}
                   />
+                )}
+                {shownSecret && (
+                  <div className="mb-4">
+                    <WebhookSecretHeader
+                      value={shownSecret}
+                      description={`Add the URL as a webhook in ${provider?.displayName ?? 'the provider'} with this custom header. Copy the value now: once you leave, Novu shows it only masked.`}
+                    />
+                  </div>
                 )}
 
                 {nonEnablerConfigs.length > 0 &&

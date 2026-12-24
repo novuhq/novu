@@ -33,7 +33,7 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `AI_LLM_TEMPERATURE` | Sampling temperature for non-reasoning models. Unset uses 0. | number |  | when on Novu Cloud (NOVU_ENTERPRISE=true without IS_SELF_HOSTED=true): checked | api | `@novu/ee-ai` |
 | `API_CONTEXT_PATH` | Route prefix of the api, after GLOBAL_CONTEXT_PATH. Also part of the URL the api calls itself on for workflow previews. | string |  |  | shared | `@novu/application-generic`, `@novu/ee-ai`, `@novu/shared` |
 | `API_INTERNAL_ORIGIN` | Origin that reaches the api from inside the deployment, used instead of API_ROOT_URL for bridge calls to the api, which get a 60 s timeout. With NOVU_TLS_ENABLED, previews call it instead of https://localhost. | string |  |  | shared | `@novu/application-generic` |
-| `API_ROOT_URL` | Public api URL, used in webhook, OAuth callback and asset links. | URL |  | required | shared | `@novu/application-generic`, `api` |
+| `API_ROOT_URL` | Public api URL, used in webhook, OAuth callback and asset links. ws reads the public keys of token sessions from it, and refuses those sessions while it is unset. | URL |  | required | shared | `@novu/application-generic`, `api` |
 | `AWS_ACCESS_KEY_ID` | AWS access key for S3, SQS, EventBridge Scheduler and Secrets Manager. Unset uses the default credential chain, such as the task role. | string |  |  | shared | AWS SDK |
 | `AWS_REGION` | AWS region for SQS, the SQS payload bucket and EventBridge Scheduler. Falls back to NOVU_REGION, then us-east-1. | string |  |  | shared | `@novu/application-generic` |
 | `AWS_SECRET_ACCESS_KEY` | Secret for AWS_ACCESS_KEY_ID. | string |  |  | shared | AWS SDK |
@@ -67,7 +67,7 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `CLICK_HOUSE_USER` | ClickHouse username. | string |  |  | shared | `@novu/application-generic` |
 | `CLIENT_IP_HEADER` | Single-IP header set by the edge proxy. When it applies, only that header is trusted for the client IP. Unset defaults to cf-connecting-ip on Novu Cloud and trusts the first proxy header elsewhere; empty turns the Cloud default off. | string |  |  | api | `api` |
 | `CONTEXT_DEV_API_KEY` | context.dev API key for enriching new organizations with brand details. Unset turns brand enrichment off. | string |  |  | api | `api` |
-| `DASHBOARD_URL` | Dashboard URL used in links. Falls back to FRONT_BASE_URL. | string |  |  | shared | `@novu/application-generic`, `@novu/ee-auth`, `@novu/ee-billing`, `api` |
+| `DASHBOARD_URL` | Dashboard URL used in links. Falls back to FRONT_BASE_URL. | string |  |  | shared | `@novu/application-generic`, `@novu/ee-ai`, `@novu/ee-auth`, `@novu/ee-billing`, `api` |
 | `DISABLE_EMAIL_PASSWORD_AUTH` | "true" turns email and password sign-in off, but only while an SSO provider is configured. | string |  |  | api | `@novu/ee-auth` |
 | `DISABLE_TTL` | "true" turns off the TTL indexes that expire documents after 48 hours. They are also off when NOVU_MANAGED_SERVICE is true. | string |  |  | shared | `@novu/dal` |
 | `DISABLE_USER_REGISTRATION` | Rejects new account sign-ups. | boolean | `false` | checked | api | `api` |
@@ -84,8 +84,9 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `EVENTBRIDGE_SCHEDULER_MAX_EVENT_AGE_SECONDS` | Seconds EventBridge Scheduler keeps retrying a delayed job. Unset or not a positive number uses the built-in value. | number |  | checked | shared | `@novu/application-generic` |
 | `EVENTBRIDGE_SCHEDULER_MAX_RETRY_ATTEMPTS` | Retries EventBridge Scheduler makes for a delayed job. Unset or not a positive number uses the built-in value. | number |  | checked | shared | `@novu/application-generic` |
 | `EVENTBRIDGE_SCHEDULER_ROLE_ARN` | IAM role EventBridge Scheduler assumes to send delayed jobs to SQS. Required once QUEUE_BACKEND=sqs. | string |  |  | shared | `@novu/application-generic` |
+| `FEATURE_FLAG_OVERRIDES` | JSON object of feature flags forced to a value, such as {"IS_X_ENABLED":true}, whatever LaunchDarkly serves. Set by a Novu Box. | string |  |  | shared | `@novu/application-generic` |
 | `FLEET_NAME` | Deployment name attached to worker metrics. | string | `default` |  | shared | `@novu/application-generic`, `@novu/ee-billing` |
-| `FRONT_BASE_URL` | Legacy dashboard URL. Allowed by CORS, and used in links while DASHBOARD_URL is unset. | string |  | required | shared | `@novu/application-generic`, `@novu/ee-agents`, `@novu/ee-auth`, `@novu/ee-billing`, `api` |
+| `FRONT_BASE_URL` | Legacy dashboard URL. Allowed by CORS, and used in links while DASHBOARD_URL is unset. | string |  | required | shared | `@novu/application-generic`, `@novu/ee-ai`, `@novu/ee-auth`, `@novu/ee-billing`, `api` |
 | `GCS_BUCKET_NAME` | Google Cloud Storage bucket, with STORAGE_SERVICE=GCS. | string |  | required when STORAGE_SERVICE=GCS, otherwise checked | shared | `@novu/application-generic` |
 | `GCS_DOMAIN` | Custom domain for Google Cloud Storage file URLs. | string |  | required when STORAGE_SERVICE=GCS, otherwise checked | shared | `@novu/application-generic` |
 | `GITHUB_API_TOKEN` | GitHub token for fetching agent skill bundles, for a higher rate limit. Unset sends unauthenticated requests. | string |  |  | api | `api` |
@@ -94,18 +95,20 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `GLOBAL_CONTEXT_PATH` | Route prefix in front of every service, before its own prefix such as API_CONTEXT_PATH. | string |  |  | shared | `@novu/application-generic`, `@novu/ee-ai`, `@novu/shared` |
 | `HOSTING_PLATFORM` | Hosting platform added to every log line. | string | `Docker` |  | shared | `@novu/application-generic` |
 | `HUMAN_DASHBOARD_URL` | Agent Inbox dashboard URL used in human interaction links. Features that link there stay off while it is unset. | string |  |  | api | `api` |
+| `HUMAN_LISTEN_SETTLE_MS` | Milliseconds a message must be stored before the listen wait reads it. Unset or not a non-negative integer uses 2000. | number |  | checked | api | `api` |
 | `HUMAN_PENDING_CAP` | Pending human interactions a subscriber can have at once. Unset or not a positive number uses the built-in cap. | string |  |  | api | `api` |
 | `INBOUND_PARSE_MAIL_WORKER_CONCURRENCY` | Concurrency of the inbound-parse-mail worker. Unset uses WORKER_DEFAULT_CONCURRENCY, then the built-in value. | number |  |  | shared | `@novu/application-generic` |
 | `INSTANCE_ADMIN_EMAILS` | Comma-separated emails of the instance admins on self-hosted enterprise. They need a verified email. | string |  |  | api | `@novu/ee-auth` |
-| `INTERNAL_SERVICES_API_KEY` | API key sent to the Cloudflare socket worker at SOCKET_WORKER_URL. | string |  |  | shared | `@novu/application-generic` |
+| `INTERNAL_SERVICES_API_KEY` | API key shared with the Cloudflare socket worker at SOCKET_WORKER_URL. Sent to it, and on calls to the api it marks presence reports, which may carry an expired session. | string |  |  | shared | `@novu/application-generic`, `api` |
 | `IN_MEMORY_CLUSTER_MODE_ENABLED` | **Deprecated:** Use IS_IN_MEMORY_CLUSTER_MODE_ENABLED instead. Legacy name of IS_IN_MEMORY_CLUSTER_MODE_ENABLED. "true" still turns cluster mode on. | boolean |  |  | shared |  |
 | `IN_MEMORY_PROVIDER_SERVICE_READINESS_TIMEOUT` | Milliseconds between Redis readiness checks at boot. | number | `100` |  | shared | `@novu/application-generic` |
 | `IN_MEMORY_PROVIDER_SERVICE_READINESS_TIMEOUT_RETRIES` | Redis readiness checks at boot before the service carries on without a ready client. | number | `10` |  | shared | `@novu/application-generic` |
 | `IS_ANALYTICS_LOGS_ENABLED` | Writes analytics logs. Inbound mail also needs IS_INBOUND_ANALYTICS_LOGS_ENABLED. | boolean | `false` |  | shared | `@novu/application-generic`, `api` |
+| `IS_API_ACCESS_LOG_ENABLED` | Logs one line per API request. On unless set to false, f, no, off or 0. | boolean |  | checked | api | `api` |
 | `IS_DOCKER_HOSTED` | "true" skips quota throttling, as on a Docker self-hosted deployment. | string |  |  | shared | `@novu/ee-billing` |
 | `IS_INBOUND_ANALYTICS_LOGS_ENABLED` | Writes analytics logs for inbound mail, together with IS_ANALYTICS_LOGS_ENABLED. | boolean | `false` |  | shared | `@novu/application-generic` |
 | `IS_IN_MEMORY_CLUSTER_MODE_ENABLED` | Connects to Redis in cluster mode (ElastiCache, MemoryDB or Azure) instead of a standalone instance. Also on while the legacy IN_MEMORY_CLUSTER_MODE_ENABLED is "true". | boolean | `false` | checked | shared | `@novu/application-generic` |
-| `IS_SELF_HOSTED` | Marks a self-hosted deployment, as opposed to Novu Cloud. | boolean | `false` |  | shared | `@novu/application-generic`, `@novu/dal`, `@novu/ee-agents`, `@novu/ee-auth`, `@novu/ee-billing`, `@novu/shared`, `api` |
+| `IS_SELF_HOSTED` | Marks a self-hosted deployment, as opposed to Novu Cloud. | boolean | `false` |  | shared | `@novu/application-generic`, `@novu/dal`, `@novu/ee-agents`, `@novu/ee-audit-logs`, `@novu/ee-auth`, `@novu/ee-billing`, `@novu/shared`, `api` |
 | `JWT_SECRET` | Secret that signs and verifies user session JWTs. | string |  | required | shared | `@novu/ee-auth`, `api` |
 | `KEYLESS_DEMO_REPLY_CAP` | Agent replies in a keyless demo conversation. Unset or not a non-negative integer uses the built-in cap. | string |  |  | api | `api` |
 | `KEYLESS_ENV_CREATE_CAP_PER_IP_PER_DAY` | Keyless environments one IP can create per day. Unset or not a non-negative integer uses the built-in cap. | number |  | when on Novu Cloud (NOVU_ENTERPRISE=true without IS_SELF_HOSTED=true): checked | api | `api` |
@@ -121,6 +124,7 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `LANGSMITH_PROJECT` | LangSmith project that receives the traces. | string |  |  | api | LangSmith SDK |
 | `LANGSMITH_TRACING` | "true" sends LangChain traces to LangSmith. | string |  |  | api | LangSmith SDK |
 | `LAUNCH_DARKLY_SDK_KEY` | LaunchDarkly SDK key for feature flags. Unset reads each flag from the environment variable of the same name. | string |  |  | shared | `@novu/application-generic` |
+| `LOCAL_SWAGGER_GENERATION` | Set to "true" by exportOpenAPIJSON.ts, so the exported SDK spec lists only the Novu Cloud servers. | string |  |  | api | `api` |
 | `LOGGING_LEVEL` | Same as LOG_LEVEL, and takes precedence over it. | string |  |  | shared | `@novu/application-generic` |
 | `LOG_LEVEL` | Minimum log level: trace, debug, info, warn, error, fatal or none. LOGGING_LEVEL takes precedence. | string: trace, debug, info, warn, error, fatal, none | `info` | required | shared | `@novu/application-generic` |
 | `MAIL_SERVER_DOMAIN` | Inbound mail server host, shown as the MX target in the DNS records for custom domains. | string |  |  | api | `api` |
@@ -140,7 +144,7 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `MEMORY_DB_CLUSTER_SERVICE_TTL` | Default key TTL in seconds for MemoryDB. | string |  |  | shared | `@novu/application-generic` |
 | `MEMORY_DB_CLUSTER_SERVICE_USERNAME` | MemoryDB username. | string |  |  | shared | `@novu/application-generic` |
 | `MIXPANEL_HOST` | Mixpanel API host override. | string |  |  | shared | `@novu/application-generic` |
-| `MIXPANEL_TOKEN` | Mixpanel project token for product analytics. Unset turns Mixpanel off. | string |  |  | shared | `@novu/application-generic` |
+| `MIXPANEL_TOKEN` | Mixpanel project token for product analytics. Unset turns Mixpanel off. | string |  |  | shared | `@novu/application-generic`, `api` |
 | `MONGO_AUTH_MECHANISM` | MongoDB auth mechanism. Unset uses DEFAULT. | string |  |  | shared | `@novu/dal` |
 | `MONGO_AUTO_CREATE_INDEXES` | "true" builds missing MongoDB indexes at boot. | boolean |  | checked | shared | `@novu/dal` |
 | `MONGO_MAX_IDLE_TIME_IN_MS` | Milliseconds a pooled MongoDB connection can stay idle before it closes. Unset uses 30000. | number |  | checked | shared | `@novu/dal` |
@@ -160,7 +164,7 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `NOVU_API_VERSION` | Software version sent when registering MCP OAuth clients. | string | `dev` |  | api | `api` |
 | `NOVU_AZURE_CLIENT_ID` | Client id of Novu's Azure app for the guided Microsoft Teams setup. | string |  |  | api | `api` |
 | `NOVU_AZURE_CLIENT_SECRET` | Client secret of Novu's Azure app for the guided Microsoft Teams setup. | string |  |  | api | `api` |
-| `NOVU_DASHBOARD_URL` | Dashboard URL in Copilot links when FRONT_BASE_URL is unset. Unset too uses https://dashboard.novu.co. | string |  |  | api | `@novu/ee-agents` |
+| `NOVU_DASHBOARD_URL` | Dashboard URL in Copilot links when DASHBOARD_URL and FRONT_BASE_URL are unset. Unset too uses https://dashboard.novu.co. | string |  |  | api | `@novu/ee-ai` |
 | `NOVU_EMAIL_INTEGRATION_API_KEY` | API key behind the built-in Novu email provider. Unset makes that provider unavailable. | string |  |  | shared | `@novu/application-generic`, `api` |
 | `NOVU_ENTERPRISE` | Turns on enterprise features when "true". Kept as a string: telemetry treats only an explicit "false" as community. | string |  |  | shared | `@novu/application-generic`, `@novu/dal`, `@novu/ee-agents`, `@novu/ee-auth`, `@novu/ee-billing`, `@novu/shared`, `api` |
 | `NOVU_GITHUB_MCP_APP_CLIENT_ID` | Client id of Novu's GitHub OAuth app for GitHub MCP connections. Unset reports the credentials as missing. | string |  |  | api | `api` |
@@ -181,6 +185,7 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `NOVU_REGION` | Deployment region, sent to LaunchDarkly. Also the AWS region for Secrets Manager, and for SQS and EventBridge when AWS_REGION is unset. | string |  |  | shared | `@novu/application-generic`, `@novu/ee-auth`, `api` |
 | `NOVU_SAFE_OUTBOUND_ALLOW` | Comma-separated IPs, CIDRs, hostnames or hostname suffixes that outbound requests, such as webhooks, HTTP steps and bridge calls, may reach even when they resolve to a private address. | string |  |  | shared | `@novu/shared` |
 | `NOVU_SAFE_OUTBOUND_TEST_ALLOW_IPS` | Joined with NOVU_SAFE_OUTBOUND_ALLOW. Lets tests reach local servers. | string |  |  | shared | `@novu/shared` |
+| `NOVU_SECRETS_JSON` | The whole secret bundle as one JSON object, injected by the container platform and loaded into the environment at boot. Takes precedence over SECRET_NAME, and is deleted once read. | string |  |  | shared | `@novu/application-generic` |
 | `NOVU_SECRET_API_KEY` | Novu secret key for the Copilot bridge and the Novu context endpoint. Unset turns both off. | string |  |  | api | `api` |
 | `NOVU_SECRET_KEY` | Secret key the framework Client falls back to when the api's bridge Client gets none, such as NOVU_INTERNAL_SECRET_KEY unset. NOVU_API_KEY is the next fallback. | string |  |  | api | `@novu/framework`, `api` |
 | `NOVU_SLACK_INTEGRATION_CLIENT_ID` | Client id of Novu's Slack app behind the built-in Novu Slack integration. | string |  |  | shared | `@novu/application-generic` |
@@ -189,8 +194,6 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `NOVU_SMS_INTEGRATION_SENDER` | Sender number of the built-in Novu SMS integration. | string |  |  | shared | `@novu/application-generic` |
 | `NOVU_SMS_INTEGRATION_TOKEN` | Twilio auth token behind the built-in Novu SMS integration. | string |  |  | shared | `@novu/application-generic` |
 | `NOVU_STRICT_AUTHENTICATION_ENABLED` | Turns on strict authentication for the internal Novu bridge. Always on in dev and production. | boolean | `false` |  | api | `@novu/framework`, `api` |
-| `NOVU_TEMPLATEID_INVITE_ACCEPTED` | Workflow triggered when an organization invite is accepted. | string | `invite-accepted-dEQAsKD1E` |  | api | `api` |
-| `NOVU_TEMPLATEID_INVITE_TO_ORGANISATION` | Workflow triggered to invite a member to an organization. | string | `invite-to-organization-wBnO8NpDn` |  | api | `api` |
 | `NOVU_TLS_CA_BASE64` | Private CA as base64 PEM, trusted only for calls to Novu itself. Set this or NOVU_TLS_CA_FILE when NOVU_TLS_ENABLED is on. | string |  |  | shared | `@novu/application-generic` |
 | `NOVU_TLS_CA_FILE` | Path to the private CA PEM. Set this or NOVU_TLS_CA_BASE64 when NOVU_TLS_ENABLED is on. | string |  |  | shared | `@novu/application-generic` |
 | `NOVU_TLS_CERT_BASE64` | TLS certificate as base64 PEM. Set this or NOVU_TLS_CERT_FILE when NOVU_TLS_ENABLED is on. | string |  |  | shared | `@novu/application-generic` |
@@ -259,10 +262,10 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `S3_LOCAL_STACK` | LocalStack endpoint used instead of AWS S3 in local development. | string |  |  | shared | `@novu/application-generic` |
 | `S3_REGION` | AWS region of S3_BUCKET_NAME. | string |  | required when STORAGE_SERVICE=AWS, otherwise checked | shared | `@novu/application-generic` |
 | `SECRET_NAME` | AWS Secrets Manager secret whose keys are loaded into the environment at boot (enterprise). Needs NOVU_REGION. Unset boots from the environment as is. | string |  |  | shared | `@novu/application-generic` |
-| `SEGMENT_TOKEN` | Segment write key for product analytics. Unset turns Segment off. | string |  |  | shared | `@novu/application-generic`, `@novu/ee-api`, `api` |
+| `SEGMENT_TOKEN` | Legacy Segment write key. The inbound webhooks module still passes it to AnalyticsService, which expects MIXPANEL_TOKEN. | string |  |  | api | `@novu/ee-api` |
 | `SENTRY_DSN` | Sentry DSN, read by the instrument.ts preload. Unset turns Sentry error reporting off. | string |  |  | shared | `@novu/application-generic`, `@novu/ee-agents`, `api` |
 | `SERVICE_NAME` | Service name attached to reported errors. | string | `unknown-service` |  | shared | `@novu/application-generic` |
-| `SLACK_API_URL` | Slack Web API URL override, used to point agents at a Slack emulator in tests. | string |  |  | api | `api` |
+| `SLACK_API_URL` | Slack Web API URL override, such as a Slack emulator in tests, the proxy in a Novu Box, or GovSlack. | string |  |  | api | `api` |
 | `SLACK_BILLING_WEBHOOK_URL` | Slack webhook that announces new paid subscriptions. | string |  |  | shared | `@novu/ee-billing` |
 | `SOCKET_WORKER_URL` | Cloudflare socket worker that delivers In-App updates when IS_CLOUDFLARE_SOCKETS_ENABLED is on (enterprise). | string |  |  | shared | `@novu/application-generic` |
 | `SQS_DEFAULT_BATCH_SIZE` | Messages per SQS receive, at most 10. Unset or 0 uses the built-in value. | number |  |  | shared | `@novu/application-generic` |
@@ -315,8 +318,10 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `STEP_RESOLVER_CF_PLACEMENT_REGION` | Cloudflare placement region for step resolvers. Unset lets Cloudflare choose. | string |  |  | api | `api` |
 | `STEP_RESOLVER_DISPATCH_URL` | Cloudflare dispatch URL that runs deployed step resolvers. Step resolver steps fail while it is unset. | string |  |  | shared | `@novu/application-generic` |
 | `STEP_RESOLVER_HMAC_SECRET` | Secret that signs requests to STEP_RESOLVER_DISPATCH_URL. Step resolver steps fail while it is unset. | string |  |  | shared | `@novu/application-generic` |
-| `STEP_RUNS_ASYNC_INSERT` | ClickHouse async inserts for step runs: on when unset or "true", off for any other value. Off in tests. | string |  |  | shared | `@novu/application-generic` |
-| `STEP_RUNS_WAIT_ASYNC_INSERT` | Waits for step-run async inserts to land when "true". Always waits in tests. | string |  |  | shared | `@novu/application-generic` |
+| `STEP_RUNS_V2_ASYNC_INSERT` | ClickHouse async inserts for step runs: on when unset or "true", off for any other value. Off in tests. | string |  |  | shared | `@novu/application-generic` |
+| `STEP_RUNS_V2_BATCH_SIZE` | Step runs the worker buffers before it writes them to ClickHouse. Unset or not a positive number uses 1000. | string |  |  | shared | `@novu/application-generic` |
+| `STEP_RUNS_V2_FLUSH_INTERVAL_MS` | Longest time in milliseconds the worker buffers step runs. Unset or not a positive number uses 1000. | string |  |  | shared | `@novu/application-generic` |
+| `STEP_RUNS_V2_WAIT_ASYNC_INSERT` | Waits for step-run async inserts to land when "true". Always waits in tests. | string |  |  | shared | `@novu/application-generic` |
 | `STORAGE_SERVICE` | Where stored files live: AWS (default, S3), GCS or AZURE. | string |  |  | shared | `@novu/application-generic` |
 | `STORE_ENCRYPTION_KEY` | 32-character key that encrypts integration credentials and other secrets at rest. | string |  | required | shared | `@novu/application-generic` |
 | `STRIPE_API_KEY` | Stripe secret key for subscriptions and usage reporting. | string |  |  | shared | `@novu/ee-billing` |
@@ -325,6 +330,7 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `SUBSCRIBER_TOPIC_DISTINCT_BATCH_SIZE` | Topic subscribers read per batch while removing duplicates from a trigger to topics. Unset or 0 uses 100. | number |  |  | shared | `@novu/application-generic` |
 | `SUBSCRIBER_WIDGET_JWT_EXPIRATION_TIME` | Lifetime of subscriber session JWTs, as a jsonwebtoken duration such as "15 days". | string | `15 days` |  | api | `api` |
 | `SVIX_API_KEY` | Svix API key for outbound webhooks (enterprise). | string |  |  | shared | `@novu/application-generic` |
+| `SVIX_OPERATIONAL_WEBHOOK_SECRET` | Secret that verifies Svix operational webhooks, which record outbound webhook endpoint changes in the audit log. Unset refuses them. | string |  |  | api | `api` |
 | `SYSTEM_NOTIFICATIONS_AWS_ACCESS_KEY_ID` | AWS access key for system emails with SYSTEM_NOTIFICATIONS_PROVIDER=ses. | string |  |  | api | `@novu/ee-auth` |
 | `SYSTEM_NOTIFICATIONS_AWS_REGION` | AWS region for system emails with SYSTEM_NOTIFICATIONS_PROVIDER=ses. | string |  |  | api | `@novu/ee-auth` |
 | `SYSTEM_NOTIFICATIONS_AWS_SECRET_ACCESS_KEY` | AWS secret key for system emails with SYSTEM_NOTIFICATIONS_PROVIDER=ses. | string |  |  | api | `@novu/ee-auth` |
@@ -351,7 +357,5 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `WIDGET_BASE_URL` | Legacy notification widget origin allowed by CORS. | string |  |  | api | `api` |
 | `WORKER_DEFAULT_CONCURRENCY` | Concurrency of every BullMQ worker without its own *_WORKER_CONCURRENCY. Unset uses the built-in value. | number |  | checked | shared | `@novu/application-generic` |
 | `WORKER_DEFAULT_LOCK_DURATION` | BullMQ job lock duration in milliseconds for every worker. | number | `90000` | checked | shared | `@novu/application-generic` |
-| `WORKFLOW_RUNS_ASYNC_INSERT` | ClickHouse async inserts for workflow runs: on when unset or "true", off for any other value. Off in tests. | string |  |  | shared | `@novu/application-generic` |
-| `WORKFLOW_RUNS_WAIT_ASYNC_INSERT` | Waits for workflow-run async inserts to land when "true". Always waits in tests. | string |  |  | shared | `@novu/application-generic` |
 | `WORKFLOW_WORKER_CONCURRENCY` | Concurrency of the workflow worker. Unset uses WORKER_DEFAULT_CONCURRENCY, then the built-in value. | number |  |  | shared | `@novu/application-generic` |
 | `npm_package_version` | Set by the package manager when a service starts through a package script. Reported as the metrics meter version. | string |  |  | shared | `@novu/application-generic` |

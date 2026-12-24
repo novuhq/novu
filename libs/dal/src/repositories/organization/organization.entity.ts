@@ -1,6 +1,8 @@
 import {
   ApiServiceLevelEnum,
   IBrandEnrichment,
+  IOrganizationCopilotSettings,
+  IOrganizationDataPrivacySettings,
   IOrganizationEntity,
   IOrganizationUsageLimits,
   OnboardingWorkflowsStatus,
@@ -43,6 +45,15 @@ export class OrganizationEntity implements IOrganizationEntity {
 
   /** Workflow-run usage limit and usage alert settings; absent until the organization changes them. */
   usageLimits?: IOrganizationUsageLimits;
+
+  /** Novu Copilot switches and who turned Copilot on; read the switches through `resolveCopilotSettings`. */
+  copilotSettings?: IOrganizationCopilotSettings;
+
+  /**
+   * Hide, Filter and the sensitive fields word list, and who saved them last; read them through
+   * `resolveDataPrivacySettings`. Only Owners and Admins read them, so the organization routes leave them out.
+   */
+  dataPrivacySettings?: IOrganizationDataPrivacySettings;
 
   createdAt: string;
 

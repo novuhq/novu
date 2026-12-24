@@ -8,6 +8,7 @@ import { ENDPOINT_TYPES, IChatOptions, ISendMessageSuccessResponse } from '@novu
 import { AgentPlatformEnum } from '../../../shared/enums/agent-platform.enum';
 import { getWelcomeText } from '../../../shared/util/agent-welcome-text';
 import { resolveAgentIntegrationForWebhook } from '../../shared/resolve-agent-integration-webhook.util';
+import { toLoggablePhotonError } from '../shared/photon-log-error';
 import { SendPhotonTestMessageCommand } from './send-photon-test-message.command';
 
 export type SendPhotonTestMessageError = {
@@ -90,7 +91,10 @@ export class SendAgentPhotonTestMessage {
     try {
       response = await provider.sendMessage(message);
     } catch (err) {
-      this.logger.warn({ err, integrationId: integration._id }, 'Photon test message send failed');
+      this.logger.warn(
+        { err: toLoggablePhotonError(err), integrationId: integration._id },
+        'Photon test message send failed'
+      );
 
       const failure = this.classifyProviderError(err);
 

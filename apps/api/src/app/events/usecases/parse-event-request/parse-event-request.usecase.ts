@@ -15,6 +15,7 @@ import {
   LogRepository,
   mapEventTypeToTitle,
   PinoLogger,
+  SensitiveFieldsReader,
   StorageHelperService,
   TraceLogRepository,
   WorkflowQueueService,
@@ -31,6 +32,7 @@ import {
 import { DiscoverWorkflowOutput, GetActionEnum } from '@novu/framework/internal';
 import {
   FeatureFlagsKeysEnum,
+  filterWithSensitiveFields,
   ResourceOriginEnum,
   TriggerEventStatusEnum,
   TriggerRecipientsPayload,
@@ -68,7 +70,8 @@ export class ParseEventRequest {
     private featureFlagService: FeatureFlagsService,
     private traceLogRepository: TraceLogRepository,
     protected moduleRef: ModuleRef,
-    private agentRepository: AgentRepository
+    private agentRepository: AgentRepository,
+    private sensitiveFieldsReader: SensitiveFieldsReader
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -254,7 +257,15 @@ export class ParseEventRequest {
   }): Promise<void> {
     if (!requestId) {
       this.logger.warn(
-        { command, eventType, transactionId, status, message, rawData },
+        {
+          identifier: command.identifier,
+          eventType,
+          transactionId,
+          status,
+          message,
+          organizationId: command.organizationId,
+          environmentId: command.environmentId,
+        },
         'Request trace skipped, no request ID found'
       );
 
@@ -272,7 +283,7 @@ export class ParseEventRequest {
         event_type: eventType,
         title: mapEventTypeToTitle(eventType),
         message: message || '',
-        raw_data: rawData ? JSON.stringify(rawData) : '',
+        raw_data: await this.serializeRawData(command, rawData),
         status,
         entity_id: requestId,
         workflow_run_identifier: command.identifier,
@@ -293,6 +304,24 @@ export class ParseEventRequest {
         'Failed to create request trace'
       );
     }
+  }
+
+  /**
+   * A trace's raw data as stored, with the organization's sensitive fields filtered like the request's log. Read only
+   * for the traces that carry data, which report a failure or invalid recipients, in line before the trace is written;
+   * a failed read rejects, so no trace is stored unfiltered.
+   */
+  private async serializeRawData(command: ParseEventRequestCommand, rawData: unknown): Promise<string> {
+    if (!rawData) {
+      return '';
+    }
+
+    const words = await this.sensitiveFieldsReader.getWords({
+      organizationId: command.organizationId,
+      environmentId: command.environmentId,
+    });
+
+    return JSON.stringify(filterWithSensitiveFields(rawData, words));
   }
 
   @Instrument()
@@ -373,7 +402,14 @@ export class ParseEventRequest {
 
       if (invalidRecipients.length > 0 && isDryRun) {
         this.logger.warn(
-          `[Dry run] Invalid recipients: ${invalidRecipients.map((recipient) => JSON.stringify(recipient)).join(', ')}`
+          {
+            identifier: command.identifier,
+            transactionId,
+            invalidRecipientsCount: invalidRecipients.length,
+            organizationId: command.organizationId,
+            environmentId: command.environmentId,
+          },
+          '[Dry run] Invalid recipients'
         );
       }
 
@@ -415,7 +451,13 @@ export class ParseEventRequest {
     if (!command.skipQueueInsertion) {
       await this.workflowQueueService.add({ name: transactionId, data: jobData, groupId: command.organizationId });
       this.logger.debug(
-        { ...command, transactionId, discoveredWorkflowId: discoveredWorkflow?.workflowId },
+        {
+          identifier: command.identifier,
+          transactionId,
+          discoveredWorkflowId: discoveredWorkflow?.workflowId,
+          organizationId: command.organizationId,
+          environmentId: command.environmentId,
+        },
         'Event dispatched to [Workflow] Queue'
       );
     }

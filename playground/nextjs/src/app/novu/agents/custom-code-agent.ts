@@ -1,5 +1,6 @@
 import { Actions, type AgentHumanResponse, type AgentMessageContext, agent, Button, Card } from '@novu/framework';
 import * as features from './features';
+import { buildNovuLinkUnfurl } from './novu-link-unfurl';
 
 const HELP = [
   'Custom-code agent (plain `agent()`, no model). Message me with one of:',
@@ -153,4 +154,19 @@ export const customCodeAgent = agent('custom-code-agent', {
     ctx.humanResponse ? formatHumanResponse(ctx.humanResponse) : features.describeAction(action),
   onToolApproval: ({ toolCall, approved }) =>
     approved ? features.weather(String((toolCall.input as { city?: string }).city)) : `Skipped ${toolCall.name}`,
+  // Platform events Novu doesn't handle, when the integration forwards them (e.g. Slack `link_shared`).
+  onPlatformEvent: async (platform, event, ctx) => {
+    console.log(`[platform-event] ${platform} ${event.type} ${event.id}`);
+    if (platform !== 'slack' || !event.is('link_shared')) return;
+
+    const { channel, message_ts, unfurl_id, source, links } = event.payload;
+    const target = unfurl_id && source ? { unfurl_id, source } : { channel, ts: message_ts };
+    console.log(`[platform-event] shared by subscriber ${event.subscriberId ?? '(none linked)'}`);
+    // A card per link, built from what the Novu API knows about the agent, workflow or list it points to.
+    const unfurls = Object.fromEntries(
+      await Promise.all(links.map(async (link) => [link.url, await buildNovuLinkUnfurl(link.url)] as const))
+    );
+    const result = await ctx.platformApi.call('chat.unfurl', { ...target, unfurls });
+    console.log(`[platform-event] chat.unfurl -> ${JSON.stringify(result)}`);
+  },
 });

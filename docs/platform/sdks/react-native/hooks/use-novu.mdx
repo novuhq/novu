@@ -8,12 +8,10 @@ The `useNovu` hook provides access to the [Novu client instance](/platform/inbox
 
 ## Return Value
 
+The hook returns the `Novu` client instance itself, not an object that contains it:
+
 ```typescript
-type NovuReturn = {
-  novu: Novu;
-  isLoading: boolean;
-  error: Error | null;
-};
+const novu: Novu = useNovu();
 ```
 
 ## Example Usage
@@ -22,12 +20,10 @@ Here's how to use the `useNovu` hook to interact with the Novu client:
 
 ```tsx
 import { useNovu } from '@novu/react-native';
-import { View, Button, ActivityIndicator } from 'react-native';
+import { View, Button } from 'react-native';
 
 function NotificationActions() {
   const novu = useNovu();
-
-  if (isLoading) return <ActivityIndicator />;
 
   const markAllAsRead = async () => {
     await novu.notifications.readAll();
@@ -46,28 +42,50 @@ function NotificationActions() {
 }
 ```
 
+### Sign out and sign in
+
+Follow your app's login with `signOut()` and `signIn()`. `signOut()` drops the session and cached data, and closes the WebSocket. With `tokenEndpoint` or `getToken`, `signIn()` asks your token route for a token at once. `isSignedOut` is `true` until the next `signIn()`.
+
+```tsx
+import { Button } from 'react-native';
+import { useNovu } from '@novu/react-native';
+
+function LogOutButton() {
+  const novu = useNovu();
+
+  const logOut = async () => {
+    await appLogOut();
+    await novu.signOut();
+  };
+
+  return <Button title="Log out" onPress={logOut} />;
+}
+```
+
+`appLogOut` stands for your app's own logout code. After the next user logs in, call `novu.signIn()`. Calls made while signed out fail with a `NovuError` whose `originalError` is a `SignedOutError`. See [Sign out and sign in](/platform/sdks/authenticate-subscribers#sign-out-and-sign-in).
+
 ### Accessing Notification Methods
 
 The Novu client provides methods for managing notifications:
 
 ```tsx
 import { View, Text, Button } from 'react-native';
-import { useNovu } from '@novu/react-native';
+import { type Notification, useNovu } from '@novu/react-native';
 
-function NotificationItem({ notification }) {
-  const { novu } = useNovu();
+function NotificationItem({ notification }: { notification: Notification }) {
+  const novu = useNovu();
 
   const markAsRead = async () => {
-    await novu.notifications.read(notification.id);
+    await novu.notifications.read({ notificationId: notification.id });
   };
 
   const archive = async () => {
-    await novu.notifications.archive(notification.id);
+    await novu.notifications.archive({ notificationId: notification.id });
   };
 
   return (
     <View>
-      <Text>{notification.content}</Text>
+      <Text>{notification.body}</Text>
       <Button title="Mark as Read" onPress={markAsRead} />
       <Button title="Archive" onPress={archive} />
     </View>
@@ -141,13 +159,14 @@ function UpdateMultiplePreferences() {
 ### Listening for new notifications 
 
 ```tsx
-import { useNovu } from '@novu/react-native';
+import { useEffect } from 'react';
+import { type Notification, useNovu } from '@novu/react-native';
 
 const NotificationToast = () => {
   const novu = useNovu();
 
   useEffect(() => {
-    const listener = ({ result: notification }) => {
+    const listener = ({ result: notification }: { result: Notification }) => {
       // Show a toast notification
     };
 

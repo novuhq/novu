@@ -148,6 +148,30 @@ describe('ResumeToolApprovalFromHitl', () => {
     expect(outboundGateway.editInConversation.firstCall.args[4]).to.equal('msg-1');
   });
 
+  it('records a platform user denial as theirs, named or not, and only a request that expired as the system', async () => {
+    const { usecase, conversationService } = setup();
+
+    await usecase.execute({
+      ...interaction,
+      status: HumanInteractionStatusEnum.DENIED,
+      response: { optionId: 'deny', respondedBy: 'Jane on Slack' },
+    } as any);
+    // A platform user without a display name answers with no `respondedBy`.
+    await usecase.execute({
+      ...interaction,
+      status: HumanInteractionStatusEnum.DENIED,
+      response: { optionId: 'deny' },
+    } as any);
+    await usecase.execute({ ...interaction, status: HumanInteractionStatusEnum.EXPIRED, response: undefined } as any);
+
+    const [named, unnamed, expiry] = conversationService.persistToolApprovalDecision.args.map(([params]) => params);
+    expect([named, unnamed, expiry].map(({ actorType, actorName }) => ({ actorType, actorName }))).to.deep.equal([
+      { actorType: ConversationActivitySenderTypeEnum.PLATFORM_USER, actorName: 'Jane on Slack' },
+      { actorType: ConversationActivitySenderTypeEnum.PLATFORM_USER, actorName: undefined },
+      { actorType: ConversationActivitySenderTypeEnum.SYSTEM, actorName: 'System' },
+    ]);
+  });
+
   it('no-ops for novu_human request ids', async () => {
     const { usecase, conversationService, confirmToolApproval } = setup();
 

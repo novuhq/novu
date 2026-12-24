@@ -1,3 +1,22 @@
+## v3.22.0 (2026-12-15)
+
+### 🚀 Features
+
+- **api-service,dashboard,js:** new Production environments require signed subscriber tokens fixes NV-9807 ([#13690](https://github.com/novuhq/novu/pull/13690))
+- **react-native,js:** sign in with subscriber tokens and reconnect on app foreground fixes NV-9440 ([#13582](https://github.com/novuhq/novu/pull/13582))
+
+### 🩹 Fixes
+
+- **react,nextjs,react-native:** export SignedOutError and NovuError as values fixes NV-9823 ([#13707](https://github.com/novuhq/novu/pull/13707))
+
+### ❤️ Thank You
+
+- Adam Chmara @ChmaraX
+
+## v3.21.1 (2026-11-30)
+
+This was a version bump only for @novu/react-native to align it with other projects, there were no code changes.
+
 ## v3.21.0 (2026-11-23)
 
 This was a version bump only for @novu/react-native to align it with other projects, there were no code changes.

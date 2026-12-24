@@ -15,7 +15,13 @@ export interface IConnectionMetadata {
 }
 
 export interface IWebSocketRoom {
-  sendToUser(userId: string, event: string, data: unknown, contextKeys: string[]): Promise<void>;
+  sendToUser(
+    userId: string,
+    event: string,
+    data: unknown,
+    contextKeys: string[],
+    subscriberTokensRequired?: boolean
+  ): Promise<void>;
   getActiveConnectionsForUser(userId: string): number;
   getTotalActiveConnections(): number;
   getConnectionCapacity(): { current: number; max: number; available: number };

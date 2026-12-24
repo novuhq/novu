@@ -1,7 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InstrumentUsecase, isAgentSharedInboxEnabled, pickAgentInboxIntegration } from '@novu/application-generic';
+import {
+  AuditLogService,
+  InstrumentUsecase,
+  isAgentSharedInboxEnabled,
+  pickAgentInboxIntegration,
+} from '@novu/application-generic';
 import { AgentIntegrationRepository, AgentRepository, DomainRouteRepository, IntegrationRepository } from '@novu/dal';
-import { AGENT_INBOX_PROVIDER_IDS, ChannelTypeEnum, DomainRouteTypeEnum } from '@novu/shared';
+import { AGENT_INBOX_PROVIDER_IDS, AuditActionEnum, ChannelTypeEnum, DomainRouteTypeEnum } from '@novu/shared';
+
+import { integrationResource } from '../../../../integrations/utils/integration-audit';
 
 import type { AgentIntegrationResponseDto } from '../../../shared/dtos';
 import { toAgentIntegrationResponse } from '../../../shared/mappers/agent-response.mapper';
@@ -20,7 +27,8 @@ export class UpdateAgentInboxShared {
     private readonly agentRepository: AgentRepository,
     private readonly agentIntegrationRepository: AgentIntegrationRepository,
     private readonly integrationRepository: IntegrationRepository,
-    private readonly domainRouteRepository: DomainRouteRepository
+    private readonly domainRouteRepository: DomainRouteRepository,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   @InstrumentUsecase()
@@ -79,6 +87,14 @@ export class UpdateAgentInboxShared {
     if (!refreshed) {
       throw new NotFoundException('No Novu Email integration found for this agent.');
     }
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.INTEGRATION_UPDATED,
+      environmentId: command.environmentId,
+      resource: integrationResource(refreshed),
+      before: { credentials: { sharedInboxDisabled: integration.credentials?.sharedInboxDisabled } },
+      after: { credentials: { sharedInboxDisabled: refreshed.credentials?.sharedInboxDisabled } },
+    }));
 
     return toAgentIntegrationResponse(link, refreshed, {
       _id: agent._id,

@@ -18,11 +18,14 @@ export type {
   AgentToolApprovalDecision,
 };
 
-/**
- * HMAC-SHA256 of `agentId` with the environment secret.
- * Required when Security HMAC is on for the Web Chat integration.
- */
 export type AgentHashFields = {
+  /**
+   * HMAC-SHA256 of `agentId` with the environment secret. Required when Security HMAC is on for the Web Chat
+   * integration.
+   * @deprecated Sign in with subscriber tokens (`tokenEndpoint` or `getToken`), and choose who can reach the agent with
+   * its "Who can message the agent" setting. See https://docs.novu.co/platform/subscriber-tokens/migrate-from-hmac and
+   * https://docs.novu.co/agents/channels/access
+   */
   agentHash?: string;
 };
 

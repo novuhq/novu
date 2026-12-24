@@ -25,6 +25,8 @@ import { env } from '../../config/env';
 import { WorkflowWithPreferencesResponseDto } from '../../dtos/get-workflow-with-preferences.dto';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { AnalyticsService, ContentService } from '../../services';
+import { AuditLogService } from '../../services/audit-log/audit-log.service';
+import type { AuditScopedReport } from '../../services/audit-log/audit-log.types';
 import { ResourceValidatorService } from '../../services/resource-validator.service';
 import { isVariantEmpty, PlatformException, STEP_CONTROL_LEVELS } from '../../utils';
 import { computeWorkflowStatus } from '../../utils/compute-workflow-status';
@@ -47,6 +49,12 @@ import {
   UpsertUserWorkflowPreferencesCommand,
   UpsertWorkflowPreferencesCommand,
 } from '../upsert-preferences';
+import {
+  workflowEntityAuditView,
+  workflowResource,
+  workflowStatusReport,
+  workflowUpdatedReport,
+} from '../workflow/workflow-audit';
 import { UpdateWorkflowCommandV0 } from './update-workflow.command';
 
 /** The minimal step shape needed to diff which MessageTemplates a workflow references. */
@@ -76,13 +84,29 @@ export class UpdateWorkflowV0 {
     private deletePreferencesUsecase: DeletePreferencesUseCase,
     private getWorkflowWithPreferencesUseCase: GetWorkflowWithPreferencesUseCase,
     private controlValuesRepository: ControlValuesRepository,
-    private resourceValidatorService: ResourceValidatorService
+    private resourceValidatorService: ResourceValidatorService,
+    private auditLogService: AuditLogService
   ) {}
 
+  /**
+   * `whenTranslationCreated` hears of the default locale's translation that turning translations on creates: the caller
+   * records it once the workflow is saved.
+   */
   @InstrumentUsecase()
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Existing v0 update orchestration is outside this change.
-  async execute(command: UpdateWorkflowCommandV0): Promise<WorkflowWithPreferencesResponseDto> {
+  async execute(
+    command: UpdateWorkflowCommandV0,
+    whenTranslationCreated?: (report: AuditScopedReport) => void
+  ): Promise<WorkflowWithPreferencesResponseDto> {
     await this.validatePayload(command);
+
+    /*
+     * While this save is recorded, a save through the API also compares the workflow's preferences, read past the
+     * preference cache so the read after the save sees it. A code sync passes the workflow it read, which carries
+     * none: its preferences show through the code's fingerprint.
+     */
+    const audit = await this.auditLogService.forOrganization(command.organizationId);
+    const comparesPreferences = audit.isRecording && !command.existingWorkflow;
 
     const existingTemplate: WorkflowWithPreferencesResponseDto = command.existingWorkflow
       ? { ...command.existingWorkflow, userPreferences: null, defaultPreferences: DEFAULT_WORKFLOW_PREFERENCES }
@@ -91,6 +115,7 @@ export class UpdateWorkflowV0 {
             workflowIdOrInternalId: command.id,
             environmentId: command.environmentId,
             organizationId: command.organizationId,
+            skipPreferencesCache: comparesPreferences,
           })
         );
     if (!existingTemplate) throw new NotFoundException(`Notification template with id ${command.id} not found`);
@@ -202,7 +227,11 @@ export class UpdateWorkflowV0 {
       updatePayload._updatedBy = command.updatedBy;
 
       if (command.isTranslationEnabled !== undefined) {
-        await this.toggleV2TranslationsForWorkflow(existingTemplate.triggers[0].identifier, command);
+        await this.toggleV2TranslationsForWorkflow(
+          existingTemplate.triggers[0].identifier,
+          command,
+          whenTranslationCreated
+        );
       }
 
       // defaultPreferences is required, so we always call the upsert
@@ -331,7 +360,26 @@ export class UpdateWorkflowV0 {
         organizationId: command.organizationId,
         workflowIdOrInternalId: command.id,
         session: command.session,
+        skipPreferencesCache: comparesPreferences,
       })
+    );
+
+    // What this save changed, and, apart from that, whether it turned the workflow on or off.
+    await audit.record(() =>
+      workflowUpdatedReport(
+        command.environmentId,
+        workflowResource(notificationTemplateWithStepTemplate),
+        workflowEntityAuditView(existingTemplate, { withPreferences: comparesPreferences }),
+        workflowEntityAuditView(notificationTemplateWithStepTemplate, { withPreferences: comparesPreferences })
+      )
+    );
+    await audit.record(() =>
+      workflowStatusReport(
+        command.environmentId,
+        workflowResource(notificationTemplateWithStepTemplate),
+        existingTemplate.active,
+        notificationTemplateWithStepTemplate.active
+      )
     );
 
     if (!isBridgeWorkflow(command.type)) {
@@ -399,7 +447,11 @@ export class UpdateWorkflowV0 {
     }
   }
 
-  private async toggleV2TranslationsForWorkflow(workflowIdentifier: string, command: UpdateWorkflowCommandV0) {
+  private async toggleV2TranslationsForWorkflow(
+    workflowIdentifier: string,
+    command: UpdateWorkflowCommandV0,
+    whenTranslationCreated?: (report: AuditScopedReport) => void
+  ) {
     const isEnterprise = env.NOVU_ENTERPRISE === 'true' || env.CI_EE_TEST;
     const isSelfHosted = env.IS_SELF_HOSTED;
 
@@ -412,7 +464,7 @@ export class UpdateWorkflowV0 {
         strict: false,
       });
 
-      await manageTranslations.execute({
+      const translationCreated: AuditScopedReport | undefined = await manageTranslations.execute({
         enabled: command.isTranslationEnabled,
         resourceId: workflowIdentifier,
         resourceType: LocalizationResourceEnum.WORKFLOW,
@@ -420,6 +472,10 @@ export class UpdateWorkflowV0 {
         environmentId: command.environmentId,
         userId: command.userId,
       });
+
+      if (translationCreated) {
+        whenTranslationCreated?.(translationCreated);
+      }
     } catch (error) {
       this.logger.error(
         `Failed to ${command.isTranslationEnabled ? 'enable' : 'disable'} V2 translations for workflow`,

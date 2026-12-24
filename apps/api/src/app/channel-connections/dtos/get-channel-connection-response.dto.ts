@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { ChannelTypeEnum, ProvidersIdEnum, ProvidersIdEnumConst } from '@novu/shared';
 import { AuthDto, WorkspaceDto } from './shared.dto';
 
@@ -48,7 +49,14 @@ export class GetChannelConnectionResponseDto {
   @ApiProperty({ type: WorkspaceDto })
   workspace: WorkspaceDto;
 
-  @ApiProperty({ type: AuthDto })
+  @ApiProperty({
+    type: AuthDto,
+    description:
+      'The connection auth. `accessToken` is returned in full to a secret key. Dashboard members who can manage ' +
+      'integrations get it masked to its first and last characters; other members, OAuth apps and keyless ' +
+      'environments get a run of "•" alone, and so does every caller for a connection to Novu’s demo Slack app. ' +
+      'Send a masked value back on update to keep the stored auth.',
+  })
   auth: AuthDto;
 
   @ApiProperty({
@@ -62,4 +70,7 @@ export class GetChannelConnectionResponseDto {
     type: String,
   })
   updatedAt: string;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }

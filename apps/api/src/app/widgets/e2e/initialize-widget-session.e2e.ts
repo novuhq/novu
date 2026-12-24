@@ -1,14 +1,11 @@
 import { createHash } from '@novu/application-generic';
 import { IntegrationRepository } from '@novu/dal';
-import { ChannelTypeEnum, InAppProviderIdEnum } from '@novu/shared';
+import { ChannelTypeEnum, InAppProviderIdEnum, SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import { testServer, UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { AuthService } from '../../auth/services/auth.service';
-import {
-  SubscriberSessionAuthMethodEnum,
-  SubscriberSessionAuthStatsService,
-} from '../../shared/services/subscriber-session-auth-stats.service';
+import { sessionCounts } from '../../inbox/e2e/session-counts.helpers';
 
 // import { encryptApiKeysMigration } from '../../../../migrations/encrypt-api-keys/encrypt-api-keys-migration';
 
@@ -99,7 +96,7 @@ describe('Initialize Session - /widgets/session/initialize (POST) #novu-v0', asy
     const invalid = await initWidgetSession(subscriberId, session, 'invalid-hash');
     expect(invalid.body.message).to.contain('Please provide a valid HMAC hash');
 
-    expect(await widgetSessionCounts(session.environment._id)).to.deep.equal([
+    expect(await sessionCounts(session.environment._id)).to.deep.equal([
       { authMethod: SubscriberSessionAuthMethodEnum.HMAC, client: 'legacy-widget', count: 1 },
     ]);
   });
@@ -121,7 +118,7 @@ describe('Initialize Session - /widgets/session/initialize (POST) #novu-v0', asy
       tokenStub.restore();
     }
 
-    expect(await widgetSessionCounts(session.environment._id)).to.deep.equal([]);
+    expect(await sessionCounts(session.environment._id)).to.deep.equal([]);
   });
 
   it('should fail the test with invalid secret key', async () => {
@@ -152,15 +149,6 @@ describe('Initialize Session - /widgets/session/initialize (POST) #novu-v0', asy
    * });
    */
 });
-
-async function widgetSessionCounts(environmentId: string) {
-  const counts = await testServer.getService(SubscriberSessionAuthStatsService).countLastDays(environmentId, 2);
-  if (!counts) {
-    throw new Error('Subscriber session stats are unavailable');
-  }
-
-  return counts;
-}
 
 async function initWidgetSession(subscriberIdentifier: string, session, hmacHash?: string | null) {
   return await session.testAgent.post('/v1/widgets/session/initialize').send({

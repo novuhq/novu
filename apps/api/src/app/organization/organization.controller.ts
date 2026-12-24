@@ -1,18 +1,8 @@
-import {
-  Body,
-  ClassSerializerInterceptor,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Put,
-  UseInterceptors,
-} from '@nestjs/common';
-import { ApiExcludeController, ApiExcludeEndpoint, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { Body, ClassSerializerInterceptor, Controller, Get, Patch, Post, Put, UseInterceptors } from '@nestjs/common';
+import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { OrganizationEntity } from '@novu/dal';
-import { MemberRoleEnum, UserSessionData } from '@novu/shared';
+import { UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
@@ -24,19 +14,14 @@ import { MemberResponseDto } from './dtos/member-response.dto';
 import { OrganizationBrandingResponseDto, OrganizationResponseDto } from './dtos/organization-response.dto';
 import { RenameOrganizationDto } from './dtos/rename-organization.dto';
 import { UpdateBrandingDetailsDto } from './dtos/update-branding-details.dto';
-import { UpdateMemberRolesDto } from './dtos/update-member-roles.dto';
 import { CreateOrganizationCommand } from './usecases/create-organization/create-organization.command';
 import { CreateOrganization } from './usecases/create-organization/create-organization.usecase';
 import { GetMyOrganizationCommand } from './usecases/get-my-organization/get-my-organization.command';
 import { GetMyOrganization } from './usecases/get-my-organization/get-my-organization.usecase';
 import { GetOrganizationsCommand } from './usecases/get-organizations/get-organizations.command';
 import { GetOrganizations } from './usecases/get-organizations/get-organizations.usecase';
-import { ChangeMemberRoleCommand } from './usecases/membership/change-member-role/change-member-role.command';
-import { ChangeMemberRole } from './usecases/membership/change-member-role/change-member-role.usecase';
 import { GetMembersCommand } from './usecases/membership/get-members/get-members.command';
 import { GetMembers } from './usecases/membership/get-members/get-members.usecase';
-import { RemoveMemberCommand } from './usecases/membership/remove-member/remove-member.command';
-import { RemoveMember } from './usecases/membership/remove-member/remove-member.usecase';
 import { RenameOrganization } from './usecases/rename-organization/rename-organization.usecase';
 import { RenameOrganizationCommand } from './usecases/rename-organization/rename-organization-command';
 import { UpdateBrandingDetailsCommand } from './usecases/update-branding-details/update-branding-details.command';
@@ -52,8 +37,6 @@ export class OrganizationController {
   constructor(
     private createOrganizationUsecase: CreateOrganization,
     private getMembers: GetMembers,
-    private removeMemberUsecase: RemoveMember,
-    private changeMemberRoleUsecase: ChangeMemberRole,
     private updateBrandingDetailsUsecase: UpdateBrandingDetails,
     private getOrganizationsUsecase: GetOrganizations,
     private getMyOrganizationUsecase: GetMyOrganization,
@@ -61,6 +44,7 @@ export class OrganizationController {
   ) {}
 
   @Post('/')
+  @NoCustomerData('the new organization')
   @ExternalApiAccessible()
   @ApiResponse(OrganizationResponseDto, 201)
   @ApiOperation({
@@ -83,6 +67,7 @@ export class OrganizationController {
   }
 
   @Get('/')
+  @NoCustomerData('the team member’s organizations')
   @ExternalApiAccessible()
   @ApiResponse(OrganizationResponseDto, 200, true)
   @ApiOperation({
@@ -97,6 +82,7 @@ export class OrganizationController {
   }
 
   @Get('/me')
+  @NoCustomerData('the current organization')
   @ExternalApiAccessible()
   @ApiResponse(OrganizationResponseDto)
   @ApiOperation({
@@ -110,50 +96,9 @@ export class OrganizationController {
 
     return await this.getMyOrganizationUsecase.execute(command);
   }
-  @Delete('/members/:memberId')
-  @ExternalApiAccessible()
-  @ApiResponse(MemberResponseDto)
-  @ApiOperation({
-    summary: 'Remove a member from organization using memberId',
-  })
-  @ApiParam({ name: 'memberId', type: String, required: true })
-  async remove(@UserSession() user: UserSessionData, @Param('memberId') memberId: string) {
-    return await this.removeMemberUsecase.execute(
-      RemoveMemberCommand.create({
-        userId: user._id,
-        organizationId: user.organizationId,
-        memberId,
-      })
-    );
-  }
-  @Put('/members/:memberId/roles')
-  @ExternalApiAccessible()
-  @ApiExcludeEndpoint()
-  @ApiResponse(MemberResponseDto)
-  @ApiOperation({
-    summary: 'Update a member role to admin',
-  })
-  @ApiParam({ name: 'memberId', type: String, required: true })
-  async updateMemberRoles(
-    @UserSession() user: UserSessionData,
-    @Param('memberId') memberId: string,
-    @Body() body: UpdateMemberRolesDto
-  ) {
-    if (body.role !== MemberRoleEnum.OSS_ADMIN) {
-      throw new Error('Only admin role can be assigned to a member');
-    }
-
-    return await this.changeMemberRoleUsecase.execute(
-      ChangeMemberRoleCommand.create({
-        memberId,
-        role: MemberRoleEnum.OSS_ADMIN,
-        userId: user._id,
-        organizationId: user.organizationId,
-      })
-    );
-  }
 
   @Get('/members')
+  @NoCustomerData('team members’ names and emails')
   @ExternalApiAccessible()
   @ApiResponse(MemberResponseDto, 200, true)
   @ApiOperation({
@@ -170,6 +115,7 @@ export class OrganizationController {
   }
 
   @Put('/branding')
+  @NoCustomerData('the organization’s branding settings')
   @ExternalApiAccessible()
   @ApiResponse(OrganizationBrandingResponseDto)
   @ApiOperation({
@@ -190,6 +136,7 @@ export class OrganizationController {
   }
 
   @Patch('/')
+  @NoCustomerData('the organization’s new name')
   @ExternalApiAccessible()
   @ApiResponse(RenameOrganizationDto)
   @ApiOperation({

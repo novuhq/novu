@@ -40,8 +40,9 @@ export const envSchema = {
   },
   API_ROOT_URL: {
     format: 'url',
-    boot: { api: 'required', worker: 'required' },
-    description: 'Public api URL, used in webhook, OAuth callback and asset links.',
+    boot: { api: 'required', worker: 'required', ws: 'checked' },
+    description:
+      'Public api URL, used in webhook, OAuth callback and asset links. ws reads the public keys of token sessions from it, and refuses those sessions while it is unset.',
   },
   AWS_ACCESS_KEY_ID: {
     readBy: ['AWS SDK'],
@@ -172,6 +173,10 @@ export const envSchema = {
   EVENTBRIDGE_SCHEDULER_ROLE_ARN: {
     description: 'IAM role EventBridge Scheduler assumes to send delayed jobs to SQS. Required once QUEUE_BACKEND=sqs.',
   },
+  FEATURE_FLAG_OVERRIDES: {
+    description:
+      'JSON object of feature flags forced to a value, such as {"IS_X_ENABLED":true}, whatever LaunchDarkly serves. Set by a Novu Box.',
+  },
   FLEET_NAME: {
     default: 'default',
     description: 'Deployment name attached to worker metrics.',
@@ -202,7 +207,8 @@ export const envSchema = {
       'Concurrency of the inbound-parse-mail worker. Unset uses WORKER_DEFAULT_CONCURRENCY, then the built-in value.',
   },
   INTERNAL_SERVICES_API_KEY: {
-    description: 'API key sent to the Cloudflare socket worker at SOCKET_WORKER_URL.',
+    description:
+      'API key shared with the Cloudflare socket worker at SOCKET_WORKER_URL. Sent to it, and on calls to the api it marks presence reports, which may carry an expired session.',
   },
   /** @deprecated Use IS_IN_MEMORY_CLUSTER_MODE_ENABLED. */
   IN_MEMORY_CLUSTER_MODE_ENABLED: {
@@ -425,6 +431,10 @@ export const envSchema = {
   NOVU_SAFE_OUTBOUND_TEST_ALLOW_IPS: {
     readBy: ['@novu/shared'],
     description: 'Joined with NOVU_SAFE_OUTBOUND_ALLOW. Lets tests reach local servers.',
+  },
+  NOVU_SECRETS_JSON: {
+    description:
+      'The whole secret bundle as one JSON object, injected by the container platform and loaded into the environment at boot. Takes precedence over SECRET_NAME, and is deleted once read.',
   },
   NOVU_SLACK_INTEGRATION_CLIENT_ID: {
     description: "Client id of Novu's Slack app behind the built-in Novu Slack integration.",
@@ -660,9 +670,6 @@ export const envSchema = {
     description:
       'AWS Secrets Manager secret whose keys are loaded into the environment at boot (enterprise). Needs NOVU_REGION. Unset boots from the environment as is.',
   },
-  SEGMENT_TOKEN: {
-    description: 'Segment write key for product analytics. Unset turns Segment off.',
-  },
   SENTRY_DSN: {
     description: 'Sentry DSN, read by the instrument.ts preload. Unset turns Sentry error reporting off.',
   },
@@ -742,11 +749,18 @@ export const envSchema = {
     description:
       'Secret that signs requests to STEP_RESOLVER_DISPATCH_URL. Step resolver steps fail while it is unset.',
   },
-  STEP_RUNS_ASYNC_INSERT: {
+  STEP_RUNS_V2_ASYNC_INSERT: {
     description:
       'ClickHouse async inserts for step runs: on when unset or "true", off for any other value. Off in tests.',
   },
-  STEP_RUNS_WAIT_ASYNC_INSERT: {
+  STEP_RUNS_V2_BATCH_SIZE: {
+    description:
+      'Step runs the worker buffers before it writes them to ClickHouse. Unset or not a positive number uses 1000.',
+  },
+  STEP_RUNS_V2_FLUSH_INTERVAL_MS: {
+    description: 'Longest time in milliseconds the worker buffers step runs. Unset or not a positive number uses 1000.',
+  },
+  STEP_RUNS_V2_WAIT_ASYNC_INSERT: {
     description: 'Waits for step-run async inserts to land when "true". Always waits in tests.',
   },
   STORAGE_SERVICE: {
@@ -813,13 +827,6 @@ export const envSchema = {
     default: 90000,
     boot: { api: 'checked', worker: 'checked', ws: 'checked', 'inbound-mail': 'checked' },
     description: 'BullMQ job lock duration in milliseconds for every worker.',
-  },
-  WORKFLOW_RUNS_ASYNC_INSERT: {
-    description:
-      'ClickHouse async inserts for workflow runs: on when unset or "true", off for any other value. Off in tests.',
-  },
-  WORKFLOW_RUNS_WAIT_ASYNC_INSERT: {
-    description: 'Waits for workflow-run async inserts to land when "true". Always waits in tests.',
   },
   WORKFLOW_WORKER_CONCURRENCY: {
     type: 'number',

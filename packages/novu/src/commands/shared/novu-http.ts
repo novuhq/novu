@@ -1,6 +1,7 @@
 import https from 'node:https';
 import { isIP } from 'node:net';
 import axios, { AxiosError, AxiosInstance } from 'axios';
+import { NOVU_USER_AGENT_HEADERS } from './novu-user-agent';
 
 export function isLoopbackHost(url: string): boolean {
   try {
@@ -53,6 +54,7 @@ export function createNovuAxios(input: {
     baseURL,
     headers: {
       'Content-Type': 'application/json',
+      ...NOVU_USER_AGENT_HEADERS,
       ...input.headers,
     },
     timeout: input.timeoutMs ?? 60_000,

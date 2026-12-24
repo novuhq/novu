@@ -1,16 +1,15 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { createHash, PinoLogger } from '@novu/application-generic';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PinoLogger } from '@novu/application-generic';
 import { EnvironmentRepository, McpConnectionEntity, McpConnectionRepository } from '@novu/dal';
 import { buildClaudePlatformVaultUrl, MCP_SERVERS, McpConnectionStatusEnum } from '@novu/shared';
 
-import { areHexDigestsEqual } from '../../../../shared/helpers/timing-safe-equal';
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { OutboundGateway } from '../../../conversation-runtime/egress/outbound.gateway';
 import { ManagedAgentService } from '../../../managed-runtime/managed-agent.service';
 import { AgentPlatformEnum } from '../../../shared/enums/agent-platform.enum';
 import {
-  decodeProviderManagedRedirectState,
-  PROVIDER_MANAGED_REDIRECT_TTL_MS,
   type ProviderManagedRedirectState,
+  verifyProviderManagedRedirectState,
 } from './provider-managed-redirect-state';
 
 export interface CompleteProviderManagedRedirectResult {
@@ -31,9 +30,8 @@ export interface CompleteProviderManagedRedirectResult {
  * next MCP init emits `mcp-server-failure` and `McpConnectionErrorHandler`
  * flips the row back to `error` and notifies the user.
  *
- * The signed `state` parameter is the trust boundary; we verify it against the
- * originating environment's API key so unauthenticated traffic to this endpoint
- * cannot flip arbitrary rows. The 302 is sent as soon as validation passes; the
+ * The signed `state` parameter (a NovuTokens JWT) is the trust boundary, so
+ * unauthenticated traffic to this endpoint cannot flip arbitrary rows. The 302 is sent as soon as validation passes; the
  * side effects run fire-and-forget so the browser does not wait on Slack calls.
  */
 @Injectable()
@@ -41,6 +39,7 @@ export class CompleteProviderManagedRedirect {
   constructor(
     private readonly mcpConnectionRepository: McpConnectionRepository,
     private readonly environmentRepository: EnvironmentRepository,
+    private readonly novuTokens: NovuTokens,
     private readonly managedAgentService: ManagedAgentService,
     private readonly outboundGateway: OutboundGateway,
     private readonly logger: PinoLogger
@@ -49,26 +48,15 @@ export class CompleteProviderManagedRedirect {
   }
 
   async execute(state: string): Promise<CompleteProviderManagedRedirectResult> {
-    const { payload, rawPayload, signature } = decodeProviderManagedRedirectState(state);
+    const payload = verifyProviderManagedRedirectState(this.novuTokens, state);
 
+    // Deleting an environment leaves its MCP connections behind; a link signed for it must not revive them.
     const environment = await this.environmentRepository.findOne(
       { _id: payload.environmentId, _organizationId: payload.organizationId },
-      ['apiKeys']
+      '_id'
     );
-
-    if (!environment?.apiKeys?.length) {
-      throw new NotFoundException('Environment for redirect state not found or has no API keys.');
-    }
-
-    const isValidSignature = environment.apiKeys.some(({ key }) =>
-      areHexDigestsEqual(createHash(key, rawPayload), signature)
-    );
-    if (!isValidSignature) {
-      throw new BadRequestException('Provider-managed redirect signature mismatch.');
-    }
-
-    if (Date.now() - payload.timestamp > PROVIDER_MANAGED_REDIRECT_TTL_MS) {
-      throw new BadRequestException('Provider-managed redirect state expired. Restart the setup flow.');
+    if (!environment) {
+      throw new NotFoundException('Environment for redirect state not found.');
     }
 
     const connection = await this.mcpConnectionRepository.findOne(

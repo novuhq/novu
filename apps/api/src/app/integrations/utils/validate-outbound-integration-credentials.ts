@@ -4,6 +4,7 @@ import {
   assertAllowedSinchSmsRegion,
   EmailProviderIdEnum,
   ICredentials,
+  isAllowedSesSmtpHost,
   PushProviderIdEnum,
   SmsProviderIdEnum,
   ToolProviderIdEnum,
@@ -63,6 +64,23 @@ async function assertSafeWebhookDestinations(providerId: string, credentials: IC
   }
 }
 
+/** SES with SMTP credentials needs both of them, and sends only to AWS's own SMTP endpoints. */
+function assertValidSesSmtpCredentials(credentials: ICredentials): void {
+  if (credentials.authMethod !== 'smtp') {
+    return;
+  }
+
+  if (!credentials.user || !credentials.password) {
+    throw new Error('Amazon SES SMTP authentication requires user (SMTP username) and password (SMTP password).');
+  }
+
+  if (credentials.host && !isAllowedSesSmtpHost(credentials.host)) {
+    throw new Error(
+      'Amazon SES SMTP host must be an SES SMTP endpoint (email-smtp.<region>.amazonaws.com) or a Mail Manager SMTP endpoint.'
+    );
+  }
+}
+
 export async function validateOutboundIntegrationCredentials(
   providerId: string,
   credentials?: ICredentials
@@ -92,6 +110,10 @@ export async function validateOutboundIntegrationCredentials(
       (!credentials.apiKey || !credentials.secretKey)
     ) {
       throw new Error('Twilio API key authentication requires apiKey (API Key SID) and secretKey (API Key Secret).');
+    }
+
+    if (providerId === EmailProviderIdEnum.SES) {
+      assertValidSesSmtpCredentials(credentials);
     }
 
     if (providerId === EmailProviderIdEnum.Infobip) {

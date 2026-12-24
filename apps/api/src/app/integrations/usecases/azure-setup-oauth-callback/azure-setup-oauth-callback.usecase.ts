@@ -1,17 +1,18 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { buildZip, createHash, encryptCredentials, PinoLogger } from '@novu/application-generic';
-import { AgentIntegrationRepository, EnvironmentRepository, IntegrationRepository } from '@novu/dal';
+import { AuditLogService, buildZip, encryptCredentials, PinoLogger, runAsAuditActor } from '@novu/application-generic';
+import { AgentIntegrationRepository, type IntegrationEntity, IntegrationRepository } from '@novu/dal';
+import { AuditActionEnum, AuditActorTypeEnum, AuditSourceEnum } from '@novu/shared';
 import axios, { AxiosError } from 'axios';
 import { env } from '../../../../config/env';
 import { buildAgentApiRootUrl } from '../../../agents/shared/util/agent-api-root-url';
-import { areHexDigestsEqual } from '../../../shared/helpers/timing-safe-equal';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
+import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
 import { buildMsTeamsManifest } from '../../utils/msteams-manifest';
+import { AzureSetupState, verifyAzureSetupState } from '../generate-azure-setup-oauth-url/azure-setup-oauth-state';
 import {
   AZURE_SETUP_OAUTH_SCOPES,
-  AzureSetupStateData,
   GenerateAzureSetupOauthUrl,
 } from '../generate-azure-setup-oauth-url/generate-azure-setup-oauth-url.usecase';
-import { splitOAuthState } from '../generate-chat-oath-url/chat-oauth-state.util';
 import { AzureSetupOauthCallbackCommand } from './azure-setup-oauth-callback.command';
 
 const MS_GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0';
@@ -31,6 +32,8 @@ const REQUIRED_GRAPH_PERMISSIONS = [
   { id: 'e12dae10-5a57-4817-b79d-dfbec5348930', type: 'Role' }, // AppCatalog.Read.All
   { id: '9f67436c-5415-4e7f-8ac1-3014a7132630', type: 'Role' }, // TeamsAppInstallation.ReadWriteSelfForTeam.All
   { id: '908de74d-f8b2-4d6b-a9ed-2a17b3b78179', type: 'Role' }, // TeamsAppInstallation.ReadWriteSelfForUser.All
+  // Stores the files chat steps send in the channel's SharePoint folder or the recipient's OneDrive.
+  { id: '75359482-378d-4052-8f01-80520e7db3cd', type: 'Role' }, // Files.ReadWrite.All
 ];
 
 /** Graph resource ID for Microsoft Graph (constant) */
@@ -50,9 +53,10 @@ type TokenResponse = {
 export class AzureSetupOauthCallback {
   constructor(
     private integrationRepository: IntegrationRepository,
-    private environmentRepository: EnvironmentRepository,
+    private novuTokens: NovuTokens,
     private agentIntegrationRepository: AgentIntegrationRepository,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(AzureSetupOauthCallback.name);
   }
@@ -71,7 +75,17 @@ export class AzureSetupOauthCallback {
       throw new BadRequestException('Missing authorization code from Azure OAuth callback');
     }
 
-    const stateData = await this.decodeAndVerifyState(command.state);
+    const stateData = verifyAzureSetupState(this.novuTokens, command.state);
+
+    // The state outlives its integration: deleting it, or its environment, during consent must not create Azure resources.
+    const integration = await this.integrationRepository.findOne({
+      _id: stateData.integrationId,
+      _environmentId: stateData.environmentId,
+      _organizationId: stateData.organizationId,
+    });
+    if (!integration) {
+      throw new NotFoundException(`Integration ${stateData.integrationId} not found`);
+    }
 
     this.logger.info(
       `Azure setup OAuth callback: creating app registration for integrationId=${stateData.integrationId} organizationId=${stateData.organizationId}`
@@ -79,13 +93,29 @@ export class AzureSetupOauthCallback {
 
     const { accessToken, refreshToken } = await this.exchangeCodeForToken(command.code);
 
-    const { appId, secretValue, tenantId } = await this.createAppRegistration(accessToken, stateData);
+    const { appId, secretValue, tenantId } = await this.createAppRegistration(accessToken, integration.name);
 
     this.logger.info(
       `Azure setup: app registration created appId=${appId} tenantId=${tenantId} integrationId=${stateData.integrationId}`
     );
 
-    await this.saveCredentials(stateData, appId, secretValue, tenantId);
+    const credentials = await this.saveCredentials(stateData, appId, secretValue, tenantId);
+
+    // The browser coming back from Microsoft belongs to the member who started the setup; the signed state says who.
+    await runAsAuditActor(
+      { type: AuditActorTypeEnum.MEMBER, id: stateData.userId },
+      AuditSourceEnum.DASHBOARD,
+      () =>
+        this.auditLogService.record(stateData.organizationId, () => ({
+          action: AuditActionEnum.INTEGRATION_UPDATED,
+          environmentId: stateData.environmentId,
+          resource: integrationResource(integration),
+          before: integrationAuditView(integration),
+          after: integrationAuditView({ ...integration, credentials }),
+          secretFields: integrationSecretFields(integration.providerId),
+        })),
+      { keepRequestOrigin: true }
+    );
 
     this.logger.info(`Azure setup: credentials saved for integrationId=${stateData.integrationId}`);
 
@@ -114,52 +144,6 @@ export class AzureSetupOauthCallback {
 
   static buildPopupHtml(_options: { success: boolean; errorMessage?: string }): string {
     return `<!DOCTYPE html><html><body><script>window.close();\x3c/script></body></html>`;
-  }
-
-  private async decodeAndVerifyState(state: string): Promise<AzureSetupStateData> {
-    let payload: string;
-    let signature: string;
-    let data: AzureSetupStateData;
-
-    try {
-      ({ payload, signature } = splitOAuthState(state));
-      data = JSON.parse(payload) as AzureSetupStateData;
-    } catch {
-      throw new BadRequestException('Invalid Azure setup OAuth state');
-    }
-
-    if (!data.environmentId || !data.organizationId) {
-      throw new BadRequestException('Azure setup state missing required fields');
-    }
-
-    const environment = await this.environmentRepository.findOne({
-      _id: data.environmentId,
-      _organizationId: data.organizationId,
-    });
-
-    if (!environment?.apiKeys?.length) {
-      throw new NotFoundException(`Environment ${data.environmentId} not found`);
-    }
-
-    const signingKey = environment.apiKeys[0].key;
-
-    try {
-      const expectedSignature = createHash(signingKey, payload);
-
-      if (!areHexDigestsEqual(expectedSignature, signature)) {
-        throw new Error('Signature mismatch');
-      }
-
-      const FIFTEEN_MINUTES = 15 * 60 * 1000;
-
-      if (Date.now() - data.timestamp > FIFTEEN_MINUTES) {
-        throw new Error('State expired');
-      }
-
-      return data;
-    } catch {
-      throw new BadRequestException('Invalid or expired Azure setup OAuth state');
-    }
   }
 
   private async exchangeCodeForToken(code: string): Promise<TokenResponse> {
@@ -229,16 +213,8 @@ export class AzureSetupOauthCallback {
 
   private async createAppRegistration(
     accessToken: string,
-    stateData: AzureSetupStateData
+    appName: string
   ): Promise<{ appId: string; secretValue: string; tenantId: string }> {
-    const integration = await this.integrationRepository.findOne({
-      _id: stateData.integrationId,
-      _environmentId: stateData.environmentId,
-      _organizationId: stateData.organizationId,
-    });
-
-    const appName = integration?.name ?? 'Novu Bot';
-
     const appBody = {
       displayName: appName,
       /*
@@ -391,11 +367,11 @@ export class AzureSetupOauthCallback {
   }
 
   private async saveCredentials(
-    stateData: AzureSetupStateData,
+    stateData: AzureSetupState,
     appId: string,
     secretValue: string,
     tenantId: string
-  ): Promise<void> {
+  ): Promise<IntegrationEntity['credentials']> {
     const credentials = encryptCredentials({
       clientId: appId,
       secretKey: secretValue,
@@ -408,8 +384,11 @@ export class AzureSetupOauthCallback {
         _environmentId: stateData.environmentId,
         _organizationId: stateData.organizationId,
       },
-      { $set: { credentials } }
+      // New credentials haven't been checked, so a rejection kept for the old ones no longer applies.
+      { $set: { credentials }, $unset: { verificationError: '' } }
     );
+
+    return credentials;
   }
 
   // ---------------------------------------------------------------------------
@@ -435,7 +414,7 @@ export class AzureSetupOauthCallback {
     refreshToken: string,
     appId: string,
     tenantId: string,
-    stateData: AzureSetupStateData
+    stateData: AzureSetupState
   ): Promise<void> {
     this.logger.info(`Azure setup: starting ARM bot deployment for integrationId=${stateData.integrationId}`);
 
@@ -584,7 +563,7 @@ export class AzureSetupOauthCallback {
   }
 
   private async writeProvisioning(
-    stateData: AzureSetupStateData,
+    stateData: AzureSetupState,
     provisioning: {
       status: 'pending' | 'ready' | 'failed';
       startedAt?: string;
@@ -649,7 +628,7 @@ export class AzureSetupOauthCallback {
     return sanitized.length < 2 ? 'novubot' : sanitized;
   }
 
-  private async resolveWebhookEndpoint(stateData: AzureSetupStateData): Promise<string> {
+  private async resolveWebhookEndpoint(stateData: AzureSetupState): Promise<string> {
     const base = buildAgentApiRootUrl();
 
     const link = await this.agentIntegrationRepository.findOne(
@@ -687,7 +666,7 @@ export class AzureSetupOauthCallback {
   private async tryUploadTeamsApp(
     accessToken: string,
     appId: string,
-    stateData: AzureSetupStateData
+    stateData: AzureSetupState
   ): Promise<string | null> {
     this.logger.info(
       `Azure setup: attempting automatic Teams app catalog upload for appId=${appId} integrationId=${stateData.integrationId}`

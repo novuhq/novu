@@ -6,7 +6,7 @@ import type {
   AgentMessage,
   AgentPendingAction,
 } from './agent-message.types';
-import type { WebChatChange, WebChatPagination } from './types';
+import type { AgentHashFields, WebChatChange, WebChatPagination } from './types';
 
 /** History load state for this runtime: idle (`ready`), first page (`loading`), or older pages (`fetching`). */
 export type AgentConversationSessionStatus = 'ready' | 'loading' | 'fetching';
@@ -40,6 +40,11 @@ export type AgentConversationSnapshot = {
   run: AgentConversationRunSnapshot;
   /** `'active'` or `'resolved'`. The agent sets `resolved` with `ctx.resolve()`. */
   conversationStatus: AgentConversationStatus;
+  /**
+   * Conversation title. Novu starts it from the first message and the agent can change it with `ctx.setTitle()`.
+   * Absent until history loads or the agent sets one, so a new chat has none at first.
+   */
+  title?: string;
   pagination: WebChatPagination;
   messages: readonly AgentMessage[];
   pendingActions: readonly AgentPendingAction[];
@@ -50,13 +55,11 @@ export type AgentConversationSnapshot = {
   catchUpError?: NovuError;
 };
 
-export type ConversationArgs = {
+export type ConversationArgs = AgentHashFields & {
   /** Public agent identifier from the dashboard. */
   agentId: string;
   /** Resume this conversation. Omit to start a new chat. */
   conversationId?: string;
-  /** HMAC-SHA256 of `agentId`. Required when Security HMAC is on for the Web Chat integration. */
-  agentHash?: string;
 };
 
 /** Plain text, or text plus optional metadata for the agent. */

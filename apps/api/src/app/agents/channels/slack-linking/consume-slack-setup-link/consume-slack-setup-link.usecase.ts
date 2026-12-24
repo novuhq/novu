@@ -5,9 +5,9 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { PinoLogger } from '@novu/application-generic';
+import { PinoLogger, runAsAuditActor } from '@novu/application-generic';
 import { AgentRepository, IntegrationRepository } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { AuditActorTypeEnum, AuditSourceEnum, ChatProviderIdEnum } from '@novu/shared';
 import { GenerateConnectOauthUrlCommand } from '../../../../integrations/usecases/generate-chat-oath-url/generate-connect-oauth-url.command';
 import { GenerateConnectOauthUrl } from '../../../../integrations/usecases/generate-chat-oath-url/generate-connect-oauth-url.usecase';
 import { SlackQuickSetupCommand } from '../../../../integrations/usecases/slack-quick-setup/slack-quick-setup.command';
@@ -79,15 +79,22 @@ export class ConsumeSlackSetupLink {
         throw new BadRequestException('This link is not a Slack setup link.');
       }
 
-      await this.slackQuickSetupUsecase.execute(
-        SlackQuickSetupCommand.create({
-          userId: SYNTHETIC_USER_ID,
-          environmentId: payload.env,
-          organizationId: payload.org,
-          integrationId: integration._id,
-          agentId: agent._id,
-          configToken: command.configToken,
-        })
+      // Opened from a link with no one signed in, so Novu isn't told who set Slack up.
+      await runAsAuditActor(
+        { type: AuditActorTypeEnum.UNKNOWN },
+        AuditSourceEnum.DASHBOARD,
+        () =>
+          this.slackQuickSetupUsecase.execute(
+            SlackQuickSetupCommand.create({
+              userId: SYNTHETIC_USER_ID,
+              environmentId: payload.env,
+              organizationId: payload.org,
+              integrationId: integration._id,
+              agentId: agent._id,
+              configToken: command.configToken,
+            })
+          ),
+        { keepRequestOrigin: true }
       );
 
       const authorizeUrl = await this.buildAuthorizeUrl(payload, integration.identifier);

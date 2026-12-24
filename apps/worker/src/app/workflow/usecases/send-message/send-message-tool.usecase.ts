@@ -207,6 +207,7 @@ export class SendMessageTool extends SendMessageBase {
     try {
       content = await this.compileTemplate.execute(
         CompileTemplateCommand.create({
+          context: { organizationId: command.organizationId, source: 'runtime' },
           template: (step.template.content as string) || '',
           data: this.getCompilePayload(command.compileContext),
         }),
@@ -273,7 +274,7 @@ export class SendMessageTool extends SendMessageBase {
     channelData: ChannelData | undefined,
     matchedConditions?: IntegrationEndpoints['matchedConditions']
   ): Promise<SendMessageResult> {
-    await this.sendSelectedIntegrationExecution(command.job, {
+    await this.recordSelectedIntegration(command.job, {
       integration,
       ...(matchedConditions && { matchedConditions }),
     });
@@ -297,8 +298,8 @@ export class SendMessageTool extends SendMessageBase {
       transactionId: command.transactionId,
       content: this.storeContent() ? content : null,
       providerId: integration.providerId,
-      payload: messagePayload,
-      overrides,
+      payload: this.filterSensitiveFieldsToPersist(command, messagePayload),
+      overrides: this.filterSensitiveFieldsToPersist(command, overrides),
       templateIdentifier: command.identifier,
       stepId: command.step.stepId,
       _jobId: command.jobId,

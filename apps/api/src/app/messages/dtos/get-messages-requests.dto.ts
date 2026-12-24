@@ -1,19 +1,22 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ChannelTypeEnum } from '@novu/shared';
 import { Transform } from 'class-transformer';
-import { IsArray, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class GetMessagesRequestDto {
   @ApiPropertyOptional({
     enum: [...Object.values(ChannelTypeEnum)],
     enumName: 'ChannelTypeEnum',
   })
+  @IsOptional()
+  @IsEnum(ChannelTypeEnum)
   channel?: ChannelTypeEnum;
 
   @ApiPropertyOptional({
     type: String,
   })
   @IsOptional()
+  @IsString()
   subscriberId?: string;
 
   @ApiPropertyOptional({

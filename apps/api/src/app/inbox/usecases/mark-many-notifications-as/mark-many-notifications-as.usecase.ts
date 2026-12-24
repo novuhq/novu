@@ -103,6 +103,7 @@ export class MarkManyNotificationsAs {
         event: WebSocketEventEnum.UNREAD,
         userId: subscriber._id,
         _environmentId: subscriber._environmentId,
+        _organizationId: subscriber._organizationId,
         contextKeys: command.contextKeys ?? [],
       },
       groupId: subscriber._organizationId,

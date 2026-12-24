@@ -123,6 +123,7 @@ const agentSchema = new Schema<AgentDBModel>(
         type: Schema.Types.String,
         enum: Object.values(AgentReplyPolicyEnum),
       },
+      welcomeMessage: Schema.Types.String,
     },
     bridgeUrl: Schema.Types.String,
     devBridgeUrl: Schema.Types.String,

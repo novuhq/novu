@@ -10,6 +10,7 @@ import {
   nextSigningKeyOrder,
   orderSigningKeys,
   PinoLogger,
+  readAuditRequestOrigin,
   rememberAcceptedSigningKey,
 } from '@novu/application-generic';
 import type { WebChatRawMessage } from '@novu/chat-adapter-web-chat';
@@ -26,8 +27,9 @@ import type {
   AgentReaction,
   AgentSubscriber,
 } from '@novu/framework';
-import type { AgentBridgeRequest } from '@novu/framework/internal';
+import type { AgentBridgeRequest, AgentPlatformEventBridgeRequest } from '@novu/framework/internal';
 import { AgentEventEnum, HttpHeaderKeysEnum } from '@novu/framework/internal';
+import type { AuditRequestOrigin } from '@novu/shared';
 import { type SafeOutboundStreamResponse, safeOutboundStreamRequest } from '@novu/shared/utils/safe-outbound-http';
 import {
   assertSafeOutboundUrl,
@@ -37,6 +39,7 @@ import {
 import type { Message, Root } from 'chat';
 import { env } from '../../../../config/env';
 import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
+import { AGENT_TURN_ORIGIN_FIELD, isSignedForNovuOwnBridge } from '../../novu-agents-bridge/agent-turn-origin';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { captureAgentException, captureAgentWarning } from '../../shared/errors/capture-agent-sentry';
 import { buildAgentApiRootUrl } from '../../shared/util/agent-api-root-url';
@@ -239,7 +242,7 @@ export class BridgeExecutorService {
         organizationId: params.config.organizationId,
       })
     );
-    const payload = await this.buildPayload(params);
+    const payload = this.withPersonOrigin(await this.buildPayload(params), params, secretKeys);
     const signingKeys = orderSigningKeys(bridgeSigningScope(params.config.environmentId, bridgeUrl), secretKeys);
 
     return {
@@ -267,7 +270,7 @@ export class BridgeExecutorService {
         })
       );
 
-      const payload = await this.buildPayload(params);
+      const payload = this.withPersonOrigin(await this.buildPayload(params), params, secretKeys);
       const { onEventStream } = params;
       const conversationId = String(params.conversation._id);
       const stoppable = isStoppableTurn(event);
@@ -332,20 +335,84 @@ export class BridgeExecutorService {
     }
   }
 
+  /**
+   * Sends one platform event to the bridge as `onPlatformEvent`. At most once: a failed delivery is logged, not
+   * retried, because a late unfurl or a repeated side effect is worse than a missed one.
+   */
+  async deliverPlatformEvent(
+    config: ResolvedAgentConfig,
+    platformEvent: AgentPlatformEventBridgeRequest['platformEvent']
+  ): Promise<void> {
+    const agentIdentifier = config.agentIdentifier;
+    const bridgeUrl = this.resolveBridgeUrl(config, agentIdentifier, AgentEventEnum.ON_PLATFORM_EVENT);
+    if (!bridgeUrl) {
+      return;
+    }
+
+    try {
+      const secretKeys = await this.getDecryptedSecretKey.executeAll(
+        GetDecryptedSecretKeyCommand.create({
+          environmentId: config.environmentId,
+          organizationId: config.organizationId,
+        })
+      );
+
+      const payload: AgentPlatformEventBridgeRequest = {
+        version: 1,
+        timestamp: new Date().toISOString(),
+        deliveryId: `${config.agentId}:${config.integrationIdentifier}:${AgentEventEnum.ON_PLATFORM_EVENT}:${platformEvent.id}`,
+        event: AgentEventEnum.ON_PLATFORM_EVENT,
+        agentId: agentIdentifier,
+        integrationIdentifier: config.integrationIdentifier,
+        platform: config.platform,
+        apiUrl: resolveAgentReplyApiOrigin(),
+        platformEvent,
+      };
+
+      const response = await this.fireWithRetries(
+        bridgeUrl,
+        payload,
+        secretKeys,
+        bridgeSigningScope(config.environmentId, bridgeUrl),
+        agentIdentifier,
+        false,
+        0
+      );
+      response.body.resume();
+    } catch (err) {
+      this.logger.warn(
+        {
+          err,
+          agentIdentifier,
+          platform: config.platform,
+          platformEventType: platformEvent.type,
+          platformEventId: platformEvent.id,
+        },
+        `[agent:${agentIdentifier}] Bridge did not take the platform event`
+      );
+      captureAgentWarning(err, {
+        component: 'bridge-executor',
+        operation: 'platform-event-delivery',
+        agentIdentifier,
+      });
+    }
+  }
+
   private async fireWithRetries(
     url: string,
-    payload: AgentBridgeRequest,
+    payload: AgentBridgeRequest | AgentPlatformEventBridgeRequest,
     secretKeys: readonly string[],
     signingScope: string,
     agentIdentifier: string,
-    streamReply: boolean
+    streamReply: boolean,
+    maxRetries = MAX_RETRIES
   ): Promise<SafeOutboundStreamResponse> {
     let lastError: Error | undefined;
     const accept = streamReply ? 'text/event-stream, application/json' : 'application/json';
     let signingKeys = orderSigningKeys(signingScope, secretKeys);
     let keyOrderChanged = false;
 
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
       await this.assertBridgeUrlIsSafe(url);
 
       // HMAC is computed and attached only after the destination has been
@@ -401,7 +468,7 @@ export class BridgeExecutorService {
         );
       }
 
-      if (attempt < MAX_RETRIES) {
+      if (attempt < maxRetries) {
         await this.delay(RETRY_BASE_DELAY_MS * 2 ** attempt);
       }
     }
@@ -453,6 +520,31 @@ export class BridgeExecutorService {
     } catch {
       return 'invalid-url';
     }
+  }
+
+  /**
+   * A message or a click a person sends in web chat to one of Novu's own agents carries the IP address and browser of
+   * their request to the chat, so the Copilot's changes are recorded with them. No other bridge gets them, and neither
+   * does a turn that a platform's webhook starts, such as Slack's, or one Novu starts itself, such as `onResolve`.
+   */
+  private withPersonOrigin<T extends AgentBridgeRequest>(
+    payload: T,
+    params: AgentExecutionParams,
+    secretKeys: readonly string[]
+  ): T & { [AGENT_TURN_ORIGIN_FIELD]?: AuditRequestOrigin } {
+    const isSentByThePerson = params.event === AgentEventEnum.ON_MESSAGE || params.event === AgentEventEnum.ON_ACTION;
+
+    if (
+      !isSentByThePerson ||
+      params.config.platform !== AgentPlatformEnum.WEB_CHAT ||
+      !isSignedForNovuOwnBridge(secretKeys)
+    ) {
+      return payload;
+    }
+
+    const origin = readAuditRequestOrigin();
+
+    return Object.keys(origin).length > 0 ? { ...payload, [AGENT_TURN_ORIGIN_FIELD]: origin } : payload;
   }
 
   private resolveBridgeUrl(
@@ -689,6 +781,7 @@ export class BridgeExecutorService {
     return {
       identifier: conversation.identifier,
       status: conversation.status,
+      title: conversation.title,
       metadata: conversation.metadata ?? {},
       messageCount: conversation.messageCount ?? 0,
       createdAt: conversation.createdAt,

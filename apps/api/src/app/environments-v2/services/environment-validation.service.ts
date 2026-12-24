@@ -1,7 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { BaseRepository, EnvironmentRepository } from '@novu/dal';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BaseRepository, EnvironmentEntity, EnvironmentRepository } from '@novu/dal';
 import { EnvironmentEnum, UserSessionData } from '@novu/shared';
-import { assertEnvironmentScopedAccess } from '../../shared/utils/auth.utils';
+import { isEnvironmentScopedAuthScheme } from '../../shared/utils/auth.utils';
 
 export interface IEnvironmentValidationParams {
   sourceEnvironmentId: string;
@@ -13,7 +13,9 @@ export interface IEnvironmentValidationParams {
 export class EnvironmentValidationService {
   constructor(private environmentRepository: EnvironmentRepository) {}
 
-  async validateEnvironments(params: IEnvironmentValidationParams): Promise<void> {
+  async validateEnvironments(
+    params: IEnvironmentValidationParams
+  ): Promise<{ sourceEnvironment: EnvironmentEntity; targetEnvironment: EnvironmentEntity }> {
     const { sourceEnvironmentId, targetEnvironmentId, user } = params;
 
     if (sourceEnvironmentId === targetEnvironmentId) {
@@ -44,13 +46,43 @@ export class EnvironmentValidationService {
         throw new BadRequestException('Target environment not found');
       }
 
-      assertEnvironmentScopedAccess(user.scheme, user.environmentId, sourceEnvironmentId);
-      assertEnvironmentScopedAccess(user.scheme, user.environmentId, targetEnvironmentId);
+      this.assertScopedCredentialsCanSync(user, sourceEnv, targetEnv);
+
+      return { sourceEnvironment: sourceEnv, targetEnvironment: targetEnv };
     } catch (error) {
       if (error.name === 'CastError') {
         throw new BadRequestException('Invalid environment ID format');
       }
       throw error;
+    }
+  }
+
+  /**
+   * An API key belongs to one environment, so it may only write to that environment: a leaked Development key must
+   * never reach Production. The caller therefore authenticates with the target environment's key, which can already
+   * write there, and may read from the organization's Development environment only, never from a sibling.
+   */
+  private assertScopedCredentialsCanSync(
+    user: UserSessionData,
+    sourceEnvironment: EnvironmentEntity,
+    targetEnvironment: EnvironmentEntity
+  ): void {
+    if (!isEnvironmentScopedAuthScheme(user.scheme)) {
+      return;
+    }
+
+    if (String(targetEnvironment._id) !== String(user.environmentId)) {
+      throw new ForbiddenException(
+        'This authentication scheme is scoped to a single environment and can only publish to or diff against its own environment. ' +
+          'Use the API key of the target environment, or authenticate with a session token.'
+      );
+    }
+
+    if (sourceEnvironment.name !== EnvironmentEnum.DEVELOPMENT) {
+      throw new ForbiddenException(
+        'This authentication scheme is scoped to a single environment and can only read from the Development environment. ' +
+          'Omit sourceEnvironmentId, or authenticate with a session token.'
+      );
     }
   }
 

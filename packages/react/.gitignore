@@ -30,3 +30,6 @@ yarn-error.log*
 .env.development.local
 .env.test.local
 .env.production.local
+
+# sign-out timeline written by token-identity.test.tsx
+/test-artifacts

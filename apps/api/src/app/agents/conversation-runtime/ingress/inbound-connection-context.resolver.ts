@@ -109,21 +109,23 @@ export class InboundConnectionContextResolver {
    * Web chat has no connection or endpoint: the subscriber's session token carries the tenant as
    * `contextKeys`, which the adapter stamps on every inbound raw payload (messages and actions).
    *
-   * Session init only verifies the context signature when the environment's in-app integration
-   * enforces HMAC; otherwise any caller can mint a session naming any context of the environment.
-   * The keys are only trusted as the agent's tenant (and bridge URL) when HMAC is enforced.
+   * The keys are trusted as the agent's tenant (and bridge URL) when the session came from a
+   * subscriber token (`contextVerified`), or when every in-app integration enforces HMAC, so session
+   * init verified the context hash. Otherwise any caller can open a session naming any context of the
+   * environment. The data always comes from the stored context record.
    */
   private async resolveBySessionContextKeys(
     config: ResolvedAgentConfig,
     rawEvent: unknown
   ): Promise<ResolvedInboundContext> {
-    const contextKeys = (rawEvent as { contextKeys?: unknown } | null | undefined)?.contextKeys;
+    const raw = rawEvent as { contextKeys?: unknown; contextVerified?: unknown } | null | undefined;
+    const contextKeys = raw?.contextKeys;
     if (!Array.isArray(contextKeys) || contextKeys.length === 0) {
       return EMPTY_RESOLVED_CONTEXT;
     }
 
     try {
-      if (!(await this.isSessionContextSigned(config))) {
+      if (raw?.contextVerified !== true && !(await this.isSessionContextSigned(config))) {
         this.logger.warn(
           { integrationIdentifier: config.integrationIdentifier, environmentId: config.environmentId },
           'Ignoring web chat session context: the in-app integration does not enforce HMAC'

@@ -31,6 +31,17 @@ const mailUtilities = Promise.promisifyAll(require('./mailUtilities'));
 
 const inboundMailService = new InboundMailService();
 
+/*
+ * Largest DATA body accepted, in bytes. Base64 inflates attachments by ~1.37x,
+ * so this leaves room for roughly 20 MB of attachments. Each accepted message is
+ * held in memory several times over (raw bytes, string copy, parsed MIME), so
+ * this cap is what bounds per-connection memory and temp-file disk usage.
+ */
+export const DEFAULT_MAX_MESSAGE_SIZE_BYTES = 30 * 1024 * 1024;
+
+/** Reply code for a message over the size limit: permanent, so the sender does not retry. */
+const SMTP_MESSAGE_TOO_LARGE = 552;
+
 /**
  * Exposed for tests so they can inject mock `requestLogger` / `tenantResolver`
  * without standing up real ClickHouse / MongoDB. Production code should not
@@ -41,7 +52,7 @@ export const __testInboundMailService = inboundMailService;
 class Mailin extends events.EventEmitter {
   public configuration: IConfiguration;
 
-  private _smtp: SMTPServer;
+  private _smtp: SMTPServer & { options?: { size?: number } };
 
   constructor() {
     super();
@@ -59,6 +70,7 @@ class Mailin extends events.EventEmitter {
       logLevel: 'info',
       profile: false,
       disableDNSValidation: true,
+      maxMessageSizeBytes: DEFAULT_MAX_MESSAGE_SIZE_BYTES,
       smtpOptions: {
         banner: 'Mailin Smtp Server',
         logger: false,
@@ -81,6 +93,22 @@ class Mailin extends events.EventEmitter {
     configuration.smtpOptions.secure = configuration.smtpOptions?.secure
       ? Boolean(configuration.smtpOptions.secure)
       : false;
+
+    /*
+     * `size` makes smtp-server advertise SIZE in EHLO and reject a MAIL FROM
+     * that declares a larger SIZE= up front. It does NOT stop a sender that
+     * omits SIZE=, so onData also counts bytes and enforces the same limit.
+     */
+    const maxMessageSizeBytes = Number(configuration.maxMessageSizeBytes);
+    configuration.smtpOptions.size =
+      Number.isFinite(maxMessageSizeBytes) && maxMessageSizeBytes > 0
+        ? maxMessageSizeBytes
+        : DEFAULT_MAX_MESSAGE_SIZE_BYTES;
+
+    const maxClients = Number(configuration.maxClients);
+    if (Number.isFinite(maxClients) && maxClients > 0) {
+      configuration.smtpOptions.maxClients = maxClients;
+    }
 
     callback = callback || (() => {});
 
@@ -570,8 +598,8 @@ class Mailin extends events.EventEmitter {
       );
 
       /*
-       * Full header dump when you need every raw header value beyond the
-       * structured IP-source view above.
+       * The headers the email came with, by name: their values carry the
+       * sender's and recipients' addresses and names, and the subject.
        */
       logger.info(
         {
@@ -580,7 +608,7 @@ class Mailin extends events.EventEmitter {
           remoteAddress: connection.remoteAddress,
           clientHostname: connection.clientHostname,
           envelopeFrom: connection.envelope?.mailFrom?.address,
-          headers: parsedEmail.headers,
+          headerNames: Object.keys(parsedEmail.headers),
         },
         `${connection.id} Inbound mail header dump`
       );
@@ -849,21 +877,65 @@ class Mailin extends events.EventEmitter {
           onDataCallback(smtpError);
         };
 
+        // Read from the live server so the limit has a single source of truth.
+        const maxMessageSizeBytes = _this._smtp?.options?.size ?? configuration.smtpOptions.size;
+        let receivedBytes = 0;
+        let sizeExceeded = false;
+
         const mailFile = fs.createWriteStream(mailPath);
         stream.pipe(mailFile);
 
         stream.on('data', (chunk) => {
+          receivedBytes += chunk.length;
+
+          if (!sizeExceeded && maxMessageSizeBytes && receivedBytes > maxMessageSizeBytes) {
+            sizeExceeded = true;
+            logger.warn(
+              { context: LOG_CONTEXT, connectionId: connection.id, maxMessageSizeBytes },
+              `${connection.id} Message exceeds maximum size; discarding the rest of the DATA stream`
+            );
+
+            /*
+             * Stop writing to disk and drop what was written. The 'data'
+             * listener stays attached, so smtp-server keeps draining the socket
+             * to the terminating dot and the session stays in sync.
+             * Destroying the file stream before it ends means 'finish' never
+             * fires, so dataReady never reads the partial file.
+             */
+            stream.unpipe(mailFile);
+            // unpipe() pauses the stream when its last pipe is removed; resume it so it drains.
+            stream.resume();
+            mailFile.once('close', () => {
+              void unlinkFile(connection);
+            });
+            mailFile.destroy();
+          }
+
           _this.emit('data', connection, chunk);
+        });
+
+        stream.on('end', () => {
+          if (!sizeExceeded) return;
+
+          const tooLargeError: Error & { responseCode?: number } = new Error(
+            `Error: message exceeds fixed maximum message size ${maxMessageSizeBytes}`
+          );
+          tooLargeError.responseCode = SMTP_MESSAGE_TOO_LARGE;
+          onDataCallback(tooLargeError);
         });
 
         // The SMTP stream ends before the temp file is flushed, so reading on 'end' can hit ENOENT.
         mailFile.on('finish', () => {
+          if (sizeExceeded) return;
+
           dataReady(connection)
             .then(() => onDataCallback())
             .catch(signalTemporaryFailure);
         });
 
         mailFile.on('error', (error) => {
+          if (sizeExceeded) return;
+
           unlinkFile(connection).then(() => signalTemporaryFailure(error));
         });
 
@@ -996,6 +1068,8 @@ interface ISmtpOptions {
   logger: boolean;
   disabledCommands: string[];
   secure?: boolean;
+  size?: number;
+  maxClients?: number;
 }
 
 interface IConfiguration {
@@ -1013,6 +1087,8 @@ interface IConfiguration {
   disableDNSValidation: boolean;
   smtpOptions?: ISmtpOptions;
   disableDnsLookup?: boolean;
+  maxMessageSizeBytes?: number;
+  maxClients?: number;
 }
 
 export default new Mailin();

@@ -22,7 +22,11 @@ describe('CreateDomain usecase', () => {
   };
 
   function buildUsecase() {
-    return new CreateDomain(domainRepositoryMock as any, resourceValidatorMock as any);
+    return new CreateDomain(
+      domainRepositoryMock as any,
+      resourceValidatorMock as any,
+      { record: stub().resolves() } as any
+    );
   }
 
   beforeEach(() => {

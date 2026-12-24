@@ -27,6 +27,17 @@ export const appEnvSchema = {
     readBy: ['@novu/shared'],
     description: 'Route prefix of inbound-mail, after GLOBAL_CONTEXT_PATH. Read by getContextPath.',
   },
+  INBOUND_MAIL_MAX_CLIENTS: {
+    type: 'number',
+    boot: { 'inbound-mail': 'checked' },
+    description: 'Most concurrent SMTP connections. Unset is unlimited.',
+  },
+  INBOUND_MAIL_MAX_MESSAGE_SIZE_BYTES: {
+    type: 'number',
+    default: 30 * 1024 * 1024,
+    boot: { 'inbound-mail': 'checked' },
+    description: 'Largest SMTP message accepted, in bytes. Larger ones get a permanent 552.',
+  },
   PATH: {
     description: 'System PATH. Only logged, to debug a missing Python binary for DKIM and SPF checks.',
   },

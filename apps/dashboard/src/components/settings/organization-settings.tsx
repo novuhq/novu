@@ -12,6 +12,8 @@ import { OrganizationSettings as BetterAuthOrganizationSettings } from '@/utils/
 import { Protect } from '@/utils/protect';
 import { ROUTES } from '@/utils/routes';
 import { ConnectedWorkspacesSection } from './connected-workspaces-section';
+import { CopilotSettingsSection } from './copilot-settings-section';
+import { DataPrivacySection } from './data-privacy-section';
 import { NovuBrandingSwitch } from './novu-branding-switch';
 
 // After deleting (or leaving) an org, Clerk falls back to `<ClerkProvider signInUrl>` when this
@@ -89,6 +91,7 @@ export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: Cle
   // Keep Clerk's embedded navbar hidden and drive its hash routes from Novu's own sub-tabs.
   const [activeTab, setActiveTab] = useState<OrganizationProfileTab>(getOrganizationProfileTabFromHash);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload once per organization; depending on the object would rerun after every reload.
   useEffect(() => {
     if (EE_AUTH_PROVIDER !== 'clerk' || !organization) {
       return;
@@ -177,6 +180,10 @@ export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: Cle
           </div>
         </div>
       </Protect>
+
+      <CopilotSettingsSection />
+
+      <DataPrivacySection />
 
       {/* Connected Workspaces Section */}
       <ConnectedWorkspacesSection />

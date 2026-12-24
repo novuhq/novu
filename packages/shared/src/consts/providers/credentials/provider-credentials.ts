@@ -338,6 +338,20 @@ export const sendinblueConfig: IConfigCredential[] = [
 
 export const sesConfig: IConfigCredential[] = [
   {
+    key: CredentialsKeyEnum.AuthMethod,
+    displayName: 'Authentication method',
+    description:
+      'SMTP credentials can only send email, so Novu never holds an IAM access key. Create them under SMTP settings in SES.',
+    type: 'dropdown',
+    required: false,
+    value: null,
+    // SMTP credentials first: new integrations start on them. Access key stays the stored default (no value).
+    dropdown: [
+      { name: 'SMTP credentials', value: 'smtp' },
+      { name: 'Access key', value: null },
+    ],
+  },
+  {
     key: CredentialsKeyEnum.ApiKey,
     displayName: 'Access key ID',
     type: 'string',
@@ -348,6 +362,26 @@ export const sesConfig: IConfigCredential[] = [
     displayName: 'Secret access key',
     type: 'string',
     required: true,
+  },
+  {
+    key: CredentialsKeyEnum.User,
+    displayName: 'SMTP username',
+    type: 'string',
+    required: true,
+  },
+  {
+    key: CredentialsKeyEnum.Password,
+    displayName: 'SMTP password',
+    type: 'string',
+    required: true,
+  },
+  {
+    key: CredentialsKeyEnum.Host,
+    displayName: 'SMTP host',
+    description:
+      'Leave empty to use SES’s SMTP endpoint in the region (email-smtp.<region>.amazonaws.com). Set it for a Mail Manager SMTP endpoint.',
+    type: 'string',
+    required: false,
   },
   {
     key: CredentialsKeyEnum.Region,
@@ -1382,14 +1416,14 @@ export const whatsAppBusinessConfig: IConfigCredential[] = [
   {
     key: CredentialsKeyEnum.ApiToken,
     displayName: 'Access API token',
-    description: 'Your WhatsApp Business access API token',
+    description: 'Click "Generate access token" on the API Setup page in your Meta app, or use a System User token',
     type: 'string',
     required: true,
   },
   {
     key: CredentialsKeyEnum.phoneNumberIdentification,
     displayName: 'Phone Number Identification',
-    description: 'Your WhatsApp Business phone number identification',
+    description: 'Shown under the selected phone number on the API Setup page in your Meta app',
     type: 'string',
     required: true,
   },

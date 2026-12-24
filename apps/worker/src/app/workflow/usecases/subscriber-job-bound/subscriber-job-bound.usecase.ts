@@ -18,6 +18,7 @@ import {
   PinoLogger,
   SubscriberTopicPreference,
   TraceLogRepository,
+  TriggerAttachmentsService,
 } from '@novu/application-generic';
 import {
   ContextRepository,
@@ -73,19 +74,16 @@ export class SubscriberJobBound {
     private preferencesRepository: PreferencesRepository,
     private featureFlagsService: FeatureFlagsService,
     private inMemoryLRUCacheService: InMemoryLRUCacheService,
-    private contextRepository: ContextRepository
+    private contextRepository: ContextRepository,
+    private triggerAttachmentsService: TriggerAttachmentsService
   ) {
     this.logger.setContext(this.constructor.name);
   }
 
   @InstrumentUsecase()
   async execute(command: SubscriberJobBoundCommand) {
-    this.logger.assign({
-      transactionId: command.transactionId,
-      environmentId: command.environmentId,
-      organizationId: command.organizationId,
-      contextKeys: command.contextKeys,
-    });
+    // The subscriber-process worker binds the transaction, environment and organization ids when the job starts.
+    this.logger.assign({ contextKeys: command.contextKeys });
 
     const {
       subscriber,
@@ -176,6 +174,7 @@ export class SubscriberJobBound {
         'warning',
         `Subscriber ${subscriber.subscriberId} was not processed, workflow run execution halted.`
       );
+      await this.releaseAttachments(command);
 
       return;
     }
@@ -184,6 +183,8 @@ export class SubscriberJobBound {
       const evaluatedTopics = await this.evaluateTopicPreferences(command, topics, template._id, subscriberProcessed);
 
       if (evaluatedTopics === null) {
+        await this.releaseAttachments(command);
+
         return;
       }
 
@@ -254,6 +255,23 @@ export class SubscriberJobBound {
         jobs: notificationJobs,
         organizationId: command.organizationId,
       })
+    );
+  }
+
+  /*
+   * The trigger fan-out counted this subscriber as a reader of the trigger
+   * attachments. No workflow chain is created for it, so nothing reports it as
+   * done later.
+   */
+  private async releaseAttachments(command: SubscriberJobBoundCommand): Promise<void> {
+    await this.triggerAttachmentsService.releaseReader(
+      {
+        organizationId: command.organizationId,
+        environmentId: command.environmentId,
+        transactionId: command.transactionId,
+        attachments: command.payload?.attachments,
+      },
+      command.subscriber.subscriberId
     );
   }
 
@@ -642,10 +660,7 @@ export class SubscriberJobBound {
 
         if (typeof result !== 'boolean') {
           this.logger.warn(
-            {
-              condition,
-              result,
-            },
+            { resultType: result === null ? 'null' : typeof result },
             'Preference condition evaluation did not return a boolean, treating as false'
           );
 
@@ -654,13 +669,7 @@ export class SubscriberJobBound {
 
         return result;
       } catch (error) {
-        this.logger.error(
-          {
-            error,
-            condition,
-          },
-          'Error evaluating preference condition, treating as false'
-        );
+        this.logger.error({ error }, 'Error evaluating preference condition, treating as false');
 
         return false;
       }

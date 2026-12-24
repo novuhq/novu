@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { PinoLogger } from '@novu/application-generic';
+import type { WebChatSession, WebChatWebhookOptions } from '@novu/chat-adapter-web-chat';
 import type { Chat } from 'chat';
 import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
 import { AgentConfigResolver, AgentConfigResolveSource } from '../../channels/agent-config-resolver.service';
@@ -7,8 +8,11 @@ import type { AgentEmailActionClaims } from '../../email/agent-email-action-toke
 import { WhatsAppFirstMessageStatus } from '../../human-relay/whatsapp-first-message-status.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { sendWebResponse, toWebRequest } from '../../shared/util/express-to-web-request';
+import { PlatformEventIngress } from '../platform-events/platform-event.ingress';
 import { ChatInstanceRegistry, InboundCallbacks, platformAdapterKey } from './chat-instance.registry';
+import { isSlackAppHomeMessagesOpenedBody, SlackAppHomeOpenedIngress } from './slack-app-home-opened.ingress';
 import { isSlackAppUninstalledBody, SlackAppUninstallIngress } from './slack-app-uninstall.ingress';
+import { isSlackUrlVerificationBody, SlackUrlVerificationIngress } from './slack-url-verification.ingress';
 
 /**
  * Thrown by `InboundDispatcher.processEmailAction` when a failure is provably pre-dispatch —
@@ -29,6 +33,26 @@ export class AgentActionPreDispatchError extends Error {
   }
 }
 
+type WebChatDispatch = { agentId: string; integrationIdentifier: string; verifiedSession: WebChatSession };
+
+function assertWebChatCameThroughController(platform: AgentPlatformEnum, verifiedSession?: WebChatSession): void {
+  if (platform === AgentPlatformEnum.WEB_CHAT && !verifiedSession) {
+    throw new NotFoundException('Web Chat messages are accepted only at POST /v1/web-chat/conversations');
+  }
+}
+
+function assertSessionInAgentScope(
+  config: Pick<WebChatSession, 'environmentId' | 'organizationId'>,
+  verifiedSession?: WebChatSession
+): void {
+  if (
+    verifiedSession &&
+    (verifiedSession.environmentId !== config.environmentId || verifiedSession.organizationId !== config.organizationId)
+  ) {
+    throw new HttpException({ message: 'Unauthorized' }, HttpStatus.UNAUTHORIZED);
+  }
+}
+
 @Injectable()
 export class InboundDispatcher {
   constructor(
@@ -36,7 +60,10 @@ export class InboundDispatcher {
     private readonly registry: ChatInstanceRegistry,
     private readonly agentConfigResolver: AgentConfigResolver,
     private readonly whatsAppFirstMessageStatus: WhatsAppFirstMessageStatus,
-    private readonly slackAppUninstall: SlackAppUninstallIngress
+    private readonly slackAppUninstall: SlackAppUninstallIngress,
+    private readonly slackAppHomeOpened: SlackAppHomeOpenedIngress,
+    private readonly platformEventIngress: PlatformEventIngress,
+    private readonly slackUrlVerification: SlackUrlVerificationIngress
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -45,12 +72,30 @@ export class InboundDispatcher {
     this.registry.registerInboundCallbacks(callbacks);
   }
 
-  async handleWebhook(
+  handleWebhook(
     agentId: string,
     integrationIdentifier: string,
     req: ExpressRequest,
     res: ExpressResponse,
     options: { source: AgentConfigResolveSource }
+  ) {
+    return this.dispatch(agentId, integrationIdentifier, req, res, options);
+  }
+
+  handleWebChat(
+    { agentId, integrationIdentifier, verifiedSession }: WebChatDispatch,
+    req: ExpressRequest,
+    res: ExpressResponse
+  ) {
+    return this.dispatch(agentId, integrationIdentifier, req, res, { source: 'webhook_message', verifiedSession });
+  }
+
+  private async dispatch(
+    agentId: string,
+    integrationIdentifier: string,
+    req: ExpressRequest,
+    res: ExpressResponse,
+    options: { source: AgentConfigResolveSource; verifiedSession?: WebChatSession }
   ) {
     // Resolving needs an active agent and a usable bot token, and an uninstalled workspace has neither.
     if (options.source === 'webhook_message' && isSlackAppUninstalledBody(req.body)) {
@@ -61,10 +106,44 @@ export class InboundDispatcher {
       }
     }
 
+    // Slack checks a request URL when it is saved, which can be before the agent is active or the workspace installed.
+    if (options.source === 'webhook_message' && !options.verifiedSession && isSlackUrlVerificationBody(req.body)) {
+      const challenge = await this.slackUrlVerification.handle(agentId, integrationIdentifier, req);
+      if (challenge !== null) {
+        res.status(200).json({ challenge });
+
+        return;
+      }
+    }
+
+    const isSlackAppHomeOpen = options.source === 'webhook_message' && isSlackAppHomeMessagesOpenedBody(req.body);
     const config = await this.agentConfigResolver.resolve(agentId, integrationIdentifier, {
       source: options.source,
+      // The welcome handler logs and skips a workspace with no installation; Slack still gets its 200.
+      allowMissingSlackBotToken: isSlackAppHomeOpen,
     });
     const { platform } = config;
+
+    assertWebChatCameThroughController(platform, options.verifiedSession);
+    assertSessionInAgentScope(config, options.verifiedSession);
+
+    // Events the integration forwards to `onPlatformEvent` (e.g. Slack `link_shared`); the Chat SDK drops them.
+    if (options.source === 'webhook_message' && (await this.platformEventIngress.tryHandle(config, req))) {
+      res.status(200).send('');
+
+      return;
+    }
+
+    // The Chat SDK drops Messages-tab opens unless `agentView` is on, so the welcome message is sent here.
+    if (isSlackAppHomeOpen && platform === AgentPlatformEnum.SLACK) {
+      // `handle` throws unless the Slack signature is valid.
+      await this.slackAppHomeOpened.handle(config, req);
+      await this.agentConfigResolver.persistPendingAgentIntegrationLink(config);
+      res.status(200).json({});
+
+      return;
+    }
+
     const instanceKey = `${agentId}:${integrationIdentifier}`;
 
     const chat = await this.registry.getOrCreate(instanceKey, agentId, platform, config);
@@ -74,8 +153,16 @@ export class InboundDispatcher {
       throw new BadRequestException(`Platform ${platform} not configured for agent ${agentId}`);
     }
 
-    const webRequest = toWebRequest(req);
-    const webResponse = await handler(webRequest);
+    const webhookOptions: WebChatWebhookOptions | undefined = options.verifiedSession
+      ? { verifiedSession: options.verifiedSession }
+      : undefined;
+    const webResponse = await handler(toWebRequest(req), webhookOptions);
+
+    // The adapter answers ok only for an authenticated request (a platform signature, or the session the Web Chat
+    // controller verified), so an unsigned request to this public URL can never link an orphaned integration to the agent.
+    if (webResponse.ok) {
+      await this.agentConfigResolver.persistPendingAgentIntegrationLink(config);
+    }
 
     // Only after the adapter verified Meta's signature: the delivery statuses it drops can say a first message failed.
     // Not awaited, so Meta's webhook is answered at once.

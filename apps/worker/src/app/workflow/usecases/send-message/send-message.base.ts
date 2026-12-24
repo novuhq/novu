@@ -4,6 +4,7 @@ import {
   buildWorkflowVariablesForJob,
   CreateExecutionDetails,
   CreateExecutionDetailsCommand,
+  createLegacyI18nInstance,
   createProviderSelectedMessage,
   DetailEnum,
   GetNovuProviderCredentials,
@@ -22,6 +23,7 @@ import {
   EmailProviderIdEnum,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
+  filterWithSensitiveFields,
   getProviderOverrideConfig,
   INTEGRATION_OVERRIDES_OUTPUT_KEY,
   layerClaimsExclusiveGroup,
@@ -32,8 +34,6 @@ import {
   TriggerOverrides,
   unpackProviderOverrideOutput,
 } from '@novu/shared';
-import { format } from 'date-fns';
-import i18next from 'i18next';
 import { cloneDeep, isPlainObject, mergeWith } from 'lodash';
 import { env } from '../../../../config/env';
 import { PlatformException, TRANSLATIONS_SERVICE } from '../../../shared/utils';
@@ -108,6 +108,16 @@ function resolveExclusiveKeyGroups(providerId: string): readonly (readonly strin
 }
 
 /**
+ * Novu's demo email/SMS providers send with Novu-owned credentials (our SendGrid / Twilio accounts).
+ * Tenant overrides and `_passthrough` would let a caller rewrite the provider request
+ * (`personalizations`, `to`/`cc`/`bcc`, `from`, `statusCallback`, …) and bypass the shared-provider
+ * recipient restriction, turning our accounts into an open relay. Never forward overrides to them.
+ */
+export function isNovuSharedProvider(providerId: string | undefined): boolean {
+  return providerId === EmailProviderIdEnum.Novu || providerId === SmsProviderIdEnum.Novu;
+}
+
+/**
  * Resolves one provider's overrides from lowest to highest precedence: what the bridge or the
  * dashboard persisted for the provider, then for the sending integration, then the workflow-global
  * trigger override, then the step-scoped one.
@@ -125,6 +135,10 @@ export function combineProviderOverrides(
   providerId: string,
   integrationIdentifier?: string
 ): Record<string, unknown> {
+  if (isNovuSharedProvider(providerId)) {
+    return {};
+  }
+
   const [providerLayer, integrationLayer, workflowLayer, stepLayer] = resolveOverrideLayers(
     bridgeData,
     overrides,
@@ -215,6 +229,10 @@ export function mergeTriggerProviderOverrides(
   providerId: string | undefined,
   stepId: string | undefined
 ): Record<string, unknown> {
+  if (isNovuSharedProvider(providerId)) {
+    return {};
+  }
+
   const legacyOverrides = overrides as Record<string, Record<string, unknown> | undefined> | undefined;
 
   return {
@@ -361,10 +379,20 @@ export abstract class SendMessageBase extends SendMessageType {
    * Payload-dedup write policy for a stored message: when enabled, the payload
    * is not persisted on the message and is resolved from the parent
    * notification at read time. When off, the channel's payload is persisted as
-   * before. In-app messages keep their own payload and don't use this.
+   * before, filtered (see `filterSensitiveFieldsToPersist`). In-app messages keep
+   * their own payload and don't use this.
    */
   protected payloadToPersist<T>(command: SendMessageChannelCommand, payload: T): T | undefined {
-    return command.isPayloadDedupEnabled ? undefined : payload;
+    return command.isPayloadDedupEnabled ? undefined : this.filterSensitiveFieldsToPersist(command, payload);
+  }
+
+  /**
+   * The copy of a value a message stores, with the run's sensitive fields set to `[filtered]`: nothing reads a sent
+   * message's payload or overrides for delivery. The value itself is never changed, so the send uses the real one.
+   * Runs without sensitive fields store it as it is.
+   */
+  protected filterSensitiveFieldsToPersist<T>(command: SendMessageChannelCommand, value: T): T {
+    return filterWithSensitiveFields(value, command.job.sensitiveFields);
   }
 
   protected getCompilePayload(compileContext) {
@@ -392,9 +420,17 @@ export abstract class SendMessageBase extends SendMessageType {
     };
   }
 
+  /**
+   * Call once for each integration a step sends through, before sending. The job carries a provider
+   * snapshot taken when the run was created (the channel's primary or first active integration);
+   * conditions, overrides and fan-out can send through another. Traces are built from the job, so
+   * stamping it here makes message_sent, which usage counts per provider, name the one that sent.
+   */
   @Instrument()
-  protected async sendSelectedIntegrationExecution(job: JobEntity, selection: IntegrationSelectionResult) {
+  protected async recordSelectedIntegration(job: JobEntity, selection: IntegrationSelectionResult) {
     const { integration, matchedConditions } = selection;
+    job.providerId = integration.providerId;
+
     const providerDisplayName = providers.find((el) => el.id === integration.providerId)?.displayName || 'Unknown';
     const details = [
       CreateExecutionDetailsCommand.create({
@@ -485,29 +521,12 @@ export abstract class SendMessageBase extends SendMessageType {
           organizationId
         );
 
-        const instance = i18next.createInstance({
+        return await createLegacyI18nInstance({
           resources,
-          ns: namespaces,
-          defaultNS: false,
-          nsSeparator: '.',
-          lng: locale || 'en',
-          compatibilityJSON: 'v2',
+          namespaces,
+          locale: locale || 'en',
           fallbackLng: defaultLocale || 'en',
-          interpolation: {
-            formatSeparator: ',',
-            format(value, formatting, _lng) {
-              if (value && formatting && !Number.isNaN(Date.parse(value))) {
-                return format(new Date(value), formatting);
-              }
-
-              return String(value ?? '');
-            },
-          },
         });
-
-        await instance.init();
-
-        return instance;
       }
     } catch (e) {
       Logger.error(e, `Unexpected error while importing enterprise modules`, 'TranslationsService');

@@ -1,32 +1,28 @@
 import 'event-target-polyfill';
 import type { AgentEventEnvelope } from '@novu/agent-event-protocol';
 import { WebSocket } from 'partysocket';
-import { InboxService } from '../api';
+import type { InboxService } from '../api';
 import { BaseModule } from '../base-module';
 import {
-  WebChatAgentEvent,
   NotificationReceivedEvent,
   NotificationUnreadEvent,
   NotificationUnseenEvent,
   NovuEventEmitter,
   SocketEventNames,
+  WebChatAgentEvent,
 } from '../event-emitter';
 import { Notification } from '../notifications';
-import {
-  ActionTypeEnum,
-  InboxNotification,
-  NotificationActionStatus,
-  Result,
-  Session,
-  Subscriber,
-  TODO,
-  WebSocketEvent,
-} from '../types';
+import { Result, Session, WebSocketEvent } from '../types';
 import { NovuError } from '../utils/errors';
-import { sanitizeInAppRedirect } from '../utils/in-app-redirect-url';
-import type { BaseSocketInterface } from './base-socket';
+import type { BaseSocketInterface, SocketSession } from './base-socket';
+import { mapToNotification, subscriberIdOfToken } from './map-to-notification';
+import { installMessageEventPolyfill } from './message-event-polyfill';
+import { type CancelHandover, scheduleSessionHandover } from './session-handover';
 
 export const PRODUCTION_SOCKET_URL = 'wss://socket.novu.co';
+
+const SOCKET_PROTOCOL = 'novu.v1';
+const SESSION_PROTOCOL_PREFIX = 'novu.session.';
 
 const HIBERNATION_HEARTBEAT_MS = 25_000;
 const HIBERNATION_PING_PAYLOAD = 'ping';
@@ -36,104 +32,37 @@ const UNSEEN_COUNT_CHANGED: NotificationUnseenEvent = 'notifications.unseen_coun
 const UNREAD_COUNT_CHANGED: NotificationUnreadEvent = 'notifications.unread_count_changed';
 const WEB_CHAT_AGENT_EVENT: WebChatAgentEvent = 'web_chat.agent_event';
 
-const mapToNotification = ({
-  _id,
-  transactionId,
-  content,
-  read,
-  seen,
-  archived,
-  snoozedUntil,
-  deliveredAt,
-  createdAt,
-  lastReadDate,
-  firstSeenDate,
-  archivedAt,
-  channel,
-  subscriber,
-  subject,
-  avatar,
-  cta,
-  tags,
-  data,
-  workflow,
-  severity,
-}: TODO): InboxNotification => {
-  const to: Subscriber = {
-    id: subscriber?._id,
-    subscriberId: subscriber?.subscriberId,
-    firstName: subscriber?.firstName,
-    lastName: subscriber?.lastName,
-    avatar: subscriber?.avatar,
-    locale: subscriber?.locale,
-    data: subscriber?.data,
-    timezone: subscriber?.timezone,
-    email: subscriber?.email,
-    phone: subscriber?.phone,
-  };
-  const primaryCta = cta.action?.buttons?.find((button: any) => button.type === ActionTypeEnum.PRIMARY);
-  const secondaryCta = cta.action?.buttons?.find((button: any) => button.type === ActionTypeEnum.SECONDARY);
-  const actionType = cta.action?.result?.type;
-  const actionStatus = cta.action?.status;
-
-  return {
-    id: _id,
-    transactionId,
-    subject,
-    body: content as string,
-    to,
-    isRead: read,
-    isSeen: seen,
-    isArchived: archived,
-    isSnoozed: !!snoozedUntil,
-    ...(deliveredAt && {
-      deliveredAt,
-    }),
-    ...(snoozedUntil && {
-      snoozedUntil,
-    }),
-    createdAt,
-    readAt: lastReadDate,
-    firstSeenAt: firstSeenDate,
-    archivedAt,
-    avatar,
-    primaryAction: primaryCta && {
-      label: primaryCta.content,
-      isCompleted: actionType === ActionTypeEnum.PRIMARY && actionStatus === NotificationActionStatus.DONE,
-      redirect: sanitizeInAppRedirect(primaryCta.url, primaryCta.target),
-    },
-    secondaryAction: secondaryCta && {
-      label: secondaryCta.content,
-      isCompleted: actionType === ActionTypeEnum.SECONDARY && actionStatus === NotificationActionStatus.DONE,
-      redirect: sanitizeInAppRedirect(secondaryCta.url, secondaryCta.target),
-    },
-    channelType: channel,
-    tags,
-    redirect: sanitizeInAppRedirect(cta.data?.url, cta.data?.target),
-    data,
-    workflow,
-    severity,
-  };
-};
-
 export class PartySocketClient extends BaseModule implements BaseSocketInterface {
   #token: string;
+  #subscriberId = '';
   #emitter: NovuEventEmitter;
   #partySocket: WebSocket | undefined;
   #socketUrl: string;
   #socketOptions?: Record<string, unknown>;
   #hibernationHeartbeatIntervalId: ReturnType<typeof setInterval> | undefined;
+  /** partysocket's retryCount at the last open or close, to tell a scheduled retry from giving up */
+  #lastRetryCount = 0;
+  #hasGivenUp = false;
+  /** Set once 'socket.disconnect.resolved' went out for the current outage, cleared on 'open' */
+  #disconnectEmitted = false;
+  /** Set when reconnect() replaced the socket, so the replacement's first 'open' is reported as a reconnect */
+  #replaced = false;
+  #session?: SocketSession;
+  #handshakeToken: string | undefined;
+  #cancelHandover: CancelHandover = () => {};
 
   constructor({
     socketUrl,
     socketOptions,
     inboxServiceInstance,
     eventEmitterInstance,
+    session,
   }: {
     socketUrl?: string;
     socketOptions?: Record<string, unknown>;
     inboxServiceInstance: InboxService;
     eventEmitterInstance: NovuEventEmitter;
+    session?: SocketSession;
   }) {
     super({
       eventEmitterInstance,
@@ -142,10 +71,12 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     this.#emitter = eventEmitterInstance;
     this.#socketUrl = socketUrl ?? PRODUCTION_SOCKET_URL;
     this.#socketOptions = socketOptions;
+    this.#session = session;
   }
 
   protected onSessionSuccess({ token }: Session): void {
     this.#token = token;
+    this.#subscriberId = subscriberIdOfToken(token);
   }
 
   #notificationReceived = (event: MessageEvent) => {
@@ -153,7 +84,11 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
       const data = JSON.parse(event.data);
       if (data.event === WebSocketEvent.RECEIVED) {
         this.#emitter.emit(NOTIFICATION_RECEIVED, {
-          result: new Notification(mapToNotification(data.data.message), this.#emitter, this._inboxService),
+          result: new Notification(
+            mapToNotification(data.data.message, this.#subscriberId),
+            this.#emitter,
+            this._inboxService
+          ),
         });
       }
     } catch (error) {
@@ -239,6 +174,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
 
   #clearCurrentSocket(): void {
     this.#clearHibernationHeartbeat();
+    this.#cancelHandover();
     this.#partySocket = undefined;
   }
 
@@ -260,7 +196,38 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     }, HIBERNATION_HEARTBEAT_MS);
   }
 
+  /**
+   * partysocket bumps retryCount when a close schedules another attempt. At a caller-provided `maxRetries` it
+   * leaves the count as it was and stops for good; its `reconnect()` cannot restart it from there.
+   */
+  #trackGiveUp(socket: WebSocket): void {
+    const maxRetries = Number(this.#socketOptions?.maxRetries ?? Number.POSITIVE_INFINITY);
+
+    this.#hasGivenUp = socket.retryCount >= maxRetries && socket.retryCount === this.#lastRetryCount;
+    this.#lastRetryCount = socket.retryCount;
+  }
+
+  /**
+   * The socket only checks the token when it connects, so an open socket keeps working after the token expires.
+   * A reconnect with the expired token would be rejected on every attempt, so get a new token first.
+   */
+  #getProtocols = async (): Promise<string[]> => {
+    if (this.#session?.isExpired(this.#token)) {
+      await this.#session.refresh().catch(() => undefined);
+    }
+
+    this.#handshakeToken = this.#token;
+
+    return [SOCKET_PROTOCOL, `${SESSION_PROTOCOL_PREFIX}${this.#token}`];
+  };
+
   async #initializeSocket(): Promise<void> {
+    if (this.#partySocket && this.#hasGivenUp) {
+      const deadSocket = this.#partySocket;
+      this.#clearCurrentSocket();
+      deadSocket.close();
+    }
+
     if (this.#partySocket) {
       return;
     }
@@ -268,16 +235,38 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
     const args = { socketUrl: this.#socketUrl };
     this.#emitter.emit('socket.connect.pending', { args });
 
-    const url = new URL(this.#socketUrl);
-    url.searchParams.set('token', this.#token);
-
-    this.#partySocket = new WebSocket(url.toString(), undefined, this.#socketOptions);
+    installMessageEventPolyfill();
+    // PartySocket calls the protocols provider before every connection attempt, including reconnects.
+    this.#partySocket = new WebSocket(this.#socketUrl, this.#getProtocols, this.#socketOptions);
 
     const socket = this.#partySocket;
+    this.#lastRetryCount = socket.retryCount;
+    this.#hasGivenUp = false;
+
+    let handover: 'none' | 'closing' | 'reopening' = 'none';
 
     socket.addEventListener('open', () => {
+      const reconnected = this.#disconnectEmitted || this.#replaced || handover === 'reopening';
+      this.#lastRetryCount = socket.retryCount;
+      this.#disconnectEmitted = false;
+      this.#replaced = false;
+      handover = 'none';
       this.#startHibernationHeartbeat();
+      this.#cancelHandover();
+      this.#cancelHandover = scheduleSessionHandover({
+        session: this.#session,
+        handshakeToken: this.#handshakeToken,
+        currentToken: () => this.#token,
+        // partysocket resets its retry counter here, so the new connection opens without a back-off delay.
+        reconnect: () => {
+          handover = 'closing';
+          socket.reconnect();
+        },
+      });
       this.#emitter.emit('socket.connect.resolved', { args });
+      if (reconnected) {
+        this.#emitter.emit('socket.reconnect.resolved', { args });
+      }
     });
 
     socket.addEventListener('error', (error) => {
@@ -289,8 +278,24 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
         return;
       }
 
-      this.#clearCurrentSocket();
-      this.#emitter.emit('socket.disconnect.resolved', { args });
+      /*
+       * Keep the reference: partysocket reconnects this same instance on its own, and the 'open' listener
+       * restarts the heartbeat. Dropping it here made the next connect() open a second socket while this one
+       * kept reconnecting in the background, never to be closed.
+       */
+      this.#clearHibernationHeartbeat();
+      this.#cancelHandover();
+      if (handover === 'closing') {
+        handover = 'reopening';
+
+        return;
+      }
+      this.#trackGiveUp(socket);
+
+      if (!this.#disconnectEmitted) {
+        this.#disconnectEmitted = true;
+        this.#emitter.emit('socket.disconnect.resolved', { args });
+      }
     });
 
     socket.addEventListener('message', this.#handleMessage);
@@ -311,10 +316,13 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
       const socket = this.#partySocket;
       this.#clearCurrentSocket();
       socket?.close();
+      this.#replaced = false;
 
-      if (socket) {
+      // A drop already reported this outage; the socket was only reconnecting
+      if (socket && !this.#disconnectEmitted) {
         this.#emitter.emit('socket.disconnect.resolved', { args: { socketUrl: this.#socketUrl } });
       }
+      this.#disconnectEmitted = false;
 
       return {};
     } catch (error) {
@@ -332,16 +340,43 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   }
 
   async connect(): Result<void> {
-    if (this.#token) {
+    if (this.#token && (this.#session?.isCurrentToken(this.#token) ?? true)) {
       return this.#handleConnectSocket();
     }
 
     return this.callWithSession(this.#handleConnectSocket.bind(this));
   }
 
+  async reconnect(): Result<void> {
+    const socket = this.#partySocket;
+    if (!socket) {
+      return {};
+    }
+
+    try {
+      // A dropped socket waits out partysocket's back-off and ignores reconnect() until then, so replace it.
+      if (socket.readyState !== WebSocket.OPEN) {
+        this.#clearCurrentSocket();
+        socket.close();
+        this.#replaced = true;
+
+        return this.#handleConnectSocket();
+      }
+      socket.reconnect();
+
+      return {};
+    } catch (error) {
+      return { error: new NovuError('Failed to reconnect the PartySocket', error) };
+    }
+  }
+
   async disconnect(): Result<void> {
     if (this.#partySocket) {
       return this.#handleDisconnectSocket();
+    }
+    // NovuProvider unmount disconnects; that must not sign anyone in.
+    if (this.#session?.isSignedOut) {
+      return {};
     }
 
     return this.callWithSession(this.#handleDisconnectSocket.bind(this));

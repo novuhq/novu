@@ -7,6 +7,7 @@ import {
   DalServiceHealthIndicator,
   ExternalApiAccessible,
   isBullMqEnabled,
+  NoCustomerData,
   SkipPermissionsCheck,
   WorkflowQueueServiceHealthIndicator,
 } from '@novu/application-generic';
@@ -32,6 +33,7 @@ export class HealthController {
   ) {}
 
   @Get()
+  @NoCustomerData('service health statuses')
   @HealthCheck()
   healthCheck(): Promise<HealthCheckResult> {
     const checks: HealthIndicatorFunction[] = [
@@ -67,6 +69,7 @@ export class HealthController {
   @DocumentationIgnore()
   @SdkMethodName('testIdempotency')
   @Post('/test-idempotency')
+  @NoCustomerData('a random number')
   @SkipPermissionsCheck()
   async testIdempotency(@Body() body: IdempotencyTestingDto): Promise<IdempotenceTestingResponse> {
     if (env.NODE_ENV !== 'test') throw new NotFoundException();
@@ -94,6 +97,7 @@ export class HealthController {
   @ApiCreatedResponse({ type: IdempotenceTestingResponse })
   @SdkMethodName('generateRandomNumber')
   @Get('/test-idempotency')
+  @NoCustomerData('a random number')
   @SkipPermissionsCheck()
   async generateRandomNumber(): Promise<IdempotenceTestingResponse> {
     if (env.NODE_ENV !== 'test') throw new NotFoundException();

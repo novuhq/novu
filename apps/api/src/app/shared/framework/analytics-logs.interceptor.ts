@@ -7,13 +7,14 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { PinoLogger, RequestLog, RequestLogRepository } from '@novu/application-generic';
+import { PinoLogger, RequestLogRepository } from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { env } from '../../../config/env';
 import { TriggerEventResponseDto } from '../../events/dtos/trigger-event-response.dto';
-import { buildLog } from '../utils/mappers';
+import { RequestLogSensitiveFields } from '../services/request-log-sensitive-fields.service';
+import { buildLog, RequestLogRow } from '../utils/mappers';
 
 const LOG_ANALYTICS_KEY = 'logAnalytics';
 
@@ -27,36 +28,31 @@ export function LogAnalytics(strategy: AnalyticsStrategyEnum = AnalyticsStrategy
   return applyDecorators(SetMetadata(LOG_ANALYTICS_KEY, strategy));
 }
 
+/** The strategy of a route decorated with @LogAnalytics (the triggers); undefined for any other route. */
+export function getAnalyticsStrategy(
+  reflector: Reflector,
+  context: ExecutionContext
+): AnalyticsStrategyEnum | undefined {
+  return reflector.get<AnalyticsStrategyEnum | undefined>(LOG_ANALYTICS_KEY, context.getHandler());
+}
+
 @Injectable()
 export class AnalyticsLogsInterceptor implements NestInterceptor {
   constructor(
     private readonly requestLogRepository: RequestLogRepository,
     private readonly logger: PinoLogger,
-    private readonly reflector: Reflector
+    private readonly reflector: Reflector,
+    private readonly requestLogSensitiveFields: RequestLogSensitiveFields
   ) {
     this.logger.setContext(this.constructor.name);
   }
 
   private shouldLogAnalytics(context: ExecutionContext): boolean {
-    const strategy = this.getAnalyticsStrategy(context);
+    const strategy = getAnalyticsStrategy(this.reflector, context);
 
     this.logger.debug(`Analytics logs should log strategy: ${strategy}`);
 
     return strategy !== undefined;
-  }
-
-  private getAnalyticsStrategy(context: ExecutionContext): AnalyticsStrategyEnum {
-    const globalHandler = context.getHandler && Reflect.getMetadata(LOG_ANALYTICS_KEY, context.getHandler());
-    const handlerMetadata = this.reflector.get(LOG_ANALYTICS_KEY, context.getHandler());
-    const handler = context.getHandler();
-    // biome-ignore lint/suspicious/noExplicitAny: Existing handler metadata lookup is outside this change.
-    const customDecorator = handler && (handler as any)._analyticsStrategy;
-
-    this.logger.debug(`Analytics logs globalHandler strategy: ${globalHandler}`);
-    this.logger.debug(`Analytics logs handlerMetadata strategy: ${handlerMetadata}`);
-    this.logger.debug(`Analytics logs customDecorator strategy: ${customDecorator}`);
-
-    return globalHandler || handlerMetadata || customDecorator;
   }
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
@@ -78,16 +74,19 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
     return next.handle().pipe(
       tap(async (data) => {
         const duration = Date.now() - start;
-        const basicLog = buildLog(req, res.statusCode, data, user, duration);
-        if (!basicLog) {
-          this.logger.warn('Analytics log construction failed - unable to track request metrics');
-
-          return;
-        }
-
-        const analyticsLog = this.buildLogByStrategy(context, basicLog, data);
 
         try {
+          // Read beside the response without holding it, like the write. A failed read rejects: no row, never unfiltered.
+          const matcher = await this.requestLogSensitiveFields.forSession(user);
+          const basicLog = buildLog(req, res.statusCode, data, user, duration, matcher);
+          if (!basicLog) {
+            this.logger.warn('Analytics log construction failed - unable to track request metrics');
+
+            return;
+          }
+
+          const analyticsLog = this.buildLogByStrategy(context, basicLog, data);
+
           this.logger.debug({ analyticsLog }, 'Analytics log Inserting');
           await this.requestLogRepository.create(analyticsLog, {
             organizationId: user?.organizationId,
@@ -116,17 +115,13 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
     return true;
   }
 
-  private buildLogByStrategy(
-    context: ExecutionContext,
-    analyticsLog: Omit<RequestLog, 'expires_at'>,
-    res: unknown
-  ): Omit<RequestLog, 'expires_at'> {
-    const strategy = this.getAnalyticsStrategy(context);
+  private buildLogByStrategy(context: ExecutionContext, analyticsLog: RequestLogRow, res: unknown): RequestLogRow {
+    const strategy = getAnalyticsStrategy(this.reflector, context);
 
     if (strategy === AnalyticsStrategyEnum.EVENTS) {
-      const eventResponse = (res as { data: TriggerEventResponseDto }).data;
+      const eventResponse = (res as { data?: TriggerEventResponseDto }).data;
 
-      if (eventResponse.transactionId) {
+      if (eventResponse?.transactionId) {
         return {
           ...analyticsLog,
           transaction_id: eventResponse.transactionId,
@@ -135,7 +130,7 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
     }
 
     if (strategy === AnalyticsStrategyEnum.EVENTS_BULK) {
-      const bulkEventResponse = (res as { data: TriggerEventResponseDto[] }).data;
+      const bulkEventResponse = (res as { data?: TriggerEventResponseDto[] }).data;
 
       if (Array.isArray(bulkEventResponse)) {
         const transactionIds = bulkEventResponse

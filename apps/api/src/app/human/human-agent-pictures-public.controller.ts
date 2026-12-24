@@ -1,5 +1,6 @@
 import { Controller, Get, NotFoundException, Param, Res } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum } from '@novu/shared';
 import type { Response } from 'express';
 import { ThrottlerCategory } from '../rate-limiting/guards';
@@ -16,6 +17,7 @@ export class HumanAgentPicturesPublicController {
   constructor(private readonly humanAgentPicture: HumanAgentPictureService) {}
 
   @Get('/:environmentId/:agentId/:version')
+  @NoCustomerData('the agent’s picture file')
   async getPicture(
     @Param('environmentId') environmentId: string,
     @Param('agentId') agentId: string,

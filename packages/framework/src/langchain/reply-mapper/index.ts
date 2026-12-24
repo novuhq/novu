@@ -187,7 +187,12 @@ async function replyAgentText(
   }
 
   if (outcome.approval) {
-    await postApprovalCard(ctx, outcome.approval, approvalConfig);
+    await postApprovalCard(
+      ctx,
+      outcome.approval,
+      approvalConfig,
+      config.approvalTo === undefined ? undefined : { to: config.approvalTo }
+    );
 
     return;
   }
@@ -217,11 +222,14 @@ async function runAgentConfig(
     middleware.push(...config.middleware);
   }
 
+  // Direct properties, not conditional spreads, so TypeScript's excess-property check catches an option `createAgent`
+  // doesn't read. A blank system prompt is left out: a middleware adding to the system message would send it as an
+  // empty text block, which some providers reject.
   const agent = createAgent({
     model: config.model,
     tools: config.tools ?? [],
-    ...(config.system ? { prompt: config.system } : {}),
-    ...(middleware.length > 0 ? { middleware } : {}),
+    systemPrompt: config.system?.trim() ? config.system : undefined,
+    middleware,
   });
 
   await replyAgentText(agent, messages, config, ctx, approvalConfig, new Set(freshResults.keys()));

@@ -45,7 +45,7 @@ import {
   WEBHOOK_FILTER_REQUEST_FAILED_DATA,
   WEBHOOK_FILTER_SSRF_BLOCKED_DATA,
 } from '../../utils';
-import { CompileTemplate } from '../compile-template';
+import { CompileTemplate, HandlebarsDisabledException } from '../compile-template';
 import { CreateExecutionDetails, CreateExecutionDetailsCommand, DetailEnum } from '../create-execution-details';
 import { ConditionsFilterCommand } from './conditions-filter.command';
 
@@ -316,8 +316,8 @@ export class ConditionsFilter extends Filter {
   /**
    * Best-effort pino log for webhook filter diagnostics. Gated by the same flag
    * as step-condition evaluation execution details. Logs only the HTTP status and
-   * the field value used by the filter comparison — never the full response body,
-   * which may contain subscriber PII or credentials outside path-based redaction.
+   * the type of the field value used by the filter comparison — never the value or
+   * the response body, which may contain subscriber PII or credentials.
    */
   private async maybeLogWebhookFilterResponse(
     command: ConditionsFilterCommand,
@@ -341,7 +341,7 @@ export class ConditionsFilter extends Filter {
           statusCode: response.statusCode,
           statusMessage: response.statusMessage,
           field: child.field,
-          fieldValue: lodashGet(response.body, child.field),
+          fieldValueType: typeof lodashGet(response.body, child.field),
           jobId: command.job?._id,
           transactionId: command.job?.transactionId,
         },
@@ -416,7 +416,7 @@ export class ConditionsFilter extends Filter {
 
       if (child.on === FilterPartTypeEnum.WEBHOOK) {
         if (env.NODE_ENV === 'test') return true;
-        child.value = await this.compileFilter(child.value, variables, command.job);
+        child.value = await this.compileFilter(child.value, variables, command);
         const res = await this.getWebhookResponse(child, variables, command);
         passed = this.processFilterEquality({ payload: undefined, webhook: res }, child, filterProcessingDetails);
       }
@@ -426,7 +426,7 @@ export class ConditionsFilter extends Filter {
         child.on === FilterPartTypeEnum.PAYLOAD ||
         child.on === FilterPartTypeEnum.SUBSCRIBER
       ) {
-        child.value = await this.compileFilter(child.value, variables, command.job);
+        child.value = await this.compileFilter(child.value, variables, command);
 
         passed = this.processFilterEquality(variables, child, filterProcessingDetails);
       }
@@ -554,20 +554,35 @@ export class ConditionsFilter extends Filter {
     ));
   }
 
-  private async compileFilter(value: string, variables: IFilterVariables, job: JobEntity): Promise<string | undefined> {
+  private async compileFilter(
+    value: string,
+    variables: IFilterVariables,
+    command: ConditionsFilterCommand
+  ): Promise<string | undefined> {
     try {
       return await this.compileTemplate.execute({
+        context: { organizationId: command.organizationId, source: 'runtime' },
         template: value,
         data: {
           ...variables,
         },
       });
     } catch (e: unknown) {
+      if (e instanceof HandlebarsDisabledException) {
+        /*
+         * A literal value (e.g. an integration condition on a tenant identifier) needs no rendering, so it still
+         * works with Handlebars off. A templated value is refused, and the caller records the condition as failed.
+         */
+        if (typeof value !== 'string' || !value.includes('{{')) return value;
+        throw e;
+      }
+
       const message = e instanceof Error ? e.message : undefined;
+      const { job } = command;
 
       await this.createExecutionDetails.execute(
         CreateExecutionDetailsCommand.create({
-          ...CreateExecutionDetailsCommand.getDetailsFromJob(job),
+          ...CreateExecutionDetailsCommand.getDetailsFromJob(job as JobEntity),
           detail: DetailEnum.PROCESSING_STEP_FILTER_ERROR,
           source: ExecutionDetailsSourceEnum.INTERNAL,
           status: ExecutionDetailsStatusEnum.FAILED,

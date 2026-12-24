@@ -33,6 +33,10 @@ export class ContentService {
   extractVariables(content: string): IMustacheVariable[] {
     if (!content) return [];
 
+    if (typeof content !== 'string') {
+      throw new BadRequestException('Failed to extract variables');
+    }
+
     try {
       const ast: hbs.AST.Program = Handlebars.parseWithoutProcessing(content);
 
@@ -154,29 +158,33 @@ export class ContentService {
 
   private *messagesTextIterator(messages: NotificationStep[]): Generator<string> {
     for (const message of messages) {
-      if (!message.template) continue;
-
-      if (message.template?.type === StepTypeEnum.IN_APP) {
-        yield message.template.content as string;
-
-        if (message?.template.cta?.data?.url) {
-          yield message.template.cta.data.url;
-        }
-      } else if (message.template?.type === StepTypeEnum.SMS) {
-        yield message.template.content as string;
-      } else if (message.template?.type === StepTypeEnum.PUSH) {
-        yield message.template.content as string;
-        yield message.template.title as string;
-      } else if (Array.isArray(message.template?.content)) {
-        yield message.template.subject || '';
-
-        for (const block of message.template.content) {
-          yield block.url || '';
-          yield block.content;
-        }
-      } else if (typeof message.template.content === 'string') {
-        yield message.template.content;
+      if (message.template) {
+        yield* this.templateTextIterator(message.template);
       }
+    }
+  }
+
+  private *templateTextIterator(template: NonNullable<NotificationStep['template']>): Generator<string> {
+    if (template.type === StepTypeEnum.IN_APP) {
+      yield template.content as string;
+
+      if (template.cta?.data?.url) {
+        yield template.cta.data.url;
+      }
+    } else if (template.type === StepTypeEnum.SMS) {
+      yield template.content as string;
+    } else if (template.type === StepTypeEnum.PUSH) {
+      yield template.content as string;
+      yield template.title as string;
+    } else if (Array.isArray(template.content)) {
+      yield template.subject || '';
+
+      for (const block of template.content) {
+        yield block.url || '';
+        yield block.content;
+      }
+    } else if (typeof template.content === 'string') {
+      yield template.content;
     }
   }
 
@@ -196,18 +204,21 @@ export class ContentService {
     return content.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // $& means the whole matched string
   }
 
-  buildMessageVariables(commandPayload: any, subscriberPayload): { [key: string]: any } {
-    const messageVariables: { [key: string]: any } = { ...commandPayload };
+  buildMessageVariables(
+    commandPayload: Record<string, unknown>,
+    subscriberPayload: Record<string, unknown>
+  ): Record<string, unknown> {
+    const messageVariables: Record<string, unknown> = { ...commandPayload };
 
     return this.combineObjects(messageVariables, subscriberPayload, 'subscriber');
   }
 
   private combineObjects(
-    messageVariables: { [key: string]: any },
-    subscriberPayload,
+    messageVariables: Record<string, unknown>,
+    subscriberPayload: Record<string, unknown>,
     subscriberString = ''
-  ): { [key: string]: any } {
-    const newMessageVariables: { [key: string]: any } = { ...messageVariables };
+  ): Record<string, unknown> {
+    const newMessageVariables: Record<string, unknown> = { ...messageVariables };
 
     Object.keys(subscriberPayload).forEach((key) => {
       const newKey = subscriberString === '' ? key : `${subscriberString}.${key}`;

@@ -5,6 +5,8 @@
  * outcome leave this module.
  */
 
+import { subscriberDashboardPath } from "./subscriber-reachability";
+
 type JsonRecord = Record<string, unknown>;
 
 const PROVIDER_RESPONSE_CAP = 500;
@@ -43,8 +45,13 @@ const LONG_TOKEN = /[A-Za-z0-9_\-+=]{40,}/g;
 const URL_IN_TEXT = /\bhttps?:\/\/[^\s"'<>]+/gi;
 // A failed context lookup on trigger appends the whole trigger context, data included, to its error message.
 const CONTEXT_SUFFIX = /\s*\| Context: [\s\S]*$/;
-/** A path segment that reads like an id or secret, such as the last parts of a chat webhook URL. */
-const SECRET_LIKE_SEGMENT = /^(?=[^/]*\d)(?=[^/]*[A-Za-z])[\w\-.~]{16,}$/;
+/**
+ * A path segment that reads like an id or secret, such as the last parts of a chat webhook URL or a bot token
+ * (`bot<id>:<token>`): 6+ characters mixing letters and digits, or 16+ mixing upper and lower case without the dot of
+ * a file name. A base64url token holds `-` and `_`, and now and then no digit.
+ */
+const SECRET_LIKE_SEGMENT =
+	/^(?:(?=[^/]*\d)(?=[^/]*[A-Za-z])[^/]{6,}|(?=[^/]*[a-z])(?=[^/]*[A-Z])[^/.~]{16,})$/;
 
 const ATTENTION_STATUSES = new Set(["Failed", "Warning"]);
 
@@ -53,6 +60,12 @@ export const TRIGGER_URL_PATTERNS = [
 	"/v1/events/trigger/bulk",
 	"/v1/events/trigger/broadcast",
 ] as const;
+
+/**
+ * Request logs can hold any secret-key API request, each with source `http`, so the trigger routes are found by
+ * method and path. `endpoint` is a contains match on the route, so it also keeps the bulk and broadcast routes.
+ */
+export const TRIGGER_ROUTES_FILTER = { endpoint: "/v1/events/trigger", method: "POST" } as const;
 
 export function asRecord(value: unknown): JsonRecord | undefined {
 	return value && typeof value === "object" && !Array.isArray(value)
@@ -68,6 +81,23 @@ function asArray(value: unknown): unknown[] {
 	return Array.isArray(value) ? value : [];
 }
 
+/**
+ * Whether a URL path segment reads like an id or secret (`SECRET_LIKE_SEGMENT`), percent-encoded or not:
+ * `%41%42%43%31%32%33` spells `ABC123`. The one rule for a step's URL (`workflow-secrets.ts`), the URLs Activity's
+ * error text quotes and an agent's bridge URL, so a URL hides the same segments wherever it is read.
+ */
+export function isSecretLikeSegment(segment: string): boolean {
+	return SECRET_LIKE_SEGMENT.test(segment) || SECRET_LIKE_SEGMENT.test(percentDecoded(segment));
+}
+
+function percentDecoded(text: string): string {
+	try {
+		return decodeURIComponent(text);
+	} catch {
+		return text;
+	}
+}
+
 function truncate(value: string, cap: number): string {
 	return value.length <= cap ? value : `${value.slice(0, cap)}…`;
 }
@@ -81,7 +111,7 @@ function redactUrl(text: string): string {
 		const url = new URL(text);
 		const path = url.pathname
 			.split("/")
-			.map((segment) => (SECRET_LIKE_SEGMENT.test(segment) ? "[redacted]" : segment))
+			.map((segment) => (isSecretLikeSegment(segment) ? "[redacted]" : segment))
 			.join("/");
 
 		return `${url.protocol}//${url.host}${path}${url.search ? "?[redacted]" : ""}`;
@@ -90,7 +120,8 @@ function redactUrl(text: string): string {
 	}
 }
 
-function scrub(value: string): string {
+/** Error text with URL secrets, credential values and long tokens redacted, capped at 200 characters. */
+export function scrub(value: string): string {
 	return truncate(
 		value
 			.replace(CONTEXT_SUFFIX, "")
@@ -178,23 +209,57 @@ function pickExecutionDetails(details: JsonRecord[]): JsonRecord[] {
 	return details.filter((detail) => keep.has(detail));
 }
 
-function toStepDetail(step: JsonRecord) {
-	const details = asArray(step.executionDetails)
+/** A run's steps: the jobs of its notification, without the trigger. */
+function runSteps(notification: JsonRecord): JsonRecord[] {
+	return asArray(notification.jobs)
+		.map(asRecord)
+		.filter((job): job is JsonRecord => job !== undefined && job.type !== "trigger");
+}
+
+const ENDED_STEP_STATUSES = new Set(["completed", "failed", "canceled", "merged", "skipped"]);
+
+export type RunStatus = "processing" | "completed" | "error";
+
+/**
+ * A run's status from its steps: processing while a step is pending, queued, running or delayed; error once every
+ * step has ended and one of them failed; otherwise completed.
+ */
+export function runStatus(notification: JsonRecord): RunStatus {
+	const statuses = runSteps(notification).map((job) => String(job.status));
+	if (statuses.some((status) => !ENDED_STEP_STATUSES.has(status))) return "processing";
+
+	return statuses.includes("failed") ? "error" : "completed";
+}
+
+function stepFields(job: JsonRecord) {
+	const step = asRecord(job.step);
+
+	return {
+		status: asString(job.status),
+		stepId: asString(step?.stepId),
+		stepName: asString(step?.name),
+		stepType: asString(job.type),
+	};
+}
+
+function toStepDetail(job: JsonRecord) {
+	const details = asArray(job.executionDetails)
 		.map(asRecord)
 		.filter((detail): detail is JsonRecord => detail !== undefined);
 	const kept = pickExecutionDetails(details);
-	const errorMessage = asString(step.errorMessage);
+	const failure =
+		job.status === "failed"
+			? [...details].reverse().find((detail) => detail.status === "Failed")
+			: undefined;
+	const errorMessage = asString(failure?.detail);
 
 	return {
-		errorCode: asString(step.errorCode),
+		...stepFields(job),
 		errorMessage: errorMessage ? scrub(errorMessage) : undefined,
 		executionDetails: kept.map(toExecutionDetail),
 		executionDetailsOmitted:
 			details.length > kept.length ? details.length - kept.length : undefined,
-		providerId: asString(step.providerId),
-		status: asString(step.status),
-		stepId: asString(step.stepId),
-		stepType: asString(step.stepType),
+		providerId: asString(job.providerId),
 	};
 }
 
@@ -258,7 +323,10 @@ export function workflowRunsDashboardPath(
 	]);
 }
 
-/** The dashboard's requests page with these filters; `createdGte` is in epoch milliseconds there. */
+/**
+ * The dashboard's requests page with these filters, as `get_trigger_requests` lists them: one exact route, or every
+ * trigger route. `createdGte` is in epoch milliseconds there.
+ */
 export function triggerRequestsDashboardPath(filters: {
 	createdAfter?: string;
 	statusCodes?: number[];
@@ -270,7 +338,9 @@ export function triggerRequestsDashboardPath(filters: {
 	return toDashboardPath(REQUESTS_PATH, [
 		...(filters.statusCodes ?? []).map((code): [string, string] => ["status", String(code)]),
 		["transactionId", filters.transactionId],
-		["urlPattern", filters.urlPattern],
+		...(filters.urlPattern
+			? [["urlPattern", filters.urlPattern] satisfies [string, string]]
+			: Object.entries(TRIGGER_ROUTES_FILTER)),
 		["createdGte", createdAfter ? String(Date.parse(createdAfter)) : undefined],
 	]);
 }
@@ -289,46 +359,53 @@ function requestDashboardPath(id: string | undefined, transactionId: string | un
 		: undefined;
 }
 
-function runFields(run: JsonRecord) {
-	const id = asString(run.id);
+/**
+ * The workflow editor, as a path under `/env/<environment>`. It opens the workflow by its database id, as the Activity
+ * panel does: an identifier such as `create` or `templates` would open another page.
+ */
+function workflowDashboardPath(workflowId: string | undefined): string | undefined {
+	return workflowId ? `/workflows/${encodeURIComponent(workflowId)}` : undefined;
+}
+
+/** The workflow's database _id: `_templateId`, or the populated template's `_id`. */
+function runWorkflowId(notification: JsonRecord): string | undefined {
+	return asString(notification._templateId) ?? asString(asRecord(notification.template)?._id);
+}
+
+/** A workflow run is one notification of `/v1/notifications`: one trigger for one subscriber. */
+function runFields(notification: JsonRecord) {
+	const id = asString(notification._id);
+	const subscriberId = asString(asRecord(notification.subscriber)?.subscriberId);
+	const template = asRecord(notification.template);
+	const trigger = asRecord(asArray(template?.triggers)[0]);
 
 	return {
-		createdAt: asString(run.createdAt),
+		createdAt: asString(notification.createdAt),
 		dashboardPath: runDashboardPath(id),
-		deliveryLifecycleDetail: asString(run.deliveryLifecycleDetail),
-		deliveryLifecycleStatus: asString(run.deliveryLifecycleStatus),
 		id,
-		status: asString(run.status),
-		subscriberId: asString(run.subscriberId),
-		transactionId: asString(run.transactionId),
-		workflowIdentifier: asString(run.triggerIdentifier),
-		workflowName: asString(run.workflowName),
+		status: runStatus(notification),
+		subscriberDashboardPath: subscriberId ? subscriberDashboardPath(subscriberId) : undefined,
+		subscriberId,
+		transactionId: asString(notification.transactionId),
+		workflowDashboardPath: workflowDashboardPath(runWorkflowId(notification)),
+		workflowIdentifier: asString(trigger?.identifier),
+		workflowName: asString(template?.name),
 	};
 }
 
-/** One row of `GET /v1/activity/workflow-runs`. */
-export function toRunSummary(run: JsonRecord) {
+/** One notification of `GET /v1/notifications`, without payload, overrides or execution details. */
+export function toRunSummary(notification: JsonRecord) {
 	return {
-		...runFields(run),
-		steps: asArray(run.steps)
-			.map(asRecord)
-			.filter((step): step is JsonRecord => step !== undefined)
-			.map((step) => ({
-				status: asString(step.status),
-				stepId: asString(step.stepId),
-				stepType: asString(step.stepType),
-			})),
+		...runFields(notification),
+		steps: runSteps(notification).map(stepFields),
 	};
 }
 
-/** `GET /v1/activity/workflow-runs/:id` without payload, overrides or raw provider data. */
-export function toRunDetail(run: JsonRecord) {
+/** `GET /v1/notifications/:id` without payload, overrides or raw provider data. */
+export function toRunDetail(notification: JsonRecord) {
 	return {
-		run: { ...runFields(run), workflowId: asString(run.workflowId) },
-		steps: asArray(run.steps)
-			.map(asRecord)
-			.filter((step): step is JsonRecord => step !== undefined)
-			.map(toStepDetail),
+		run: { ...runFields(notification), workflowId: runWorkflowId(notification) },
+		steps: runSteps(notification).map(toStepDetail),
 	};
 }
 

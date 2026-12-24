@@ -99,7 +99,7 @@ export class SendMessageInApp extends SendMessageBase {
     }
 
     const { integration } = selection;
-    await this.sendSelectedIntegrationExecution(command.job, selection);
+    await this.recordSelectedIntegration(command.job, selection);
     const { step } = command;
     if (!step.template) throw new PlatformException('Template not found');
 
@@ -124,6 +124,7 @@ export class SendMessageInApp extends SendMessageBase {
 
         const compiled = await this.compileInAppTemplate.execute(
           CompileInAppTemplateCommand.create({
+            source: 'runtime',
             organizationId: command.organizationId,
             environmentId: command.environmentId,
             payload: this.getCompilePayload(command.compileContext),
@@ -211,6 +212,7 @@ export class SendMessageInApp extends SendMessageBase {
 
     if (!oldMessage) {
       message = await this.messageRepository.create({
+        ...additionalFields,
         deliveredAt: [new Date()],
         _notificationId: command.notificationId,
         _organizationId: command.organizationId,
@@ -231,7 +233,6 @@ export class SendMessageInApp extends SendMessageBase {
             actor,
             _actorId: command.job?._actorId,
           }),
-        ...additionalFields,
       });
     }
 
@@ -274,6 +275,7 @@ export class SendMessageInApp extends SendMessageBase {
         event: WebSocketEventEnum.RECEIVED,
         userId: command._subscriberId,
         _environmentId: command.environmentId,
+        _organizationId: command.organizationId,
         contextKeys: command.contextKeys,
         payload: {
           messageId: message._id,

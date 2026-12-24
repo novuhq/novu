@@ -19,9 +19,12 @@ jobs:
       - name: "Checkout Repository"
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
       - name: "Dependency Review"
-        uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
 
   find-flags:
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: blacksmith-4vcpu-ubuntu-2404
     name: Find LaunchDarkly feature flags in diff
     # Skip on fork PRs: `LD_ACCESS_TOKEN` is unavailable, so LaunchDarkly's
@@ -78,7 +81,6 @@ jobs:
       test-unit: ${{ steps.get-projects-arrays.outputs.test-unit }}
       test-unit-services: ${{ steps.plan-jobs.outputs.test-unit-services }}
       test-unit-apps: ${{ steps.plan-jobs.outputs.test-unit-apps }}
-      test-e2e: ${{ steps.get-projects-arrays.outputs.test-e2e }}
       test-e2e-ee: ${{ steps.get-projects-arrays.outputs.test-e2e-ee }}
       test-cypress: ${{ steps.get-projects-arrays.outputs.test-cypress }}
       test-providers: ${{ steps.get-projects-arrays.outputs.test-providers }}
@@ -218,7 +220,6 @@ jobs:
             unit_target="test"
           fi
           affected test-unit "$unit_target" "$since"
-          affected test-e2e test:e2e "$since"
           affected test-e2e-ee test:e2e:ee "$since"
           affected test-cypress cypress:run "$since"
           affected test-providers test "$since" providers
@@ -275,13 +276,18 @@ jobs:
       - uses: ./.github/actions/setup-project
         with:
           slim: "true"
-      - uses: mansagroup/nrwl-nx-action@a531870269e0c1eeb7af6247c4a206c31cae82cc # v3
+      # Tests run one project at a time, as they did with the nrwl-nx-action this replaces.
+      - name: Build
         env:
           NX_NO_CLOUD: ${{ secrets.NX_CLOUD_ACCESS_TOKEN == '' && 'true' || 'false' }}
-        with:
-          targets: build,test
-          parallel: 5
-          projects: ${{join(fromJson(needs.get-affected.outputs.test-providers), ',')}}
+          AFFECTED_PROVIDERS: ${{ join(fromJson(needs.get-affected.outputs.test-providers), ',') }}
+        run: npx nx run-many -t build --projects="$AFFECTED_PROVIDERS" --parallel=5
+
+      - name: Test
+        env:
+          NX_NO_CLOUD: ${{ secrets.NX_CLOUD_ACCESS_TOKEN == '' && 'true' || 'false' }}
+          AFFECTED_PROVIDERS: ${{ join(fromJson(needs.get-affected.outputs.test-providers), ',') }}
+        run: npx nx run-many -t test --projects="$AFFECTED_PROVIDERS" --parallel=1
 
   test_unit_packages:
     name: Unit test @novu public NPM packages (except providers)
@@ -305,14 +311,20 @@ jobs:
           slim: "true"
 
       # `build` depends on `^build`, so Nx builds each project's own dependencies first.
-      - name: Run Lint, Build, Test
-        uses: mansagroup/nrwl-nx-action@a531870269e0c1eeb7af6247c4a206c31cae82cc # v3
+      - name: Build
         env:
           LOG_LEVEL: "info"
           NX_NO_CLOUD: ${{ secrets.NX_CLOUD_ACCESS_TOKEN == '' && 'true' || 'false' }}
-        with:
-          targets: build,test
-          projects: ${{join(fromJson(needs.get-affected.outputs.test-packages), ',')}}
+          AFFECTED_PACKAGES: ${{ join(fromJson(needs.get-affected.outputs.test-packages), ',') }}
+        run: npx nx run-many -t build --projects="$AFFECTED_PACKAGES" --parallel=3
+
+      # Tests run one project at a time, as they did with the nrwl-nx-action this replaces.
+      - name: Test
+        env:
+          LOG_LEVEL: "info"
+          NX_NO_CLOUD: ${{ secrets.NX_CLOUD_ACCESS_TOKEN == '' && 'true' || 'false' }}
+          AFFECTED_PACKAGES: ${{ join(fromJson(needs.get-affected.outputs.test-packages), ',') }}
+        run: npx nx run-many -t test --projects="$AFFECTED_PACKAGES" --parallel=1
 
   test_unit_libs:
     name: Unit test @novu internal packages
@@ -344,7 +356,7 @@ jobs:
     name: Unit test backend services
     runs-on: blacksmith-4vcpu-ubuntu-2404
     needs: [get-affected]
-    # Fork PRs don't receive SUBMODULES_TOKEN, so the private submodule checkout below can't run for them.
+    # Fork PRs don't receive SUBMODULES_SSH_KEY, so the private submodule checkout below can't run for them.
     if: ${{ fromJson(needs.get-affected.outputs.test-unit-services)[0] && github.event.pull_request.head.repo.fork != true }}
     timeout-minutes: 80
     strategy:
@@ -359,10 +371,12 @@ jobs:
     steps:
       - run: echo ${{ matrix.projectName }}
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        name: Checkout with submodules
+        name: Checkout
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
         with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       # Both projects need Mongo, Redis and ClickHouse.
       - uses: ./.github/actions/setup-project
@@ -390,7 +404,7 @@ jobs:
     name: Unit test other apps and enterprise packages
     runs-on: blacksmith-4vcpu-ubuntu-2404
     needs: [get-affected]
-    # Fork PRs don't receive SUBMODULES_TOKEN, so the private submodule checkout below can't run for them.
+    # Fork PRs don't receive SUBMODULES_SSH_KEY, so the private submodule checkout below can't run for them.
     if: ${{ fromJson(needs.get-affected.outputs.test-unit-apps)[0] && github.event.pull_request.head.repo.fork != true }}
     timeout-minutes: 80
     permissions:
@@ -403,10 +417,12 @@ jobs:
         run: echo '${{ needs.get-affected.outputs.test-unit-apps }}'
 
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        name: Checkout with submodules
+        name: Checkout
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
         with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       - uses: ./.github/actions/setup-project
         with:
@@ -442,7 +458,7 @@ jobs:
     name: Type check tests
     runs-on: blacksmith-4vcpu-ubuntu-2404
     needs: [get-affected]
-    # Fork PRs don't receive SUBMODULES_TOKEN, so the private submodule checkout below can't run for them.
+    # Fork PRs don't receive SUBMODULES_SSH_KEY, so the private submodule checkout below can't run for them.
     if: ${{ fromJson(needs.get-affected.outputs.typecheck-spec)[0] && github.event.pull_request.head.repo.fork != true }}
     timeout-minutes: 40
     permissions:
@@ -452,10 +468,12 @@ jobs:
         run: echo '${{ needs.get-affected.outputs.typecheck-spec }}'
 
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        name: Checkout with submodules
+        name: Checkout
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
         with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       - uses: ./.github/actions/setup-project
         with:
@@ -495,6 +513,11 @@ jobs:
       - uses: ./.github/actions/validate-openapi
 
   test_e2e_api:
+    permissions:
+      contents: read
+      packages: write
+      deployments: write
+      id-token: write
     name: E2E test API
     needs: [get-affected]
     # Runs when the API side is affected; see the "Plan test jobs" step in get-affected.
@@ -504,8 +527,7 @@ jobs:
       # PRs opened from forks (community contributions) do not receive repo
       # secrets — even after a maintainer approves the run — so the EE branch,
       # which checks out the private enterprise submodule using
-      # ${{ secrets.SUBMODULES_TOKEN }}, fails immediately with
-      # "Input required and not supplied: token". Fall back to the community
+      # ${{ secrets.SUBMODULES_SSH_KEY }}, fails immediately. Fall back to the community
       # edition Novu V2 e2e suite for fork PRs so the change still gets validated.
       ee: ${{ github.event.pull_request.head.repo.fork != true }}
     secrets: inherit
@@ -615,21 +637,3 @@ jobs:
           fi
 
           echo "All required jobs passed (or were skipped because they were not affected)."
-
-  #test_e2e_dashboard:
-  #  name: E2E test Dashboard app
-  #  needs: [get-affected]
-  #  if: ${{ contains(fromJson(needs.get-affected.outputs.test-e2e), '@novu/dashboard') }}
-  #  uses: ./.github/workflows/reusable-dashboard-e2e.yml
-  #  secrets: inherit
-  #  with:
-  #    ee: true
-
-  # test_e2e_widget:
-  #   name: E2E test Widget
-  #   needs: [get-affected]
-  #   uses: ./.github/workflows/reusable-widget-e2e.yml
-  #   with:
-  #     ee: true
-  #   if: ${{ contains(fromJson(needs.get-affected.outputs.test-unit), '@novu/ws') }}
-  #   secrets: inherit

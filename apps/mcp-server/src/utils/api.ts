@@ -7,6 +7,16 @@ export function isOAuthToken(token: string): boolean {
 	return token.startsWith("oat_");
 }
 
+/** The MCP server's version, as it tells MCP clients and the Novu API. */
+export const MCP_SERVER_VERSION = "1.0.0";
+
+/**
+ * Names the MCP server to the Novu API on every call. The API's audit log reads
+ * it to show a change made with a secret key through the MCP server as made
+ * through MCP rather than through the API.
+ */
+const NOVU_USER_AGENT = `novu-mcp/${MCP_SERVER_VERSION}`;
+
 export class NovuApiUtils {
 	/**
 	 * Prepare headers for Novu API requests.
@@ -20,6 +30,8 @@ export class NovuApiUtils {
 	 * Development environment, so the header is how they target a specific one
 	 * (the API validates the id belongs to the token's organization). API keys
 	 * are already environment-bound, so the header is never sent for them.
+	 *
+	 * Every request also names the MCP server in the `Novu-User-Agent` header.
 	 */
 	static prepareHeaders(
 		token: string,
@@ -29,6 +41,7 @@ export class NovuApiUtils {
 		const headers: Record<string, string> = {
 			Authorization: `${oauth ? "Bearer" : "ApiKey"} ${token}`,
 			"Content-Type": "application/json",
+			"Novu-User-Agent": NOVU_USER_AGENT,
 		};
 
 		if (options?.idempotencyKey) {

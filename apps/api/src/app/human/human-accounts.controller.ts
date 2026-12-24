@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum } from '@novu/shared';
 import { ThrottlerCategory } from '../rate-limiting/guards';
 import { ApiCommonResponses } from '../shared/framework/response.decorator';
@@ -55,6 +56,7 @@ export class HumanAccountsController {
   ) {}
 
   @Post('/')
+  @NoCustomerData('the backing organization, user and environment ids')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Create the backing organization of a Human account, or return the existing one' })
   ensure(@Body() body: EnsureHumanAccountRequestDto): Promise<HumanAccountResponseDto> {
@@ -68,6 +70,7 @@ export class HumanAccountsController {
   }
 
   @Post('/claim')
+  @NoCustomerData('the environment id and agent identifier the setup moved into')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Move a keyless setup into the backing organization of a Human account' })
   claim(@Body() body: ClaimHumanAccountRequestDto): Promise<HumanAccountClaimResponseDto> {
@@ -82,6 +85,7 @@ export class HumanAccountsController {
   }
 
   @Post('/cli-login')
+  @NoCustomerData('the backing account ids and whether the keyless setup was kept')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Approve a `human login` with the Development key of a Human account, keeping its keyless setup',
@@ -100,6 +104,7 @@ export class HumanAccountsController {
   }
 
   @Post('/cli-login/lookup')
+  @NoCustomerData('the waiting cli login code and the computer name it reported')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Read the `human login` waiting for a code: the computer it was started on' })
   getCliLogin(@Body() body: HumanCliLoginRequestDto): Promise<HumanCliLoginResponseDto> {
@@ -107,6 +112,7 @@ export class HumanAccountsController {
   }
 
   @Post('/cli-login/deny')
+  @NoCustomerData('whether the cli login was denied')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Deny a `human login`, so its code stops working and the waiting CLI is told' })
   denyCliLogin(@Body() body: HumanCliLoginRequestDto): Promise<HumanCliLoginDeniedResponseDto> {
@@ -114,12 +120,14 @@ export class HumanAccountsController {
   }
 
   @Get('/:humanUserId/secret-key')
+  @NoCustomerData('the development environment id and secret key')
   @ApiOperation({ summary: 'Get the Development environment secret key of a Human account' })
   getSecretKey(@Param('humanUserId') humanUserId: string): Promise<HumanAccountSecretKeyResponseDto> {
     return this.getBackingSecretKeyUsecase.execute(GetBackingSecretKeyCommand.create({ humanUserId }));
   }
 
   @Post('/:humanUserId/secret-key/regenerate')
+  @NoCustomerData('the development environment id and its new secret key')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Replace the Development environment secret key of a Human account' })
   regenerateSecretKey(@Param('humanUserId') humanUserId: string): Promise<HumanAccountSecretKeyResponseDto> {
@@ -127,6 +135,7 @@ export class HumanAccountsController {
   }
 
   @Delete('/:humanUserId')
+  @NoCustomerData('no body')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete the backing organization of a Human account' })
   async delete(@Param('humanUserId') humanUserId: string): Promise<void> {

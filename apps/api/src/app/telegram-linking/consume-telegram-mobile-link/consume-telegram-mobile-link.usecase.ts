@@ -5,9 +5,10 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { encryptSecret, PinoLogger } from '@novu/application-generic';
+import { AuditLogService, encryptSecret, PinoLogger, runWithoutAuditRecording } from '@novu/application-generic';
 import { type IntegrationEntity, IntegrationRepository } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { AuditActionEnum, AuditSourceEnum, ChatProviderIdEnum } from '@novu/shared';
+import { integrationResource } from '../../integrations/utils/integration-audit';
 import { ConfigureTelegramWebhookCommand } from '../configure-telegram-webhook/configure-telegram-webhook.command';
 import { ConfigureTelegramWebhook } from '../configure-telegram-webhook/configure-telegram-webhook.usecase';
 import { IssueTelegramSubscriberLinkCommand } from '../issue-telegram-subscriber-link/issue-telegram-subscriber-link.command';
@@ -33,7 +34,8 @@ export class ConsumeTelegramMobileLink {
     private readonly integrationRepository: IntegrationRepository,
     private readonly configureTelegramWebhookUsecase: ConfigureTelegramWebhook,
     private readonly issueTelegramSubscriberLink: IssueTelegramSubscriberLink,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -49,7 +51,7 @@ export class ConsumeTelegramMobileLink {
           _environmentId: payload.env,
           _organizationId: payload.org,
         },
-        '_id identifier providerId credentials'
+        '_id identifier name providerId credentials verificationError'
       );
 
       if (!integration) {
@@ -68,11 +70,13 @@ export class ConsumeTelegramMobileLink {
           _environmentId: payload.env,
           _organizationId: payload.org,
         },
-        { $set: { 'credentials.apiToken': savedToken } }
+        // A new bot token hasn't been checked, so a rejection kept for the old one no longer applies.
+        { $set: { 'credentials.apiToken': savedToken }, $unset: { verificationError: '' } }
       );
 
-      const result = await this.configureTelegramWebhookUsecase
-        .execute(
+      // The webhook is part of saving the bot: one change, recorded below once it all worked.
+      const result = await runWithoutAuditRecording(() =>
+        this.configureTelegramWebhookUsecase.execute(
           ConfigureTelegramWebhookCommand.create({
             userId: 'telegram-mobile-link',
             environmentId: payload.env,
@@ -80,11 +84,37 @@ export class ConsumeTelegramMobileLink {
             integrationIdentifier: integration.identifier,
           })
         )
-        .catch(async (err: unknown) => {
-          await this.takeBackBotToken(integration, payload, savedToken);
+      ).catch(async (err: unknown) => {
+        await this.takeBackBotToken(integration, payload, savedToken);
 
-          throw err;
-        });
+        throw err;
+      });
+
+      /*
+       * Opened from a link with no one signed in, so Novu isn't told who saved the bot. The webhook step stored a new
+       * secret token too: it shows next to the bot token in this one row, both only as changed.
+       */
+      await this.auditLogService.record(payload.org, async () => {
+        const saved = await this.integrationRepository.findOne(
+          {
+            _id: integration._id,
+            _environmentId: payload.env,
+            _organizationId: payload.org,
+          },
+          'credentials'
+        );
+
+        return {
+          action: AuditActionEnum.INTEGRATION_UPDATED,
+          environmentId: payload.env,
+          resource: integrationResource(integration),
+          source: AuditSourceEnum.DASHBOARD,
+          before: {
+            credentials: { apiToken: integration.credentials?.apiToken, token: integration.credentials?.token },
+          },
+          after: { credentials: { apiToken: savedToken, token: saved?.credentials?.token } },
+        };
+      });
 
       let deepLinkUrl: string | undefined;
 
@@ -129,11 +159,15 @@ export class ConsumeTelegramMobileLink {
    * a token that another setup saved in the meantime.
    */
   private async takeBackBotToken(
-    integration: Pick<IntegrationEntity, '_id' | 'credentials'>,
+    integration: Pick<IntegrationEntity, '_id' | 'credentials' | 'verificationError'>,
     payload: TelegramMobileLinkTokenPayload,
     savedToken: string
   ): Promise<void> {
     const previousToken = integration.credentials?.apiToken;
+    // Saving the new token cleared a kept rejection; the old token comes back, so its rejection does too.
+    const previousError = integration.verificationError;
+    const restoreToken = previousToken ? { 'credentials.apiToken': previousToken } : undefined;
+    const restore = { ...restoreToken, ...(previousError ? { verificationError: previousError } : {}) };
 
     try {
       await this.integrationRepository.update(
@@ -143,7 +177,10 @@ export class ConsumeTelegramMobileLink {
           _organizationId: payload.org,
           'credentials.apiToken': savedToken,
         },
-        previousToken ? { $set: { 'credentials.apiToken': previousToken } } : { $unset: { 'credentials.apiToken': '' } }
+        {
+          ...(Object.keys(restore).length ? { $set: restore } : {}),
+          ...(previousToken ? {} : { $unset: { 'credentials.apiToken': '' } }),
+        }
       );
     } catch (err) {
       this.logger.error(`Telegram mobile setup bot token rollback failed: ${(err as Error).message}`);

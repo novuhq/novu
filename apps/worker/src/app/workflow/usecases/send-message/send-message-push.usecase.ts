@@ -81,6 +81,11 @@ export function isSubscriberError(errorMessage: string): boolean {
   return SUBSCRIBER_ERROR_PATTERNS.some((pattern) => errorMessage.includes(pattern));
 }
 
+/** A provider's error message without the device token APNs and Expo write into it. */
+export function maskDeviceToken(errorMessage: string, deviceToken: string | undefined): string {
+  return deviceToken ? errorMessage.split(deviceToken).join('[device token]') : errorMessage;
+}
+
 /** Safe for Axios / Node errors that may contain circular socket references. */
 export function serializePushProviderError(error: unknown): string {
   const serialized = safeJsonStringify(error);
@@ -179,6 +184,7 @@ export class SendMessagePush extends SendMessageBase {
         );
         content = await this.compileTemplate.execute(
           CompileTemplateCommand.create({
+            context: { organizationId: command.organizationId, source: 'runtime' },
             template: step.template?.content as string,
             data,
           }),
@@ -187,6 +193,7 @@ export class SendMessagePush extends SendMessageBase {
 
         title = await this.compileTemplate.execute(
           CompileTemplateCommand.create({
+            context: { organizationId: command.organizationId, source: 'runtime' },
             template: step.template?.title as string,
             data,
           }),
@@ -264,7 +271,7 @@ export class SendMessagePush extends SendMessageBase {
       let overrides: Record<string, unknown> = command.overrides[integration.providerId] || {};
       const target = (overrides as { deviceTokens?: string[] }).deviceTokens || deviceTokens;
 
-      await this.sendSelectedIntegrationExecution(command.job, selection);
+      await this.recordSelectedIntegration(command.job, selection);
 
       const isPushUnreadCountEnabled = await this.featureFlagsService.getFlag({
         key: FeatureFlagsKeysEnum.IS_PUSH_UNREAD_COUNT_ENABLED,
@@ -324,7 +331,7 @@ export class SendMessagePush extends SendMessageBase {
           const logMethod = isSubscriberError(errorMessage) ? 'debug' : 'error';
           Logger[logMethod](
             { jobId: command.jobId },
-            `Error sending push notification for jobId ${command.jobId} ${errorMessage}`,
+            `Error sending push notification for jobId ${command.jobId} ${maskDeviceToken(errorMessage, deviceToken)}`,
             LOG_CONTEXT
           );
         }
@@ -578,7 +585,6 @@ export class SendMessagePush extends SendMessageBase {
     );
   }
 
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Existing provider orchestration is outside this change.
   private async sendMessage(
     command: SendMessageChannelCommand,
     message: MessageEntity,
@@ -595,7 +601,7 @@ export class SendMessagePush extends SendMessageBase {
 
     try {
       Logger.log(
-        { jobId: command.jobId, deviceToken, overrides, step },
+        { jobId: command.jobId, messageId: message._id, providerId: integration.providerId },
         `Sending push notification for jobId ${command.jobId}`,
         LOG_CONTEXT
       );
@@ -603,7 +609,7 @@ export class SendMessagePush extends SendMessageBase {
       const bridgeOutputs = command.bridgeData?.outputs;
 
       Logger.debug(
-        { jobId: command.jobId, deviceToken, overrides, step },
+        { jobId: command.jobId, messageId: message._id, providerId: integration.providerId },
         `Push handler obtained for jobId ${command.jobId}`,
         LOG_CONTEXT
       );
@@ -649,15 +655,16 @@ export class SendMessagePush extends SendMessageBase {
 
       return { success: true, error: undefined };
     } catch (e) {
+      const reason = maskDeviceToken(String(e?.message || e), deviceToken);
+
       Logger.log(
         {
           jobId: command.jobId,
-          errorContent: serializePushProviderError(e),
-          code: e?.code,
-          message: e?.message,
-          details: e?.details,
+          providerId: integration.providerId,
+          errorName: e?.name,
+          errorCode: e?.code,
         },
-        `Failed push delivery for jobId ${command.jobId} ${e.message || e.toString()}`,
+        `Failed push delivery for jobId ${command.jobId} ${reason}`,
         LOG_CONTEXT
       );
 
@@ -697,24 +704,14 @@ export class SendMessagePush extends SendMessageBase {
             LOG_CONTEXT
           );
 
-          const isExpiredTokensRemovalEnabled = await this.featureFlagsService.getFlag({
-            key: FeatureFlagsKeysEnum.IS_EXPIRED_TOKENS_REMOVAL_ENABLED,
-            defaultValue: false,
-            organization: { _id: command.organizationId },
-            user: { _id: command.userId },
-            environment: { _id: command.environmentId },
-          });
-
-          if (isExpiredTokensRemovalEnabled) {
-            await this.removeInvalidDeviceToken(
-              command._subscriberId,
-              deviceToken,
-              integration._id,
-              command,
-              e.message || e.toString(),
-              message._id
-            );
-          }
+          await this.removeInvalidDeviceToken(
+            command._subscriberId,
+            deviceToken,
+            integration._id,
+            command,
+            e.message || e.toString(),
+            message._id
+          );
         }
 
         await this.sendWebhookMessage.execute({
@@ -774,7 +771,7 @@ export class SendMessagePush extends SendMessageBase {
       content: this.storeContent() ? content : null,
       title,
       payload: this.payloadToPersist(command, command.payload) as never,
-      overrides: overrides as never,
+      overrides: this.filterSensitiveFieldsToPersist(command, overrides) as never,
       providerId: integration.providerId,
       templateIdentifier: command.identifier,
       stepId: command.step?.stepId,

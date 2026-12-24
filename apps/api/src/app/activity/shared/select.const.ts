@@ -1,4 +1,4 @@
-import { RequestLog, Trace } from '@novu/application-generic';
+import { RequestLog } from '@novu/application-generic';
 
 export const traceSelectColumns = [
   'id',
@@ -16,7 +16,6 @@ export const traceSelectColumns = [
   'external_subscriber_id',
   'subscriber_id',
 ] as const;
-type GetTraceFetchResult = Pick<Trace, (typeof traceSelectColumns)[number]>;
 
 export const requestLogSelectColumns = [
   'id',
@@ -37,7 +36,7 @@ export const requestLogSelectColumns = [
   'user_id',
   'organization_id',
   'environment_id',
-  'transaction_id',
   'source',
+  'api_key_last4',
 ] as const;
-type GetRequestLogFetchResult = Pick<RequestLog, (typeof requestLogSelectColumns)[number]>;
+export type GetRequestLogFetchResult = Pick<RequestLog, (typeof requestLogSelectColumns)[number]>;

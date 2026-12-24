@@ -1,48 +1,71 @@
-import { encodeOAuthState } from '@novu/application-generic';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { BadRequestException } from '@nestjs/common';
 import { expect } from 'chai';
+import sinon from 'sinon';
 
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import {
-  isMcpOAuthStateRef,
   type McpOAuthCallbackContext,
   type McpOAuthStateRef,
   mergeCallbackContextIntoOAuthState,
+  signMcpOAuthState,
+  verifyMcpOAuthState,
 } from './mcp-oauth-state';
 
 /** Campfire (and similar AS) reject authorize requests when `state` exceeds this. */
 const CAMPFIRE_STATE_MAX_LEN = 512;
 
-describe('isMcpOAuthStateRef', () => {
-  it('accepts a compact v1 state ref', () => {
-    const ref: McpOAuthStateRef = {
-      v: 1,
-      environmentId: 'env',
-      organizationId: 'org',
-      connectionId: 'conn',
-      nonce: 'nonce',
-      timestamp: Date.now(),
-    };
+const REF: McpOAuthStateRef = {
+  environmentId: '6a71c90b7575be3f63781b60',
+  connectionId: '6a72fb6e0ce8c4ecc82015ba',
+  nonce: randomBytes(32).toString('base64url'),
+  trustToolsOnConnect: true,
+};
 
-    expect(isMcpOAuthStateRef(ref)).to.equal(true);
+describe('MCP OAuth state', () => {
+  const novuTokens = new NovuTokens();
+
+  afterEach(() => {
+    sinon.restore();
   });
 
-  it('rejects a legacy fully-inline McpOAuthState payload', () => {
-    expect(
-      isMcpOAuthStateRef({
-        agentId: 'agent',
-        agentMcpServerId: 'enablement',
-        subscriberId: 'sub',
-        environmentId: 'env',
-        organizationId: 'org',
-        mcpId: 'campfire',
-        scope: 'subscriber',
-        timestamp: Date.now(),
-      })
-    ).to.equal(false);
+  it('reads back what was signed', () => {
+    expect(verifyMcpOAuthState(novuTokens, signMcpOAuthState(novuTokens, REF))).to.deep.equal(REF);
+  });
+
+  it('rejects a state past its 5 minutes', () => {
+    const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+    const state = signMcpOAuthState(novuTokens, REF);
+    clock.tick(5 * 60 * 1000 + 61 * 1000);
+
+    expect(() => verifyMcpOAuthState(novuTokens, state)).to.throw(BadRequestException, 'expired');
+  });
+
+  it("stays under Campfire's 512-char state cap with the longest claims a state can carry", () => {
+    const original = process.env.NOVU_TOKEN_SIGNING_KEYS;
+    process.env.NOVU_TOKEN_SIGNING_KEYS = Buffer.from(
+      generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }) as string
+    ).toString('base64');
+    try {
+      const configuredTokens = new NovuTokens();
+
+      for (const tokens of [novuTokens, configuredTokens]) {
+        const state = signMcpOAuthState(tokens, REF);
+
+        expect(encodeURIComponent(state).length).to.be.at.most(CAMPFIRE_STATE_MAX_LEN);
+      }
+    } finally {
+      if (original === undefined) {
+        delete process.env.NOVU_TOKEN_SIGNING_KEYS;
+      } else {
+        process.env.NOVU_TOKEN_SIGNING_KEYS = original;
+      }
+    }
   });
 });
 
 describe('mergeCallbackContextIntoOAuthState', () => {
-  it('spreads persisted callback fields and overlays signed ref fields', () => {
+  it('spreads persisted callback fields and overlays the owner and trust flag', () => {
     const callbackContext: McpOAuthCallbackContext = {
       agentId: 'agent',
       agentMcpServerId: 'enablement',
@@ -53,39 +76,19 @@ describe('mergeCallbackContextIntoOAuthState', () => {
       toolUseId: 'tool',
       platform: 'slack',
     };
-    const stateRef: Pick<McpOAuthStateRef, 'environmentId' | 'organizationId' | 'timestamp' | 'trustToolsOnConnect'> = {
-      environmentId: 'env',
-      organizationId: 'org',
-      timestamp: 123,
-      trustToolsOnConnect: true,
-    };
 
-    expect(mergeCallbackContextIntoOAuthState(callbackContext, stateRef)).to.deep.equal({
+    expect(
+      mergeCallbackContextIntoOAuthState(callbackContext, {
+        environmentId: 'env',
+        organizationId: 'org',
+        trustToolsOnConnect: true,
+      })
+    ).to.deep.equal({
       ...callbackContext,
       environmentId: 'env',
       organizationId: 'org',
-      timestamp: 123,
       scope: 'subscriber',
       trustToolsOnConnect: true,
     });
-  });
-});
-
-describe('compact OAuth state length budget', () => {
-  it("stays under Campfire's 512-char state cap including chat session fields offloaded to the row", () => {
-    const ref: McpOAuthStateRef = {
-      v: 1,
-      environmentId: '6a71c90b7575be3f63781b60',
-      organizationId: '6a71c90a6ec7b246ab325402',
-      connectionId: '6a72fb6e0ce8c4ecc82015ba',
-      nonce: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-      timestamp: 1785920818457,
-      trustToolsOnConnect: true,
-    };
-    const payload = JSON.stringify(ref);
-    // 64-char hex HMAC, same shape as createHash output.
-    const encoded = encodeOAuthState(payload, 'a'.repeat(64));
-
-    expect(encoded.length).to.be.lessThan(CAMPFIRE_STATE_MAX_LEN);
   });
 });

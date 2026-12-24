@@ -4,7 +4,7 @@ description: "Learn how roles and permissions work in Novu organizations. Assign
 ---
 export const AccessWrite = () => <Badge icon="check" color="green" size="sm">Write</Badge>;
 export const AccessRead = () => <Badge icon="eye" color="blue" size="sm" stroke>Read</Badge>;
-export const AccessNone = () => <Badge icon="ban" color="gray" size="sm" stroke disabled>-</Badge>;
+export const AccessNone = () => <Badge icon="ban" color="gray" size="sm" stroke disabled>No Access</Badge>;
 
 Novu uses a role-based access control (RBAC) model at the [organization level](/platform/account/organizations). Each member in the organization is assigned a role that determines the actions they can perform within the Novu dashboard. Every user can belong to more than one organization, each with separate configurations and permissions.
 
@@ -31,7 +31,8 @@ Compare access across roles at a glance.
 | Permission | Viewer | Author | Admin | Owner |
 | --- | --- | --- | --- | --- |
 | **Workflows and delivery** | | | | |
-| Create and manage workflows | <AccessRead /> | <AccessWrite /> | <AccessWrite /> | <AccessWrite /> |
+| Create and update workflows | <AccessRead /> | <AccessWrite /> | <AccessWrite /> | <AccessWrite /> |
+| Publish Workflows | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
 | Create and manage messages | <AccessRead /> | <AccessRead /> | <AccessWrite /> | <AccessWrite /> |
 | Create and manage topics | <AccessRead /> | <AccessWrite /> | <AccessWrite /> | <AccessWrite /> |
 | Trigger events | <AccessNone /> | <AccessWrite /> | <AccessWrite /> | <AccessWrite /> |
@@ -50,7 +51,7 @@ Compare access across roles at a glance.
 | **Organization and billing** | | | | |
 | Create and manage environments | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
 | Manage API keys | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
-| Manage custom domains | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
+| Manage custom domains | <AccessNone /> | <AccessRead /> | <AccessWrite /> | <AccessWrite /> |
 | Manage organization metadata | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
 | Manage organization profile | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
 | View and manage team members | <AccessRead /> | <AccessRead /> | <AccessWrite /> | <AccessWrite /> |

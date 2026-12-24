@@ -15,7 +15,7 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `ACTIVE_WORKER` | Name of the running worker process, passed along on subscriber upserts. | string |  |  | shared | `@novu/application-generic` |
 | `API_CONTEXT_PATH` | Route prefix of the api, after GLOBAL_CONTEXT_PATH. Also part of the URL the api calls itself on for workflow previews. | string |  |  | shared | `@novu/application-generic`, `@novu/shared` |
 | `API_INTERNAL_ORIGIN` | Origin that reaches the api from inside the deployment, used instead of API_ROOT_URL for bridge calls to the api, which get a 60 s timeout. With NOVU_TLS_ENABLED, previews call it instead of https://localhost. | string |  |  | shared | `@novu/application-generic` |
-| `API_ROOT_URL` | Public api URL, used in webhook, OAuth callback and asset links. | URL |  |  | shared | `@novu/application-generic` |
+| `API_ROOT_URL` | Public api URL, used in webhook, OAuth callback and asset links. ws reads the public keys of token sessions from it, and refuses those sessions while it is unset. | URL |  |  | shared | `@novu/application-generic` |
 | `AWS_ACCESS_KEY_ID` | AWS access key for S3, SQS, EventBridge Scheduler and Secrets Manager. Unset uses the default credential chain, such as the task role. | string |  |  | shared | AWS SDK |
 | `AWS_REGION` | AWS region for SQS, the SQS payload bucket and EventBridge Scheduler. Falls back to NOVU_REGION, then us-east-1. | string |  |  | shared | `@novu/application-generic` |
 | `AWS_SECRET_ACCESS_KEY` | Secret for AWS_ACCESS_KEY_ID. | string |  |  | shared | AWS SDK |
@@ -50,6 +50,7 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `EVENTBRIDGE_SCHEDULER_MAX_EVENT_AGE_SECONDS` | Seconds EventBridge Scheduler keeps retrying a delayed job. Unset or not a positive number uses the built-in value. | number |  |  | shared | `@novu/application-generic` |
 | `EVENTBRIDGE_SCHEDULER_MAX_RETRY_ATTEMPTS` | Retries EventBridge Scheduler makes for a delayed job. Unset or not a positive number uses the built-in value. | number |  |  | shared | `@novu/application-generic` |
 | `EVENTBRIDGE_SCHEDULER_ROLE_ARN` | IAM role EventBridge Scheduler assumes to send delayed jobs to SQS. Required once QUEUE_BACKEND=sqs. | string |  |  | shared | `@novu/application-generic` |
+| `FEATURE_FLAG_OVERRIDES` | JSON object of feature flags forced to a value, such as {"IS_X_ENABLED":true}, whatever LaunchDarkly serves. Set by a Novu Box. | string |  |  | shared | `@novu/application-generic` |
 | `FLEET_NAME` | Deployment name attached to worker metrics. | string | `default` |  | shared | `@novu/application-generic` |
 | `FRONT_BASE_URL` | Legacy dashboard URL. Allowed by CORS, and used in links while DASHBOARD_URL is unset. | string |  |  | shared | `@novu/application-generic` |
 | `GCS_BUCKET_NAME` | Google Cloud Storage bucket, with STORAGE_SERVICE=GCS. | string |  |  | shared | `@novu/application-generic` |
@@ -60,8 +61,10 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `INBOUND_ATTACHMENT_URL_TTL_SECONDS` | Lifetime of presigned inbound attachment URLs, capped at the S3 maximum. Unset uses the built-in TTL. | number |  | checked | inbound-mail | `inbound-mail` |
 | `INBOUND_FAIL_ON_ATTACHMENT_UPLOAD_ERROR` | Answers SMTP 451 when an attachment fails to upload to S3, so the sender retries, instead of embedding it inline. | boolean | `false` | checked | inbound-mail | `inbound-mail` |
 | `INBOUND_MAIL_CONTEXT_PATH` | Route prefix of inbound-mail, after GLOBAL_CONTEXT_PATH. Read by getContextPath. | string |  |  | inbound-mail | `@novu/shared` |
+| `INBOUND_MAIL_MAX_CLIENTS` | Most concurrent SMTP connections. Unset is unlimited. | number |  | checked | inbound-mail | `inbound-mail` |
+| `INBOUND_MAIL_MAX_MESSAGE_SIZE_BYTES` | Largest SMTP message accepted, in bytes. Larger ones get a permanent 552. | number | `31457280` | checked | inbound-mail | `inbound-mail` |
 | `INBOUND_PARSE_MAIL_WORKER_CONCURRENCY` | Concurrency of the inbound-parse-mail worker. Unset uses WORKER_DEFAULT_CONCURRENCY, then the built-in value. | number |  | checked | shared | `@novu/application-generic` |
-| `INTERNAL_SERVICES_API_KEY` | API key sent to the Cloudflare socket worker at SOCKET_WORKER_URL. | string |  |  | shared | `@novu/application-generic` |
+| `INTERNAL_SERVICES_API_KEY` | API key shared with the Cloudflare socket worker at SOCKET_WORKER_URL. Sent to it, and on calls to the api it marks presence reports, which may carry an expired session. | string |  |  | shared | `@novu/application-generic` |
 | `IN_MEMORY_CLUSTER_MODE_ENABLED` | **Deprecated:** Use IS_IN_MEMORY_CLUSTER_MODE_ENABLED instead. Legacy name of IS_IN_MEMORY_CLUSTER_MODE_ENABLED. "true" still turns cluster mode on. | boolean |  |  | shared |  |
 | `IN_MEMORY_PROVIDER_SERVICE_READINESS_TIMEOUT` | Milliseconds between Redis readiness checks at boot. | number | `100` |  | shared | `@novu/application-generic` |
 | `IN_MEMORY_PROVIDER_SERVICE_READINESS_TIMEOUT_RETRIES` | Redis readiness checks at boot before the service carries on without a ready client. | number | `10` |  | shared | `@novu/application-generic` |
@@ -113,6 +116,7 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `NOVU_REGION` | Deployment region, sent to LaunchDarkly. Also the AWS region for Secrets Manager, and for SQS and EventBridge when AWS_REGION is unset. | string |  |  | shared | `@novu/application-generic` |
 | `NOVU_SAFE_OUTBOUND_ALLOW` | Comma-separated IPs, CIDRs, hostnames or hostname suffixes that outbound requests, such as webhooks, HTTP steps and bridge calls, may reach even when they resolve to a private address. | string |  |  | shared | `@novu/shared` |
 | `NOVU_SAFE_OUTBOUND_TEST_ALLOW_IPS` | Joined with NOVU_SAFE_OUTBOUND_ALLOW. Lets tests reach local servers. | string |  |  | shared | `@novu/shared` |
+| `NOVU_SECRETS_JSON` | The whole secret bundle as one JSON object, injected by the container platform and loaded into the environment at boot. Takes precedence over SECRET_NAME, and is deleted once read. | string |  |  | shared | `@novu/application-generic` |
 | `NOVU_SLACK_INTEGRATION_CLIENT_ID` | Client id of Novu's Slack app behind the built-in Novu Slack integration. | string |  |  | shared | `@novu/application-generic` |
 | `NOVU_SLACK_INTEGRATION_CLIENT_SECRET` | Client secret of Novu's Slack app behind the built-in Novu Slack integration. | string |  |  | shared | `@novu/application-generic` |
 | `NOVU_SMS_INTEGRATION_ACCOUNT_SID` | Twilio account SID behind the built-in Novu SMS integration. | string |  |  | shared | `@novu/application-generic` |
@@ -175,7 +179,6 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `S3_LOCAL_STACK` | LocalStack endpoint used instead of AWS S3 in local development. | string |  |  | shared | `@novu/application-generic`, `inbound-mail` |
 | `S3_REGION` | AWS region of S3_BUCKET_NAME. | string |  |  | shared | `@novu/application-generic`, `inbound-mail` |
 | `SECRET_NAME` | AWS Secrets Manager secret whose keys are loaded into the environment at boot (enterprise). Needs NOVU_REGION. Unset boots from the environment as is. | string |  |  | shared | `@novu/application-generic` |
-| `SEGMENT_TOKEN` | Segment write key for product analytics. Unset turns Segment off. | string |  |  | shared | `@novu/application-generic` |
 | `SENTRY_DSN` | Sentry DSN, read by the instrument.ts preload. Unset turns Sentry error reporting off. | string |  |  | shared | `@novu/application-generic`, `inbound-mail` |
 | `SERVICE_NAME` | Service name attached to reported errors. | string | `unknown-service` |  | shared | `@novu/application-generic` |
 | `SLACK_BILLING_WEBHOOK_URL` | Slack webhook that announces new paid subscriptions. | string |  |  | shared |  |
@@ -195,8 +198,10 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `STANDARD_WORKER_CONCURRENCY` | Concurrency of the standard worker. Unset uses WORKER_DEFAULT_CONCURRENCY, then the built-in value. | number |  |  | shared | `@novu/application-generic` |
 | `STEP_RESOLVER_DISPATCH_URL` | Cloudflare dispatch URL that runs deployed step resolvers. Step resolver steps fail while it is unset. | string |  |  | shared | `@novu/application-generic` |
 | `STEP_RESOLVER_HMAC_SECRET` | Secret that signs requests to STEP_RESOLVER_DISPATCH_URL. Step resolver steps fail while it is unset. | string |  |  | shared | `@novu/application-generic` |
-| `STEP_RUNS_ASYNC_INSERT` | ClickHouse async inserts for step runs: on when unset or "true", off for any other value. Off in tests. | string |  |  | shared | `@novu/application-generic` |
-| `STEP_RUNS_WAIT_ASYNC_INSERT` | Waits for step-run async inserts to land when "true". Always waits in tests. | string |  |  | shared | `@novu/application-generic` |
+| `STEP_RUNS_V2_ASYNC_INSERT` | ClickHouse async inserts for step runs: on when unset or "true", off for any other value. Off in tests. | string |  |  | shared | `@novu/application-generic` |
+| `STEP_RUNS_V2_BATCH_SIZE` | Step runs the worker buffers before it writes them to ClickHouse. Unset or not a positive number uses 1000. | string |  |  | shared | `@novu/application-generic` |
+| `STEP_RUNS_V2_FLUSH_INTERVAL_MS` | Longest time in milliseconds the worker buffers step runs. Unset or not a positive number uses 1000. | string |  |  | shared | `@novu/application-generic` |
+| `STEP_RUNS_V2_WAIT_ASYNC_INSERT` | Waits for step-run async inserts to land when "true". Always waits in tests. | string |  |  | shared | `@novu/application-generic` |
 | `STORAGE_SERVICE` | Where stored files live: AWS (default, S3), GCS or AZURE. | string |  |  | shared | `@novu/application-generic` |
 | `STORE_ENCRYPTION_KEY` | 32-character key that encrypts integration credentials and other secrets at rest. | string |  |  | shared | `@novu/application-generic` |
 | `STRIPE_API_KEY` | Stripe secret key for subscriptions and usage reporting. | string |  |  | shared |  |
@@ -212,8 +217,6 @@ To regenerate after changing a schema or a read, run the spec with `UPDATE_ENV_R
 | `WEB_SOCKET_WORKER_CONCURRENCY` | Concurrency of the web-socket worker. Unset uses WORKER_DEFAULT_CONCURRENCY, then the built-in value. | number |  |  | shared | `@novu/application-generic` |
 | `WORKER_DEFAULT_CONCURRENCY` | Concurrency of every BullMQ worker without its own *_WORKER_CONCURRENCY. Unset uses the built-in value. | number |  | checked | shared | `@novu/application-generic` |
 | `WORKER_DEFAULT_LOCK_DURATION` | BullMQ job lock duration in milliseconds for every worker. | number | `90000` | checked | shared | `@novu/application-generic` |
-| `WORKFLOW_RUNS_ASYNC_INSERT` | ClickHouse async inserts for workflow runs: on when unset or "true", off for any other value. Off in tests. | string |  |  | shared | `@novu/application-generic` |
-| `WORKFLOW_RUNS_WAIT_ASYNC_INSERT` | Waits for workflow-run async inserts to land when "true". Always waits in tests. | string |  |  | shared | `@novu/application-generic` |
 | `WORKFLOW_WORKER_CONCURRENCY` | Concurrency of the workflow worker. Unset uses WORKER_DEFAULT_CONCURRENCY, then the built-in value. | number |  |  | shared | `@novu/application-generic` |
 | `debug` | mailin debug option. | string |  |  | inbound-mail | `inbound-mail` |
 | `disableDkim` | mailin option that turns DKIM checks off. | string |  |  | inbound-mail | `inbound-mail` |

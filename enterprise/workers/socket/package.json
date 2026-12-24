@@ -10,7 +10,9 @@
     "deploy:staging": "wrangler deploy --env staging",
     "deploy:production-us": "wrangler deploy --env production-us",
     "deploy:production-eu": "wrangler deploy --env production-eu",
-    "deploy:local": "wrangler deploy --env local"
+    "deploy:local": "wrangler deploy --env local",
+    "test": "node --test --test-reporter=spec test/*.test.mts",
+    "typecheck:spec": "tsc --noEmit -p tsconfig.spec.json"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250620.0",

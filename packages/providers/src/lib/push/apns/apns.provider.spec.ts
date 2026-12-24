@@ -328,3 +328,21 @@ describe('isTokenInvalid', () => {
     expect(provider.isTokenInvalid(message)).toBe(false);
   });
 });
+
+test('passes the key as a Buffer so node-apn never treats it as a file path', () => {
+  const providerSpy = vi.spyOn(apn, 'Provider').mockImplementation(function () {
+    return { send: vi.fn(), shutdown: () => {} };
+  });
+
+  new APNSPushProvider({
+    key: '/etc/passwd',
+    keyId: 'keyId',
+    teamId: 'teamId',
+    bundleId: 'bundleId',
+    production: true,
+  });
+
+  const options = providerSpy.mock.calls.at(-1)?.[0] as { token: { key: unknown } };
+  expect(Buffer.isBuffer(options.token.key)).toBe(true);
+  expect((options.token.key as Buffer).toString('utf8')).toBe('/etc/passwd');
+});

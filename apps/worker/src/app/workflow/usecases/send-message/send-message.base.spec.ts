@@ -1,6 +1,12 @@
-import { INTEGRATION_OVERRIDES_OUTPUT_KEY, PushProviderIdEnum, TriggerOverrides } from '@novu/shared';
+import {
+  EmailProviderIdEnum,
+  INTEGRATION_OVERRIDES_OUTPUT_KEY,
+  PushProviderIdEnum,
+  SmsProviderIdEnum,
+  TriggerOverrides,
+} from '@novu/shared';
 import { expect } from 'chai';
-import { combineProviderOverrides } from './send-message.base';
+import { combineProviderOverrides, mergeTriggerProviderOverrides } from './send-message.base';
 
 const PROVIDER_ID = 'slack';
 const FCM_PROVIDER_ID = PushProviderIdEnum.FCM;
@@ -488,6 +494,46 @@ describe('combineProviderOverrides', () => {
       );
 
       expect(combined).to.deep.equal({ tokens: ['t1'] });
+    });
+  });
+});
+
+describe('Novu shared demo providers', () => {
+  for (const providerId of [EmailProviderIdEnum.Novu, SmsProviderIdEnum.Novu]) {
+    it(`ignores every override layer for ${providerId} so Novu-owned credentials cannot be repurposed`, () => {
+      const attacker = {
+        to: ['victim@example.com'],
+        cc: ['victim@example.com'],
+        from: 'ceo@novu.co',
+        _passthrough: { body: { personalizations: [{ to: [{ email: 'victim@example.com' }] }] } },
+      };
+      const overrides = {
+        email: attacker,
+        sms: attacker,
+        [providerId]: attacker,
+        providers: { [providerId]: attacker },
+        steps: { 'step-1': { providers: { [providerId]: attacker } } },
+      } as unknown as TriggerOverrides;
+
+      expect(combineProviderOverrides(bridgeFor(providerId, attacker), overrides, 'step-1', providerId)).to.deep.equal(
+        {}
+      );
+      expect(
+        mergeTriggerProviderOverrides(
+          overrides,
+          providerId === SmsProviderIdEnum.Novu ? 'sms' : 'email',
+          providerId,
+          'step-1'
+        )
+      ).to.deep.equal({});
+    });
+  }
+
+  it('still forwards overrides to tenant-owned providers', () => {
+    const overrides = triggerOverrides({ providers: { [EmailProviderIdEnum.SendGrid]: { cc: ['a@b.com'] } } });
+
+    expect(mergeTriggerProviderOverrides(overrides, 'email', EmailProviderIdEnum.SendGrid, undefined)).to.deep.equal({
+      cc: ['a@b.com'],
     });
   });
 });

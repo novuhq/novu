@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import { ApiBody, ApiExtraModels, ApiOperation, ApiParam, ApiTags, getSchemaPath } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import type { Signal, ToolResult } from '@novu/framework/internal';
 import { UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../../../auth/framework/auth.decorator';
@@ -60,6 +61,7 @@ export class AgentReplyController {
    * @deprecated Use `POST /v1/agents/events/ingest` (AgentEvent protocol).
    */
   @Post('/:agentId/reply')
+  @NoCustomerData('the delivered message’s platform ids')
   @HttpCode(HttpStatus.OK)
   @RequireAuthentication()
   @ExternalApiAccessible()

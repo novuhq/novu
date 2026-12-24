@@ -8,6 +8,7 @@ import packageJson from '../../../package.json';
 import { NOVU_SECRET_KEY } from '../../constants';
 import { config } from '../../index';
 import { showWelcomeScreen } from '../shared';
+import { NOVU_USER_AGENT_HEADERS } from '../shared/novu-user-agent';
 import { DevCommandOptions, LocalTunnelResponse } from './types';
 import { parseOptions, wait } from './utils';
 
@@ -222,7 +223,7 @@ async function monitorEndpointHealth(parsedOptions: DevCommandOptions, endpointR
 
   Ensure your application is configured and running locally.
 
-  Starting out? Use our starter ${chalk.bold('npx novu@latest init')}
+  Starting out? Use our starter ${chalk.bold('npx novu@latest init --framework')}
   Running on a different route or port? Use ${chalk.bold('--route')} or ${chalk.bold('--port')}
           `;
       }
@@ -484,6 +485,7 @@ async function activateAgentBridge(agentId: string, devBridgeUrl: string) {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `ApiKey ${NOVU_SECRET_KEY}`,
+        ...NOVU_USER_AGENT_HEADERS,
       },
       body: JSON.stringify({ devBridgeUrl, devBridgeActive: true }),
     });

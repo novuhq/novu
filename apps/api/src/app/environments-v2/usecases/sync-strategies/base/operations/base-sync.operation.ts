@@ -1,14 +1,17 @@
 import { capitalize, Instrument, PinoLogger } from '@novu/application-generic';
 import {
+  IPendingChange,
   IResourceToPublish,
   ISyncContext,
   ISyncResult,
+  publishedIdKey,
   ResourceTypeEnum,
   SyncActionEnum,
 } from '../../../../types/sync.types';
 import { SyncResultBuilder } from '../../builders/sync-result.builder';
 import { SKIP_REASONS, SYNC_ACTIONS } from '../../constants/sync.constants';
 import { IBaseComparator, IBaseDeleteService, IBaseRepositoryService, IBaseSyncService } from '../interfaces';
+import { keepPartialSyncResult } from './partial-sync-result';
 
 interface IResourceSyncDecision<T> {
   resource: T;
@@ -18,8 +21,11 @@ interface IResourceSyncDecision<T> {
   reason?: string;
 }
 
-export abstract class BaseSyncOperation<T> {
+export abstract class BaseSyncOperation<T extends { _id: string }> {
   private static readonly COMPARISON_BATCH_SIZE = 5;
+
+  /** Each publish's syncable resources in both environments, fetched once for all of its `pendingChangesFor` checks. */
+  private readonly resourcesToCheckByPublish = new WeakMap<ISyncContext, Promise<[T[], T[]]>>();
 
   constructor(
     protected logger: PinoLogger,
@@ -118,7 +124,9 @@ export abstract class BaseSyncOperation<T> {
       return resultBuilder.build();
     } catch (error) {
       this.logger.error(this.getSyncCompleteFailedMessage(error.message));
-      throw error;
+
+      // What synced before the failure stays in the target: a publish still names it.
+      throw error instanceof Error ? keepPartialSyncResult(error, resultBuilder.build()) : error;
     }
   }
 
@@ -162,17 +170,17 @@ export abstract class BaseSyncOperation<T> {
     for (const decision of syncDecisions) {
       try {
         if (decision.sync) {
-          await this.syncService.syncResourceToTarget(context, decision.resource);
-          resultBuilder.addSuccess(
-            this.repositoryService.getResourceIdentifier(decision.resource),
-            this.getResourceName(decision.resource),
-            decision.action
-          );
+          const publishedId = await this.syncService.syncResourceToTarget(context, decision.resource);
+          const identifier = this.repositoryService.getResourceIdentifier(decision.resource);
+
+          resultBuilder.addSuccess(identifier, this.getResourceName(decision.resource), decision.action);
+          this.rememberPublishedId(context, identifier, publishedId);
           this.logger.debug(this.getSyncSuccessMessage(this.getResourceName(decision.resource), decision.action));
         } else {
           resultBuilder.addSkipped(
             this.repositoryService.getResourceIdentifier(decision.resource),
             this.getResourceName(decision.resource),
+            // biome-ignore lint/style/noNonNullAssertion: existing skip reason assertion is outside this change
             decision.reason!
           );
           this.logger.debug(this.getSyncSkipMessage(this.getResourceName(decision.resource), decision.action));
@@ -270,11 +278,8 @@ export abstract class BaseSyncOperation<T> {
         const targetIdentifier = this.repositoryService.getResourceIdentifier(targetResource);
         if (!sourceResourceMap.has(targetIdentifier)) {
           await this.deleteService.deleteResourceFromTarget(context, targetResource);
-          resultBuilder.addSuccess(
-            this.repositoryService.getResourceIdentifier(targetResource),
-            this.getResourceName(targetResource),
-            SYNC_ACTIONS.DELETED
-          );
+          resultBuilder.addSuccess(targetIdentifier, this.getResourceName(targetResource), SYNC_ACTIONS.DELETED);
+          this.rememberPublishedId(context, targetIdentifier, targetResource._id);
           this.logger.debug(this.getDeleteSuccessMessage(this.getResourceName(targetResource)));
         }
       } catch (error) {
@@ -287,6 +292,65 @@ export abstract class BaseSyncOperation<T> {
         this.logger.error(this.getDeleteFailedMessage(this.getResourceName(targetResource), error.message));
       }
     }
+  }
+
+  /**
+   * What publishing the given resources would change in the target, as the publish itself decides it: those it would
+   * create or update. Each is named by its identifier or its id in the source. A publish asks before a workflow copies
+   * its layouts and agent along, so its audit event can list the ones that changed.
+   */
+  async pendingChangesFor(context: ISyncContext, identifiersOrIds: string[]): Promise<IPendingChange[]> {
+    const wanted = new Set(identifiersOrIds);
+    const [sourceResources, targetResources] = await this.resourcesToCheck(context);
+    const asked = sourceResources.filter(
+      (resource) =>
+        wanted.has(this.repositoryService.getResourceIdentifier(resource)) || wanted.has(String(resource._id))
+    );
+    const decisions = await this.determineSyncDecisions(
+      context,
+      asked,
+      this.repositoryService.createResourceMap(targetResources)
+    );
+
+    return decisions
+      .filter((decision) => decision.sync)
+      .map((decision) => ({
+        resourceType: this.getResourceType(),
+        resourceId: this.repositoryService.getResourceIdentifier(decision.resource),
+        resourceName: this.getResourceName(decision.resource),
+        action: decision.action,
+        sourceId: String(decision.resource._id),
+      }));
+  }
+
+  /** Keeps a published resource's id in the target environment, for the publish's audit event. */
+  private rememberPublishedId(context: ISyncContext, identifier: string, publishedId: string | undefined): void {
+    if (publishedId) {
+      context.publishedIds?.set(publishedIdKey(this.getResourceType(), identifier), String(publishedId));
+    }
+  }
+
+  /**
+   * Both environments' syncable resources, fetched once per publish. A publish checks each part once, before it copies
+   * it, and syncs one resource at a time, so the target as fetched for the first check still holds every part a later
+   * check asks about.
+   */
+  private resourcesToCheck(context: ISyncContext): Promise<[T[], T[]]> {
+    const fetched = this.resourcesToCheckByPublish.get(context);
+
+    if (fetched) {
+      return fetched;
+    }
+
+    const fetching = Promise.all([
+      this.repositoryService.fetchSyncableResources(context.sourceEnvironmentId, context.user.organizationId),
+      this.repositoryService.fetchSyncableResources(context.targetEnvironmentId, context.user.organizationId),
+    ]);
+    this.resourcesToCheckByPublish.set(context, fetching);
+    // A failed fetch is tried again by the next check.
+    fetching.catch(() => this.resourcesToCheckByPublish.delete(context));
+
+    return fetching;
   }
 
   private async shouldSyncResource(

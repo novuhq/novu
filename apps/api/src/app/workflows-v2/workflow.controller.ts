@@ -20,12 +20,15 @@ import {
   GeneratePreviewResponseDto,
   GetWorkflowCommand,
   GetWorkflowUseCase,
+  NoCustomerData,
   OAuthAccessible,
   ParseSlugEnvironmentIdPipe,
   ParseSlugIdPipe,
   PreviewCommand,
   PreviewUsecase,
+  RequireApiKeyOutsideDevelopment,
   RequirePermissions,
+  ResourceValidatorService,
   StepResponseDto,
   UpsertStepDataCommand,
   UpsertWorkflowCommand,
@@ -58,6 +61,7 @@ import {
   TestHttpEndpointRequestDto,
   TestHttpEndpointResponseDto,
   UpdateWorkflowDto,
+  WorkflowLimitUsageResponseDto,
   WorkflowTestDataResponseDto,
 } from './dtos';
 import {
@@ -93,10 +97,13 @@ export class WorkflowController {
     private buildStepDataUsecase: BuildStepDataUsecase,
     private patchWorkflowUsecase: PatchWorkflowUsecase,
     private duplicateWorkflowUseCase: DuplicateWorkflowUseCase,
-    private testHttpEndpointUsecase: TestHttpEndpointUsecase
+    private testHttpEndpointUsecase: TestHttpEndpointUsecase,
+    private resourceValidatorService: ResourceValidatorService
   ) {}
 
   @Post('')
+  @NoCustomerData('the created workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ApiOperation({
     summary: 'Create a workflow',
@@ -126,6 +133,7 @@ export class WorkflowController {
   }
 
   @Put(':workflowId/sync')
+  @NoCustomerData('the synced workflow definition')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Sync a workflow',
@@ -134,7 +142,8 @@ export class WorkflowController {
   @ApiBody({ type: SyncWorkflowDto, description: 'Sync workflow details' })
   @ApiResponse(WorkflowResponseDto)
   @SdkMethodName('sync')
-  @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
+  // Writes into another environment, like publishing one, so it also needs ENVIRONMENT_WRITE.
+  @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE, PermissionsEnum.ENVIRONMENT_WRITE)
   async sync(
     @UserSession() user: UserSessionData,
     @Param('workflowId', ParseSlugIdPipe) workflowIdOrInternalId: string,
@@ -150,6 +159,8 @@ export class WorkflowController {
   }
 
   @Put(':workflowId')
+  @NoCustomerData('the updated workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -190,7 +201,25 @@ export class WorkflowController {
     }));
   }
 
+  @Get('/usage/limit')
+  @NoCustomerData('workflow counts against the plan limit')
+  @ApiExcludeEndpoint()
+  @ApiOperation({
+    summary: 'Get workflow limit usage',
+    description:
+      'Returns how many workflows the environment has against its workflow limit, so the dashboard can tell before ' +
+      'a create or duplicate whether it would be rejected.',
+  })
+  @ApiResponse(WorkflowLimitUsageResponseDto)
+  @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
+  async getWorkflowLimitUsage(
+    @UserSession(ParseSlugEnvironmentIdPipe) user: UserSessionData
+  ): Promise<WorkflowLimitUsageResponseDto> {
+    return this.resourceValidatorService.getWorkflowLimitUsage(user.environmentId);
+  }
+
   @Get(':workflowId')
+  @NoCustomerData('a workflow definition the team wrote')
   @ExternalApiAccessible()
   @OAuthAccessible()
   @ApiOperation({
@@ -227,6 +256,8 @@ export class WorkflowController {
   }
 
   @Delete(':workflowId')
+  @NoCustomerData('no body')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -251,6 +282,7 @@ export class WorkflowController {
   }
 
   @Get('')
+  @NoCustomerData('workflow definitions the team wrote')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -279,6 +311,8 @@ export class WorkflowController {
   }
 
   @Post(':workflowId/duplicate')
+  @NoCustomerData('the duplicated workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @ApiOperation({
     summary: 'Duplicate a workflow',
     description:
@@ -303,6 +337,7 @@ export class WorkflowController {
   }
 
   @Post('/:workflowId/step/:stepId/preview')
+  @NoCustomerData('a step preview rendered from the payload the caller sent or example data')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Generate a step preview',
@@ -330,6 +365,7 @@ export class WorkflowController {
   }
 
   @Post('/steps/test-http-request')
+  @NoCustomerData('the team endpoint’s response to a test request built from the payload the caller sent')
   @ApiOperation({
     summary: 'Test HTTP request step',
     description:
@@ -356,6 +392,7 @@ export class WorkflowController {
   }
 
   @Get('/:workflowId/steps/:stepId')
+  @NoCustomerData('a step definition the team wrote')
   @ApiOperation({
     summary: 'Retrieve workflow step',
     description: 'Retrieves data for a specific step in a workflow',
@@ -376,6 +413,8 @@ export class WorkflowController {
   }
 
   @Patch('/:workflowId')
+  @NoCustomerData('the updated workflow definition')
+  @RequireApiKeyOutsideDevelopment({ exceptFields: ['active'] })
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Update a workflow',
@@ -391,11 +430,13 @@ export class WorkflowController {
     @Body() patchWorkflowDto: PatchWorkflowDto
   ): Promise<WorkflowResponseDto> {
     return await this.patchWorkflowUsecase.execute(
-      PatchWorkflowCommand.create({ user, workflowIdOrInternalId, ...patchWorkflowDto })
+      // The body keeps unknown fields, so it goes first: it must not replace the authenticated user or the workflow ID.
+      PatchWorkflowCommand.create({ ...patchWorkflowDto, user, workflowIdOrInternalId })
     );
   }
 
   @Get('/:workflowId/test-data')
+  @NoCustomerData('a mock test payload and the caller’s own recipient defaults')
   @ApiOperation({
     summary: 'Retrieve workflow test data',
     description: 'Retrieves test data for a specific workflow by its unique identifier **workflowId**',

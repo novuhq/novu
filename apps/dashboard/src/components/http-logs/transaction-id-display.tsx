@@ -3,19 +3,11 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/prim
 import { cn } from '@/utils/ui';
 
 type TransactionIdDisplayProps = {
-  transactionId: string | null;
+  transactionId: string;
   className?: string;
 };
 
 export function TransactionIdDisplay({ transactionId, className }: TransactionIdDisplayProps) {
-  if (!transactionId) {
-    return (
-      <div className="flex items-center gap-1">
-        <span className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px]">N/A</span>
-      </div>
-    );
-  }
-
   const transactionIds = transactionId
     .split(',')
     .map((id) => id.trim())

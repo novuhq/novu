@@ -40,14 +40,45 @@ SendGrid allows you to authenticate your sender identity using one of the follow
 
 ### SendGrid integration with Novu
 
-- Visit the [Integrations store](https://dashboard.novu.co/integrations?utm_campaign=docs-sendgrid) on the Novu web dashboard.
-- Click on Add a Provider.
-- Select SendGrid service.
-- Enter your SendGrid API Key.
-- Fill in the `From email address` field using the authenticated email from the previous step.
-- Click on the `Disabled` button and mark it as `Active`.
-- Click on the **Update** button.
-- You should now be able to send notifications through SendGrid using Novu.
+<Steps>
+  <Step title="Open the SendGrid setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-sendgrid) and click **Add provider**. Search for **SendGrid** and select it.
+
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
+  </Step>
+  <Step title="Create a dedicated API key for Novu">
+    Click **Open SendGrid API keys** and create a key for Novu. Name it after the environment, for example `Novu - Development`, and give it **Mail Send** access. A separate key can be rotated or revoked without touching the rest of your app.
+  </Step>
+  <Step title="Enter your credentials">
+    Fill in the following fields:
+
+    - **API Key**: the key you created.
+    - **From email address**: the sender you authenticated in SendGrid.
+    - **Sender name**: the name recipients see next to the From address.
+    - **Region**: keep **Global (US)** unless your SendGrid account is on the EU region. An EU account's key is refused on the global region.
+
+    Under **More options**, you can set an **IP Pool Name** if you send through a dedicated IP pool.
+  </Step>
+  <Step title="Send a test email">
+    Click **Send test email** under the credentials. Novu sends one email through SendGrid to the address you are signed in to Novu with. Nothing is saved at this point, so you can fix the key or the sender and try again.
+  </Step>
+  <Step title="Track delivery and opens (optional)">
+    Leave **Email Activity Tracking** on to see delivered, opened, clicked, and bounced events in the Activity Feed. After you connect, Novu adds the delivery webhook in SendGrid with your API key. If the key does not have permission to do that, Novu gives you a webhook URL to add yourself. See [Email activity tracking](/platform/integrations/email/activity-tracking).
+  </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
+
+    To change the integration name or identifier before connecting, open **Advanced settings**.
+  </Step>
+</Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/email/sendgrid/connect-sendgrid.png" alt="Connect SendGrid panel in the Novu dashboard with setup steps and credential fields" width="520" />
+</Frame>
+
+<Note>
+  After you connect, Novu stores the credentials encrypted and shows each secret as a mask. To change them later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 ### Using SendGrid template
 

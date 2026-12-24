@@ -1,4 +1,5 @@
 import { MemberRoleEnum } from '../entities/organization/member.enum';
+import type { AuditSourceEnum } from './audit-log';
 
 export enum SignUpOriginEnum {
   WEB = 'web',
@@ -22,6 +23,28 @@ export type UserSessionData = {
     | ApiAuthSchemeEnum.OAUTH2
     | ApiAuthSchemeEnum.INTERNAL;
   environmentId: string;
+  /**
+   * Set when Novu staff signed in as this member through Clerk's impersonation: the Clerk id of the person
+   * really acting. The audit log shows their changes as Novu support.
+   */
+  impersonatorId?: string;
+  /**
+   * Set on an `Internal` session: the IP address and browser of the person's request the call was made for, and how
+   * their change reached Novu when it isn't the Copilot's own, as the token names them. The audit log records these
+   * instead of the address of Novu's own call.
+   */
+  auditOrigin?: AuditCallOrigin;
+};
+
+/** Where a person's request came from, as the audit log records it: their IP address and browser. */
+export type AuditRequestOrigin = {
+  ip?: string;
+  userAgent?: string;
+};
+
+/** What a call Novu makes to itself tells the audit log about the person's change: where they asked from, and how. */
+export type AuditCallOrigin = AuditRequestOrigin & {
+  source?: AuditSourceEnum;
 };
 
 export enum ApiAuthSchemeEnum {

@@ -1,10 +1,12 @@
 import { BadRequestException, Controller, Get, HttpStatus, NotFoundException, Param, Query, Res } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum } from '@novu/shared';
 import { Response } from 'express';
 
 import { ThrottlerCategory } from '../../../rate-limiting/guards';
 import { renderConnectionResultPage } from '../../../shared/html/connection-result-page';
+import { OAuthStateRejectedException } from '../../../shared/services/oauth-state-token';
 import { CompleteProviderManagedRedirect } from '../connections/ensure-provider-managed-vault/complete-provider-managed-redirect.usecase';
 import { PROVIDER_MANAGED_REDIRECT_PATH } from '../connections/ensure-provider-managed-vault/provider-managed-redirect-state';
 import { McpConnectRedirectService } from '../connections/mcp-connect-redirect.service';
@@ -34,6 +36,7 @@ export class AgentsMcpOAuthController {
   ) {}
 
   @Get('/oauth/callback')
+  @NoCustomerData('a static connection result page')
   @ApiOperation({
     summary: 'MCP OAuth callback (Novu-managed mode)',
     description:
@@ -90,6 +93,7 @@ export class AgentsMcpOAuthController {
    * redirect is sent so the browser does not wait on DB writes or Slack API calls.
    */
   @Get('/provider-managed/redirect')
+  @NoCustomerData('a redirect to the provider’s vault, or a static error page')
   @ApiOperation({
     summary: 'Provider-managed MCP connect redirect',
     description:
@@ -107,18 +111,12 @@ export class AgentsMcpOAuthController {
 
       res.redirect(HttpStatus.FOUND, result.redirectUrl);
     } catch (err) {
-      const isExpired =
-        err instanceof BadRequestException &&
-        typeof err.message === 'string' &&
-        err.message.includes('redirect state expired');
-      const isNotFound = err instanceof NotFoundException;
-
       const title = 'Connection failed';
       const heading = "We couldn't connect";
       let message =
         'Something went wrong while opening the provider connection. Send a new message to your agent and try again.';
 
-      if (isExpired) {
+      if (err instanceof OAuthStateRejectedException) {
         sendMcpOAuthResultPage(
           res,
           renderExpiredMcpSetupLinkPage(
@@ -127,7 +125,7 @@ export class AgentsMcpOAuthController {
         );
 
         return;
-      } else if (isNotFound) {
+      } else if (err instanceof NotFoundException) {
         message =
           'The connection or environment for this link no longer exists. Send a new message to your agent to restart setup.';
       }
@@ -148,6 +146,7 @@ export class AgentsMcpOAuthController {
    * Resolve a short MCP connect redirect token to the full OAuth authorize URL.
    */
   @Get('/r/:token')
+  @NoCustomerData('a redirect to the oauth authorize url, or a static expired-link page')
   @ApiOperation({
     summary: 'MCP connect short redirect',
     description:

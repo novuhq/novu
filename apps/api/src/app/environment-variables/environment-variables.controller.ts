@@ -13,7 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { ErrorDto } from '../../error-dto';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -28,7 +28,7 @@ import {
 } from '../shared/framework/response.decorator';
 import { SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
-import { isEnvironmentScopedAuthScheme } from '../shared/utils/auth.utils';
+import { isEnvironmentScopedAuthScheme, isEnvironmentScopedListScheme } from '../shared/utils/auth.utils';
 import {
   CreateEnvironmentVariableRequestDto,
   EnvironmentVariableResponseDto,
@@ -68,6 +68,7 @@ export class EnvironmentVariablesController {
   ) {}
 
   @Get('/')
+  @NoCustomerData('environment variables the team set')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   @ApiResponse(EnvironmentVariableResponseDto, 200, true)
@@ -91,6 +92,7 @@ export class EnvironmentVariablesController {
   }
 
   @Get('/:variableKey/usage')
+  @NoCustomerData('the workflows that use the variable')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   @SdkMethodName('usage')
@@ -114,13 +116,16 @@ export class EnvironmentVariablesController {
     return this.getEnvironmentVariableUsageUsecase.execute(
       GetEnvironmentVariableUsageCommand.create({
         organizationId: user.organizationId,
+        environmentId: user.environmentId,
         userId: user._id,
         variableKey,
+        scopeToEnvironment: isEnvironmentScopedListScheme(user.scheme),
       })
     );
   }
 
   @Get('/:variableKey')
+  @NoCustomerData('an environment variable the team set')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   @SdkMethodName('retrieve')
@@ -152,6 +157,7 @@ export class EnvironmentVariablesController {
   }
 
   @Post('/')
+  @NoCustomerData('the new environment variable')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   @HttpCode(HttpStatus.OK)
@@ -187,6 +193,7 @@ export class EnvironmentVariablesController {
   }
 
   @Patch('/:variableKey')
+  @NoCustomerData('the updated environment variable')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   @ApiParam({
@@ -229,6 +236,7 @@ export class EnvironmentVariablesController {
   }
 
   @Delete('/:variableKey')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   @ApiParam({

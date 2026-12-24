@@ -8,11 +8,13 @@ import {
   DeferReasonEnum,
   DetailEnum,
   DurationUtils,
+  getCachedEnvironment,
   getDigestType,
   getEffectiveJobOverrides,
   getEffectiveJobPayload,
   getNestedValue,
   IFilterVariables,
+  InMemoryLRUCacheService,
   InstrumentUsecase,
   isDynamicOutput,
   isLookBackDigestOutput,
@@ -24,9 +26,9 @@ import {
   NormalizeVariablesCommand,
   PinoLogger,
   RedisThrottleService,
+  RunFinalizer,
   resolveThrottleGrouping,
   StandardQueueService,
-  StepRunRepository,
   StepRunStatus,
   StepRunV2Writer,
   TierRestrictionsValidateCommand,
@@ -34,15 +36,18 @@ import {
   WorkflowRunStatusEnum,
 } from '@novu/application-generic';
 import {
+  ContextRepository,
+  EnvironmentEntity,
+  EnvironmentRepository,
+  EnvironmentVariableRepository,
   JobEntity,
   JobRepository,
   JobStatusEnum,
   NotificationRepository,
-  NotificationTemplateEntity,
   SubscriberRepository,
   TopicPreferenceEvaluation,
 } from '@novu/dal';
-import { DelayOutput, DigestOutput, ExecuteOutput } from '@novu/framework/internal';
+import { ContextResolved, DelayOutput, DigestOutput, ExecuteOutput } from '@novu/framework/internal';
 import {
   castUnitToDigestUnitEnum,
   DelayTypeEnum,
@@ -64,6 +69,7 @@ import { parseExpression as parseCronExpression } from 'cron-parser';
 import { differenceInMilliseconds } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 import _ from 'lodash';
+import { buildWorkflowEnvVariables, getCachedEnvironmentVariables, WorkflowEnvVariables } from '../../../shared/utils';
 import type { ExecuteBridgeJobResult } from '../execute-bridge-job';
 import { ExecuteBridgeJob, ExecuteBridgeJobCommand } from '../execute-bridge-job';
 import { AddJobCommand } from './add-job.command';
@@ -97,6 +103,18 @@ type AddJobResult = {
   stepStatus?: StepRunStatus;
 };
 
+/**
+ * A throttle or digest that AddJob skipped may have ended its run: a skipped throttle skips the steps after it, and a
+ * skipped digest queues the step after it only when there is one, which can be a throttle that skips the rest. The run
+ * filter waits while a step can still run. A merged digest ends with its owner's run.
+ */
+export function mayHaveEndedRun({ workflowStatus, deliveryLifecycleStatus }: AddJobResult): boolean {
+  return (
+    workflowStatus === WorkflowRunStatusEnum.COMPLETED &&
+    deliveryLifecycleStatus === DeliveryLifecycleStatusEnum.SKIPPED
+  );
+}
+
 @Injectable()
 export class AddJob {
   constructor(
@@ -113,12 +131,16 @@ export class AddJob {
     private normalizeVariablesUsecase: NormalizeVariables,
     private tierRestrictionsValidateUsecase: TierRestrictionsValidateUsecase,
     private executeBridgeJob: ExecuteBridgeJob,
-    private stepRunRepository: StepRunRepository,
     private subscriberRepository: SubscriberRepository,
     private redisThrottleService: RedisThrottleService,
     private notificationRepository: NotificationRepository,
     private logger: PinoLogger,
-    private stepRunV2Writer: StepRunV2Writer
+    private stepRunV2Writer: StepRunV2Writer,
+    private contextRepository: ContextRepository,
+    private environmentRepository: EnvironmentRepository,
+    private environmentVariableRepository: EnvironmentVariableRepository,
+    private inMemoryLRUCacheService: InMemoryLRUCacheService,
+    private runFinalizer: RunFinalizer
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -159,6 +181,8 @@ export class AddJob {
     // Overrides-dedup: same rule for trigger overrides, which delay and digest
     // durations read (`overrides.delay`).
     job.overrides = getEffectiveJobOverrides(job, notification);
+    // The run's sensitive fields, in memory only, so the step's execution details are stored filtered.
+    job.sensitiveFields = notification?.sensitiveFields;
 
     const topicsContext =
       notification?.topics && notification.topics.length > 0
@@ -224,16 +248,31 @@ export class AddJob {
     let digestAmount: number | undefined;
     let delayAmount: number | undefined;
 
-    const variables = await this.normalizeVariablesUsecase.execute(
-      NormalizeVariablesCommand.create({
-        filters: command.job.step.filters || [],
-        environmentId: command.environmentId,
-        organizationId: command.organizationId,
-        userId: command.userId,
-        step: job.step,
-        job,
-      })
-    );
+    /*
+     * Channel steps resolve context, actor and env in SendMessage. Deferred steps (delay, digest,
+     * throttle) must do the same here, or their step conditions and the bridge `skip` check see
+     * empty values for them.
+     */
+    const [variables, context, actor, environment] = await Promise.all([
+      this.normalizeVariablesUsecase.execute(
+        NormalizeVariablesCommand.create({
+          filters: command.job.step.filters || [],
+          environmentId: command.environmentId,
+          organizationId: command.organizationId,
+          userId: command.userId,
+          step: job.step,
+          job,
+        })
+      ),
+      this.resolveContext(command),
+      this.resolveActor(command),
+      this.resolveEnvironment(command),
+    ]);
+    variables.context = context;
+
+    if (actor) {
+      variables.actor = actor;
+    }
 
     const shouldRun = await this.conditionsFilter.filter(
       ConditionsFilterCommand.create({
@@ -249,7 +288,7 @@ export class AddJob {
 
     const filterVariables = shouldRun.variables;
     const filtered = !shouldRun.passed;
-    const bridgeResponse = await this.fetchBridgeData(command, filterVariables);
+    const bridgeResponse = await this.fetchBridgeData(command, filterVariables, environment);
 
     if (filtered || bridgeResponse?.options?.skip) {
       return {
@@ -390,10 +429,12 @@ export class AddJob {
       throw new Error(`Job with id ${job._id} not found`);
     }
 
-    await this.stepRunRepository.create(updatedJob, {
-      status: JobStatusEnum.DELAYED,
-    });
     this.stepRunV2Writer.write(updatedJob);
+
+    if (delay > 0 && updatedJob.waitUntil) {
+      // A guard, compared in memory: the date a waiting run is created with already allows for the longest wait.
+      await this.runFinalizer.holdRunUntil(updatedJob, new Date(updatedJob.waitUntil));
+    }
 
     await this.queueJob({ job, delay, untilDate: bridgeDelayAmountDate, timezone: subscriber?.timezone });
 
@@ -446,9 +487,6 @@ export class AddJob {
     this.logger.trace(`Updating status to queued for job ${job._id}`);
     const queuedJob = await this.jobRepository.updateStatus(command.environmentId, job._id, JobStatusEnum.QUEUED);
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.QUEUED,
-    });
     this.stepRunV2Writer.write(queuedJob);
 
     await this.queueJob({ job, delay: 0, untilDate: null });
@@ -608,9 +646,6 @@ export class AddJob {
       { new: true }
     );
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.FAILED,
-    });
     this.stepRunV2Writer.write(failedJob);
 
     return {
@@ -619,17 +654,86 @@ export class AddJob {
     };
   }
 
+  private async resolveContext(command: AddJobCommand): Promise<ContextResolved> {
+    const contextKeys = command.job.contextKeys ?? [];
+
+    if (contextKeys.length === 0) {
+      return {} as ContextResolved;
+    }
+
+    const contexts = await this.contextRepository.findByKeys(
+      command.environmentId,
+      command.organizationId,
+      contextKeys
+    );
+
+    return contexts.reduce((acc, context) => {
+      acc[context.type] = {
+        id: context.id,
+        data: context.data,
+      };
+
+      return acc;
+    }, {} as ContextResolved);
+  }
+
+  private async resolveActor(command: AddJobCommand): Promise<IFilterVariables['actor']> {
+    const { actorId } = command.job;
+
+    if (!actorId) {
+      return undefined;
+    }
+
+    // Cached per subscriber, the same lookup NormalizeVariables uses for the subscriber.
+    return (
+      (await this.normalizeVariablesUsecase.getSubscriberBySubscriberId({
+        subscriberId: actorId,
+        _environmentId: command.environmentId,
+      })) ?? undefined
+    );
+  }
+
+  /**
+   * The environment and the `env` variables the bridge receives. Both reads go through the
+   * worker's in-memory LRU cache shared with SendMessage, and the environment is handed to
+   * ExecuteBridgeJob so it does not read it again. Secrets stay masked: deferred steps never
+   * authenticate outbound requests.
+   */
+  private async resolveEnvironment(
+    command: AddJobCommand
+  ): Promise<{ entity: EnvironmentEntity; env: WorkflowEnvVariables } | undefined> {
+    const { environmentId, organizationId } = command;
+    const [entity, envVars] = await Promise.all([
+      getCachedEnvironment(this.inMemoryLRUCacheService, this.environmentRepository, {
+        environmentId,
+        organizationId,
+      }),
+      getCachedEnvironmentVariables(this.inMemoryLRUCacheService, this.environmentVariableRepository, {
+        environmentId,
+        organizationId,
+        includeSecrets: false,
+      }),
+    ]);
+
+    if (!entity) {
+      // ExecuteBridgeJob reads it again and reports the missing environment.
+      return undefined;
+    }
+
+    return { entity, env: buildWorkflowEnvVariables(envVars, entity) };
+  }
+
   private async fetchBridgeData(
     command: AddJobCommand,
     filterVariables: IFilterVariables,
-    workflow?: NotificationTemplateEntity
+    environment?: { entity: EnvironmentEntity; env: WorkflowEnvVariables }
   ): Promise<ExecuteBridgeJobResult | null> {
     const response = await this.executeBridgeJob.execute(
       ExecuteBridgeJobCommand.create({
         identifier: command.job.identifier,
         ...command,
-        variables: filterVariables,
-        workflow,
+        variables: { ...filterVariables, ...(environment && { env: environment.env }) },
+        environment: environment?.entity,
       })
     );
 
@@ -846,14 +950,14 @@ export class AddJob {
           durationMs,
           identifier: `${durationObj.amount}:${durationObj.unit}`,
         };
-      } catch (error) {
-        this.logger.warn(`Invalid ${stepType} duration unit '${durationObj.unit}': ${error.message}`);
+      } catch {
+        this.logger.warn(`Invalid ${stepType} duration unit at '${dynamicKey}' for job ${job._id}`);
 
         return null;
       }
     }
 
-    this.logger.warn(`Dynamic ${stepType} value '${JSON.stringify(value)}' is not a valid format`);
+    this.logger.warn(`Dynamic ${stepType} value at '${dynamicKey}' is not a valid format for job ${job._id}`);
 
     return null;
   }
@@ -1076,17 +1180,11 @@ export class AddJob {
       { new: true }
     );
 
-    await this.stepRunRepository.create(job, {
-      status: JobStatusEnum.SKIPPED,
-    });
     this.stepRunV2Writer.write(throttledJob);
 
     const childJobsUpdated = await this.jobRepository.updateAllChildJobStatus(job, JobStatusEnum.SKIPPED, job._id);
 
     if (childJobsUpdated.length > 0) {
-      await this.stepRunRepository.createMany(childJobsUpdated, {
-        status: JobStatusEnum.SKIPPED,
-      });
       this.stepRunV2Writer.writeMany(childJobsUpdated);
 
       await this.createExecutionDetails.execute(

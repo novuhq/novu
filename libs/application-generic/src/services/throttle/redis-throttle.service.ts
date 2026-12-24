@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { env } from '../../config/env';
 import { CacheInMemoryProviderService, WorkflowInMemoryProviderService } from '../in-memory-provider';
-import { buildThrottleGroupingSuffix } from './resolve-throttle-grouping';
+import { buildThrottleGroupingSuffix, DEFAULT_GROUPING } from './resolve-throttle-grouping';
 import { IThrottleReservationParams, IThrottleReservationResult } from './throttle.types';
 
 const LOG_CONTEXT = 'RedisThrottleService';
@@ -112,6 +112,24 @@ export class RedisThrottleService implements OnModuleDestroy {
     return finalKey;
   }
 
+  /**
+   * The reservation's IDs and limits. The throttle key and value, and the Redis key built from them, can hold a payload
+   * value, so only whether the reservation is grouped by one is logged.
+   */
+  private getLoggableParams(params: IThrottleReservationParams) {
+    return {
+      environmentId: params.environmentId,
+      subscriberId: params.subscriberId,
+      workflowId: params.workflowId,
+      stepId: params.stepId,
+      jobId: params.jobId,
+      windowMs: params.windowMs,
+      limit: params.limit,
+      nowMs: params.nowMs,
+      groupedByThrottleKey: buildThrottleGroupingSuffix(params) !== '' && params.throttleKey !== DEFAULT_GROUPING,
+    };
+  }
+
   private computeTtlSeconds(windowMs: number): number {
     return Math.ceil((windowMs + this.ttlBufferMs) / 1000);
   }
@@ -193,8 +211,7 @@ export class RedisThrottleService implements OnModuleDestroy {
 
       Logger.debug(
         {
-          ...params,
-          setKey,
+          ...this.getLoggableParams(params),
           result,
         },
         'Throttle slot reservation result',
@@ -206,8 +223,7 @@ export class RedisThrottleService implements OnModuleDestroy {
       Logger.error(
         {
           error,
-          params,
-          setKey,
+          ...this.getLoggableParams(params),
         },
         'Failed to reserve throttle slot',
         LOG_CONTEXT

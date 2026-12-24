@@ -1,4 +1,4 @@
-import { createEffect, createResource, createSignal, onCleanup, onMount } from 'solid-js';
+import { type Accessor, createEffect, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import type {
   ChannelConnectionResponse,
   DeleteChannelConnectionArgs,
@@ -6,25 +6,26 @@ import type {
   GetChannelConnectionArgs,
 } from '../../../channel-connections/types';
 import { useNovu } from '../../context';
+import { createIdentitySwitchEffect } from '../../core/stores/events';
 
-export type UseChannelConnectionOptions = {
-  integrationIdentifier: string;
-  connectionIdentifier?: string;
-  subscriberId?: string;
-};
+/** Whether a connection belongs to this integration. Older Novu APIs don't return the integration, so they count as yes. */
+export const isConnectionOnIntegration = (
+  connection: ChannelConnectionResponse | null | undefined,
+  integrationIdentifier: string
+): connection is ChannelConnectionResponse =>
+  !!connection && (!connection.integrationIdentifier || connection.integrationIdentifier === integrationIdentifier);
 
-export const useChannelConnection = (options: UseChannelConnectionOptions) => {
+export const useChannelConnection = (
+  connectionIdentifier: Accessor<string | undefined>,
+  integrationIdentifier: Accessor<string>
+) => {
   const novuAccessor = useNovu();
   const [loading, setLoading] = createSignal(true);
 
-  const [connection, { mutate, refetch }] = createResource(options, async ({ connectionIdentifier }) => {
+  const [fetchedConnection, { mutate, refetch }] = createResource(connectionIdentifier, async (identifier) => {
     try {
-      if (!connectionIdentifier) {
-        return null;
-      }
-
       const response = await novuAccessor().channelConnections.get({
-        identifier: connectionIdentifier,
+        identifier,
       });
 
       return response.data ?? null;
@@ -32,6 +33,8 @@ export const useChannelConnection = (options: UseChannelConnectionOptions) => {
       return null;
     }
   });
+
+  createIdentitySwitchEffect(novuAccessor, { reset: () => mutate(null), refetch: () => void refetch() });
 
   const generateConnectOAuthUrl = async (args: GenerateConnectOAuthUrlArgs) => {
     return novuAccessor().channelConnections.generateConnectOAuthUrl(args);
@@ -54,7 +57,7 @@ export const useChannelConnection = (options: UseChannelConnectionOptions) => {
     const cleanupGetPending = currentNovu.on(
       'channel-connection.get.pending',
       ({ args }: { args: GetChannelConnectionArgs }) => {
-        if (!args || args.identifier !== options.connectionIdentifier) {
+        if (!args || args.identifier !== connectionIdentifier()) {
           return;
         }
         setLoading(true);
@@ -64,7 +67,7 @@ export const useChannelConnection = (options: UseChannelConnectionOptions) => {
     const cleanupGetResolved = currentNovu.on(
       'channel-connection.get.resolved',
       ({ args, data }: { args: GetChannelConnectionArgs; data?: ChannelConnectionResponse | null }) => {
-        if (!args || args.identifier !== options.connectionIdentifier) {
+        if (!args || args.identifier !== connectionIdentifier()) {
           return;
         }
         mutate(data ?? null);
@@ -75,7 +78,7 @@ export const useChannelConnection = (options: UseChannelConnectionOptions) => {
     const cleanupDeletePending = currentNovu.on(
       'channel-connection.delete.pending',
       ({ args }: { args: DeleteChannelConnectionArgs }) => {
-        if (!args || args.identifier !== options.connectionIdentifier) {
+        if (!args || args.identifier !== connectionIdentifier()) {
           return;
         }
         setLoading(true);
@@ -85,7 +88,7 @@ export const useChannelConnection = (options: UseChannelConnectionOptions) => {
     const cleanupDeleteResolved = currentNovu.on(
       'channel-connection.delete.resolved',
       ({ args }: { args: DeleteChannelConnectionArgs }) => {
-        if (!args || args.identifier !== options.connectionIdentifier) {
+        if (!args || args.identifier !== connectionIdentifier()) {
           return;
         }
         mutate(null);
@@ -102,8 +105,15 @@ export const useChannelConnection = (options: UseChannelConnectionOptions) => {
   });
 
   createEffect(() => {
-    setLoading(connection.loading);
+    setLoading(fetchedConnection.loading);
   });
+
+  // A connection with this identifier on another integration is not this component's to show as connected or to disconnect.
+  const connection = () => {
+    const current = fetchedConnection();
+
+    return isConnectionOnIntegration(current, integrationIdentifier()) ? current : null;
+  };
 
   return { connection, loading, mutate, refetch, generateConnectOAuthUrl, disconnect };
 };

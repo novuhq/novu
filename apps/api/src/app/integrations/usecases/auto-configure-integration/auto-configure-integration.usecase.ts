@@ -1,9 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ChannelFactory, GetDecryptedIntegrations, PinoLogger } from '@novu/application-generic';
+import { AuditLogService, ChannelFactory, GetDecryptedIntegrations, PinoLogger } from '@novu/application-generic';
 import { IntegrationRepository } from '@novu/dal';
+import { AuditActionEnum } from '@novu/shared';
 import { env } from '../../../../config/env';
 import { AutoConfigureIntegrationResponseDto } from '../../dtos/auto-configure-integration-response.dto';
 import { assertIntegrationEnvironmentScope } from '../../utils/assert-integration-environment-scope';
+import { integrationResource, integrationSecretFields } from '../../utils/integration-audit';
 import { AutoConfigureIntegrationCommand } from './auto-configure-integration.command';
 
 @Injectable()
@@ -11,7 +13,8 @@ export class AutoConfigureIntegration {
   constructor(
     private integrationRepository: IntegrationRepository,
     private channelFactory: ChannelFactory,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -35,7 +38,9 @@ export class AutoConfigureIntegration {
       action: 'auto-configure',
     });
 
-    const integration = GetDecryptedIntegrations.getDecryptedCredentials(encryptedIntegration);
+    // A copy: decrypting in place would hand the decrypted credentials to every caller through the response.
+    const integration = GetDecryptedIntegrations.getDecryptedCredentials({ ...encryptedIntegration });
+    const webhookUrl = `${env.API_ROOT_URL}/v2/inbound-webhooks/delivery-providers/${integration._environmentId}/${integration._id}`;
 
     try {
       const channelHandler = this.channelFactory.getHandler(
@@ -43,7 +48,6 @@ export class AutoConfigureIntegration {
         integration.channel as 'email' | 'sms' | 'chat' | 'push'
       );
 
-      const webhookUrl = `${env.API_ROOT_URL}/v2/inbound-webhooks/delivery-providers/${integration._environmentId}/${integration._id}`;
       const result = await channelHandler.autoConfigureInboundWebhook({ webhookUrl });
 
       if (result.success && result.configurations) {
@@ -65,6 +69,15 @@ export class AutoConfigureIntegration {
           }
         );
 
+        await this.auditLogService.record(integration._organizationId, () => ({
+          action: AuditActionEnum.INTEGRATION_UPDATED,
+          environmentId: integration._environmentId,
+          resource: integrationResource(integration),
+          before: { configurations: encryptedIntegration.configurations },
+          after: { configurations: updatedConfigurations },
+          secretFields: integrationSecretFields(integration.providerId),
+        }));
+
         this.logger.trace(
           {
             integrationId: command.integrationId,
@@ -74,10 +87,12 @@ export class AutoConfigureIntegration {
           'Auto-configuration completed successfully'
         );
 
+        // Decrypted: the controller removes the secrets for callers that may not see credentials.
         return {
           success: true,
           message: result.message || 'Integration auto-configured successfully',
-          integration: { ...encryptedIntegration, configurations: updatedConfigurations },
+          integration: { ...integration, configurations: updatedConfigurations },
+          webhookUrl,
         };
       } else {
         this.logger.warn(
@@ -92,6 +107,7 @@ export class AutoConfigureIntegration {
         return {
           success: false,
           message: result.message || 'Auto-configuration failed',
+          webhookUrl,
         };
       }
     } catch (error) {
@@ -103,6 +119,7 @@ export class AutoConfigureIntegration {
       return {
         success: false,
         message: `Auto-configuration failed: ${error.message}`,
+        webhookUrl,
       };
     }
   }

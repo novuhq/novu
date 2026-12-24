@@ -8,60 +8,71 @@ It's a great way to build email templates that are consistent with your brand an
 
 ## Getting Started
 
+React Email's `render` function turns a component into an HTML string. It returns a promise, so `await` it and return the result as the `body` of `step.email`.
+
 <Steps>
-    <Step title="Install React.Email components">
+    <Step title="Install the packages">
         ```bash
-        npm install @react-email/components react-email
+        npm install @novu/framework @react-email/components react react-dom zod zod-to-json-schema
         ```
     </Step>
     <Step title="Write your email">
-        ```tsx
+        ```tsx emails/test-email.tsx
+        import { Body, Container, Head, Html, render } from '@react-email/components';
 
         interface TestEmailProps {
-            name: string
+          name: string;
         }
 
-        export const TestEmailTemplate = ({ name }: TestEmailProps) => {
-            return (
-                <Html>
-                    <Head />
-                    <Body>
-                        <Container>
-                            Hello {name} welcome to your first React E-mail template!
-                        </Container>
-                    </Body>
-                </Html>
-            );
-        };
+        export const TestEmailTemplate = ({ name }: TestEmailProps) => (
+          <Html>
+            <Head />
+            <Body>
+              <Container>Hello {name}, welcome to your first React Email template!</Container>
+            </Body>
+          </Html>
+        );
 
-        export default TestEmailTemplate;
-
-        export function renderEmail(name: string) {
-            return render(<TestEmailTemplate name={name} />);
+        export async function renderEmail(name: string): Promise<string> {
+          return render(<TestEmailTemplate name={name} />);
         }
         ```
     </Step>
     <Step title="Write your workflow">
-        ```tsx
+        ```tsx workflows.ts
+        import { workflow } from '@novu/framework';
+        import { z } from 'zod';
+        import { renderEmail } from './emails/test-email';
 
-        export const testWorkflow = workflow('test-workflow', async ({ step, payload }) => {
-            await step.email('send-email', async (controls) => {
-                return {
-                    subject: controls.subject,
-                    body: renderEmail(payload.userName),
-                };
-            },
-            {
+        export const testWorkflow = workflow(
+          'test-workflow',
+          async ({ step, payload }) => {
+            await step.email(
+              'send-email',
+              async (controls) => ({
+                subject: controls.subject,
+                body: await renderEmail(payload.userName),
+              }),
+              {
                 controlSchema: z.object({
-                    subject: z.string().default('A Successful Test on Novu from {{userName}}'),
+                  subject: z.string().default('A successful test on Novu from {{payload.userName}}'),
                 }),
-            });
-        }, {
+              }
+            );
+          },
+          {
             payloadSchema: z.object({
-                userName: z.string().default('John Doe'),
+              userName: z.string().default('John Doe'),
             }),
-        });
+          }
+        );
         ```
     </Step>
-
+    <Step title="Serve the workflow">
+        Add `testWorkflow` to the `serve` function of your [Bridge Endpoint](/framework/endpoint).
+    </Step>
 </Steps>
+
+<Note>
+  Rendering runs in your bridge application, not in Novu. If the `body` you return isn't a string, for example because `await` is missing, the step fails output validation.
+</Note>

@@ -1,12 +1,13 @@
 import { SubscriberResponseDto } from '@novu/api/models/components';
 import type { ChannelEndpointType, IIntegration } from '@novu/shared';
-import { ChannelTypeEnum, ChatProviderIdEnum, providers } from '@novu/shared';
+import { ChannelTypeEnum, providers } from '@novu/shared';
 import type { ChannelConnectionDto } from '@/api/channel-connections';
 import type { ChannelEndpointDto, ChannelEndpointPayload } from '@/api/channel-endpoints';
 import {
   type ChatEndpointTypeOption,
   getAddableEndpointTypes,
   getAddableToolEndpointTypes,
+  isPhoneBasedChatProvider,
 } from './chat-endpoint-types';
 
 export type EditableCredentialRow = {
@@ -120,19 +121,8 @@ const GROUP_ORDER: ChannelTypeEnum[] = [
   ChannelTypeEnum.CHAT,
 ];
 
-function getProviderDisplayName(providerId: string): string {
+export function getProviderDisplayName(providerId: string): string {
   return providers.find((provider) => provider.id === providerId)?.displayName ?? providerId;
-}
-
-/** Chat providers that deliver to the subscriber's phone number rather than a webhook/channel endpoint. */
-const PHONE_BASED_CHAT_PROVIDERS = new Set<string>([
-  ChatProviderIdEnum.WhatsAppBusiness,
-  ChatProviderIdEnum.Sendblue,
-  ChatProviderIdEnum.PhotonImessage,
-]);
-
-function isPhoneBasedChatProvider(providerId: string): boolean {
-  return PHONE_BASED_CHAT_PROVIDERS.has(providerId);
 }
 
 function getActiveIntegrationsByChannel(integrations: IIntegration[], channel: ChannelTypeEnum): IIntegration[] {

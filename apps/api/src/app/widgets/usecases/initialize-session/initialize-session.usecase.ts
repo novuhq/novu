@@ -6,9 +6,10 @@ import {
   LogDecorator,
   SelectIntegration,
   SelectIntegrationCommand,
+  SubscriberTokensRequirement,
 } from '@novu/application-generic';
 import { EnvironmentRepository } from '@novu/dal';
-import { ChannelTypeEnum, InAppProviderIdEnum } from '@novu/shared';
+import { ChannelTypeEnum, InAppProviderIdEnum, SubscriberSessionAuthMethodEnum } from '@novu/shared';
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { isHmacValidForAnyKey } from '../../../shared/helpers/is-valid-hmac';
@@ -16,6 +17,7 @@ import {
   SubscriberSessionAuthStatsService,
   SubscriberSessionSourceEnum,
 } from '../../../shared/services/subscriber-session-auth-stats.service';
+import { subscriberTokenRequiredForSession } from '../../../shared/utils/subscriber-token-required.error';
 
 import { SessionInitializeResponseDto } from '../../dtos/session-initialize-response.dto';
 import { InitializeSessionCommand } from './initialize-session.command';
@@ -28,7 +30,8 @@ export class InitializeSession {
     private authService: AuthService,
     private selectIntegration: SelectIntegration,
     private subscriberSessionAuthStatsService: SubscriberSessionAuthStatsService,
-    private apiKeyRevocationService: ApiKeyRevocationService
+    private apiKeyRevocationService: ApiKeyRevocationService,
+    private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {}
 
   @LogDecorator()
@@ -38,6 +41,15 @@ export class InitializeSession {
 
     if (!environment) {
       throw new BadRequestException('Please provide a valid app identifier');
+    }
+
+    if (
+      await this.subscriberTokensRequirement.isRequired({
+        organizationId: environment._organizationId,
+        environmentId: environment._id,
+      })
+    ) {
+      throw subscriberTokenRequiredForSession();
     }
 
     const selection = await this.selectIntegration.execute(
@@ -94,7 +106,7 @@ export class InitializeSession {
 
     void this.subscriberSessionAuthStatsService.record({
       environmentId: environment._id,
-      hmacValid,
+      authMethod: hmacValid ? SubscriberSessionAuthMethodEnum.HMAC : SubscriberSessionAuthMethodEnum.NONE,
       clientVersion: command.clientVersion,
       source: SubscriberSessionSourceEnum.LEGACY_WIDGET,
     });

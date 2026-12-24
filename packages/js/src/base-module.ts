@@ -1,13 +1,29 @@
 import { InboxService } from './api';
 import { NovuEventEmitter } from './event-emitter';
 import { Result, Session } from './types';
-import { NovuError } from './utils/errors';
+import { NovuError, SignedOutError, SubscriberTokenRequiredError } from './utils/errors';
 
 interface CallQueueItem {
   fn: () => Promise<unknown>;
-  resolve: (value: any | PromiseLike<any>) => void;
+  resolve(value: unknown): void;
   reject: (reason?: unknown) => void;
 }
+
+const sessionFailure = (error: unknown) => {
+  if (error instanceof SubscriberTokenRequiredError) {
+    return error;
+  }
+
+  return new NovuError(
+    error instanceof SignedOutError ? error.message : 'Failed to initialize session, please contact the support',
+    error
+  );
+};
+
+const unwrapRefusal = <R extends { error?: unknown } | undefined>(result: R): R =>
+  result?.error instanceof NovuError && result.error.originalError instanceof SubscriberTokenRequiredError
+    ? { ...result, error: result.error.originalError }
+    : result;
 
 export class BaseModule {
   _inboxService: InboxService;
@@ -28,14 +44,13 @@ export class BaseModule {
       if (data) {
         this.onSessionSuccess(data);
         this.#callsQueue.forEach(async ({ fn, resolve }) => {
-          resolve(await fn());
+          resolve(unwrapRefusal((await fn()) as { error?: unknown } | undefined));
         });
         this.#callsQueue = [];
       } else if (error) {
-        this.onSessionError(error);
         this.#sessionError = error;
         this.#callsQueue.forEach(({ resolve }) => {
-          resolve({ error: new NovuError('Failed to initialize session, please contact the support', error) });
+          resolve({ error: sessionFailure(error) });
         });
         this.#callsQueue = [];
       }
@@ -44,17 +59,18 @@ export class BaseModule {
 
   protected onSessionSuccess(_: Session): void {}
 
-  protected onSessionError(_: unknown): void {}
-
   async callWithSession<T, E = NovuError>(fn: () => Result<T, E>): Result<T, E> {
     if (this._inboxService.isSessionInitialized) {
-      return fn();
+      return unwrapRefusal(await fn());
+    }
+
+    this.#sessionError ??= this._inboxService.sessionFailure;
+    if (this.#sessionError && this._inboxService.retrySignIn()) {
+      this.#sessionError = undefined;
     }
 
     if (this.#sessionError) {
-      return Promise.resolve({
-        error: new NovuError('Failed to initialize session, please contact the support', this.#sessionError),
-      }) as Result<T, E>;
+      return Promise.resolve({ error: sessionFailure(this.#sessionError) }) as Result<T, E>;
     }
 
     return new Promise((resolve, reject) => {

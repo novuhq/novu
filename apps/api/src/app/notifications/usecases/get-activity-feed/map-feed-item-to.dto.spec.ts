@@ -34,6 +34,25 @@ describe('mapFeedItemToDto', () => {
     expect(mapFeedItemToDto(entity).overrides).to.equal(undefined);
   });
 
+  it("returns each job's step identifier and name", () => {
+    const entity = {
+      _id: 'notification-id',
+      jobs: [
+        {
+          _id: 'job-id',
+          type: StepTypeEnum.EMAIL,
+          executionDetails: [],
+          step: { _id: 'step-id', stepId: 'email-step', name: 'Email' },
+        },
+      ],
+    } as unknown as NotificationFeedItemEntity;
+
+    const step = mapFeedItemToDto(entity).jobs?.[0]?.step;
+
+    expect(step?.stepId).to.equal('email-step');
+    expect(step?.name).to.equal('Email');
+  });
+
   it('maps nested step filter groups in filter children without throwing', () => {
     const entity = {
       _id: 'notification-id',
@@ -250,6 +269,98 @@ describe('mapFeedItemToDto', () => {
     expect(dto.subscriber?.email).to.equal(null);
     expect(dto.subscriber?.firstName).to.equal(null);
     expect(dto.subscriber?.lastName).to.equal(null);
+  });
+});
+
+describe('mapFeedItemToDto filtered values', () => {
+  function mapRun(run: Pick<NotificationFeedItemEntity, 'payload' | 'overrides' | 'sensitiveFields'>) {
+    return mapFeedItemToDto({ _id: 'notification-id', jobs: [], ...run } as unknown as NotificationFeedItemEntity);
+  }
+
+  it('lists the payload and override values Filter replaced, with the word each one matched', () => {
+    const dto = mapRun({
+      payload: { otp: '[filtered]', name: 'Ada', user: { loginLink: '[filtered]' } },
+      overrides: { email: { apiKey: '[filtered]' } },
+      sensitiveFields: ['otp', 'login link', 'api key'],
+    });
+
+    expect(dto.redaction).to.deep.equal({
+      hidden: [],
+      wholeBlocks: [],
+      filtered: [
+        { path: 'payload.otp', word: 'otp' },
+        { path: 'payload.user.loginLink', word: 'login link' },
+        { path: 'overrides.email.apiKey', word: 'api key' },
+      ],
+    });
+  });
+
+  it("leaves the note out for a run that hasn't ended yet, whose values are still real", () => {
+    expect(mapRun({ payload: { otp: '123456' }, sensitiveFields: ['otp'] }).redaction).to.equal(undefined);
+  });
+
+  it('leaves the note out for a run without sensitive fields, whatever its values read', () => {
+    expect(mapRun({ payload: { otp: '[filtered]' } }).redaction).to.equal(undefined);
+  });
+
+  it("lists the jobs' copies of the payload and their digest events too, since Filter replaced them as well", () => {
+    const dto = mapFeedItemToDto({
+      _id: 'notification-id',
+      payload: { name: 'Ada' },
+      sensitiveFields: ['otp'],
+      jobs: [
+        {
+          _id: 'job-id',
+          type: StepTypeEnum.DIGEST,
+          executionDetails: [],
+          step: { _id: 'step-id' },
+          payload: { otp: '[filtered]' },
+          digest: { type: 'regular', amount: 5, unit: 'minutes', events: [{ otp: '[filtered]' }] },
+        },
+      ],
+    } as unknown as NotificationFeedItemEntity);
+
+    expect(dto.redaction?.filtered).to.deep.equal([
+      { path: 'jobs.0.payload.otp', word: 'otp' },
+      { path: 'jobs.0.digest.events.0.otp', word: 'otp' },
+    ]);
+  });
+
+  it('finds a value under a key named like a root, such as the word payload in the payload', () => {
+    const dto = mapRun({ payload: { payload: '[filtered]' }, sensitiveFields: ['payload'] });
+
+    expect(dto.redaction?.filtered).to.deep.equal([{ path: 'payload.payload', word: 'payload' }]);
+  });
+});
+
+describe('mapFeedItemToDto raw execution details', () => {
+  const entity = {
+    _id: 'notification-id',
+    jobs: [
+      {
+        _id: 'job-id',
+        type: StepTypeEnum.EMAIL,
+        step: { _id: 'step-id' },
+        executionDetails: [
+          {
+            _id: 'detail-id',
+            detail: 'Message sending failed',
+            raw: '{"config":{"headers":{"api-key":"provider-secret"}}}',
+          },
+        ],
+      },
+    ],
+  } as unknown as NotificationFeedItemEntity;
+
+  it('leaves raw data out unless asked, since it can hold provider credentials', () => {
+    expect(mapFeedItemToDto(entity).jobs?.[0].executionDetails[0].raw).to.equal(undefined);
+    expect(mapFeedItemToDto(entity, { includeRawTraces: false }).jobs?.[0].executionDetails[0].raw).to.equal(undefined);
+  });
+
+  it('keeps raw data when asked', () => {
+    expect(mapFeedItemToDto(entity, { includeRawTraces: true }).jobs?.[0].executionDetails[0].raw).to.equal(
+      '{"config":{"headers":{"api-key":"provider-secret"}}}'
+    );
   });
 });
 

@@ -1,14 +1,19 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
-import { ChannelTypeEnum, PermissionsEnum, SeverityLevelEnum, UserSessionData } from '@novu/shared';
+import { NoCustomerData, RequirePermissions, SensitiveResource } from '@novu/application-generic';
+import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
 import { ApiCommonResponses, ApiOkResponse, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
+import { canReadRawTraces } from '../shared/utils/auth.utils';
 import { ActivitiesRequestDto } from './dtos/activities-request.dto';
 import { ActivitiesResponseDto, ActivityNotificationResponseDto } from './dtos/activities-response.dto';
+import {
+  ActivitiesResponseDtoRedactor,
+  ActivityNotificationResponseDtoRedactor,
+} from './dtos/activities-response.dto.redactor';
 import { ActivityGraphStatesResponse } from './dtos/activity-graph-states-response.dto';
 import { ActivityStatsResponseDto } from './dtos/activity-stats-response.dto';
 import { GetActivityCommand } from './usecases/get-activity/get-activity.command';
@@ -32,6 +37,7 @@ export class NotificationsController {
   ) {}
 
   @Get('')
+  @SensitiveResource(ActivitiesResponseDtoRedactor)
   @OAuthAccessible()
   @ApiOkResponse({
     type: ActivitiesResponseDto,
@@ -49,36 +55,6 @@ export class NotificationsController {
     @UserSession() user: UserSessionData,
     @Query() query: ActivitiesRequestDto
   ): Promise<ActivitiesResponseDto> {
-    let channelsQuery: ChannelTypeEnum[] | null = null;
-    if (query.channels) {
-      channelsQuery = Array.isArray(query.channels) ? query.channels : [query.channels];
-    }
-
-    let templatesQuery: string[] | null = null;
-    if (query.templates) {
-      templatesQuery = Array.isArray(query.templates) ? query.templates : [query.templates];
-    }
-
-    let emailsQuery: string[] = [];
-    if (query.emails) {
-      emailsQuery = Array.isArray(query.emails) ? query.emails : [query.emails];
-    }
-
-    let subscribersQuery: string[] = [];
-    if (query.subscriberIds) {
-      subscribersQuery = Array.isArray(query.subscriberIds) ? query.subscriberIds : [query.subscriberIds];
-    }
-
-    let transactionIdQuery: string[] | undefined;
-    if (query.transactionId) {
-      transactionIdQuery = Array.isArray(query.transactionId) ? query.transactionId : [query.transactionId];
-    }
-
-    let severityQuery: SeverityLevelEnum[] | null = null;
-    if (query.severity) {
-      severityQuery = Array.isArray(query.severity) ? query.severity : [query.severity];
-    }
-
     return this.getActivityFeedUsecase.execute(
       GetActivityFeedCommand.create({
         page: query.page,
@@ -86,18 +62,19 @@ export class NotificationsController {
         organizationId: user.organizationId,
         environmentId: user.environmentId,
         userId: user._id,
-        channels: channelsQuery,
-        templates: templatesQuery,
-        emails: emailsQuery,
+        channels: query.channels ?? null,
+        templates: query.templates ?? null,
+        emails: query.emails ?? [],
         search: query.search,
-        subscriberIds: subscribersQuery,
-        transactionId: transactionIdQuery,
+        subscriberIds: query.subscriberIds ?? [],
+        transactionId: query.transactionId,
         topicKey: query.topicKey,
         subscriptionId: query.subscriptionId,
-        severity: severityQuery,
+        severity: query.severity ?? null,
         after: query.after,
         before: query.before,
         contextKeys: query.contextKeys,
+        includeRawTraces: canReadRawTraces(user.scheme),
       })
     );
   }
@@ -111,6 +88,7 @@ export class NotificationsController {
     deprecated: true,
   })
   @Get('/stats')
+  @NoCustomerData('weekly and monthly sent counts')
   @ExternalApiAccessible()
   @SdkGroupName('Notifications.Stats')
   @RequirePermissions(PermissionsEnum.NOTIFICATION_READ)
@@ -124,6 +102,7 @@ export class NotificationsController {
   }
 
   @Get('/graph/stats')
+  @NoCustomerData('daily event counts with workflow ids and channels')
   @ExternalApiAccessible()
   @ApiExcludeEndpoint()
   @ApiResponse(ActivityGraphStatesResponse, 200, true)
@@ -156,6 +135,7 @@ export class NotificationsController {
   }
 
   @Get('/:notificationId')
+  @SensitiveResource(ActivityNotificationResponseDtoRedactor)
   @OAuthAccessible()
   @ApiResponse(ActivityNotificationResponseDto)
   @ApiOperation({
@@ -176,6 +156,7 @@ export class NotificationsController {
         organizationId: user.organizationId,
         environmentId: user.environmentId,
         userId: user._id,
+        includeRawTraces: canReadRawTraces(user.scheme),
       })
     );
   }

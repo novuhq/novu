@@ -21,6 +21,17 @@ export interface IIntegrationFilter {
   children: FilterParts[];
 }
 
+/**
+ * The last "Verify integration" check of the saved credentials that the provider rejected. Cleared when a later check
+ * passes or the credentials change.
+ */
+export interface IIntegrationVerificationError {
+  /** What the provider said. */
+  message: string;
+  /** When the check ran, as an ISO date. */
+  checkedAt: string;
+}
+
 export interface IIntegration {
   _id: string;
 
@@ -61,4 +72,6 @@ export interface IIntegration {
   rules?: Record<string, unknown> | null;
 
   connected?: boolean;
+
+  verificationError?: IIntegrationVerificationError;
 }

@@ -34,12 +34,17 @@ export class RemoveMessage {
     if (!subscriber) throw new NotFoundException(`Subscriber ${command.subscriberId} not found`);
 
     try {
-      const deletedMessage = await this.messageRepository.delete({
-        _environmentId: command.environmentId,
-        _organizationId: command.organizationId,
-        _id: command.messageId,
-        _subscriberId: subscriber._id,
-      });
+      const deletedMessage = await this.messageRepository.delete(
+        this.messageRepository.withContextKeysFilter(
+          {
+            _environmentId: command.environmentId,
+            _organizationId: command.organizationId,
+            _id: command.messageId,
+            _subscriberId: subscriber._id,
+          },
+          command.contextKeys
+        )
+      );
 
       if (deletedMessage.deletedCount) {
         await Promise.all([
@@ -74,6 +79,7 @@ export class RemoveMessage {
         event: eventMessage,
         userId: subscriber._id,
         _environmentId: subscriber._environmentId,
+        _organizationId: subscriber._organizationId,
         contextKeys: [],
       },
       groupId: subscriber._organizationId,

@@ -13,9 +13,20 @@ Complete this setup once for your product. After the integration exists in Novu,
 - Administrator privileges for granting API permissions
 - Access to [Novu dashboard](https://dashboard.novu.co)
 
+## Choose a setup mode
+
+The Microsoft Teams setup in the Novu dashboard has two modes:
+
+| Mode | What you do | What Novu does |
+| --- | --- | --- |
+| **Quick setup** | Sign in with an Azure admin account, then publish the bot in Teams. | Creates the App Registration and the Bot Service resource in your tenant, enables the Teams channel, grants the required Graph permissions, and saves the credentials. |
+| **Manual** | Create the App Registration, permissions, and Azure Bot yourself, then paste the credentials. | Gives you the OAuth callback URL, a one-click Azure Bot deployment, and the Teams app package. |
+
+Quick setup takes a few minutes and is the faster path if you have an Azure admin account. See [Configure the Teams (Bot) integration in Novu](#configure-the-teams-bot-integration-in-novu) for both flows. The next section documents every Azure and Teams step in detail, and is the reference for the Manual mode.
+
 ## Azure and Teams configuration
 
-Before you can configure Novu, you must create the infrastructure that hosts your bot. This involves two distinct portals:
+Before you can configure Novu in Manual mode, you must create the infrastructure that hosts your bot. This involves two distinct portals:
 - **Azure portal**: To create the identity (App Registration) and infrastructure (Bot Service).
 - **Teams Developer Portal**: To create the app package that your customers can install.
 
@@ -148,6 +159,7 @@ These permissions let your app list teams and channels and decide where to send 
     - `AppCatalog.Read.All` - resolve your Teams app in the org catalog
     - `TeamsAppInstallation.ReadWriteSelfForTeam.All` (optional) - programmatically install the app into a team
     - `TeamsAppInstallation.ReadWriteSelfForUser.All` (required only for [OAuth DM linking](/platform/integrations/chat/ms-teams-connect#link-a-subscriber-for-direct-messages)) - install the app for a user during the link-user flow
+    - `Files.ReadWrite.All` (required only for [file attachments](/platform/integrations/chat/ms-teams#file-attachments)) - store the files you send in the channel's SharePoint folder or the recipient's OneDrive
   </Step>
 
 <Step title="Confirm permissions">
@@ -269,7 +281,10 @@ Now you create the Teams “wrapper” around your app registration and bot.
 
 <Step title="Fill in Basic information">
     In the left sidebar, click **Basic information**.
-    Fill in the required fields (names, descriptions, developer info, URLs) and then click **Save**.
+    Fill in the required fields (names, descriptions, developer info, URLs).
+    Set **Application (client) ID** to the Application (client) ID from your app registration, and then click **Save**.
+
+    This adds `webApplicationInfo` to the app manifest. Novu needs it to install your bot for subscribers and teams: the `TeamsAppInstallation.ReadWriteSelfForUser.All` and `TeamsAppInstallation.ReadWriteSelfForTeam.All` permissions only work for a Teams app that names your app registration. Without it, [linking a subscriber for direct messages](/platform/integrations/chat/ms-teams-connect#link-a-subscriber-for-direct-messages) fails.
   </Step>
 
 <Step title="Open App features">
@@ -339,37 +354,49 @@ Follow the steps in the [Microsoft Teams documentation](https://learn.microsoft.
 
 ## Configure the Teams (Bot) integration in Novu
 
-Now that you’ve configured your Azure Bot, provide Novu with the credentials to integrate it.
-
 <Steps>
-  <Step title="Log in to the Novu dashboard">
-    Open the [Novu Dashboard](https://dashboard.novu.co).
-  </Step>
+  <Step title="Open the Microsoft Teams setup">
+    In the Novu dashboard, open the [Integration Store](https://dashboard.novu.co/integrations?utm_campaign=docs-chat-msteams) and click **Add provider**. Search for **MSTeams** and select it.
 
-<Step title="Open Integrations Store">
-    In the sidebar, click Integrations Store.
+    The panel connects the provider to the environment you are working in. Use the **Environment** selector at the top of the panel to pick a different one.
   </Step>
+  <Step title="Set up Azure">
+    <Tabs>
+      <Tab title="Quick setup">
+        Click **Set Up Azure** and sign in with an Azure admin account. Novu creates the App Registration and the Bot Service resource in your tenant, enables the Teams channel, grants the required Graph permissions, and saves the credentials on the integration.
 
-<Step title="Connect a provider">
-    In the **Integration Store**, click **Connect provider** to begin setup.
+        If the Microsoft sign-in is closed or denied, nothing is saved. Click **Set Up Azure** again to retry.
+      </Tab>
+      <Tab title="Manual">
+        1. **Create an App Registration.** Click **Open App Registrations** and register a multi-tenant app in Microsoft Entra ID. Copy the **OAuth callback URL** shown in the panel into the redirect URI field. See [Create the app identity](#create-the-app-identity-azure-ad) and [Add Novu's redirect URI](#add-novus-redirect-uri).
+        2. **Add Microsoft Graph API permissions.** In **API permissions**, add the permissions listed in [Add Microsoft Graph app permissions](#add-microsoft-graph-app-permissions), then grant admin consent.
+        3. **Paste the credentials.** Copy these from the app's **Overview** page and from **Certificates & secrets**:
+            - **Microsoft App ID**: your `BOT_APP_ID`.
+            - **Client Secret**: your `BOT_APP_SECRET`.
+            - **Directory (tenant) ID**: your `APP_TENANT_ID`. This value identifies the tenant where you registered the app.
+        4. **Deploy the Azure Bot.** Click **Deploy to Azure**. It deploys a free F0, single-tenant bot with the messaging endpoint already filled in.
+      </Tab>
+    </Tabs>
   </Step>
-
-<Step title="Select MSTeams">
+  <Step title="Publish the bot in Teams">
+    Click **Download app package**, then **Open Teams Admin Center**. Upload the app package, allow the app in your permission policy, and grant admin consent for the tenant.
   </Step>
+  <Step title="Connect the provider">
+    Click **Connect provider**. Novu creates the integration in the selected environment and it is ready to send.
 
-<Step title="Enter credentials">
-    Enter the credentials you saved from the Azure Portal:
-    - **Client ID**: Enter your `BOT_APP_ID`.
-    - **Client Secret**: Enter your `BOT_APP_SECRET`.
-    - **App Tenant ID**: Enter your `APP_TENANT_ID`. This value identifies the tenant where you registered the app.
-    - **Redirect URL** (Optional): Where the **tenant administrator** is sent in **your application** after Novu processes the OAuth callback. This is not the Azure redirect URI - see [Add Novu's redirect URI](#add-novus-redirect-uri).
-    ![Novu integration](/images/channels-and-providers/chat/msteams/novu-msteams-integration.png)
-  </Step>
-
-<Step title="Create the integration">
-    Review your credentials, then click **Create Integration** to save.
+    To change the integration name or identifier before connecting, open **Advanced settings**.
   </Step>
 </Steps>
+
+<Frame>
+  <img src="/images/channels-and-providers/chat/msteams/novu-msteams-integration.png" alt="Connect Microsoft Teams panel in the Novu dashboard with Quick setup and Manual modes" width="520" />
+</Frame>
+
+To set a **Redirect URL**, open the integration after you connect and enter it in the credentials. This is where the **tenant administrator** is sent in **your application** after Novu processes the OAuth callback. This is not the Azure redirect URI. See [Add Novu's redirect URI](#add-novus-redirect-uri).
+
+<Note>
+  After you connect, Novu stores the client secret encrypted and shows it as a mask. To change it later, use **Replace credentials** on the integration. See [Manage saved credentials](/platform/integrations#manage-saved-credentials).
+</Note>
 
 From now on, Novu can send messages as your bot once an organization's tenant is connected and the app is installed in Teams.
 

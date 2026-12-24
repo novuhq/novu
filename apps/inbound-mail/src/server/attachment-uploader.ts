@@ -1,9 +1,7 @@
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import pino from 'pino';
 import { env } from '../config/env';
-
-const logger = pino();
+import logger from './logger';
 
 const LOG_CONTEXT = 'AttachmentUploader';
 
@@ -235,7 +233,6 @@ async function uploadSingle(
       messageId,
       filename,
       attachmentSource: 's3' satisfies AttachmentSource,
-      storagePath,
       size: content.byteLength,
     },
     'Attachment stored in S3'

@@ -1,4 +1,3 @@
-import { StandardNovuOptions } from '@novu/js';
 import { buildSubscriber } from '@novu/js/internal';
 import React, { useMemo } from 'react';
 import { useNotificationOutlets } from '../hooks/internal/useNotificationOutlets';
@@ -50,35 +49,15 @@ const DefaultInbox = (props: DefaultInboxProps) => {
 };
 
 export const Inbox = React.memo((props: InboxProps) => {
-  const { subscriberId, ...propsWithoutSubscriberId } = props;
-  const subscriber = useMemo(
-    () => buildSubscriber({ subscriberId: props.subscriberId, subscriber: props.subscriber }),
-    [props.subscriberId, props.subscriber]
-  );
-  const applicationIdentifier = props.applicationIdentifier ? props.applicationIdentifier : ''; // for keyless we provide an empty string, the api will generate a identifier
   const novu = useUnsafeNovu();
 
   if (novu) {
-    return (
-      <InboxChild {...propsWithoutSubscriberId} applicationIdentifier={applicationIdentifier} subscriber={subscriber} />
-    );
+    return <InboxChild {...props} />;
   }
 
-  const providerProps = {
-    applicationIdentifier,
-    subscriberHash: props.subscriberHash,
-    contextHash: props.contextHash,
-    backendUrl: props.backendUrl,
-    socketUrl: props.socketUrl,
-    socketOptions: props.socketOptions,
-    subscriber,
-    defaultSchedule: props.defaultSchedule,
-    context: props.context,
-  } satisfies StandardNovuOptions;
-
   return (
-    <InternalNovuProvider {...providerProps}>
-      <InboxChild {...propsWithoutSubscriberId} applicationIdentifier={applicationIdentifier} subscriber={subscriber} />
+    <InternalNovuProvider {...props}>
+      <InboxChild {...props} />
     </InternalNovuProvider>
   );
 });

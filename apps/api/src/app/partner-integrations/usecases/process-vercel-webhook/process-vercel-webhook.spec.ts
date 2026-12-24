@@ -1,13 +1,14 @@
 import crypto from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { PinoLogger } from '@novu/application-generic';
+import { PinoLogger, readAuditRequestFacts } from '@novu/application-generic';
 import {
   CommunityOrganizationRepository,
   CommunityUserRepository,
   EnvironmentRepository,
   MemberRepository,
 } from '@novu/dal';
+import { AuditActorTypeEnum, AuditSourceEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import { assert, restore, stub } from 'sinon';
@@ -158,6 +159,35 @@ describe('ProcessVercelWebhook', () => {
       environmentId: 'test-env-id',
       bridgeUrl: 'https://test.vercel.app/api/novu',
       source: 'vercel',
+    });
+  });
+
+  it("credits the deploy's changes to Vercel, not to the owner the sync runs as", async () => {
+    let factsInSync: ReturnType<typeof readAuditRequestFacts> | undefined;
+    syncUsecaseMock.execute.callsFake(async () => {
+      factsInSync = readAuditRequestFacts();
+
+      return true;
+    });
+    const body = {
+      type: 'deployment.succeeded',
+      payload: {
+        team: { id: 'team-id' },
+        project: { id: 'project-id' },
+        deployment: { url: 'test.vercel.app' },
+        target: 'production',
+      },
+    };
+    const hmac = crypto
+      .createHmac('sha1', process.env.VERCEL_CLIENT_SECRET ?? '')
+      .update(JSON.stringify(body))
+      .digest('hex');
+
+    await processVercelWebhook.execute({ body, signatureHeader: hmac });
+
+    expect(factsInSync).to.deep.equal({
+      actor: { type: AuditActorTypeEnum.SERVICE, id: AuditSourceEnum.VERCEL, name: 'Vercel' },
+      source: AuditSourceEnum.VERCEL,
     });
   });
 

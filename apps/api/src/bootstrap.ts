@@ -19,7 +19,10 @@ import helmet from 'helmet';
 import { ResponseInterceptor } from './app/shared/framework/response.interceptor';
 import { setupSwagger } from './app/shared/framework/swagger/swagger.controller';
 
+import { accessLogMiddleware } from './app/shared/middleware/access-log.middleware';
+import { auditRequestContextMiddleware } from './app/shared/middleware/audit-request-context.middleware';
 import { RequestIdMiddleware } from './app/shared/middleware/request-id.middleware';
+import { RequestLogSensitiveFields } from './app/shared/services/request-log-sensitive-fields.service';
 
 import { AppModule } from './app.module';
 import { CONTEXT_PATH, corsOptionsDelegate } from './config';
@@ -128,6 +131,9 @@ export async function bootstrap(
   const transactionIdMiddleware = new RequestIdMiddleware();
   app.use((req, res, next) => transactionIdMiddleware.use(req, res, next));
 
+  // Before the body parsers, so a request they reject gets an access line too.
+  app.use(accessLogMiddleware);
+
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,
@@ -146,6 +152,8 @@ export async function bootstrap(
   app.use(extendedBodySizeRoutes, bodyParser.urlencoded({ limit: '30mb', extended: true }));
 
   app.use('/v1/agents', bodyParser.json({ limit: '8mb', verify: agentRawBodyBuffer }));
+  // Slack sends interactions and slash commands form-encoded; their signature covers the raw bytes in every edition.
+  app.use('/v1/agents', bodyParser.urlencoded({ limit: '8mb', extended: true, verify: agentRawBodyBuffer }));
 
   // Add text/plain parser specifically for inbound webhooks (SNS confirmations)
   app.use(
@@ -182,9 +190,25 @@ export async function bootstrap(
     })
   );
 
+  /*
+   * The last app-level middleware, so no middleware sits between it and the route handlers, where changes are
+   * recorded and its context has to last.
+   */
+  app.use(auditRequestContextMiddleware);
+
   const document = await setupSwagger(app, bootstrapOptions?.internalSdkGeneration);
 
-  app.useGlobalFilters(new AllExceptionsFilter(app.get(Logger), app.get(RequestLogRepository)));
+  /*
+   * A PinoLogger, not the Nest `Logger` adapter: the adapter would log the filter's message text as `context`
+   * and leave `msg` as the raw exception message.
+   */
+  app.useGlobalFilters(
+    new AllExceptionsFilter(
+      await app.resolve(PinoLogger),
+      app.get(RequestLogRepository),
+      app.get(RequestLogSensitiveFields)
+    )
+  );
 
   /*
    * Handle unhandled promise rejections

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { buildSlug, shortenEnvironmentName } from '@novu/application-generic';
+import { AuditLogService, buildSlug, shortenEnvironmentName } from '@novu/application-generic';
 import { EnvironmentRepository } from '@novu/dal';
-import { ShortIsPrefixEnum } from '@novu/shared';
+import { AuditActionEnum, AuditResourceTypeEnum, ShortIsPrefixEnum } from '@novu/shared';
 
+import { apiKeyDisplayName } from '../../../environments-v1/usecases/api-key-audit';
 import { CliDeviceSessionNotFoundError, CliDeviceSessionService } from '../../services/cli-device-session.service';
 import { ApproveCliDeviceSessionCommand } from './approve-cli-device-session.command';
 
@@ -11,7 +12,8 @@ import { ApproveCliDeviceSessionCommand } from './approve-cli-device-session.com
 export class ApproveCliDeviceSession {
   constructor(
     private readonly cliDeviceSessionService: CliDeviceSessionService,
-    private readonly environmentRepository: EnvironmentRepository
+    private readonly environmentRepository: EnvironmentRepository,
+    private readonly auditLogService: AuditLogService
   ) {}
 
   async execute(command: ApproveCliDeviceSessionCommand): Promise<{ ok: true }> {
@@ -31,8 +33,10 @@ export class ApproveCliDeviceSession {
       throw new BadRequestException('Invalid API key for the selected environment');
     }
 
+    let session: { name?: string; machineName?: string };
+
     try {
-      await this.cliDeviceSessionService.approve({
+      session = await this.cliDeviceSessionService.approve({
         deviceCode: command.deviceCode,
         approvedByUserId: command.userId,
         apiKey: command.apiKey,
@@ -59,6 +63,18 @@ export class ApproveCliDeviceSession {
 
       throw error;
     }
+
+    // The device code lets the CLI collect the key, so the event keeps only its hash.
+    await this.auditLogService.record(environment._organizationId, () => ({
+      action: AuditActionEnum.CLI_LOGIN_APPROVED,
+      environmentId: environment._id,
+      resource: {
+        type: AuditResourceTypeEnum.CLI_LOGIN,
+        id: createHash('sha256').update(command.deviceCode).digest('hex'),
+        name: session.machineName ?? session.name ?? 'CLI',
+      },
+      details: { secretKey: apiKeyDisplayName(command.apiKey) },
+    }));
 
     return { ok: true };
   }

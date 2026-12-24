@@ -46,7 +46,7 @@ export class TriggerMulticast extends TriggerBase {
 
   @InstrumentUsecase()
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: sequential fan-out over single subscribers, then paged topic subscribers minus exclusions
-  async execute(command: TriggerMulticastCommand) {
+  async execute(command: TriggerMulticastCommand): Promise<number> {
     const { environmentId, organizationId, to: recipients, actor } = command;
 
     try {
@@ -168,6 +168,8 @@ export class TriggerMulticast extends TriggerBase {
           topicsUsed: topics.length,
         }
       );
+
+      return totalProcessed;
     } catch (e) {
       const error = e as Error;
       await this.createMulticastTrace(
@@ -188,7 +190,7 @@ export class TriggerMulticast extends TriggerBase {
         organization: command.organizationId,
         triggerIdentifier: command.identifier,
         userId: command.userId,
-        error: e,
+        err: e,
       };
 
       if (isSubscriberIdValidationError(e)) {
@@ -226,8 +228,9 @@ export class TriggerMulticast extends TriggerBase {
         raw_data: rawData ? JSON.stringify(rawData) : null,
         status,
         entity_id: command.requestId,
-        workflow_run_identifier: command.template.triggers[0].identifier,
-        workflow_id: command.template._id,
+        workflow_run_identifier: command.identifier,
+        // Bridge workflows are not stored, so they have no _id.
+        workflow_id: command.template._id ?? '',
         provider_id: '',
       };
 
@@ -235,7 +238,7 @@ export class TriggerMulticast extends TriggerBase {
     } catch (error) {
       this.logger.error(
         {
-          error,
+          err: error,
           eventType,
           transactionId: command.transactionId,
           organizationId: command.organizationId,

@@ -5,9 +5,10 @@ import { ChatProviderIdEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { ApiKeyRevocationService } from '../../../auth/api-key-revocation/api-key-revocation.service';
+import { NovuTokens } from '../../../shared/services/novu-tokens.service';
 import { ChatOauthCommand } from './chat-oauth.command';
 import { ChatOauth } from './chat-oauth.usecase';
-import { decodeLegacyChatOauthState } from './legacy-chat-oauth-state';
+import { verifyLegacyChatOauthState } from './legacy-chat-oauth-state';
 
 const ENVIRONMENT_ID = '6a6600c7762b9e152a1f6728';
 const ORGANIZATION_ID = '6a6600c715029ec38931ec00';
@@ -25,6 +26,7 @@ function buildCommand(overrides: Partial<ChatOauthCommand> = {}): ChatOauthComma
 }
 
 describe('ChatOauth (deprecated per-subscriber chat OAuth)', () => {
+  const novuTokens = new NovuTokens();
   let usecase: ChatOauth;
   let integrationRepository: sinon.SinonStubbedInstance<IntegrationRepository>;
   let environmentRepository: sinon.SinonStubbedInstance<EnvironmentRepository>;
@@ -74,7 +76,9 @@ describe('ChatOauth (deprecated per-subscriber chat OAuth)', () => {
       organizationRepository as any,
       featureFlagsService as unknown as FeatureFlagsService,
       sinon.createStubInstance(PinoLogger) as any,
-      apiKeyRevocationService as any
+      apiKeyRevocationService as any,
+      { isRequired: async () => false } as any,
+      novuTokens
     );
 
     stubIntegration({ clientId: CLIENT_ID, secretKey: 'victim-secret' });
@@ -98,7 +102,7 @@ describe('ChatOauth (deprecated per-subscriber chat OAuth)', () => {
     expect(url).to.include('slack.com/oauth');
   });
 
-  it('mints an authorization URL carrying a state signed with the environment key', async () => {
+  it('mints an authorization URL carrying a signed state', async () => {
     stubIntegration({ clientId: CLIENT_ID, secretKey: 'victim-secret', hmac: true });
     const hmacHash = createHash(API_KEY, SUBSCRIBER_ID) as string;
 
@@ -107,21 +111,34 @@ describe('ChatOauth (deprecated per-subscriber chat OAuth)', () => {
     expect(url).to.include(`client_id=${CLIENT_ID}`);
 
     const state = new URL(url).searchParams.get('state') as string;
-    const decoded = decodeLegacyChatOauthState(state, API_KEY);
+    const decoded = verifyLegacyChatOauthState(novuTokens, state);
 
     expect(decoded.environmentId).to.equal(ENVIRONMENT_ID);
     expect(decoded.subscriberId).to.equal(SUBSCRIBER_ID);
     expect(decoded.integrationIdentifier).to.equal('victim-slack');
   });
 
-  it('carries the validated HMAC hash in the state so it survives the provider round trip', async () => {
+  it('keeps the HMAC hash out of the authorization URL and records that the subscriber was verified', async () => {
     stubIntegration({ clientId: CLIENT_ID, hmac: true });
     const hmacHash = createHash(API_KEY, SUBSCRIBER_ID) as string;
 
     const url = await usecase.execute(buildCommand({ hmacHash }));
     const state = new URL(url).searchParams.get('state') as string;
+    const statePayload = Buffer.from(state.split('.')[1], 'base64url').toString();
 
-    expect(decodeLegacyChatOauthState(state, API_KEY).hmacHash).to.equal(hmacHash);
+    expect(url).to.not.include(hmacHash);
+    expect(statePayload).to.not.include(hmacHash);
+    expect(verifyLegacyChatOauthState(novuTokens, state)).to.include({ subscriberVerified: true });
+  });
+
+  it('does not record a verified subscriber when the start checked no hash', async () => {
+    stubHmacRequiredEnabled(false);
+
+    const url = await usecase.execute(buildCommand({ hmacHash: 'unchecked-hash' }));
+    const state = new URL(url).searchParams.get('state') as string;
+
+    expect(verifyLegacyChatOauthState(novuTokens, state)).to.include({ subscriberVerified: false });
+    expect(Buffer.from(state.split('.')[1], 'base64url').toString()).to.not.include('unchecked-hash');
   });
 
   it('rejects a wrong HMAC hash when the integration enables HMAC', async () => {

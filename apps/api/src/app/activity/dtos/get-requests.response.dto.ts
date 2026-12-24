@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RequestLogSource, RequestLogSourceEnum } from '@novu/application-generic';
+import { RedactionNoteDto, RequestLogSource, RequestLogSourceEnum } from '@novu/application-generic';
 import { Type } from 'class-transformer';
 import { IsNumber, IsOptional, IsString } from 'class-validator';
 
@@ -41,6 +41,15 @@ export class RequestLogResponseDto {
   @IsString()
   transactionId: string | null;
 
+  @ApiProperty({
+    description: 'Last 4 characters of the secret key that made the request; null for other requests',
+    type: String,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  apiKeyLast4: string | null;
+
   @ApiProperty({ description: 'Client IP address' })
   @IsString()
   ip: string;
@@ -78,11 +87,22 @@ export class RequestLogResponseDto {
   durationMs: number;
 
   @ApiProperty({
-    description: "Origin of the request: 'http' for API triggers or 'inbound_email' for inbound mail",
+    description: "Origin of the request: 'http' for API requests or 'inbound_email' for inbound mail",
     enum: Object.values(RequestLogSourceEnum),
   })
   @IsString()
   source: RequestLogSource;
+
+  @ApiPropertyOptional({
+    type: RedactionNoteDto,
+    description:
+      'Present when values were hidden or filtered. A filtered path starts at the field holding the value: ' +
+      '`requestBody.payload.otp` and `responseBody.errors.otp.messages.0` inside the JSON bodies, ' +
+      '`url.params.inviteToken` for a route parameter and `url.query.token` for a query parameter of `url`, by ' +
+      'its decoded name. A body cut at 50 KB is no longer JSON, so its values are not listed.',
+  })
+  @IsOptional()
+  redaction?: RedactionNoteDto;
 }
 
 export class GetRequestsResponseDto {

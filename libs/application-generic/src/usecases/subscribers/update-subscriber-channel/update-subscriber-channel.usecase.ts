@@ -1,6 +1,12 @@
 import { BadRequestException, forwardRef, Inject, Injectable } from '@nestjs/common';
 import { IntegrationEntity, IntegrationRepository, SubscriberEntity, SubscriberRepository } from '@novu/dal';
 import { FeatureFlagsKeysEnum, IChannelSettings } from '@novu/shared';
+import {
+  assertSafeOutboundUrl,
+  normalizeOutboundHttpUrl,
+  resolvePublicAddresses,
+  SsrfBlockedError,
+} from '@novu/shared/utils/ssrf-url-validation';
 import { isEqual } from 'lodash';
 import { buildSubscriberKey, InvalidateCacheService } from '../../../services';
 import { FeatureFlagsService } from '../../../services/feature-flags';
@@ -45,6 +51,10 @@ export class UpdateSubscriberChannel {
       );
     }
     const updatePayload = this.createUpdatePayload(command);
+
+    if (updatePayload.credentials?.webhookUrl) {
+      await this.assertSafeWebhookUrl(updatePayload.credentials.webhookUrl);
+    }
 
     const existingChannel = foundSubscriber?.channels?.find(
       (subscriberChannel) =>
@@ -192,6 +202,36 @@ export class UpdateSubscriberChannel {
         currentCount: deviceTokens.length,
         limit: maxTokens,
       });
+    }
+  }
+
+  /**
+   * Subscriber chat webhook URLs are later POSTed to by the worker. Reject URLs that point at
+   * loopback / private / link-local (cloud metadata) targets up front, so a stored credential can't be
+   * used for SSRF from our infrastructure. Providers re-validate with DNS pinning at send time; this is
+   * the save-time gate. An unresolvable host is accepted (it may be created later) and re-checked then.
+   * Operators that need internal targets use `NOVU_SAFE_OUTBOUND_ALLOW`.
+   */
+  private async assertSafeWebhookUrl(rawUrl: string): Promise<void> {
+    const normalized = normalizeOutboundHttpUrl(rawUrl);
+
+    if (!normalized) {
+      throw new BadRequestException('credentials.webhookUrl must be a valid http(s) URL.');
+    }
+
+    try {
+      const parsed = assertSafeOutboundUrl(normalized);
+      await resolvePublicAddresses(parsed.hostname);
+    } catch (error) {
+      if (error instanceof SsrfBlockedError) {
+        if (error.reason === 'DNS_LOOKUP_FAILED') {
+          return;
+        }
+
+        throw new BadRequestException(`credentials.webhookUrl is not allowed: ${error.message}`);
+      }
+
+      throw error;
     }
   }
 

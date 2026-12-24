@@ -10,6 +10,7 @@ import {
   ReplyContentDto,
   ToolApprovalRequestPayloadDto,
 } from '../../../shared/dtos/agent-reply-payload.dto';
+import type { ReplyMcpConnection } from '../../egress/outbound.gateway';
 import type { PlanPhase } from '../../egress/plan-phase';
 import type { SlackNativeDelivery } from '../../egress/slack-native-delivery';
 
@@ -94,6 +95,11 @@ export class HandleAgentReplyCommand extends EnvironmentWithUserCommand {
 
   @IsOptional()
   slackNative?: SlackNativeDelivery;
+
+  /** Set on the card asking to connect an MCP server, and stored with it (see `ReplyMcpConnection`). */
+  @IsOptional()
+  @IsObject()
+  mcpConnection?: ReplyMcpConnection;
 
   /**
    * Marks a reply as system-generated (e.g. an error notice emitted by the

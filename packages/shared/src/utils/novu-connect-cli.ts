@@ -147,3 +147,15 @@ export function buildNovuConnectStagingHint(apiUrl?: string | null): string | un
 
   return 'Use `npx novu@rc` and pass `--region staging`.';
 }
+
+/**
+ * The line a prompt needs when the plain `npx novu connect` would reach the wrong Cloud region. The CLI signs in to
+ * US Cloud unless it gets `--region`, so a prompt copied from the EU or staging dashboard must name the flag.
+ */
+export function buildNovuConnectRegionHint(apiUrl?: string | null): string | undefined {
+  if (isNovuEuApiUrl(apiUrl)) {
+    return 'My Novu account is in the EU region: pass `--region eu` to `npx novu connect`.';
+  }
+
+  return buildNovuConnectStagingHint(apiUrl);
+}

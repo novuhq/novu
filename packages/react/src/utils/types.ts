@@ -1,4 +1,11 @@
-import type { Context, DefaultSchedule, NovuSocketOptions, Subscriber, UnreadCount } from '@novu/js';
+import type {
+  DefaultSchedule,
+  NovuSocketOptions,
+  StandardNovuOptions,
+  Subscriber,
+  TokenNovuOptions,
+  UnreadCount,
+} from '@novu/js';
 import type {
   AllIconKey,
   AllTheme,
@@ -82,9 +89,10 @@ export type DefaultInboxProps = {
   placementOffset?: InboxProps['placementOffset'];
 };
 
+/** `Omit` over a union merges its members into one bag of optional props; this keeps each member apart. */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
 type StandardBaseProps = {
-  subscriberHash?: string;
-  contextHash?: string;
   backendUrl?: string;
   socketUrl?: string;
   socketOptions?: NovuSocketOptions;
@@ -96,29 +104,43 @@ type StandardBaseProps = {
   preferencesSort?: PreferencesSort;
   defaultSchedule?: DefaultSchedule;
   routerPush?: RouterPush;
-  context?: Context;
-} & (
-  | {
-      // TODO: Backward compatibility support - remove in future versions (see NV-5801)
-      /** @deprecated Use subscriber prop instead */
-      subscriberId: string;
-      subscriber?: never;
-      applicationIdentifier: string;
-    }
-  | {
-      subscriber: Subscriber | string;
-      subscriberId?: never;
-      applicationIdentifier: string;
-    }
-  | {
-      // Keyless mode - no subscriber or subscriberId or applicationIdentifier
-      subscriber?: never;
-      subscriberId?: never;
-      applicationIdentifier?: never;
-    }
-);
+} & IdentityProps;
 
-type InboxBaseProps = Omit<StandardBaseProps, 'appearance'> & {
+/** Who the Inbox signs in as: a subscriber (optionally HMAC-signed), keyless, or a token source. */
+export type IdentityProps = SubscriberIdentityProps | TokenIdentityProps;
+
+type SubscriberIdentityProps = Pick<StandardNovuOptions, 'subscriberHash' | 'contextHash' | 'context'> & {
+  /** Pass `tokenEndpoint` or `getToken` to sign in with subscriber tokens; then drop `subscriberHash`. */
+  tokenEndpoint?: never;
+  /** Pass `tokenEndpoint` or `getToken` to sign in with subscriber tokens; then drop `subscriberHash`. */
+  getToken?: never;
+  /** `initialToken` needs `tokenEndpoint` or `getToken`. */
+  initialToken?: never;
+} & (
+    | {
+        // TODO: Backward compatibility support - remove in future versions (see NV-5801)
+        /** @deprecated Use subscriber prop instead */
+        subscriberId: string;
+        subscriber?: never;
+        applicationIdentifier: string;
+      }
+    | {
+        subscriber: Subscriber | string;
+        subscriberId?: never;
+        applicationIdentifier: string;
+      }
+    | {
+        // Keyless mode - no subscriber or subscriberId or applicationIdentifier
+        subscriber?: never;
+        subscriberId?: never;
+        applicationIdentifier?: never;
+      }
+  );
+
+/** The Inbox has no `apiUrl` or `useCache` prop; everything else comes from `@novu/js`. */
+type TokenIdentityProps = DistributiveOmit<TokenNovuOptions, 'apiUrl' | 'useCache'>;
+
+type InboxBaseProps = DistributiveOmit<StandardBaseProps, 'appearance'> & {
   appearance?: ReactInboxAppearance;
 };
 

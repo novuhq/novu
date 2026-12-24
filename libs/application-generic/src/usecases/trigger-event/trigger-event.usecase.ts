@@ -2,12 +2,16 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   JobEntity,
   JobRepository,
+  NotificationRepository,
   NotificationTemplateEntity,
   NotificationTemplateRepository,
   SubscriberEntity,
 } from '@novu/dal';
 import {
   AddressingTypeEnum,
+  ContextPayload,
+  createContextKey,
+  FeatureFlagsKeysEnum,
   ISubscribersDefine,
   ITenantDefine,
   TriggerRecipientSubscriber,
@@ -23,6 +27,7 @@ import { LogRepository, mapEventTypeToTitle, TraceLogRepository } from '../../se
 import { AnalyticsService } from '../../services/analytics.service';
 import { FeatureFlagsService } from '../../services/feature-flags';
 import { InMemoryLRUCacheService, InMemoryLRUCacheStore } from '../../services/in-memory-lru-cache';
+import { TriggerAttachmentsService } from '../../services/storage/trigger-attachments.service';
 import { CreateOrUpdateSubscriberCommand, CreateOrUpdateSubscriberUseCase } from '../create-or-update-subscriber';
 import { ProcessTenant, ProcessTenantCommand } from '../process-tenant';
 import { ResolveTriggerContexts, ResolveTriggerContextsCommand } from '../resolve-trigger-contexts';
@@ -41,6 +46,7 @@ export class TriggerEvent {
   constructor(
     private createOrUpdateSubscriberUsecase: CreateOrUpdateSubscriberUseCase,
     private jobRepository: JobRepository,
+    private notificationRepository: NotificationRepository,
     private notificationTemplateRepository: NotificationTemplateRepository,
     private processTenant: ProcessTenant,
     private logger: PinoLogger,
@@ -51,7 +57,8 @@ export class TriggerEvent {
     private resolveTriggerContexts: ResolveTriggerContexts,
     private verifyPayload: VerifyPayload,
     private featureFlagsService: FeatureFlagsService,
-    private inMemoryLRUCacheService: InMemoryLRUCacheService
+    private inMemoryLRUCacheService: InMemoryLRUCacheService,
+    private triggerAttachmentsService: TriggerAttachmentsService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -94,16 +101,12 @@ export class TriggerEvent {
 
       const { environmentId, identifier, organizationId, userId } = mappedCommand;
 
-      this.logger.assign({
-        transactionId: mappedCommand.transactionId,
-        environmentId: mappedCommand.environmentId,
-        organizationId: mappedCommand.organizationId,
-        contextKeys: mappedCommand.contextKeys,
-      });
+      // The workflow worker binds the transaction, environment and organization ids when the job starts.
+      this.logger.assign({ contextKeys: mappedCommand.contextKeys });
 
-      Logger.debug(mappedCommand.actor);
+      Logger.debug({ actorSubscriberId: mappedCommand.actor?.subscriberId }, 'Trigger actor mapped');
 
-      await this.validateTransactionIdProperty(mappedCommand.transactionId, environmentId);
+      await this.validateTransactionIdProperty(mappedCommand.transactionId, environmentId, organizationId);
 
       addBreadcrumb({
         message: 'Sending trigger',
@@ -156,7 +159,14 @@ export class TriggerEvent {
       // We might have a single actor for every trigger, so we only need to check for it once
       let actorProcessed: SubscriberEntity | undefined;
       if (mappedCommand.actor) {
-        this.logger.debug(mappedCommand, 'Processing actor');
+        this.logger.debug(
+          {
+            transactionId: mappedCommand.transactionId,
+            triggerIdentifier: identifier,
+            actorSubscriberId: mappedCommand.actor.subscriberId,
+          },
+          'Processing actor'
+        );
 
         try {
           actorProcessed = await this.createOrUpdateSubscriberUsecase.execute(
@@ -181,9 +191,11 @@ export class TriggerEvent {
         // biome-ignore lint/plugin: bridge workflows are discovered at runtime and only carry the fields the trigger commands read
         (command.bridgeWorkflow as unknown as NotificationTemplateEntity);
 
+      let enqueuedSubscribers: number;
+
       switch (mappedCommand.addressingType) {
         case AddressingTypeEnum.MULTICAST: {
-          await this.triggerMulticast.execute(
+          enqueuedSubscribers = await this.triggerMulticast.execute(
             TriggerMulticastCommand.create({
               ...mappedCommand,
               actor: actorProcessed,
@@ -193,7 +205,7 @@ export class TriggerEvent {
           break;
         }
         case AddressingTypeEnum.BROADCAST: {
-          await this.triggerBroadcast.execute(
+          enqueuedSubscribers = await this.triggerBroadcast.execute(
             TriggerBroadcastCommand.create({
               ...mappedCommand,
               actor: actorProcessed,
@@ -203,7 +215,7 @@ export class TriggerEvent {
           break;
         }
         default: {
-          await this.triggerMulticast.execute(
+          enqueuedSubscribers = await this.triggerMulticast.execute(
             TriggerMulticastCommand.create({
               addressingType: AddressingTypeEnum.MULTICAST,
               ...(mappedCommand as TriggerMulticastCommand),
@@ -214,6 +226,17 @@ export class TriggerEvent {
           break;
         }
       }
+
+      // Every enqueued subscriber reads the attachments this trigger uploaded once.
+      await this.triggerAttachmentsService.addReaders(
+        {
+          organizationId,
+          environmentId,
+          transactionId: mappedCommand.transactionId,
+          attachments: mappedCommand.payload?.attachments,
+        },
+        enqueuedSubscribers
+      );
     } catch (e) {
       const error = e as Error;
       const isBadRequest = e instanceof BadRequestException;
@@ -291,7 +314,7 @@ export class TriggerEvent {
     } catch (error) {
       this.logger.error(
         {
-          error,
+          err: error,
           eventType,
           transactionId: command.transactionId,
           organizationId: command.organizationId,
@@ -393,15 +416,27 @@ export class TriggerEvent {
     );
   }
 
+  /**
+   * With IS_FINISHED_JOB_READS_DISABLED on, uniqueness is checked against notifications, which outlive the
+   * jobs of a finished run. One indexed read either way (`{ transactionId, _environmentId, createdAt }`).
+   */
   @Instrument()
-  private async validateTransactionIdProperty(transactionId: string, environmentId: string): Promise<void> {
-    const found = (await this.jobRepository.findOne(
-      {
-        transactionId,
-        _environmentId: environmentId,
-      },
-      '_id'
-    )) as Pick<JobEntity, '_id'>;
+  private async validateTransactionIdProperty(
+    transactionId: string,
+    environmentId: string,
+    organizationId: string
+  ): Promise<void> {
+    const isFinishedJobReadsDisabled = await this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED,
+      defaultValue: false,
+      organization: { _id: organizationId },
+      environment: { _id: environmentId },
+    });
+
+    const query = { transactionId, _environmentId: environmentId };
+    const found = isFinishedJobReadsDisabled
+      ? await this.notificationRepository.findOne(query, '_id')
+      : ((await this.jobRepository.findOne(query, '_id')) as Pick<JobEntity, '_id'>);
 
     if (found) {
       throw new BadRequestException(
@@ -464,13 +499,15 @@ export class TriggerEvent {
 
       return contexts.map((context) => context.key);
     } catch (error) {
+      const contextKeys = this.getContextKeys(command.context);
+
       this.logger.error(
         {
-          error,
+          err: error,
           transactionId: command.transactionId,
           organizationId: command.organizationId,
           environmentId: command.environmentId,
-          context: command.context,
+          contextKeys,
         },
         'Failed to resolve context'
       );
@@ -486,8 +523,15 @@ export class TriggerEvent {
         });
       }
       throw new BadRequestException(
-        `Failed to resolve context: ${error instanceof Error ? error.message : String(error)} | Context: ${JSON.stringify(command.context)}`
+        `Failed to resolve context: ${error instanceof Error ? error.message : String(error)} | Context: ${contextKeys.join(', ')}`
       );
     }
+  }
+
+  /** The trigger's contexts as `type:id` keys, without their data. */
+  private getContextKeys(context: ContextPayload): string[] {
+    return Object.entries(context).flatMap(([type, value]) =>
+      value ? [createContextKey(type, typeof value === 'string' ? value : value.id)] : []
+    );
   }
 }

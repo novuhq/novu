@@ -43,6 +43,7 @@ const mapDetailToEventType = {
   [DetailEnum.MESSAGE_UNSNOOZE_FAILED]: 'message_unsnooze_failed',
   [DetailEnum.MESSAGE_CONTENT_NOT_GENERATED]: 'message_content_failed',
   [DetailEnum.MESSAGE_CONTENT_SYNTAX_ERROR]: 'message_content_failed',
+  [DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED]: 'message_content_failed',
   [DetailEnum.MESSAGE_SEVERITY_OVERRIDDEN]: 'message_severity_overridden',
 
   // Subscriber events
@@ -123,6 +124,8 @@ const mapDetailToEventType = {
   [DetailEnum.CHAT_AGENT_NO_ELIGIBLE_CHANNELS]: 'chat_agent_no_eligible_channels',
   [DetailEnum.CHAT_AGENT_CHANNELS_FALLBACK]: 'chat_agent_channels_fallback',
   [DetailEnum.CHAT_AGENT_PLATFORM_THREAD_PERSIST_FAILED]: 'chat_agent_platform_thread_persist_failed',
+  [DetailEnum.CHAT_FILES_SENT]: 'chat_files_sent',
+  [DetailEnum.CHAT_FILES_NOT_SENT]: 'chat_files_not_sent',
 
   // MS Teams events
   [DetailEnum.MSTEAMS_BOT_NOT_INSTALLED]: 'msteams_bot_not_installed',
@@ -178,7 +181,8 @@ export class CreateExecutionDetails {
       await this.executionDetailsRepository.create(entity, { writeConcern: 1 });
     }
 
-    await this.createTraceLogEntry(command, new Date().toISOString());
+    // The mapped raw, with the run's sensitive fields filtered, so the trace never holds their values either.
+    await this.createTraceLogEntry(command, entity.raw, new Date().toISOString());
   }
 
   private cleanFromNulls(
@@ -193,7 +197,11 @@ export class CreateExecutionDetails {
     return cleanEntity;
   }
 
-  private async createTraceLogEntry(command: CreateExecutionDetailsCommand, createdAt: string): Promise<void> {
+  private async createTraceLogEntry(
+    command: CreateExecutionDetailsCommand,
+    raw: string | null | undefined,
+    createdAt: string
+  ): Promise<void> {
     // Handle dynamic provider selection messages
     const eventType = this.getEventType(command.detail);
 
@@ -207,7 +215,7 @@ export class CreateExecutionDetails {
       event_type: eventType,
       title: command.detail,
       message: null,
-      raw_data: command.raw || null,
+      raw_data: raw || null,
       status: this.mapExecutionStatusToTraceStatus(command.status),
       entity_id: command.jobId,
       step_run_type: command.channel as StepType,

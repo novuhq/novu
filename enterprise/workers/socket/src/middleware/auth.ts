@@ -1,34 +1,22 @@
-import jwt from '@tsndr/cloudflare-worker-jwt';
 import type { Context, Next } from 'hono';
-
-// Other tokens signed with JWT_SECRET, such as Community dashboard user tokens, carry no audience
-const SUBSCRIBER_SESSION_AUDIENCE = 'widget_user';
-
-interface ISubscriberSessionPayload {
-  _id?: string;
-  subscriberId?: string;
-  organizationId?: string;
-  environmentId?: string;
-  contextKeys?: string[];
-}
+import { readSessionToken, verifySession } from '../session';
+import {
+  checkSession,
+  SUBSCRIBER_TOKEN_REQUIRED,
+  SUBSCRIBER_TOKENS_REQUIREMENT_UNAVAILABLE,
+} from '../subscriber-tokens';
 
 export async function authenticateJWT(context: Context, next: Next) {
-  const token = context.req.query('token');
+  const token = readSessionToken(context.req.raw);
 
   if (!token) {
-    return context.json({ error: 'Unauthorized: Missing token query parameter' }, 401);
+    return context.json({ error: 'Unauthorized: Missing session token' }, 401);
   }
 
   try {
-    // verify() throws instead of returning undefined when the token cannot be decoded
-    const verified = await jwt.verify<ISubscriberSessionPayload>(token, context.env.JWT_SECRET).catch(() => undefined);
-    if (!verified) {
+    const userPayload = await verifySession(context.env, token);
+    if (!userPayload) {
       return context.json({ error: 'Unauthorized: Invalid JWT token' }, 401);
-    }
-
-    const userPayload = verified.payload;
-    if (!userPayload || userPayload.aud !== SUBSCRIBER_SESSION_AUDIENCE) {
-      return context.json({ error: 'Unauthorized: Invalid JWT payload' }, 401);
     }
 
     const { _id: userId, subscriberId, organizationId, environmentId, contextKeys } = userPayload;
@@ -37,7 +25,17 @@ export async function authenticateJWT(context: Context, next: Next) {
       return context.json({ error: 'Unauthorized: Missing required user information in JWT' }, 401);
     }
 
-    // Store user info in context
+    const check = await checkSession(context.env, { authMethod: userPayload.authMethod, environmentId, token });
+
+    if (check === 'token_required') {
+      return context.json(SUBSCRIBER_TOKEN_REQUIRED, 401);
+    }
+
+    if (check === 'requirement_unavailable') {
+      return context.json(SUBSCRIBER_TOKENS_REQUIREMENT_UNAVAILABLE, 503, { 'Retry-After': '5' });
+    }
+
+    context.set('sessionToken', token);
     context.set('userPayload', userPayload);
     context.set('userId', userId);
     context.set('subscriberId', subscriberId);

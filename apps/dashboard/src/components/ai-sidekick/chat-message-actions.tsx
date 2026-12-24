@@ -8,7 +8,8 @@ type ChatMessageActionsProps = {
   isActionPending?: boolean;
   onKeepAll: () => void;
   onDiscard: (messageId: string) => void;
-  onTryAgain: (messageId: string) => void;
+  /** Hides Try again when not set. */
+  onTryAgain?: (messageId: string) => void;
 };
 
 export function ChatMessageActions({
@@ -52,18 +53,22 @@ export function ChatMessageActions({
           >
             Discard
           </Button>
-          <span className="text-[#99A0AE]">·</span>
-          <Button
-            variant="secondary"
-            mode="ghost"
-            size="2xs"
-            className="px-0 hover:bg-transparent [&:disabled:not(.loading)]:bg-transparent [&>svg]:size-3"
-            onClick={() => onTryAgain(lastUserMessageId)}
-            disabled={isActionPending}
-            trailingIcon={RefreshIcon}
-          >
-            Try again
-          </Button>
+          {onTryAgain && (
+            <>
+              <span className="text-[#99A0AE]">·</span>
+              <Button
+                variant="secondary"
+                mode="ghost"
+                size="2xs"
+                className="px-0 hover:bg-transparent [&:disabled:not(.loading)]:bg-transparent [&>svg]:size-3"
+                onClick={() => onTryAgain(lastUserMessageId)}
+                disabled={isActionPending}
+                trailingIcon={RefreshIcon}
+              >
+                Try again
+              </Button>
+            </>
+          )}
         </div>
       </motion.div>
     </AnimatePresence>

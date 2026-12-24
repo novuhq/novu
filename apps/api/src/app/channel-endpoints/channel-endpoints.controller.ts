@@ -9,11 +9,20 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseInterceptors,
 } from '@nestjs/common';
 
 import { ApiBody, ApiExtraModels, ApiOperation, ApiParam, ApiTags, getSchemaPath } from '@nestjs/swagger';
-import { ExternalApiAccessible, RequirePermissions } from '@novu/application-generic';
+import {
+  assertNoHiddenValues,
+  ExternalApiAccessible,
+  NoCustomerData,
+  type RedactionRequest,
+  RequirePermissions,
+  restoreHiddenValuesFrom,
+  SensitiveResource,
+} from '@novu/application-generic';
 import {
   ApiRateLimitCategoryEnum,
   ChannelEndpointByType,
@@ -29,6 +38,7 @@ import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.de
 import { KeylessAccessible } from '../shared/framework/swagger/keyless.security';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
+import { CredentialsViewService } from '../shared/services/credentials-view.service';
 import { CreateChannelEndpointRequest } from './dtos/create-channel-endpoint-request.dto';
 import {
   CreateGrafanaOnCallIntegrationEndpointDto,
@@ -64,8 +74,10 @@ import {
   WebhookEndpointDto,
 } from './dtos/endpoint-types.dto';
 import { GetChannelEndpointResponseDto } from './dtos/get-channel-endpoint-response.dto';
+import { GetChannelEndpointResponseDtoRedactor } from './dtos/get-channel-endpoint-response.dto.redactor';
 import { ListChannelEndpointsQueryDto } from './dtos/list-channel-endpoints-query.dto';
 import { ListChannelEndpointsResponseDto } from './dtos/list-channel-endpoints-response.dto';
+import { ListChannelEndpointsResponseDtoRedactor } from './dtos/list-channel-endpoints-response.dto.redactor';
 import { UpdateChannelEndpointRequestDto } from './dtos/update-channel-endpoint-request.dto';
 import { CreateChannelEndpointCommand } from './usecases/create-channel-endpoint/create-channel-endpoint.command';
 import { CreateChannelEndpoint } from './usecases/create-channel-endpoint/create-channel-endpoint.usecase';
@@ -122,10 +134,12 @@ export class ChannelEndpointsController {
     private readonly getChannelEndpointUsecase: GetChannelEndpoint,
     private readonly createChannelEndpointUsecase: CreateChannelEndpoint,
     private readonly updateChannelEndpointUsecase: UpdateChannelEndpoint,
-    private readonly deleteChannelEndpointUsecase: DeleteChannelEndpoint
+    private readonly deleteChannelEndpointUsecase: DeleteChannelEndpoint,
+    private readonly credentialsViewService: CredentialsViewService
   ) {}
 
   @Get()
+  @SensitiveResource(ListChannelEndpointsResponseDtoRedactor)
   @ApiOperation({
     summary: 'List all channel endpoints',
     description: `List all channel endpoints for a resource based on query filters.`,
@@ -160,8 +174,10 @@ export class ChannelEndpointsController {
       })
     );
 
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
+
     return {
-      data: result.data.map(mapChannelEndpointEntityToDto),
+      data: result.data.map((channelEndpoint) => mapChannelEndpointEntityToDto(channelEndpoint, credentialsView)),
       next: result.next,
       previous: result.previous,
       totalCount: result.totalCount ?? 0,
@@ -170,6 +186,7 @@ export class ChannelEndpointsController {
   }
 
   @Get('/:identifier')
+  @SensitiveResource(GetChannelEndpointResponseDtoRedactor)
   @ApiOperation({
     summary: 'Retrieve a channel endpoint',
     description: `Retrieve a specific channel endpoint by its unique identifier.`,
@@ -190,11 +207,13 @@ export class ChannelEndpointsController {
         identifier,
       })
     );
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
 
-    return mapChannelEndpointEntityToDto(channelEndpoint);
+    return mapChannelEndpointEntityToDto(channelEndpoint, credentialsView);
   }
 
   @Post()
+  @SensitiveResource(GetChannelEndpointResponseDtoRedactor)
   @ApiOperation({
     summary: 'Create a channel endpoint',
     description: `Create a new channel endpoint for a resource.`,
@@ -245,8 +264,11 @@ export class ChannelEndpointsController {
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async createChannelEndpoint(
     @UserSession() user: UserSessionData,
-    @Body() body: CreateChannelEndpointRequest
+    @Body() body: CreateChannelEndpointRequest,
+    @Req() request: RedactionRequest
   ): Promise<GetChannelEndpointResponseDto> {
+    assertNoHiddenValues(request, body);
+
     const channelEndpoint = await this.createChannelEndpointUsecase.execute(
       CreateChannelEndpointCommand.create({
         environmentId: user.environmentId,
@@ -261,11 +283,13 @@ export class ChannelEndpointsController {
         endpoint: body.endpoint as ChannelEndpointByType[typeof body.type],
       })
     );
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
 
-    return mapChannelEndpointEntityToDto(channelEndpoint);
+    return mapChannelEndpointEntityToDto(channelEndpoint, credentialsView);
   }
 
   @Patch('/:identifier')
+  @SensitiveResource(GetChannelEndpointResponseDtoRedactor)
   @ApiOperation({
     summary: 'Update a channel endpoint',
     description: `Update an existing channel endpoint by its unique identifier.`,
@@ -278,21 +302,39 @@ export class ChannelEndpointsController {
   async updateChannelEndpoint(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,
-    @Body() body: UpdateChannelEndpointRequestDto
+    @Body() body: UpdateChannelEndpointRequestDto,
+    @Req() request: RedactionRequest
   ): Promise<GetChannelEndpointResponseDto> {
+    // The endpoint was shown masked whole, so it's kept whole or replaced whole.
+    const { endpoint } = await restoreHiddenValuesFrom(request, body, {
+      wholeBlocks: ['endpoint'],
+      loadStored: async () => {
+        const stored = await this.getChannelEndpointUsecase.execute(
+          GetChannelEndpointCommand.create({
+            environmentId: user.environmentId,
+            organizationId: user.organizationId,
+            identifier,
+          })
+        );
+
+        return { endpoint: stored.endpoint };
+      },
+    });
     const channelEndpoint = await this.updateChannelEndpointUsecase.execute(
       UpdateChannelEndpointCommand.create({
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         identifier,
-        endpoint: body.endpoint as ChannelEndpointByType[ChannelEndpointType],
+        endpoint: endpoint as ChannelEndpointByType[ChannelEndpointType],
       })
     );
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
 
-    return mapChannelEndpointEntityToDto(channelEndpoint);
+    return mapChannelEndpointEntityToDto(channelEndpoint, credentialsView);
   }
 
   @Delete('/:identifier')
+  @NoCustomerData('no body')
   @HttpCode(204)
   @ApiOperation({
     summary: 'Delete a channel endpoint',

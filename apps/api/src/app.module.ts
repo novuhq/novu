@@ -10,6 +10,7 @@ import { isClerkEnabled } from '@novu/shared';
 import { SentryModule } from '@sentry/nestjs/setup';
 import packageJson from '../package.json';
 import { ActivityModule } from './app/activity/activity.module';
+import { AgentSetupModule } from './app/agent-setup/agent-setup.module';
 import { AgentsModule } from './app/agents/agents.module';
 import { NovuAgentsBridgeModule } from './app/agents/novu-agents-bridge/novu-agents-bridge.module';
 import { NovuInternalBridgeClient } from './app/agents/novu-agents-bridge/novu-internal-bridge.client';
@@ -38,7 +39,6 @@ import { InboundParseModule } from './app/inbound-parse/inbound-parse.module';
 import { InboxModule } from './app/inbox/inbox.module';
 import { IntegrationModule } from './app/integrations/integrations.module';
 import { InternalModule } from './app/internal/internal.module';
-import { InvitesModule } from './app/invites/invites.module';
 import { LayoutsV1Module } from './app/layouts-v1/layouts-v1.module';
 import { LayoutsV2Module } from './app/layouts-v2/layouts.module';
 import { MessagesModule } from './app/messages/messages.module';
@@ -54,6 +54,7 @@ import { RateLimitingModule } from './app/rate-limiting/rate-limiting.module';
 import { AnalyticsLogsGuard } from './app/shared/framework/analytics-logs.guard';
 import { AnalyticsLogsInterceptor } from './app/shared/framework/analytics-logs.interceptor';
 import { IdempotencyInterceptor } from './app/shared/framework/idempotency.interceptor';
+import { TelemetryContextInterceptor } from './app/shared/framework/telemetry-context.interceptor';
 import { ProductFeatureInterceptor } from './app/shared/interceptors/product-feature.interceptor';
 import { SharedModule } from './app/shared/shared.module';
 import { StepResolversModule } from './app/step-resolvers/step-resolvers.module';
@@ -85,8 +86,16 @@ const enterpriseImports = (): Array<Type | DynamicModule | Promise<DynamicModule
       modules.push(require('@novu/ee-billing')?.BillingModule.forRoot());
     }
 
+    if (require('@novu/ee-audit-logs')?.AuditLogsModule) {
+      modules.push(require('@novu/ee-audit-logs')?.AuditLogsModule);
+    }
+
     if (require('@novu/ee-api')?.InboundWebhooksModule) {
       modules.push(require('@novu/ee-api')?.InboundWebhooksModule);
+    }
+
+    if (require('@novu/ee-api')?.DataPrivacyModule) {
+      modules.push(require('@novu/ee-api')?.DataPrivacyModule);
     }
 
     if (require('@novu/ee-ai')?.AiModule) {
@@ -176,16 +185,14 @@ const baseModules: Array<Type | DynamicModule | Promise<DynamicModule> | Forward
   ChannelConnectionsModule,
   ChannelEndpointsModule,
   CliAuthModule,
+  AgentSetupModule,
   StepResolversModule,
   WellKnownModule,
 ];
 
 const enterpriseModules = enterpriseImports();
 
-if (!isClerkEnabled()) {
-  const communityModules = [InvitesModule];
-  baseModules.push(...communityModules);
-} else if (!env.IS_SELF_HOSTED) {
+if (isClerkEnabled() && !env.IS_SELF_HOSTED) {
   baseModules.push(PartnerIntegrationsModule);
 }
 
@@ -196,7 +203,12 @@ const providers: Provider[] = [
     provide: APP_GUARD,
     useClass: AnalyticsLogsGuard,
   },
-  // First, so a revoked key is rejected before rate limits, idempotency or any handler run.
+  // First, so every later interceptor, the handler and the exception filter log with the organization and environment.
+  {
+    provide: APP_INTERCEPTOR,
+    useClass: TelemetryContextInterceptor,
+  },
+  // Before the rest, so a revoked key is rejected before rate limits, idempotency or any handler run.
   {
     provide: APP_INTERCEPTOR,
     useClass: ApiKeyRevocationInterceptor,
@@ -225,7 +237,7 @@ if (env.SENTRY_DSN) {
   modules.unshift(SentryModule.forRoot());
 }
 
-if (env.SEGMENT_TOKEN) {
+if (env.MIXPANEL_TOKEN) {
   modules.push(AnalyticsModule);
 }
 

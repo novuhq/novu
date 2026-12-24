@@ -1,6 +1,11 @@
 import { Novu } from '@novu/api';
 import { ActivityNotificationResponseDto, ChannelTypeEnum } from '@novu/api/models/components';
-import { NotificationTemplateEntity, NotificationTemplateRepository, SubscriberRepository } from '@novu/dal';
+import {
+  NotificationRepository,
+  NotificationTemplateEntity,
+  NotificationTemplateRepository,
+  SubscriberRepository,
+} from '@novu/dal';
 import { CreateWorkflowDto, StepTypeEnum, WorkflowCreationSourceEnum, WorkflowResponseDto } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
@@ -61,6 +66,41 @@ describe('Get activity feed - /notifications (GET) #novu-v2', async () => {
     expect(activity.subscriber.firstName).to.equal('Test');
     expect(activity.channels).to.be.ok;
     expect(activity.channels).to.include.oneOf(Object.keys(ChannelTypeEnum).map((i) => ChannelTypeEnum[i]));
+  });
+
+  it('should filter by more than 20 subscriberIds', async () => {
+    const subscriberOutsideFilter = SubscriberRepository.createObjectId();
+
+    await novuClient.trigger({
+      workflowId: template.triggers[0].identifier,
+      to: subscriberId,
+      payload: { firstName: 'Test' },
+    });
+    await novuClient.trigger({
+      workflowId: template.triggers[0].identifier,
+      to: subscriberOutsideFilter,
+      payload: { firstName: 'Test' },
+    });
+
+    await session.waitForJobCompletion(template._id);
+
+    // Above 20 items the API's query parser (qs) returns an index-keyed object instead of an array.
+    const subscriberIds = [...Array.from({ length: 24 }, () => SubscriberRepository.createObjectId()), subscriberId];
+    const query = subscriberIds.map((id) => `subscriberIds=${encodeURIComponent(id)}`).join('&');
+    const { body } = await session.testAgent.get(`/v1/notifications?page=0&${query}`).expect(200);
+    const { body: unfiltered } = await session.testAgent.get('/v1/notifications?page=0').expect(200);
+
+    expect(unfiltered.data.length).to.equal(2);
+    expect(body.data.length).to.equal(1);
+    expect(body.data[0].subscriber.subscriberId).to.equal(subscriberId);
+  });
+
+  it('should reject more than 100 subscriberIds with a validation error', async () => {
+    const subscriberIds = Array.from({ length: 101 }, () => SubscriberRepository.createObjectId());
+    const query = subscriberIds.map((id) => `subscriberIds=${id}`).join('&');
+    const { body } = await session.testAgent.get(`/v1/notifications?page=0&${query}`).expect(422);
+
+    expect(JSON.stringify(body)).to.contain('subscriberIds accepts at most 100 values');
   });
 
   it('should list notifications when the subscriber has no phone number', async () => {
@@ -348,5 +388,35 @@ describe('Get activity feed - /notifications (GET) #novu-v2', async () => {
     expect(body.result.data.length).to.be.equal(1);
     expect(body.result.data[0].template?.id).to.equal(workflow._id);
     expect(body.result.data[0].contextKeys).to.deep.equal(['projectId:project-beta']);
+  });
+
+  it('lists the values Filter replaced in a run, and nothing for a run whose values are still real', async () => {
+    const createRun = (payload: Record<string, unknown>) =>
+      new NotificationRepository().create({
+        _environmentId: session.environment._id,
+        _organizationId: session.organization._id,
+        _templateId: template._id,
+        _subscriberId: SubscriberRepository.createObjectId(),
+        transactionId: `txn_${NotificationRepository.createObjectId()}`,
+        payload,
+        topics: [],
+        channels: [StepTypeEnum.IN_APP],
+        sensitiveFields: ['otp'],
+      });
+    const filteredRun = await createRun({ otp: '[filtered]', name: 'Ada' });
+    const realRun = await createRun({ otp: '123456' });
+
+    const { body } = await session.testAgent
+      .get('/v1/notifications')
+      .query({ transactionId: [filteredRun.transactionId, realRun.transactionId] })
+      .expect(200);
+    const redactionOf = (runId: string) => body.data.find((item: { _id: string }) => item._id === runId)?.redaction;
+
+    expect(redactionOf(filteredRun._id)).to.deep.equal({
+      hidden: [],
+      wholeBlocks: [],
+      filtered: [{ path: 'payload.otp', word: 'otp' }],
+    });
+    expect(redactionOf(realRun._id)).to.equal(undefined);
   });
 });

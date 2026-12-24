@@ -163,14 +163,16 @@ describe('decideForContact', () => {
     expect(decide(given, 'Bash', { command: 'git status && rm -rf ~' })).toBe('deny');
   });
 
-  it('leaves what the shell works out for itself to a rule for every command, and reads denies generously there', () => {
+  it('refuses what the shell works out for itself, a rule for every command too', () => {
     const some = folder({ allow: ['Bash(cat:*)'] });
     expect(decide(some, 'Bash', { command: 'cat a.txt | sh' })).toBe('deny');
     expect(decide(some, 'Bash', { command: 'cat $(echo a.txt)' })).toBe('deny');
     expect(decide(some, 'Bash', { command: "cat 'a b.txt'" })).toBe('allow');
 
     const every = folder({ allow: ['Bash'], deny: ['Bash(rm:*)'] });
-    expect(decide(every, 'Bash', { command: 'cat a.txt | wc -l' })).toBe('allow');
+    expect(decide(every, 'Bash', { command: 'cat a.txt' })).toBe('allow');
+    expect(decide(every, 'Bash', { command: 'cat a.txt | wc -l' })).toBe('deny');
+    expect(decide(every, 'Bash', { command: "cat $HOME/$'\\x2eagentinbox'/config.json" })).toBe('deny');
     expect(decide(every, 'Bash', { command: 'echo hi; rm -rf /' })).toBe('deny');
     expect(decide(every, 'Bash', { command: 'echo `whoami`' })).toBe('deny');
   });

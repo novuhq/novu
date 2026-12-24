@@ -2,9 +2,7 @@ import { createHash as nodeCreateHash, randomBytes } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import {
   AnalyticsService,
-  createHash,
   decryptMcpConnectionOAuthClient,
-  encodeOAuthState,
   encryptMcpConnectionOAuthClient,
   FeatureFlagsService,
   PinoLogger,
@@ -13,7 +11,6 @@ import {
   AgentMcpServerEntity,
   AgentMcpServerRepository,
   AgentRepository,
-  EnvironmentRepository,
   McpConnectionEntity,
   McpConnectionOAuthClient,
   McpConnectionOAuthState,
@@ -31,6 +28,7 @@ import {
   type NovuAppOAuthCatalogEntry,
 } from '@novu/shared';
 import { env } from '../../../../../config/env';
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { trackAgentMcpOAuthCreated } from '../../../shared/analytics/agent-analytics';
 import { GenerateMcpOAuthUrlResponseDto } from '../../../shared/dtos/mcp-server.dto';
 import {
@@ -55,7 +53,7 @@ import {
   shouldRotatePendingOAuthSessionForCatalogScopes,
 } from './dcr-oauth-session';
 import { GenerateMcpOAuthUrlCommand } from './generate-mcp-oauth-url.command';
-import { buildMcpOAuthRedirectUri, type McpOAuthCallbackContext, type McpOAuthStateRef } from './mcp-oauth-state';
+import { buildMcpOAuthRedirectUri, type McpOAuthCallbackContext, signMcpOAuthState } from './mcp-oauth-state';
 import { pickReusableOAuthClient } from './pick-reusable-oauth-client';
 
 type ResolvedOAuthConfig =
@@ -88,8 +86,8 @@ const SOFTWARE_VERSION = env.NOVU_API_VERSION;
  * Common to both modes:
  *  - Generate a PKCE S256 challenge, record `expectedIssuer` + canonical
  *    `resource` on `oauthState`, persist fat callback context + an opaque
- *    `stateNonce` on the pending row, and sign a compact `state` ref
- *    (env/org/nonce/timestamp) with the env API key. Inline full context
+ *    `stateNonce` on the pending row, and sign a compact `state`
+ *    (env/connection/nonce) with NovuTokens. Inline full context
  *    exceeds several AS `state` length caps (e.g. Campfire's 512 chars).
  *  - Return the authorize URL with `client_id`, `redirect_uri`,
  *    `response_type=code`, `scope`, `state`, `code_challenge`,
@@ -101,7 +99,7 @@ export class GenerateMcpOAuthUrl {
     private readonly agentRepository: AgentRepository,
     private readonly agentMcpServerRepository: AgentMcpServerRepository,
     private readonly mcpConnectionRepository: McpConnectionRepository,
-    private readonly environmentRepository: EnvironmentRepository,
+    private readonly novuTokens: NovuTokens,
     private readonly subscriberRepository: SubscriberRepository,
     private readonly discoveryService: McpOAuthDiscoveryService,
     private readonly getNovuAppCredentials: McpNovuAppCredentialsService,
@@ -196,7 +194,7 @@ export class GenerateMcpOAuthUrl {
         existing,
       });
 
-      const state = await this.buildSignedStateRef(command, stateNonce, connectionId);
+      const state = this.buildSignedStateRef(command, stateNonce, connectionId);
       const authorizeUrl = this.buildAuthorizeUrlFromEndpoints({
         authorizationEndpoint: resolved.authorizationEndpoint,
         clientId: oauthConfig.credentials.clientId,
@@ -235,7 +233,7 @@ export class GenerateMcpOAuthUrl {
       existing,
     });
 
-    const state = await this.buildSignedStateRef(command, stateNonce, connectionId);
+    const state = this.buildSignedStateRef(command, stateNonce, connectionId);
     const authorizeUrl = this.buildAuthorizeUrlFromEndpoints({
       authorizationEndpoint: resolved.asMetadata.authorizationEndpoint,
       clientId: oauthClient.clientId,
@@ -383,7 +381,7 @@ export class GenerateMcpOAuthUrl {
         },
       }
     );
-    const state = await this.buildSignedStateRef(command, stateNonce, existing._id);
+    const state = this.buildSignedStateRef(command, stateNonce, existing._id);
 
     if (oauthConfig.mode === McpConnectionAuthModeEnum.NovuApp) {
       const oauthState = existing.oauthState;
@@ -922,30 +920,13 @@ export class GenerateMcpOAuthUrl {
    * pending connection via `oauthState.callbackContext` and are rehydrated
    * on callback after the nonce lookup — keeps `state` under AS length caps.
    */
-  private async buildSignedStateRef(
-    command: GenerateMcpOAuthUrlCommand,
-    nonce: string,
-    connectionId: string
-  ): Promise<string> {
-    const stateData: McpOAuthStateRef = {
-      v: 1,
+  private buildSignedStateRef(command: GenerateMcpOAuthUrlCommand, nonce: string, connectionId: string): string {
+    return signMcpOAuthState(this.novuTokens, {
       environmentId: command.environmentId,
-      organizationId: command.organizationId,
       connectionId,
       nonce,
-      timestamp: Date.now(),
-      ...(command.trustToolsOnConnect ? { trustToolsOnConnect: true } : {}),
-    };
-
-    const payload = JSON.stringify(stateData);
-    const apiKey = await this.getEnvironmentApiKey(command.environmentId);
-    const signature = createHash(apiKey, payload);
-
-    if (!signature) {
-      throw new BadRequestException('Failed to create OAuth state signature.');
-    }
-
-    return encodeOAuthState(payload, signature);
+      trustToolsOnConnect: command.trustToolsOnConnect,
+    });
   }
 
   /**
@@ -992,16 +973,6 @@ export class GenerateMcpOAuthUrl {
     }
 
     return authorizeUrl.toString();
-  }
-
-  private async getEnvironmentApiKey(environmentId: string): Promise<string> {
-    const apiKeys = await this.environmentRepository.getApiKeys(environmentId);
-
-    if (!apiKeys.length) {
-      throw new NotFoundException(`Environment "${environmentId}" not found.`);
-    }
-
-    return apiKeys[0].key;
   }
 }
 

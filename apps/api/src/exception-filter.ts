@@ -2,13 +2,20 @@ import { randomUUID } from 'node:crypto';
 import { ArgumentsHost, ExceptionFilter, HttpException, HttpStatus, PayloadTooLargeException } from '@nestjs/common';
 import { InternalServerErrorException } from '@nestjs/common/exceptions/internal-server-error.exception';
 import { HttpArgumentsHost } from '@nestjs/common/interfaces';
-import { CommandValidationException, PinoLogger, RequestLogRepository } from '@novu/application-generic';
+import {
+  CommandValidationException,
+  maskRequestUrl,
+  PinoLogger,
+  RequestLogRepository,
+} from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { captureException } from '@sentry/node';
 import { Response } from 'express';
 import { ZodError } from 'zod';
+import { AnalyticsLogsRequest } from './app/shared/framework/analytics-logs.guard';
 import { RequestWithReqId } from './app/shared/middleware/request-id.middleware';
-import { buildLog } from './app/shared/utils/mappers';
+import { RequestLogSensitiveFields } from './app/shared/services/request-log-sensitive-fields.service';
+import { buildErrorLog } from './app/shared/utils/mappers';
 import { env } from './config/env';
 import { ErrorDto, ValidationErrorDto } from './error-dto';
 
@@ -16,6 +23,11 @@ const ERROR_MSG_500 = `Internal server error, contact support and provide them w
 
 class ValidationPipeError {
   response: { message: string[] | string };
+}
+
+interface HttpErrorLike extends Error {
+  status: number;
+  expose: boolean;
 }
 
 interface MulterErrorLike extends Error {
@@ -26,12 +38,13 @@ interface MulterErrorLike extends Error {
 export class AllExceptionsFilter implements ExceptionFilter {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly requestLogRepository: RequestLogRepository
+    private readonly requestLogRepository: RequestLogRepository,
+    private readonly requestLogSensitiveFields: RequestLogSensitiveFields
   ) {}
   async catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<RequestWithReqId>();
+    const request = ctx.getRequest<AnalyticsLogsRequest>();
     const errorDto = this.buildErrorResponse(exception, request);
 
     // TODO: In same cases the statusCode is a string. We should investigate why this is happening.
@@ -52,13 +65,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
      */
     if (response.headersSent) {
       this.logger.warn(
-        { err: exception, error: errorDto },
+        { err: exception, error: { ...errorDto, path: maskRequestUrl(errorDto.path) } },
         `Exception raised after the response was sent, skipping the error response: statusCode=${statusCode}`
       );
 
       return;
     }
 
+    // For the row AnalyticsLogsGuard writes when the response closes, if the request was made with a secret API key
+    request._requestLogErrorDto = errorDto;
     response.status(statusCode).json(finalResponse);
   }
 
@@ -74,21 +89,26 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const req = ctx.getRequest();
     const user = req.user as UserSessionData;
-    const basicLog = buildLog(request, statusCode, errorDto, user);
-
-    if (!basicLog) return;
 
     /**
-     * Fire-and-forget the ClickHouse write so a slow or failing analytics
-     * pipeline never blocks the error response. The `.catch` handler is
+     * Fire-and-forget reading the organization's sensitive fields and the
+     * ClickHouse write, so neither blocks the error response. A failed read
+     * writes no row rather than an unfiltered one. The `.catch` handler is
      * required to prevent unhandled promise rejections from escaping to
-     * the runtime when the underlying ClickHouse write rejects.
+     * the runtime when the read or the underlying ClickHouse write rejects.
      */
-    this.requestLogRepository
-      .create(basicLog, {
-        organizationId: user?.organizationId,
-        environmentId: user?.environmentId,
-        userId: user?._id,
+    this.requestLogSensitiveFields
+      .forSession(user)
+      .then(async (matcher) => {
+        const basicLog = buildErrorLog(request, statusCode, errorDto, user, matcher);
+
+        if (!basicLog) return;
+
+        await this.requestLogRepository.create(basicLog, {
+          organizationId: user?.organizationId,
+          environmentId: user?.environmentId,
+          userId: user?._id,
+        });
       })
       .catch((err) => {
         this.logger.warn({ err }, 'Failed to log analytics to ClickHouse after retries');
@@ -107,6 +127,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   private logError(errorDto: ErrorDto, exception: unknown) {
+    const path = maskRequestUrl(errorDto.path);
+
     this.logger.error(
       {
         /**
@@ -116,16 +138,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
          * @see https://github.com/pinojs/pino/issues/819#issuecomment-611995074
          */
         err: exception,
-        error: errorDto,
+        error: { ...errorDto, path },
       },
       /*
        * The errorId and path go into the message text so a plain-text search for the
        * errorId a customer reports finds this log — nested attributes like
        * `error.errorId` are not reliably indexed for full-text search. The query string
-       * is stripped from the path here because it may contain single-use secrets
-       * (OAuth codes, invite tokens); the full URL is still available on `error.path`.
+       * is stripped from the path because it may contain single-use secrets
+       * (OAuth codes, invite tokens) or a subscriber's details.
        */
-      `Unhandled exception: statusCode=${errorDto.statusCode} path=${stripQuery(errorDto.path)}${errorDto.errorId ? ` errorId=${errorDto.errorId}` : ''}`
+      `Unhandled exception: statusCode=${errorDto.statusCode} path=${path}${errorDto.errorId ? ` errorId=${errorDto.errorId}` : ''}`
     );
   }
 
@@ -166,7 +188,25 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return this.handleMulterError(exception, request);
     }
 
+    if (this.isExposedClientHttpError(exception)) {
+      return this.buildErrorDto(request, exception.status, exception.message);
+    }
+
     return this.buildA5xxError(request, exception);
+  }
+
+  /**
+   * Errors created with `http-errors`, as thrown by body-parser/raw-body before a request
+   * reaches a controller: `request.aborted` when the client disconnects mid-body,
+   * `entity.parse.failed` for malformed JSON, unsupported charset/encoding, and so on.
+   * They aren't Nest HttpExceptions, so without this they would be reported as 500s.
+   * `expose` is set by http-errors only for 4xx errors whose message is safe to return.
+   */
+  private isExposedClientHttpError(exception: unknown): exception is HttpErrorLike {
+    if (!(exception instanceof Error)) return false;
+    const { status, expose } = exception as Partial<HttpErrorLike>;
+
+    return expose === true && typeof status === 'number' && status >= 400 && status < 500;
   }
 
   private isPayloadTooLargeError(exception: unknown) {
@@ -284,11 +324,4 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
 function safeHasProperty(obj: unknown, property: string): boolean {
   return typeof obj === 'object' && obj !== null && property in obj;
-}
-
-function stripQuery(url: string | undefined): string {
-  if (!url) return '';
-  const questionMark = url.indexOf('?');
-
-  return questionMark === -1 ? url : url.slice(0, questionMark);
 }

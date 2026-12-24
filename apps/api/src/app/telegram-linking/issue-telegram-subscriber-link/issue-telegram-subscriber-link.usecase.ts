@@ -10,6 +10,7 @@ import {
   CreateOrUpdateSubscriberCommand,
   CreateOrUpdateSubscriberUseCase,
   decryptCredentials,
+  runWithoutAuditRecording,
 } from '@novu/application-generic';
 import { IntegrationRepository } from '@novu/dal';
 import { ChatProviderIdEnum } from '@novu/shared';
@@ -99,13 +100,16 @@ export class IssueTelegramSubscriberLink {
     const linkScope = agent ? agentTelegramLinkScope(agent.agentIdentifier) : integrationTelegramLinkScope();
 
     if (!agent && !decrypted.token) {
-      await this.configureTelegramWebhook.execute(
-        ConfigureTelegramWebhookCommand.create({
-          userId: 'telegram-subscriber-link',
-          environmentId: command.environmentId,
-          organizationId: command.organizationId,
-          integrationIdentifier: command.integrationIdentifier,
-        })
+      // Novu finishes the setup itself for a subscriber's link: no one changed the integration.
+      await runWithoutAuditRecording(() =>
+        this.configureTelegramWebhook.execute(
+          ConfigureTelegramWebhookCommand.create({
+            userId: 'telegram-subscriber-link',
+            environmentId: command.environmentId,
+            organizationId: command.organizationId,
+            integrationIdentifier: command.integrationIdentifier,
+          })
+        )
       );
     }
 

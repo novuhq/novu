@@ -161,6 +161,9 @@ const jobSchema = new Schema<JobDBModel>(
     waitUntil: {
       type: Schema.Types.Date,
     },
+    expireAt: {
+      type: Schema.Types.Date,
+    },
   },
   schemaOptions
 );
@@ -428,6 +431,19 @@ jobSchema.index(
  * This index was created to push entries to Online Archive
  */
 jobSchema.index({ createdAt: 1 });
+
+/*
+ * TTL index: Mongo deletes a job once its `expireAt` has passed. Partial, so the jobs created without the field
+ * (everything before IS_JOB_EXPIRY_ENABLED, and every deployment that keeps the flag off) are not in it. It has no
+ * status filter on purpose: a job that has a date is deleted at that date, whatever state it is in.
+ */
+jobSchema.index(
+  { expireAt: 1 },
+  {
+    expireAfterSeconds: 0,
+    partialFilterExpression: { expireAt: { $type: 'date' } },
+  }
+);
 
 jobSchema.index(
   {

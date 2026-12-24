@@ -14,6 +14,8 @@ import {
 } from '@novu/application-generic';
 import { ControlValuesRepository, JsonSchemaTypeEnum, LayoutRepository } from '@novu/dal';
 import {
+  AuditActionEnum,
+  AuditResourceTypeEnum,
   ChannelTypeEnum,
   ContentIssueEnum,
   ControlValuesLevelEnum,
@@ -25,6 +27,7 @@ import {
 } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { fakeAuditLogService } from '../../../audit-logs/e2e/audit-log.fake';
 import { CreateLayoutUseCase, UpdateLayoutUseCase } from '../../../layouts-v1/usecases';
 import { BuildLayoutIssuesUsecase } from '../build-layout-issues/build-layout-issues.usecase';
 import { UpsertLayoutCommand } from './upsert-layout.command';
@@ -170,7 +173,8 @@ describe('UpsertLayoutUseCase', () => {
       buildLayoutIssuesUsecaseMock as any,
       getLayoutUseCaseMock as any,
       moduleRefMock as any,
-      pinoLoggerMock as any
+      pinoLoggerMock as any,
+      fakeAuditLogService({ isRecording: false }).service as any
     );
 
     // Default mocks setup
@@ -805,6 +809,106 @@ describe('UpsertLayoutUseCase', () => {
       } catch (thrownError) {
         expect(thrownError).to.equal(error);
       }
+    });
+
+    it('still records the created layout, then the translation it created, when its control values fail after', async () => {
+      const error = new Error('Failed to upsert control values');
+      const { service: auditLogService, reports } = fakeAuditLogService();
+      setupTranslationMocks(moduleRefMock as any).resolves({
+        action: AuditActionEnum.TRANSLATION_CREATED,
+        environmentId: mockUser.environmentId,
+        resource: { type: AuditResourceTypeEnum.TRANSLATION, id: 'translation_id', name: 'Test Layout (en_US)' },
+      });
+      const recordingUseCase = new UpsertLayout(
+        getLayoutUseV0CaseMock as any,
+        createLayoutUseCaseMock as any,
+        updateLayoutUseCaseMock as any,
+        controlValuesRepositoryMock as any,
+        upsertControlValuesUseCaseMock as any,
+        layoutRepositoryMock as any,
+        analyticsServiceMock as any,
+        buildLayoutIssuesUsecaseMock as any,
+        getLayoutUseCaseMock as any,
+        moduleRefMock as any,
+        pinoLoggerMock as any,
+        auditLogService as any
+      );
+      getLayoutUseV0CaseMock.execute.resolves(undefined);
+      createLayoutUseCaseMock.execute.resolves(mockCreatedLayout);
+      upsertControlValuesUseCaseMock.execute.rejects(error);
+      getLayoutUseCaseMock.execute.resolves(
+        mapLayoutToResponseDto({
+          layout: mockCreatedLayout,
+          controlValues: mockControlValues,
+          variables: mockLayoutVariablesSchema,
+        })
+      );
+
+      let thrownError: unknown;
+      try {
+        await recordingUseCase.execute(
+          UpsertLayoutCommand.create({
+            userId: mockUser._id,
+            environmentId: mockUser.environmentId,
+            organizationId: mockUser.organizationId,
+            layoutDto: mockLayoutDto,
+          })
+        );
+      } catch (caught) {
+        thrownError = caught;
+      }
+
+      expect(thrownError).to.equal(error);
+      expect(reports.map(({ action }) => action)).to.deep.equal([
+        AuditActionEnum.LAYOUT_CREATED,
+        AuditActionEnum.TRANSLATION_CREATED,
+      ]);
+      expect(reports[0].environmentId).to.equal(mockUser.environmentId);
+    });
+
+    it('tells the caller once the layout is saved, before its control values, so their failure still counts it', async () => {
+      const error = new Error('Failed to upsert control values');
+      getLayoutUseV0CaseMock.execute.resolves(undefined);
+      createLayoutUseCaseMock.execute.resolves(mockCreatedLayout);
+      upsertControlValuesUseCaseMock.execute.rejects(error);
+      const saved = sinon.spy();
+
+      const thrownError = await upsertLayoutUseCase
+        .execute(
+          UpsertLayoutCommand.create({
+            userId: mockUser._id,
+            environmentId: mockUser.environmentId,
+            organizationId: mockUser.organizationId,
+            layoutDto: mockLayoutDto,
+          }),
+          saved
+        )
+        .catch((caught: unknown) => caught);
+
+      expect(thrownError).to.equal(error);
+      expect(saved.calledOnce).to.equal(true);
+      expect(saved.calledAfter(createLayoutUseCaseMock.execute)).to.equal(true);
+      expect(saved.calledBefore(upsertControlValuesUseCaseMock.execute)).to.equal(true);
+    });
+
+    it('does not tell the caller when the layout itself could not be saved', async () => {
+      getLayoutUseV0CaseMock.execute.resolves(undefined);
+      createLayoutUseCaseMock.execute.rejects(new Error('Failed to create layout'));
+      const saved = sinon.spy();
+
+      await upsertLayoutUseCase
+        .execute(
+          UpsertLayoutCommand.create({
+            userId: mockUser._id,
+            environmentId: mockUser.environmentId,
+            organizationId: mockUser.organizationId,
+            layoutDto: mockLayoutDto,
+          }),
+          saved
+        )
+        .catch(() => undefined);
+
+      expect(saved.called).to.equal(false);
     });
 
     it('should propagate errors from getLayoutUseCase', async () => {

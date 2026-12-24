@@ -1,5 +1,6 @@
 import { NovuError, Preference, SeverityLevelEnum, WorkflowCriticalityEnum } from '@novu/js';
 import { useEffect, useState } from 'react';
+import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
 
 export type UsePreferencesProps = {
@@ -23,7 +24,8 @@ export type UsePreferencesResult = {
 export const usePreferences = (props?: UsePreferencesProps): UsePreferencesResult => {
   const { onSuccess, onError } = props || {};
   const [data, setData] = useState<Preference[]>();
-  const { preferences, on } = useNovu();
+  const novu = useNovu();
+  const { preferences } = novu;
   const [error, setError] = useState<NovuError>();
   const [isLoading, setIsLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false);
@@ -35,23 +37,40 @@ export const usePreferences = (props?: UsePreferencesProps): UsePreferencesResul
     setData(event.data);
   };
 
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setData(undefined);
+      setError(undefined);
+      setIsLoading(!novu.isSignedOut);
+      setIsFetching(false);
+    },
+    refetch: () => void refetch(),
+  });
+
   useEffect(() => {
     fetchPreferences();
 
-    const listUpdatedCleanup = on('preferences.list.updated', sync);
-    const listPendingCleanup = on('preferences.list.pending', sync);
-    const listResolvedCleanup = on('preferences.list.resolved', sync);
+    const listUpdatedCleanup = novu.on('preferences.list.updated', sync);
+    const listPendingCleanup = novu.on('preferences.list.pending', sync);
+    const listResolvedCleanup = novu.on('preferences.list.resolved', sync);
 
     return () => {
       listUpdatedCleanup();
       listPendingCleanup();
       listResolvedCleanup();
     };
-  }, []);
+  }, [novu]);
 
   const fetchPreferences = async () => {
+    const isCurrent = begin();
+    if (!isCurrent) {
+      return;
+    }
     setIsFetching(true);
     const response = await preferences.list(props?.filter);
+    if (!isCurrent()) {
+      return;
+    }
     if (response.error) {
       setError(response.error);
       onError?.(response.error);

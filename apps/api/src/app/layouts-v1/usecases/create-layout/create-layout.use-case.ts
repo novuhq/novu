@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
   AnalyticsService,
+  AuditLogService,
   ContentService,
   LayoutDtoV0,
   layoutControlSchema,
@@ -8,9 +9,10 @@ import {
   ResourceValidatorService,
 } from '@novu/application-generic';
 import { ControlSchemas, LayoutEntity, LayoutRepository } from '@novu/dal';
-import { isReservedVariableName, ResourceOriginEnum } from '@novu/shared';
+import { AuditActionEnum, isReservedVariableName, ResourceOriginEnum } from '@novu/shared';
 import { ChannelTypeEnum, ITemplateVariable, LayoutId } from '../../types';
 import { CreateLayoutChangeCommand, CreateLayoutChangeUseCase } from '../create-layout-change';
+import { layoutResource } from '../layout-audit';
 import { SetDefaultLayoutCommand, SetDefaultLayoutUseCase } from '../set-default-layout';
 import { CreateLayoutCommand } from './create-layout.command';
 
@@ -21,7 +23,8 @@ export class CreateLayoutUseCase {
     private setDefaultLayout: SetDefaultLayoutUseCase,
     private layoutRepository: LayoutRepository,
     private analyticsService: AnalyticsService,
-    private resourceValidatorService: ResourceValidatorService
+    private resourceValidatorService: ResourceValidatorService,
+    private auditLogService: AuditLogService
   ) {}
 
   async execute(command: CreateLayoutCommand): Promise<LayoutDtoV0 & { _id: string }> {
@@ -58,6 +61,12 @@ export class CreateLayoutUseCase {
 
     const layout = await this.layoutRepository.createLayout(entity);
     const dto = this.mapFromEntity(layout);
+
+    await this.auditLogService.record(command.organizationId, () => ({
+      action: AuditActionEnum.LAYOUT_CREATED,
+      environmentId: command.environmentId,
+      resource: layoutResource(dto),
+    }));
 
     if (dto._id && dto.isDefault) {
       const setDefaultLayoutCommand = SetDefaultLayoutCommand.create({

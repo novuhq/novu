@@ -54,6 +54,65 @@ export interface IOrganizationUsageLimits {
   alerts: IUsageAlertSettings;
 }
 
+/** The admin who turned Copilot on, with their name as it was then. */
+export interface IOrganizationCopilotEnabledBy {
+  /** The admin's user id, or the Clerk id of the Novu staff member signed in as them. */
+  _userId: string;
+  name: string;
+}
+
+/**
+ * Organization-wide Novu Copilot switches, set by an admin in Organization settings, and who turned Copilot on. Copilot
+ * is opt-in: the dashboard and Slack switches are off until an admin turns them on, edits are on. Read the switches
+ * through `resolveCopilotSettings`.
+ */
+export interface IOrganizationCopilotSettings {
+  /** Members can ask Copilot on dashboard pages; it acts with each member's own role. */
+  dashboardEnabled?: boolean;
+  /** Members can @mention the Novu Copilot in Slack channels where the app is installed. */
+  slackEnabled?: boolean;
+  /** Copilot may change workflows, integrations and subscribers in Development; off, it only answers. */
+  editsEnabled?: boolean;
+  /** Set when an admin turns the dashboard switch on, cleared when it is turned off. */
+  enabledBy?: IOrganizationCopilotEnabledBy;
+  /** When `enabledBy` turned the dashboard switch on. */
+  enabledAt?: string;
+}
+
+export const DATA_PRIVACY_PAYLOAD_MODES = ['off', 'all', 'sensitive'] as const;
+
+/** What Hide covers in payloads and step results: nothing, every field, or only the fields that match a sensitive field. */
+export type DataPrivacyPayloadMode = (typeof DATA_PRIVACY_PAYLOAD_MODES)[number];
+
+/** The Owner or Admin who last saved the Data privacy settings, with their name as it was then. */
+export interface IOrganizationDataPrivacyUpdatedBy {
+  /** The member's user id, or the Clerk id of the Novu staff member signed in as them. */
+  _userId: string;
+  name: string;
+}
+
+/**
+ * The organization's Data privacy settings, saved by an Owner or Admin in Organization settings. Hide masks customer
+ * data from Authors and Viewers; Filter replaces the values of sensitive fields in what Novu keeps after delivery. Both
+ * apply only in Production, with Enterprise and RBAC on. Read them through `resolveDataPrivacySettings`.
+ */
+export interface IOrganizationDataPrivacySettings {
+  hide?: {
+    enabled?: boolean;
+    payload?: DataPrivacyPayloadMode;
+    messageContent?: boolean;
+    /** Subscriber details, credentials included. */
+    subscriber?: boolean;
+  };
+  filter?: {
+    enabled?: boolean;
+  };
+  /** Words matched against field names. Absent until an Owner or Admin saves, which means the default words. */
+  sensitiveFields?: string[];
+  updatedBy?: IOrganizationDataPrivacyUpdatedBy;
+  updatedAt?: string;
+}
+
 export interface IOrganizationEntity {
   _id: string;
   name: string;
@@ -80,6 +139,8 @@ export interface IOrganizationEntity {
   /** Lifecycle of AI-generated onboarding workflow templates (snapshots). */
   onboardingWorkflowsStatus?: OnboardingWorkflowsStatus;
   usageLimits?: IOrganizationUsageLimits;
+  copilotSettings?: IOrganizationCopilotSettings;
+  dataPrivacySettings?: IOrganizationDataPrivacySettings;
   createdAt: string;
   updatedAt: string;
   externalId?: string;

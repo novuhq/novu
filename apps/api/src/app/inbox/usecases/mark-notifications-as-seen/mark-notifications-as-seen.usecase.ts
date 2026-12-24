@@ -102,6 +102,7 @@ export class MarkNotificationsAsSeen {
         event: WebSocketEventEnum.UNSEEN,
         userId: subscriber._id,
         _environmentId: command.environmentId,
+        _organizationId: subscriber._organizationId,
         contextKeys: contextKeys ?? [],
       },
       groupId: subscriber._organizationId,

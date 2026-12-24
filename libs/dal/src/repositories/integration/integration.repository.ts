@@ -112,6 +112,8 @@ export class IntegrationRepository extends BaseRepository<IntegrationDBModel, In
         _environmentId,
         channel,
         active: true,
+        // Agent inbox rows sit on the email channel but never take part in primary or priority.
+        providerId: { $nin: [...AGENT_INBOX_PROVIDER_IDS] },
       },
       undefined,
       { query: { sort: { priority: -1 } } }
@@ -167,6 +169,22 @@ export class IntegrationRepository extends BaseRepository<IntegrationDBModel, In
     };
   }
 
+  /** The identifiers that exist in the environment, counting deleted integrations too. */
+  async findIdentifiersIncludingDeleted(
+    environmentId: string,
+    organizationId: string,
+    identifiers: string[]
+  ): Promise<Set<string>> {
+    const rows: Array<{ identifier: string }> = await this.integration
+      .findWithDeleted(
+        { _environmentId: environmentId, _organizationId: organizationId, identifier: { $in: identifiers } },
+        { identifier: 1 }
+      )
+      .lean();
+
+    return new Set(rows.map((row) => row.identifier));
+  }
+
   async findDeleted(query: IntegrationQuery): Promise<IntegrationEntity> {
     const res: IntegrationEntity = await this.integration.findDeleted(query);
 
@@ -188,6 +206,8 @@ export class IntegrationRepository extends BaseRepository<IntegrationDBModel, In
         _environmentId,
         channel,
         active: true,
+        // Agent inbox rows sit on the email channel but never take part in primary or priority.
+        providerId: { $nin: [...AGENT_INBOX_PROVIDER_IDS] },
         ...(_id && {
           _id: {
             $nin: [_id],

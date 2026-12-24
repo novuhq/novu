@@ -28,12 +28,21 @@ export type ProvisionManagedAgentOptions = {
   session: ClientSession | null;
 };
 
+/** Provisioning moved the shared runtime integration to another provider environment: a change of its own. */
+export type RuntimeEnvironmentChange = {
+  integration: { _id: string; identifier: string; name: string };
+  before?: string;
+  after: string;
+};
+
 export type ProvisionManagedAgentResult = {
   externalAgentId: string;
   /** Resolved Novu integration ID. */
   integrationId: string;
   /** The agent's name as returned by the provider. Present only in adoption mode. */
   adoptedName?: string;
+  /** Set when the runtime integration's provider environment was changed for this agent. */
+  runtimeEnvironmentChange?: RuntimeEnvironmentChange;
 };
 
 @Injectable()
@@ -60,7 +69,7 @@ export class ProvisionManagedAgent {
         _environmentId: command.environmentId,
         _organizationId: command.organizationId,
       },
-      ['_id', 'credentials', 'providerId', 'name'],
+      ['_id', 'identifier', 'credentials', 'providerId', 'name'],
       session ? { session } : {}
     );
 
@@ -75,6 +84,7 @@ export class ProvisionManagedAgent {
 
     const resolvedIntegrationId = integration._id;
     const runtimeProviderId = integration.providerId as AgentRuntimeProviderIdEnum;
+    let runtimeEnvironmentChange: RuntimeEnvironmentChange | undefined;
 
     if (command.externalEnvironmentId && command.externalEnvironmentId !== decryptedCredentials.externalEnvironmentId) {
       const providerEnvironment = await runtimeProvider.getEnvironment(command.externalEnvironmentId);
@@ -92,6 +102,12 @@ export class ProvisionManagedAgent {
         { $set: { credentials: nextCredentials } },
         session ? { session } : {}
       );
+
+      runtimeEnvironmentChange = {
+        integration: { _id: integration._id, identifier: integration.identifier, name: integration.name },
+        before: decryptedCredentials.externalEnvironmentId,
+        after: providerEnvironment.id,
+      };
     }
 
     let externalAgentId: string;
@@ -276,7 +292,12 @@ export class ProvisionManagedAgent {
       throw mongoError;
     }
 
-    return { externalAgentId, integrationId: resolvedIntegrationId, adoptedName };
+    return {
+      externalAgentId,
+      integrationId: resolvedIntegrationId,
+      adoptedName,
+      ...(runtimeEnvironmentChange ? { runtimeEnvironmentChange } : {}),
+    };
   }
 
   private assertDemoIntegrationAdoptAllowed(providerId: string, command: ProvisionManagedAgentCommand): void {

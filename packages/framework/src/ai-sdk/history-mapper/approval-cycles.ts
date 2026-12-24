@@ -1,6 +1,7 @@
 import type { AssistantModelMessage, ModelMessage, ToolModelMessage } from 'ai';
 import type { AgentHistoryEntry } from '../../resources/agent/agent.types';
 import type { ToolApprovalRequestPayload } from '../../resources/agent/tool-approval/action-id';
+import { createApprovalDecisions, recordApprovalDecision } from '../../resources/agent/tool-approval/denial-reason';
 
 /**
  * Reconstructs tool-approval cycles from the Novu ledger into AI SDK messages.
@@ -72,6 +73,8 @@ function toolResultOf(entry: AgentHistoryEntry): ToolResultPayload | undefined {
 /** Snapshot of all approval cycles in the ledger, built before mapping any entry. */
 export interface ApprovalIndex {
   deniedApprovalIds: Set<string>;
+  /** approvalId → the reason of a denial the platform recorded, not the user (see `recordApprovalDecision`). */
+  platformDenialReasons: Map<string, string>;
   /** toolCallId → persisted result payload */
   toolResults: Map<string, ToolResultPayload>;
   approvalIdToToolCallId: Map<string, string>;
@@ -80,7 +83,7 @@ export interface ApprovalIndex {
 }
 
 export function buildApprovalIndex(history: AgentHistoryEntry[]): ApprovalIndex {
-  const deniedApprovalIds = new Set<string>();
+  const decisions = createApprovalDecisions();
   const toolResults = new Map<string, ToolResultPayload>();
   const approvalIdToToolCallId = new Map<string, string>();
   const gatedToolCallIds = new Set<string>();
@@ -94,8 +97,8 @@ export function buildApprovalIndex(history: AgentHistoryEntry[]): ApprovalIndex 
       }
     } else if (entry.type === TYPE_TOOL_APPROVAL_DECISION) {
       const decision = decisionOf(entry);
-      if (decision && !decision.approved) {
-        deniedApprovalIds.add(decision.approvalId);
+      if (decision) {
+        recordApprovalDecision(decisions, decision, entry.role);
       }
     } else if (entry.type === TYPE_TOOL_RESULT) {
       const result = toolResultOf(entry);
@@ -112,7 +115,9 @@ export function buildApprovalIndex(history: AgentHistoryEntry[]): ApprovalIndex 
     }
   }
 
-  return { deniedApprovalIds, toolResults, approvalIdToToolCallId, pairedAtRequest };
+  const { deniedApprovalIds, platformDenialReasons } = decisions;
+
+  return { deniedApprovalIds, platformDenialReasons, toolResults, approvalIdToToolCallId, pairedAtRequest };
 }
 
 // ─── Cycle classification ─────────────────────────────────────────────────────
@@ -145,10 +150,17 @@ function assistantToolCall(approval: ToolApprovalRequestPayload, withApprovalReq
   return { role: 'assistant', content };
 }
 
-function executionDeniedResult(toolCallId: string): ToolModelMessage {
+function executionDeniedResult(toolCallId: string, reason: string | undefined): ToolModelMessage {
   return {
     role: 'tool',
-    content: [{ type: 'tool-result', toolCallId, toolName: 'tool', output: { type: 'execution-denied' } }],
+    content: [
+      {
+        type: 'tool-result',
+        toolCallId,
+        toolName: 'tool',
+        output: { type: 'execution-denied', ...(reason && { reason }) },
+      },
+    ],
   };
 }
 
@@ -183,7 +195,10 @@ export function mapApprovalRequest(entry: AgentHistoryEntry, index: ApprovalInde
 
   switch (state) {
     case 'denied':
-      return pairedToolCall(approval, executionDeniedResult(approval.toolCallId));
+      return pairedToolCall(
+        approval,
+        executionDeniedResult(approval.toolCallId, index.platformDenialReasons.get(approval.approvalId))
+      );
     case 'resolved': {
       const result = index.toolResults.get(approval.toolCallId);
       if (!result) {
@@ -209,8 +224,9 @@ export function mapApprovalDecision(entry: AgentHistoryEntry, index: ApprovalInd
     return undefined;
   }
 
-  // Denied and resolved cycles are fully handled at the request entry.
-  if (!decision.approved) {
+  // Denied and resolved cycles are fully handled at the request entry, also an approved call the platform denied after
+  // a Stop cut it off.
+  if (!decision.approved || index.deniedApprovalIds.has(decision.approvalId)) {
     return undefined;
   }
 

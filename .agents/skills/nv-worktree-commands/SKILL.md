@@ -2,7 +2,7 @@
 name: nv-worktree-commands
 description: >-
   Git worktree command reference: path naming, create/remove/prune, `.env`
-  copy and cleanup. Use when implementing or
+  copy, dependency install and cleanup. Use when implementing or
   debugging worktree setup — not as the primary user-facing workflow (see
   nv-worktree-create).
 ---
@@ -14,19 +14,22 @@ Reference for agents implementing worktree workflows. Prefer `nv-worktree-create
 ## Path naming
 
 ```text
-REPO_ROOT  = $(git rev-parse --show-toplevel)
-REPO_PARENT = $(dirname "$REPO_ROOT")
+MAIN_ROOT  = $(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")   # the main checkout, also when run from a worktree
 BRANCH     = user-provided name (used as git branch)
 DIR_NAME   = sanitize(BRANCH)   # lowercase; `/` → `-`
-WORKTREE   = "$REPO_PARENT/$DIR_NAME"
+WORKTREE   = "$MAIN_ROOT/.claude/worktrees/$DIR_NAME"
 ```
+
+Don't use `git rev-parse --show-toplevel` for `MAIN_ROOT`: inside a worktree it returns that worktree, which would nest the new one inside it.
 
 Examples (repo at `/Users/me/work/novu`):
 
 | Branch | Worktree path |
 |---|---|
-| `more-dcr-oauths` | `/Users/me/work/more-dcr-oauths` |
-| `nv-1234/foo-bar` | `/Users/me/work/nv-1234-foo-bar` |
+| `more-dcr-oauths` | `/Users/me/work/novu/.claude/worktrees/more-dcr-oauths` |
+| `nv-1234/foo-bar` | `/Users/me/work/novu/.claude/worktrees/nv-1234-foo-bar` |
+
+Why `.claude/worktrees/`: Claude Code enters worktrees there without asking, but asks for approval on every entry to a path outside it, and no permission rule turns that off. The folder is gitignored, so the main checkout's `git status`, Biome and Nx skip it.
 
 Abort if `WORKTREE` already exists on disk or in `git worktree list`.
 
@@ -88,7 +91,16 @@ After copying, report the list that was sent (the commands above copy ~8 files).
 
 ## Install / build
 
-**Never run install or build** (`pnpm install`, `pnpm build`, `pnpm setup:agent`) as part of worktree creation. If the user wants them, they will ask.
+Run `pnpm install --frozen-lockfile` in every new worktree. Build only what the task needs: `pnpm exec nx run-many -t build -p <project>`. Don't run `pnpm build` or `pnpm setup:agent`.
+
+**Shared pnpm store (opt-in, per developer).** Makes the install in a new worktree ~3s instead of ~55s ([pnpm docs](https://pnpm.io/git-worktrees)). It lives in the user's pnpm config, so CI and Docker are not affected.
+
+```bash
+pnpm config get virtualStoreType --location=global          # `global` = on
+pnpm config set virtualStoreType global --location=global   # turn on, only with the user's yes
+```
+
+After turning it on, run `pnpm install` once in each checkout that already has `node_modules`.
 
 ## Remove
 
@@ -105,5 +117,7 @@ For auditing merged/stale worktrees and batch cleanup, read `nv-worktree-cleanup
 
 - `git worktree add --detach` when the goal is a named feature branch — use `-b`.
 - `cp -r` the entire repo instead of `git worktree add`.
-- Reusing `~/.cursor/worktrees/…` detached paths when a sibling `../<name>` worktree is enough.
+- Reusing `~/.cursor/worktrees/…` detached paths when a `.claude/worktrees/<name>` worktree is enough.
+- Creating worktrees next to the repo (`../<name>`): Claude Code then asks for approval every time it enters one.
 - Running full setup scripts (`pnpm setup:agent`) in Cursor Cloud child worktrees when the parent already ran them.
+- Symlinking or copying `node_modules` from another checkout instead of running `pnpm install`.

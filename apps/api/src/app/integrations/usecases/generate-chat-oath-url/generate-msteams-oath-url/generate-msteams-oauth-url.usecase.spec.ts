@@ -1,14 +1,15 @@
 import { BadRequestException } from '@nestjs/common';
-import { EnvironmentRepository, SubscriberRepository } from '@novu/dal';
+import { SubscriberRepository } from '@novu/dal';
 import { ChatProviderIdEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
+import { verifyChatOAuthState } from '../chat-oauth-state';
 import { GenerateMsTeamsOauthUrlCommand } from './generate-msteams-oauth-url.command';
 import { GenerateMsTeamsOauthUrl, MS_TEAMS_LINK_USER_OAUTH_SCOPES } from './generate-msteams-oauth-url.usecase';
 
 const MOCK_ENVIRONMENT_ID = 'env-id-123';
 const MOCK_ORGANIZATION_ID = 'org-id-456';
-const MOCK_API_KEY = 'test-api-key-for-hmac';
 const MOCK_CLIENT_ID = 'azure-client-id';
 const MOCK_TENANT_ID = 'azure-tenant-id';
 const MOCK_SECRET_KEY = 'azure-secret';
@@ -32,19 +33,17 @@ function buildMockIntegration(overrides: Record<string, unknown> = {}) {
 
 describe('GenerateMsTeamsOauthUrl', () => {
   let usecase: GenerateMsTeamsOauthUrl;
-  let environmentRepository: sinon.SinonStubbedInstance<EnvironmentRepository>;
+  const novuTokens = new NovuTokens();
   let subscriberRepository: sinon.SinonStubbedInstance<SubscriberRepository>;
   let originalApiRootUrl: string | undefined;
 
   beforeEach(() => {
-    environmentRepository = sinon.createStubInstance(EnvironmentRepository);
     subscriberRepository = sinon.createStubInstance(SubscriberRepository);
-    usecase = new GenerateMsTeamsOauthUrl(environmentRepository as any, subscriberRepository as any);
+    usecase = new GenerateMsTeamsOauthUrl(novuTokens, subscriberRepository as any);
 
     originalApiRootUrl = process.env.API_ROOT_URL;
     process.env.API_ROOT_URL = MOCK_API_ROOT_URL;
 
-    environmentRepository.getApiKeys.resolves([{ key: MOCK_API_KEY } as any]);
     subscriberRepository.findOne.resolves({ _id: 'sub-id', subscriberId: 'subscriber-1' } as any);
   });
 
@@ -166,18 +165,9 @@ describe('GenerateMsTeamsOauthUrl', () => {
       });
 
       const url = await usecase.execute(command);
-      const parsed = new URL(url);
-      const rawState = parsed.searchParams.get('state');
+      const state = verifyChatOAuthState(novuTokens, new URL(url).searchParams.get('state') as string);
 
-      expect(rawState).to.not.be.null;
-
-      // State is base64url(jsonPayload.hexSignature); decode then split on last dot
-      const decoded = Buffer.from(rawState as string, 'base64url').toString('utf-8');
-      const lastDot = decoded.lastIndexOf('.');
-      const payloadStr = decoded.slice(0, lastDot);
-      const payload = JSON.parse(payloadStr);
-
-      expect(payload.mode).to.equal('link_user');
+      expect(state.mode).to.equal('link_user');
     });
   });
 

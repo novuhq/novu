@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { StepFilterDto } from '@novu/application-generic';
+import { RedactionNoteDto, RedactionNoteProperty, StepFilterDto } from '@novu/application-generic';
 import {
   DaysEnum,
   DigestTypeEnum,
@@ -173,6 +173,12 @@ export class ActivityNotificationStepResponseDto {
   @ApiPropertyOptional({ description: 'The name of the step', type: String })
   name?: string;
 
+  @ApiPropertyOptional({
+    description: 'The step identifier within its workflow, e.g. email-step',
+    type: String,
+  })
+  stepId?: string;
+
   @ApiPropertyOptional({ description: 'The unique identifier for the parent step', type: String })
   _parentId?: string | null;
 }
@@ -212,7 +218,11 @@ export class ActivityNotificationExecutionDetailResponseDto {
   @IsEnum(ProvidersIdEnumConst)
   providerId?: ProvidersIdEnum;
 
-  @ApiPropertyOptional({ description: 'Raw data of the execution', type: String })
+  @ApiPropertyOptional({
+    description:
+      'Raw data of the execution. Left out for API key and OAuth requests, since it can hold provider credentials.',
+    type: String,
+  })
   raw?: string | null;
 
   @ApiProperty({
@@ -476,6 +486,9 @@ export class ActivityNotificationResponseDto {
 
   @ApiPropertyOptional({ description: 'Context (single or multi) in which the notification was sent', type: [String] })
   contextKeys?: string[];
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }
 
 // Activities Response DTO

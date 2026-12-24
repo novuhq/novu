@@ -57,4 +57,6 @@ export async function bootstrap(tlsConfig?: NovuTlsConfig) {
   await app.listen(env.PORT as string);
 
   app.get(Logger).log(`[@novu/ws]: Listening on port ${env.PORT} over ${tlsConfig ? 'https' : 'http'}`);
+
+  return app;
 }

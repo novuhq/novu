@@ -4,7 +4,6 @@ import {
   ChannelConnectionEntity,
   ChannelConnectionRepository,
   ChannelTypeEnum,
-  EnvironmentRepository,
   ICredentialsEntity,
   IntegrationEntity,
   IntegrationRepository,
@@ -13,7 +12,9 @@ import { ChatProviderIdEnum, ENDPOINT_TYPES } from '@novu/shared';
 import axios from 'axios';
 import {
   assertCanReconnectChannelConnection,
+  assertCanWriteConnection,
   resolveCallerContextKeys,
+  WorkspaceTarget,
 } from '../../../../channel-connections/usecases/channel-connection.utils';
 import { CreateChannelConnectionCommand } from '../../../../channel-connections/usecases/create-channel-connection/create-channel-connection.command';
 import { CreateChannelConnection } from '../../../../channel-connections/usecases/create-channel-connection/create-channel-connection.usecase';
@@ -22,11 +23,8 @@ import { UpdateChannelConnection } from '../../../../channel-connections/usecase
 import { CreateChannelEndpointCommand } from '../../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.command';
 import { CreateChannelEndpoint } from '../../../../channel-endpoints/usecases/create-channel-endpoint/create-channel-endpoint.usecase';
 import { renderConnectionResultPage } from '../../../../shared/html/connection-result-page';
-import { peekOAuthStatePayload } from '../../generate-chat-oath-url/chat-oauth-state.util';
-import {
-  GenerateWebexOauthUrl,
-  StateData,
-} from '../../generate-chat-oath-url/generate-webex-oath-url/generate-webex-oauth-url.usecase';
+import type { ChatOAuthState } from '../../generate-chat-oath-url/chat-oauth-state';
+import { GenerateWebexOauthUrl } from '../../generate-chat-oath-url/generate-webex-oath-url/generate-webex-oauth-url.usecase';
 import { ChatOauthCallbackResult, ResponseTypeEnum } from '../chat-oauth-callback.response';
 import { WebexOauthCallbackCommand } from './webex-oauth-callback.command';
 
@@ -53,24 +51,23 @@ export class WebexOauthCallback {
 
   constructor(
     private integrationRepository: IntegrationRepository,
-    private environmentRepository: EnvironmentRepository,
     private channelConnectionRepository: ChannelConnectionRepository,
     private createChannelConnection: CreateChannelConnection,
     private updateChannelConnection: UpdateChannelConnection,
     private createChannelEndpoint: CreateChannelEndpoint
   ) {}
 
-  async execute(command: WebexOauthCallbackCommand): Promise<ChatOauthCallbackResult> {
-    const stateData = await this.decodeWebexState(command.state);
+  async execute(command: WebexOauthCallbackCommand, stateData: ChatOAuthState): Promise<ChatOauthCallbackResult> {
     const integration = await this.getIntegration(stateData);
     const credentials = await this.getIntegrationCredentials(integration);
+    const target = stateData.mode === 'link_user' ? null : await this.resolveWorkspaceTarget(stateData, integration);
     const tokenData = await this.exchangeCodeForAuthData(command.providerCode, credentials);
     const person = await this.getCurrentPerson(tokenData.access_token, credentials);
 
     if (stateData.mode === 'link_user') {
       await this.linkUserEndpoint(stateData, integration, person);
-    } else {
-      const connection = await this.upsertWorkspaceConnection(stateData, integration, tokenData, person);
+    } else if (target) {
+      const connection = await this.upsertWorkspaceConnection(stateData, integration, target, tokenData, person);
 
       if (stateData.autoLinkUser === true && stateData.subscriberId) {
         await this.createWebexPersonEndpoint(
@@ -99,7 +96,7 @@ export class WebexOauthCallback {
   }
 
   private async linkUserEndpoint(
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity,
     person: WebexPersonResponse
   ): Promise<void> {
@@ -115,7 +112,7 @@ export class WebexOauthCallback {
   }
 
   private async createWebexPersonEndpoint(
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity,
     connectionIdentifier: string,
     subscriberId: string,
@@ -151,7 +148,7 @@ export class WebexOauthCallback {
     throw new BadRequestException('Webex did not return a person ID or email in the OAuth response');
   }
 
-  private async getIntegration(stateData: StateData): Promise<IntegrationEntity> {
+  private async getIntegration(stateData: ChatOAuthState): Promise<IntegrationEntity> {
     const integration = await this.integrationRepository.findOne({
       _environmentId: stateData.environmentId,
       _organizationId: stateData.organizationId,
@@ -312,47 +309,25 @@ export class WebexOauthCallback {
     };
   }
 
-  private async decodeWebexState(state: string): Promise<StateData> {
-    try {
-      const preliminaryData = peekOAuthStatePayload<Partial<StateData>>(state);
+  /** Finds the connection a connect flow would write and checks the caller may write it, before any provider call. */
+  private async resolveWorkspaceTarget(
+    stateData: ChatOAuthState,
+    integration: IntegrationEntity
+  ): Promise<WorkspaceTarget> {
+    const subscriberId = stateData.connectionMode === 'shared' ? undefined : stateData.subscriberId;
+    const existingConnection = await this.findExistingConnection(stateData, integration, subscriberId);
+    assertCanWriteConnection(stateData, existingConnection);
 
-      if (!preliminaryData.environmentId) {
-        throw new BadRequestException('Invalid Webex state: missing environmentId');
-      }
-
-      const environment = await this.environmentRepository.findOne({
-        _id: preliminaryData.environmentId,
-        _organizationId: preliminaryData.organizationId,
-      });
-
-      if (!environment) {
-        throw new NotFoundException(`Environment not found: ${preliminaryData.environmentId}`);
-      }
-
-      if (!environment.apiKeys?.length) {
-        throw new NotFoundException(`Environment ${preliminaryData.environmentId} has no API keys`);
-      }
-
-      const environmentApiKey = environment.apiKeys[0].key;
-
-      return await GenerateWebexOauthUrl.validateAndDecodeState(state, environmentApiKey);
-    } catch (error) {
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new BadRequestException('Invalid or expired Webex OAuth state parameter');
-    }
+    return { subscriberId, existingConnection };
   }
 
   private async upsertWorkspaceConnection(
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity,
+    { subscriberId, existingConnection }: WorkspaceTarget,
     tokenData: WebexTokenResponse,
     person: WebexPersonResponse
   ): Promise<ChannelConnectionEntity> {
-    const isSharedMode = stateData.connectionMode === 'shared';
-    const subscriberId = isSharedMode ? undefined : stateData.subscriberId;
-    const existingConnection = await this.findExistingConnection(stateData, integration, subscriberId);
     const auth = buildConnectionAuthFromOAuth(tokenData);
     const workspace = this.buildWorkspace(person);
 
@@ -360,6 +335,7 @@ export class WebexOauthCallback {
       return await this.updateChannelConnection.execute(
         UpdateChannelConnectionCommand.create({
           identifier: existingConnection.identifier,
+          channelConnectionId: existingConnection._id,
           organizationId: stateData.organizationId,
           environmentId: stateData.environmentId,
           auth,
@@ -385,7 +361,7 @@ export class WebexOauthCallback {
   }
 
   private async findExistingConnection(
-    stateData: StateData,
+    stateData: ChatOAuthState,
     integration: IntegrationEntity,
     subscriberId: string | undefined
   ): Promise<ChannelConnectionEntity | null> {

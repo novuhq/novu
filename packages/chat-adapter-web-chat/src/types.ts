@@ -1,8 +1,12 @@
+import type { WebhookOptions } from 'chat';
+
 export type WebChatSession = {
   subscriberId: string;
   environmentId: string;
   organizationId: string;
   contextKeys?: string[];
+  /** Signed in with a subscriber token, so the customer's server signed its `contextKeys`. */
+  isTokenSession: boolean;
 };
 
 export type WebChatDeliverMessageParams = {
@@ -79,7 +83,6 @@ export type WebChatInboundClaimResult =
 
 export type WebChatAdapterConfig = {
   userName?: string;
-  verifySession: (request: Request) => Promise<WebChatSession | null>;
   /**
    * When the client supplies a conversation id, Nest ACL decides whether that
    * thread may be resumed (participant + web_chat + agent). Denied → adapter 404.
@@ -108,6 +111,10 @@ export type WebChatAdapterConfig = {
   startTyping: (params: WebChatStartTypingParams) => Promise<void>;
 };
 
+export type WebChatWebhookOptions = WebhookOptions & {
+  verifiedSession?: WebChatSession;
+};
+
 /** Thread id is the durable conversation identifier (`conv_<shortId>`). */
 export type WebChatThreadId = {
   conversationId: string;
@@ -119,6 +126,8 @@ export type WebChatRawMessage = {
   subscriberId: string;
   createdAt: string;
   contextKeys?: string[];
+  /** Copied from the session after the request body, so a client cannot set it. */
+  contextVerified?: boolean;
   /** Sanitized client per-message metadata (scalar values only). */
   metadata?: Record<string, string | number | boolean | null>;
 };

@@ -122,6 +122,19 @@ describe('IdempotencyInterceptor', () => {
     expect(first).to.equal(`${process.env.NODE_ENV}-org-id:internal:user-a-ea398302-4865-4851-a9a9-25da599c923d`);
     expect(second).to.equal(`${process.env.NODE_ENV}-org-id:internal:user-b-ea398302-4865-4851-a9a9-25da599c923d`);
   });
+
+  it('scopes a dashboard session cache key to the member, so one member never replays what Hide masks for another', async () => {
+    cacheService.setIfNotExist.resolves('OK');
+
+    for (const userId of ['owner', 'author']) {
+      const context = createContext(body, { scheme: ApiAuthSchemeEnum.BEARER, userId });
+      await lastValueFrom(await interceptor.intercept(context, { handle: nextHandle }));
+    }
+
+    const [first, second] = cacheService.setIfNotExist.getCalls().map((call) => call.args[0]);
+    expect(first).to.equal(`${process.env.NODE_ENV}-org-id:internal:owner-ea398302-4865-4851-a9a9-25da599c923d`);
+    expect(second).to.equal(`${process.env.NODE_ENV}-org-id:internal:author-ea398302-4865-4851-a9a9-25da599c923d`);
+  });
 });
 
 function createContext(

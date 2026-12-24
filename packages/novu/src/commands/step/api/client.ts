@@ -1,5 +1,6 @@
 import axios from 'axios';
 import FormData from 'form-data';
+import { NOVU_USER_AGENT_HEADERS } from '../../shared/novu-user-agent';
 import type { DeploymentResult, EnvironmentInfo, StepResolverManifestStep, StepResolverReleaseBundle } from '../types';
 
 export interface RendererConflictStep {
@@ -26,6 +27,7 @@ export class StepResolverClient {
   private getAuthHeaders() {
     return {
       Authorization: `ApiKey ${this.secretKey}`,
+      ...NOVU_USER_AGENT_HEADERS,
     };
   }
 
@@ -94,6 +96,7 @@ export class StepResolverClient {
     }
   }
 
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: existing deploy error handling is outside this change
   async deployRelease(
     bundle: StepResolverReleaseBundle,
     manifestSteps: StepResolverManifestStep[]

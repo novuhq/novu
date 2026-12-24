@@ -25,6 +25,18 @@ export class GetRequestsCommand extends EnvironmentCommand {
 
   @IsString()
   @IsOptional()
+  endpoint?: string;
+
+  @IsString()
+  @IsOptional()
+  method?: string;
+
+  @IsString()
+  @IsOptional()
+  apiKeyLast4?: string;
+
+  @IsString()
+  @IsOptional()
   transactionId?: string;
 
   @IsOptional()

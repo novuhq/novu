@@ -5,8 +5,4 @@ export class SlackOauthCallbackCommand extends BaseCommand {
   @IsNotEmpty()
   @IsString()
   readonly providerCode: string;
-
-  @IsNotEmpty()
-  @IsString()
-  readonly state: string;
 }

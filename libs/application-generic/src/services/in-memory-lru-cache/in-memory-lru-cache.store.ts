@@ -19,6 +19,7 @@ export enum InMemoryLRUCacheStore {
   ACTIVE_WORKFLOWS = 'active-workflows',
   WORKFLOW_PREFERENCES = 'workflow-preferences',
   INTERNAL_AUTH_MEMBERSHIP = 'internal-auth-membership',
+  SUBSCRIBER_TOKENS_REQUIRED = 'subscriber-tokens-required',
 }
 
 export interface InternalAuthMembership {
@@ -45,6 +46,7 @@ export type CacheStoreDataTypeMap = {
   [InMemoryLRUCacheStore.ACTIVE_WORKFLOWS]: ActiveWorkflowsCacheData;
   [InMemoryLRUCacheStore.WORKFLOW_PREFERENCES]: WorkflowPreferencesCacheData;
   [InMemoryLRUCacheStore.INTERNAL_AUTH_MEMBERSHIP]: InternalAuthMembershipCacheData;
+  [InMemoryLRUCacheStore.SUBSCRIBER_TOKENS_REQUIRED]: boolean;
 };
 
 export type StoreConfig = {
@@ -102,5 +104,11 @@ export const STORE_CONFIGS: Record<InMemoryLRUCacheStore, StoreConfig> = {
     // A membership revoked in Clerk must stop authorizing internal calls within a minute and within one token lifetime.
     ttl: Math.min(ONE_MINUTE_MS, INTERNAL_AUTH_TOKEN_TTL_SECONDS * MS_PER_SECOND),
     featureFlagComponent: 'internal-auth-membership',
+  },
+  [InMemoryLRUCacheStore.SUBSCRIBER_TOKENS_REQUIRED]: {
+    max: 5000,
+    ttl: ONE_MINUTE_MS,
+    featureFlagComponent: 'subscriber-tokens-required',
+    skipFeatureFlag: true,
   },
 };

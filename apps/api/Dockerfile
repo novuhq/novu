@@ -1,4 +1,4 @@
-FROM node:22.23.5-alpine3.23 AS dev_base
+FROM node:24.24.0-alpine3.24 AS dev_base
 RUN apk add --no-cache g++ make py3-pip
 ENV NX_DAEMON=false
 
@@ -40,7 +40,7 @@ WORKDIR /usr/src/app
 RUN pnpm --filter @novu/api-service deploy --legacy --prod /usr/src/deploy
 
 # ------- PRODUCTION BUILD ----------
-FROM node:22.23.5-alpine3.23 AS prod
+FROM node:24.24.0-alpine3.24 AS prod
 
 ENV CI=true
 
@@ -72,5 +72,13 @@ RUN if [ -f dist/metadata.js ]; then \
     fi
 
 ENV NEW_RELIC_NO_CONFIG_FILE=true
+
+# New Relic keeps the path of every request as `request.uri`. These routes carry a credential in the path, the MCP
+# connect redirect token and the CLI device code, so New Relic gets `:secret` in its place. The access log middleware
+# uses the same pattern.
+ENV NEW_RELIC_URL_OBFUSCATION_ENABLED=true
+ENV NEW_RELIC_URL_OBFUSCATION_REGEX_PATTERN='(/agents/mcp/r/|/cli/device-sessions/)[^/]+'
+ENV NEW_RELIC_URL_OBFUSCATION_REGEX_FLAGS=i
+ENV NEW_RELIC_URL_OBFUSCATION_REGEX_REPLACEMENT='$1:secret'
 
 ENTRYPOINT [ "sh", "-c", "pm2-runtime start dist/main.js -i max" ]

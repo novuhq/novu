@@ -10,7 +10,6 @@ import { FeatureFlagsService } from '@novu/application-generic';
 import {
   AgentMcpServerRepository,
   AgentRepository,
-  EnvironmentRepository,
   IntegrationRepository,
   McpConnectionRepository,
   SubscriberRepository,
@@ -24,6 +23,7 @@ import {
 import { expect } from 'chai';
 import sinon from 'sinon';
 
+import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
 import { EnsureProviderManagedVaultCommand } from './ensure-provider-managed-vault.command';
 import { EnsureProviderManagedVault } from './ensure-provider-managed-vault.usecase';
 
@@ -75,7 +75,6 @@ describe('EnsureProviderManagedVault', () => {
   let mcpConnectionRepository: sinon.SinonStubbedInstance<McpConnectionRepository>;
   let integrationRepository: sinon.SinonStubbedInstance<IntegrationRepository>;
   let subscriberRepository: sinon.SinonStubbedInstance<SubscriberRepository>;
-  let environmentRepository: sinon.SinonStubbedInstance<EnvironmentRepository>;
   let createOrUpdateSubscriber: { execute: sinon.SinonStub };
   let enableAgentMcpServer: { execute: sinon.SinonStub };
   let mcpConnectionVaultService: { ensureConnectionVault: sinon.SinonStub };
@@ -88,8 +87,6 @@ describe('EnsureProviderManagedVault', () => {
     mcpConnectionRepository = sinon.createStubInstance(McpConnectionRepository);
     integrationRepository = sinon.createStubInstance(IntegrationRepository);
     subscriberRepository = sinon.createStubInstance(SubscriberRepository);
-    environmentRepository = sinon.createStubInstance(EnvironmentRepository);
-    environmentRepository.findOne.resolves({ apiKeys: [{ key: 'env-test-api-key' }] } as never);
     createOrUpdateSubscriber = { execute: sinon.stub() };
     enableAgentMcpServer = { execute: sinon.stub().resolves({}) };
     mcpConnectionVaultService = { ensureConnectionVault: sinon.stub().resolves(EXTERNAL_VAULT_ID) };
@@ -130,7 +127,7 @@ describe('EnsureProviderManagedVault', () => {
       mcpConnectionRepository as never,
       integrationRepository as never,
       subscriberRepository as never,
-      environmentRepository as never,
+      new NovuTokens(),
       createOrUpdateSubscriber as never,
       enableAgentMcpServer as never,
       mcpConnectionVaultService as never,

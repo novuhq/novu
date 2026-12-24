@@ -7,6 +7,7 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
 } from '@novu/stateless';
 import nodemailer, { SendMailOptions, Transporter } from 'nodemailer';
 import DKIM from 'nodemailer/lib/dkim';
@@ -14,6 +15,8 @@ import SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { ConnectionOptions } from 'tls';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWith } from '../../../utils/verify-credentials';
+import { classifySmtpVerification } from '../../../utils/verify-smtp-credentials';
 
 interface INodemailerConfig {
   from: string;
@@ -63,6 +66,16 @@ export class NodemailerProvider extends BaseProvider implements IEmailProvider {
       secure: this.config.secure,
       connectionTimeout: 10000,
       socketTimeout: 10000,
+      /**
+       * Prevent nodemailer from reading local files (`attachments[].path`,
+       * `html.path`, ...) or fetching URLs (`attachments[].href`, ...) when those
+       * fields are supplied through trigger `overrides._passthrough`. Without these
+       * flags a caller with an environment API key could exfiltrate worker-local
+       * files or perform SSRF via the outbound email. Attachments Novu builds use
+       * in-memory `content`, so this does not affect legitimate sends.
+       */
+      disableFileAccess: true,
+      disableUrlAccess: true,
       auth: authEnabled
         ? {
             user: this.config.user,
@@ -132,6 +145,14 @@ export class NodemailerProvider extends BaseProvider implements IEmailProvider {
       id: info?.messageId,
       date: new Date().toISOString(),
     };
+  }
+
+  /** Connects and logs in to the SMTP server without sending an email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWith(
+      () => this.withPinnedTransport((transport) => transport.verify()),
+      classifySmtpVerification
+    );
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {

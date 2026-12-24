@@ -6,16 +6,17 @@ import {
   CreateExecutionDetailsCommand,
   CreateStepConditionEvaluationDetail,
   DetailEnum,
+  FeatureFlagsService,
   GetPreferences,
   GetSubscriberTemplatePreference,
   GetSubscriberTemplatePreferenceCommand,
+  getCachedEnvironment,
   ICompileContext,
   InMemoryLRUCacheService,
-  InMemoryLRUCacheStore,
   Instrument,
   InstrumentUsecase,
+  isHandlebarsDisabled,
   PlatformException,
-  resolveEnvironmentVariables,
 } from '@novu/application-generic';
 import {
   ContextRepository,
@@ -33,14 +34,13 @@ import { ContextResolved, ExecuteOutput } from '@novu/framework/internal';
 import {
   DeliveryLifecycleDetail,
   DeliveryLifecycleStatusEnum,
-  EnvironmentSystemVariables,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
   IPreferenceChannels,
   PreferencesTypeEnum,
   StepTypeEnum,
 } from '@novu/shared';
-import { getCachedEnvironment } from '../../../shared/utils';
+import { buildWorkflowEnvVariables, getCachedEnvironmentVariables } from '../../../shared/utils';
 import { ExecuteBridgeJob } from '../execute-bridge-job';
 import { Digest } from './digest';
 import { ExecuteCodeFirstCustomStep } from './execute-code-first-custom-step.usecase';
@@ -82,7 +82,8 @@ export class SendMessage {
     private environmentRepository: EnvironmentRepository,
     private executeBridgeJob: ExecuteBridgeJob,
     private inMemoryLRUCacheService: InMemoryLRUCacheService,
-    private createStepConditionEvaluationDetail: CreateStepConditionEvaluationDetail
+    private createStepConditionEvaluationDetail: CreateStepConditionEvaluationDetail,
+    private featureFlagsService: FeatureFlagsService
   ) {}
 
   @InstrumentUsecase()
@@ -139,6 +140,29 @@ export class SendMessage {
           raw: JSON.stringify({ skip: isBridgeSkipped }),
         })
       );
+    }
+
+    /*
+     * No bridge output on a channel step means the channel usecase renders the stored v1 (Handlebars) template.
+     * Checked before step conditions, which also render Handlebars, so the step fails with a clear reason
+     * instead of being reported as skipped by a condition that could not be evaluated.
+     */
+    if (!bridgeResponse && this.isChannelStep(command.job) && (await this.isV1RenderingDisabled(command))) {
+      await this.createExecutionDetails.execute(
+        CreateExecutionDetailsCommand.create({
+          ...CreateExecutionDetailsCommand.getDetailsFromJob(command.job),
+          detail: DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED,
+          source: ExecutionDetailsSourceEnum.INTERNAL,
+          status: ExecutionDetailsStatusEnum.FAILED,
+          isTest: false,
+          isRetry: false,
+        })
+      );
+
+      return {
+        status: SendMessageStatus.FAILED,
+        errorMessage: DetailEnum.MESSAGE_CONTENT_V1_TEMPLATES_DISABLED,
+      };
     }
 
     const stepCondition = await this.evaluateStepCondition(command, variables);
@@ -234,6 +258,13 @@ export class SendMessage {
         throw new Error(`Unsupported step type: ${stepType}`);
       }
     }
+  }
+
+  private async isV1RenderingDisabled(command: SendMessageCommand): Promise<boolean> {
+    return isHandlebarsDisabled(this.featureFlagsService, {
+      organizationId: command.organizationId,
+      source: 'runtime',
+    });
   }
 
   private async evaluateStepCondition(command: SendMessageCommand, variables: ICompileContext) {
@@ -388,16 +419,7 @@ export class SendMessage {
 
     if (!environmentEntity) throw new PlatformException('EnvironmentEntity not found');
 
-    // Compile-safe: adding a required field to EnvironmentSystemVariables will cause a TS error here
-    const environmentSystemVars: EnvironmentSystemVariables = {
-      name: environmentEntity.name,
-      type: environmentEntity.type,
-    };
-
-    const env: EnvironmentSystemVariables & Record<string, string> = {
-      ...envVars,
-      ...environmentSystemVars,
-    };
+    const env = buildWorkflowEnvVariables(envVars, environmentEntity);
 
     const compileContext: ICompileContext = {
       subscriber,
@@ -430,34 +452,11 @@ export class SendMessage {
 
   @Instrument()
   private async getEnvironmentVariables(command: SendMessageCommand): Promise<Record<string, string>> {
-    const includeSecrets = shouldIncludeEnvironmentSecrets(command.job?.type);
-    const cacheKey = `${command.organizationId}:${command.environmentId}:${includeSecrets ? 'full' : 'masked'}`;
-
-    return this.inMemoryLRUCacheService.get(
-      InMemoryLRUCacheStore.ENVIRONMENT_VARIABLES,
-      cacheKey,
-      async () => {
-        try {
-          const rawEnvVars = await this.environmentVariableRepository.findByEnvironment(
-            command.organizationId,
-            command.environmentId
-          );
-
-          return resolveEnvironmentVariables(rawEnvVars, { includeSecrets });
-        } catch (error) {
-          Logger.warn(
-            { err: error, organizationId: command.organizationId, environmentId: command.environmentId },
-            'Failed to fetch environment variables, falling back to empty object'
-          );
-
-          return {};
-        }
-      },
-      {
-        environmentId: command.environmentId,
-        organizationId: command.organizationId,
-      }
-    );
+    return getCachedEnvironmentVariables(this.inMemoryLRUCacheService, this.environmentVariableRepository, {
+      environmentId: command.environmentId,
+      organizationId: command.organizationId,
+      includeSecrets: shouldIncludeEnvironmentSecrets(command.job?.type),
+    });
   }
 
   @Instrument()

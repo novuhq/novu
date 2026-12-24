@@ -1,11 +1,13 @@
 import type { ChannelEndpointType } from '@novu/shared';
-import { ChannelTypeEnum, FeatureFlagsKeysEnum } from '@novu/shared';
+import { ChannelTypeEnum, DataClassEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { formatDistanceToNow } from 'date-fns';
 import { useMemo, useState } from 'react';
 import { ExternalToast } from 'sonner';
+import { NovuApiError } from '@/api/api.client';
 import type { ChannelEndpointPayload } from '@/api/channel-endpoints';
 import type { SubscriberCredentialsProviderId } from '@/api/subscriber-credentials';
 import { ConfirmationModal } from '@/components/confirmation-modal';
+import { useHidesDataClass } from '@/components/data-privacy/hooks/use-hides-data-class';
 import { InlineToast } from '@/components/primitives/inline-toast';
 import { Separator } from '@/components/primitives/separator';
 import { Skeleton } from '@/components/primitives/skeleton';
@@ -65,9 +67,13 @@ function CredentialsSkeleton() {
 
 export function SubscriberCredentials({
   subscriberId,
-  readOnly = false,
+  readOnly: readOnlyProp = false,
   onEditInOverview,
 }: SubscriberCredentialsProps) {
+  // Credentials Hide hides from the member only read: no add, edit or delete. Each card that got a masked value draws
+  // hidden whatever this says while the settings load.
+  const isCredentialsHidden = useHidesDataClass(DataClassEnum.SUBSCRIBER_CREDENTIALS);
+  const readOnly = readOnlyProp || isCredentialsHidden;
   const { currentEnvironment } = useEnvironment();
   const isToolChannelEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_TOOL_CHANNEL_ENABLED);
   const { data: subscriber, isPending: isSubscriberPending } = useFetchSubscriber({ subscriberId });
@@ -144,8 +150,13 @@ export function SubscriberCredentials({
       showSuccessToast('Credential updated', undefined, toastOptions);
 
       return true;
-    } catch {
-      showErrorToast('Failed to update credential', undefined, toastOptions);
+    } catch (error) {
+      // A 400 says what to send instead, such as every masked header again after the url changed.
+      if (error instanceof NovuApiError && error.status === 400) {
+        showErrorToast(error.message, 'Failed to update credential', toastOptions);
+      } else {
+        showErrorToast('Failed to update credential', undefined, toastOptions);
+      }
 
       return false;
     }

@@ -1,5 +1,7 @@
-import type { ChannelEndpointResponse, NovuError } from '@novu/js';
+import { type ChannelEndpointResponse, type NovuError, SignedOutError } from '@novu/js';
+import { ReplacedSessionError } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useIdentitySwitch } from './internal/useIdentitySwitch';
 import { useNovu } from './NovuProvider';
 
 export type UseChannelEndpointProps = {
@@ -29,8 +31,22 @@ export const useChannelEndpoint = (props: UseChannelEndpointProps): UseChannelEn
   const [isLoading, setIsLoading] = useState(true);
   const [isFetching, setIsFetching] = useState(false);
 
+  const { begin } = useIdentitySwitch(novu, {
+    reset: () => {
+      setEndpoint(undefined);
+      setError(undefined);
+      setIsLoading(!novu.isSignedOut);
+      setIsFetching(false);
+    },
+    refetch: () => void fetchEndpoint({ refetch: true }),
+  });
+
   const fetchEndpoint = useCallback(
     async (options?: { refetch: boolean }) => {
+      const isCurrent = begin();
+      if (!isCurrent) {
+        return;
+      }
       const { identifier, onSuccess, onError } = propsRef.current;
       if (options?.refetch) {
         setError(undefined);
@@ -40,6 +56,9 @@ export const useChannelEndpoint = (props: UseChannelEndpointProps): UseChannelEn
       setIsFetching(true);
 
       const response = await novu.channelEndpoints.get({ identifier });
+      if (!isCurrent()) {
+        return;
+      }
 
       if (response.error) {
         setError(response.error as NovuError);
@@ -51,7 +70,7 @@ export const useChannelEndpoint = (props: UseChannelEndpointProps): UseChannelEn
       setIsLoading(false);
       setIsFetching(false);
     },
-    [novu]
+    [novu, begin]
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: props.identifier is needed to re-run the effect and initial fetch when the identifier changes
@@ -63,6 +82,10 @@ export const useChannelEndpoint = (props: UseChannelEndpointProps): UseChannelEn
     const cleanupGetResolved = novu.on('channel-endpoint.get.resolved', ({ data, error: resolvedError }) => {
       const { onSuccess, onError } = propsRef.current;
       if (resolvedError) {
+        // A request of a session that signed out or was replaced; the identity switch already reset this hook.
+        if (resolvedError instanceof SignedOutError || resolvedError instanceof ReplacedSessionError) {
+          return;
+        }
         setError(resolvedError as NovuError);
         onError?.(resolvedError as NovuError);
       } else {
@@ -80,8 +103,8 @@ export const useChannelEndpoint = (props: UseChannelEndpointProps): UseChannelEn
       setIsFetching(false);
     });
 
-    const cleanupDeleteResolved = novu.on('channel-endpoint.delete.resolved', ({ args }) => {
-      if (!args || args.identifier !== propsRef.current.identifier) {
+    const cleanupDeleteResolved = novu.on('channel-endpoint.delete.resolved', ({ args, error }) => {
+      if (error || !args || args.identifier !== propsRef.current.identifier) {
         return;
       }
       setEndpoint(null);

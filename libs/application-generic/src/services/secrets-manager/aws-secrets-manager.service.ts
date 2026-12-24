@@ -1,3 +1,4 @@
+import { parseSecretBundle } from './secret-bundle';
 import type { ISecretsManagerService } from './types';
 
 const LOG_CONTEXT = 'AwsSecretsManagerService';
@@ -27,12 +28,6 @@ export class AwsSecretsManagerService implements ISecretsManagerService {
       return {};
     }
 
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-
-    // Hydrating in-memory (no .env round-trip) means no escaping: multi-line PEM
-    // secrets keep their real newlines, so consumers can pass them straight to crypto APIs.
-    return Object.fromEntries(
-      Object.entries(parsed).map(([key, value]) => [key, value === undefined || value === null ? '' : String(value)])
-    );
+    return parseSecretBundle(raw, 'The AWS Secrets Manager secret');
   }
 }

@@ -3,10 +3,12 @@ import { z } from "zod";
 import type { ApiResponse } from "../types";
 import {
 	asRecord,
-	asString,
 	hasTransactionId,
 	listRows,
 	matchTriggerRequest,
+	type RunStatus,
+	runStatus,
+	TRIGGER_ROUTES_FILTER,
 	TRIGGER_URL_PATTERNS,
 	toRunDetail,
 	toRunSummary,
@@ -17,7 +19,14 @@ import {
 } from "../utils/activity-format";
 import { NovuApiUtils } from "../utils/api";
 import type { ToolAccessors } from "../utils/tool-accessors";
-import { type ApiCallResult, type ToolContext, ToolFactory } from "../utils/tool-factory";
+import {
+	type ApiCallResult,
+	apiMessage,
+	type FailedApiCall,
+	type ToolContext,
+	ToolFactory,
+} from "../utils/tool-factory";
+import { resolveWorkflow } from "../utils/workflow-lookup";
 import { ACTIVITY_TOOL_NAMES } from "./tool-names";
 
 const [GET_WORKFLOW_RUNS, GET_WORKFLOW_RUN, GET_TRIGGER_REQUESTS] = ACTIVITY_TOOL_NAMES;
@@ -25,13 +34,18 @@ const [GET_WORKFLOW_RUNS, GET_WORKFLOW_RUN, GET_TRIGGER_REQUESTS] = ACTIVITY_TOO
 const READ_ONLY = { destructiveHint: false, openWorldHint: false, readOnlyHint: true } as const;
 
 const DEFAULT_RUNS_LIMIT = 10;
+// Statuses and contexts are filtered here, not by the API, so runs are read in pages of 50, at most 500 per call.
+const RUNS_SCAN_PAGE_SIZE = 50;
+const RUNS_SCAN_CAP = 500;
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
+// `<page size>.<page>.<runs of that page already returned>.<search's createdBefore, epoch ms>`
+const RUNS_CURSOR = /^(\d{1,3})\.(\d{1,6})\.(\d{1,3})\.(\d{1,15})$/;
 const DEFAULT_REQUESTS_LIMIT = 20;
 const RUN_REQUESTS_LIMIT = 5;
 // The API matches transactionId as a substring, so fetch more and keep the exact matches.
 const RUN_REQUESTS_SCAN = 50;
 const REQUESTS_PAGE_SIZE = 100;
 const REQUESTS_SCAN_CAP = 500;
-const OBJECT_ID = /^[a-f\d]{24}$/i;
 
 const isoDate = (description: string) =>
 	z
@@ -51,7 +65,7 @@ const getWorkflowRunsSchema = z.object({
 		.array(z.string())
 		.optional()
 		.describe(
-			'Only runs with all of these contexts, as type:id (e.g. tenant:acme); [""] for runs without a context',
+			'Only runs with all of these contexts, as type:id (e.g. tenant:acme); [""] for runs without a context. Scans at most 500 runs per call',
 		),
 	createdAfter: isoDate("Only runs created at or after this ISO 8601 date"),
 	createdBefore: isoDate("Only runs created at or before this ISO 8601 date"),
@@ -65,7 +79,7 @@ const getWorkflowRunsSchema = z.object({
 		.array(z.enum(["processing", "completed", "error"]))
 		.optional()
 		.describe(
-			"Only runs with one of these statuses. A run with a failed step can stay processing, so to find failed runs omit this and check step statuses",
+			"Only runs with one of these statuses: processing while a step is pending, queued, running or delayed; error once every step ended and one failed; otherwise completed. Scans at most 500 runs per call",
 		),
 	subscriberId: z.string().optional().describe("Only runs for this subscriberId"),
 	subscriptionId: z
@@ -116,82 +130,81 @@ const getTriggerRequestsSchema = z.object({
 		.describe("Workflow trigger identifier, matched against the body's name"),
 });
 
-type FailedCall = Extract<ApiCallResult, { ok: false }>;
-
-function apiMessage(result: FailedCall): string {
-	const body = asRecord(safeParse(result.errorText));
-	const message = Array.isArray(body?.message)
-		? body.message.join("; ")
-		: asString(body?.message);
-
-	return message ?? result.errorText;
-}
-
-function safeParse(text: string): unknown {
-	try {
-		return JSON.parse(text);
-	} catch {
-		return undefined;
-	}
-}
-
-/** Any non-2xx is an error result; a 402 says how to stay inside the plan's retention window. */
-function activityError(operation: string, result: FailedCall): ApiResponse {
-	const message =
-		result.status === 402
-			? `Error: The requested date range is outside your plan's activity retention period. ${apiMessage(result)} Send a later createdAfter, or omit createdAfter and createdBefore to search the whole retention window.`
-			: `Error: Failed to ${operation}. Status: ${result.status}, Message: ${apiMessage(result)}`;
-
+/** Any non-2xx is an error result. */
+function activityError(operation: string, result: FailedApiCall, message?: string): ApiResponse {
 	return ToolFactory.errorResult({
-		message,
+		message:
+			message ??
+			`Error: Failed to ${operation}. Status: ${result.status}, Message: ${apiMessage(result)}`,
 		retryAfter: result.retryAfter,
 		status: result.status,
 	});
 }
 
-function json(value: unknown): ApiResponse {
-	return { content: [{ text: JSON.stringify(value), type: "text" }] };
+/**
+ * A 402 on a list says how to stay inside the plan's retention window. A createdAfter before the window is already
+ * searched from its start, so a 402 here means nothing in the range is kept.
+ */
+function activityListError(operation: string, result: FailedApiCall): ApiResponse {
+	if (result.status !== 402) return activityError(operation, result);
+
+	return activityError(
+		operation,
+		result,
+		`Error: The requested date range is outside your plan's activity retention period. ${apiMessage(result)} Omit the date filters to search the whole retention window.`,
+	);
 }
 
 /**
- * The Activity API filters by the workflow's database _id. A trigger identifier
- * is resolved through `GET /v2/workflows/{workflowId}`, which accepts either.
- * An _id is used as is, so runs of a deleted workflow can still be listed.
+ * Lists from `createdAfter`, or, when that is before the plan's retention window, again from the window's start (the
+ * API's default) with a note saying so. `createdAfter` in the answer is the start it searched from.
  */
-async function resolveWorkflow(
-	context: ToolContext,
-	workflowId: string,
-): Promise<{ id: string; identifier?: string } | { error: ApiResponse }> {
-	if (OBJECT_ID.test(workflowId)) return { id: workflowId };
+async function listInsideRetention(
+	createdAfter: string | undefined,
+	list: (createdAfter: string | undefined) => Promise<ApiCallResult>,
+): Promise<{ createdAfter?: string; note?: string; result: ApiCallResult }> {
+	const result = await list(createdAfter);
+	if (!createdAfter || result.ok || result.status !== 402) return { createdAfter, result };
 
-	const result = await ToolFactory.callApi(context, {
-		endpoint: `/v2/workflows/${encodeURIComponent(workflowId)}`,
-		method: "GET",
-	});
-	if (!result.ok) {
-		if (result.status === 404) {
-			return {
-				error: ToolFactory.errorResult({
-					message: `Error: Workflow "${workflowId}" was not found. Pass its trigger identifier (workflowId) or _id from get_workflows.`,
-					status: 404,
-				}),
-			};
-		}
+	const fromWindowStart = await list(undefined);
+	// The API refuses a window start after createdBefore as a reversed range: nothing in the range is kept, so the 402 stands.
+	if (!fromWindowStart.ok && fromWindowStart.status === 400) return { createdAfter, result };
 
-		return { error: activityError(`look up workflow ${workflowId}`, result) };
-	}
+	return {
+		note: `createdAfter ${createdAfter} is before your plan's activity retention window, so this searched from the start of the window instead. ${apiMessage(result)}`,
+		result: fromWindowStart,
+	};
+}
 
-	const workflow = asRecord(result.data);
-	const id = asString(workflow?._id);
-	if (!id) {
-		return {
-			error: ToolFactory.errorResult({
-				message: `Error: The workflow lookup for "${workflowId}" returned no _id.`,
-			}),
-		};
-	}
+/**
+ * Where a search of runs stands. `before` pins the search's end, so runs created after the first page don't shift
+ * later pages.
+ */
+type RunsPosition = { before: number; page: number; pageSize: number; skip: number };
 
-	return { id, identifier: asString(workflow?.workflowId) ?? workflowId };
+function encodeRunsCursor({ before, page, pageSize, skip }: RunsPosition): string {
+	return `${pageSize}.${page}.${skip}.${before}`;
+}
+
+/** The position a `next` cursor points at, or undefined for anything else (such as a cursor of an older version). */
+function decodeRunsCursor(cursor: string): RunsPosition | undefined {
+	const match = RUNS_CURSOR.exec(cursor);
+	if (!match) return undefined;
+	const [pageSize, page, skip, before] = match.slice(1).map(Number);
+	if (pageSize < 1 || pageSize > RUNS_SCAN_PAGE_SIZE || skip >= pageSize) return undefined;
+
+	return { before, page, pageSize, skip };
+}
+
+/** Whether a notification has every one of these contexts, as `get_workflow_runs` has always matched them. */
+function hasAllContexts(notification: Record<string, unknown>, contextKeys: string[]): boolean {
+	const own = Array.isArray(notification.contextKeys) ? notification.contextKeys : [];
+
+	return contextKeys.every((key) => own.includes(key));
+}
+
+function json(value: unknown): ApiResponse {
+	return { content: [{ text: JSON.stringify(value), type: "text" }] };
 }
 
 function emptyRunsNote(input: z.infer<typeof getWorkflowRunsSchema>): string {
@@ -257,36 +270,109 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				: undefined;
 			if (workflow && "error" in workflow) return workflow.error;
 
-			const query = NovuApiUtils.buildQueryParams({
-				channels: input.channels,
-				contextKeys: input.contextKeys,
-				createdGte: input.createdAfter,
-				createdLte: input.createdBefore,
-				cursor: input.cursor,
-				limit: input.limit ?? DEFAULT_RUNS_LIMIT,
-				severity: input.severity,
-				statuses: input.statuses,
-				subscriberIds: input.subscriberId,
-				subscriptionId: input.subscriptionId,
-				topicKey: input.topicKey,
-				transactionIds: input.transactionId,
-				workflowIds: workflow?.id,
-			});
-			const result = await ToolFactory.callApi(context, {
-				endpoint: `/v1/activity/workflow-runs?${query}`,
-				method: "GET",
-				unwrapData: false,
-			});
-			if (!result.ok) return activityError("list workflow runs", result);
+			const limit = input.limit ?? DEFAULT_RUNS_LIMIT;
+			const statuses = input.statuses?.length
+				? new Set<RunStatus>(input.statuses)
+				: undefined;
+			const position =
+				input.cursor === undefined ? undefined : decodeRunsCursor(input.cursor);
+			if (input.cursor !== undefined && !position) {
+				return ToolFactory.errorResult({
+					message: `Error: cursor "${input.cursor}" is not a next value from ${GET_WORKFLOW_RUNS}, or it is from an older version of this tool. Call ${GET_WORKFLOW_RUNS} again without cursor to start from the newest run.`,
+					status: 400,
+				});
+			}
+			/*
+			 * `/v1/notifications` matches contexts exactly, so runs with all of these contexts and more are filtered here.
+			 * `[""]` (runs without a context) is an exact match, so the API filters that.
+			 */
+			const contextKeys = input.contextKeys?.filter((key) => key !== "");
+			const withContexts = contextKeys?.length ? contextKeys : undefined;
+			const isFilteredHere = Boolean(statuses || withContexts);
+			// A cursor keeps its page size and end, so its page index still points at the same runs.
+			const pageSize = position?.pageSize ?? (isFilteredHere ? RUNS_SCAN_PAGE_SIZE : limit);
+			const before = position
+				? new Date(position.before).toISOString()
+				: (input.createdBefore ?? new Date().toISOString());
+			const beforeMs = Date.parse(before);
 
-			const runs = listRows(result.data).map(toRunSummary);
+			const listPage = (page: number, after: string | undefined) => {
+				const query = NovuApiUtils.buildQueryParams({
+					after,
+					before,
+					channels: input.channels,
+					contextKeys: withContexts ? undefined : input.contextKeys,
+					limit: pageSize,
+					page,
+					severity: input.severity,
+					subscriberIds: input.subscriberId,
+					subscriptionId: input.subscriptionId,
+					templates: workflow?.id,
+					topicKey: input.topicKey,
+					transactionId: input.transactionId,
+				});
+
+				return ToolFactory.callApi(context, {
+					endpoint: `/v1/notifications?${query}`,
+					method: "GET",
+					unwrapData: false,
+				});
+			};
+
+			let page = position?.page ?? 0;
+			let skip = position?.skip ?? 0;
+			let createdAfter = input.createdAfter;
+			let retentionNote: string | undefined;
+			let next: string | null = null;
+			let scanned = 0;
+			const matches: Record<string, unknown>[] = [];
+
+			for (;;) {
+				// Once a page falls back to the window's start, later pages search from there too.
+				const listed = await listInsideRetention(createdAfter, (after) =>
+					listPage(page, after),
+				);
+				createdAfter = listed.createdAfter;
+				retentionNote ??= listed.note;
+				const { result } = listed;
+				if (!result.ok) return activityListError("list workflow runs", result);
+
+				const rows = listRows(result.data);
+				let index = skip;
+				for (; index < rows.length && matches.length < limit; index++) {
+					scanned++;
+					const row = rows[index];
+					if (statuses && !statuses.has(runStatus(row))) continue;
+					if (withContexts && !hasAllContexts(row, withContexts)) continue;
+					matches.push(row);
+				}
+				if (index < rows.length) {
+					next = encodeRunsCursor({ before: beforeMs, page, pageSize, skip: index });
+					break;
+				}
+				if (rows.length === 0 || asRecord(result.data)?.hasMore !== true) break;
+
+				page++;
+				skip = 0;
+				if (matches.length >= limit || scanned >= RUNS_SCAN_CAP) {
+					next = encodeRunsCursor({ before: beforeMs, page, pageSize, skip: 0 });
+					break;
+				}
+			}
+
+			const searched = { ...input, createdAfter };
+			const runs = matches.map(toRunSummary);
+			const scanNote =
+				isFilteredHere && next && runs.length < limit
+					? `Scanned ${scanned} runs and stopped at the cap of ${RUNS_SCAN_CAP}. Pass next as cursor to scan older runs.`
+					: undefined;
 
 			return json({
-				dashboardPath: workflowRunsDashboardPath({ ...input, workflowId: workflow?.id }),
+				dashboardPath: workflowRunsDashboardPath({ ...searched, workflowId: workflow?.id }),
 				filters: {
 					channels: input.channels,
 					contextKeys: input.contextKeys,
-					createdAfter: input.createdAfter,
+					createdAfter: searched.createdAfter,
 					createdBefore: input.createdBefore,
 					severity: input.severity,
 					statuses: input.statuses,
@@ -297,8 +383,15 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 					workflowId: workflow?.id,
 					workflowIdentifier: workflow?.identifier,
 				},
-				next: asString(asRecord(result.data)?.next) ?? null,
-				note: runs.length === 0 ? emptyRunsNote(input) : undefined,
+				next,
+				note:
+					[
+						retentionNote,
+						runs.length === 0 && !next ? emptyRunsNote(searched) : undefined,
+						scanNote,
+					]
+						.filter(Boolean)
+						.join(" ") || undefined,
 				runs,
 			});
 		},
@@ -309,10 +402,18 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 
 	ToolFactory.createTool(server, accessors, {
 		annotations: READ_ONLY,
-		description: `Get one workflow run: each step's status, error code and message, and the execution details that explain the outcome (provider responses trimmed to status and error fields), plus the trigger request for its transactionId. Use a run id from ${GET_WORKFLOW_RUNS}.`,
+		description: `Get one workflow run: each step's status and error message, and the execution details that explain the outcome (provider responses trimmed to status and error fields), plus the trigger request for its transactionId. Use a run id from ${GET_WORKFLOW_RUNS}.`,
 		handler: async (input, context) => {
+			// A run id is its notification's database id; anything else can't be a run.
+			if (!OBJECT_ID.test(input.workflowRunId)) {
+				return ToolFactory.errorResult({
+					message: `Error: Workflow run ${input.workflowRunId} not found. Use a run id from ${GET_WORKFLOW_RUNS}.`,
+					status: 404,
+				});
+			}
+
 			const result = await ToolFactory.callApi(context, {
-				endpoint: `/v1/activity/workflow-runs/${encodeURIComponent(input.workflowRunId)}`,
+				endpoint: `/v1/notifications/${encodeURIComponent(input.workflowRunId)}`,
 				method: "GET",
 			});
 			if (!result.ok) {
@@ -341,30 +442,42 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 			const limit = input.limit ?? DEFAULT_REQUESTS_LIMIT;
 			const matchBody = Boolean(input.workflowId || input.subscriberId);
 			const pageSize = matchBody ? REQUESTS_PAGE_SIZE : limit;
-			const createdGte = input.createdAfter ? Date.parse(input.createdAfter) : undefined;
+			let createdAfter = input.createdAfter;
+			let retentionNote: string | undefined;
 			const matches: Record<string, unknown>[] = [];
 			let scanned = 0;
 			let unchecked = 0;
 			let total: number | undefined;
 			let exhausted = false;
 
-			for (let page = 0; matches.length < limit && scanned < REQUESTS_SCAN_CAP; page++) {
+			const listPage = (page: number, after: string | undefined) => {
 				const query = NovuApiUtils.buildQueryParams({
-					createdGte,
+					createdGte: after ? Date.parse(after) : undefined,
 					limit: pageSize,
 					page,
-					// Request logs come from the trigger routes and inbound mail; `http` keeps the trigger routes.
-					source: input.urlPattern ? undefined : "http",
 					statusCodes: input.statusCodes,
 					transactionId: input.transactionId,
-					urlPattern: input.urlPattern,
+					...(input.urlPattern
+						? { urlPattern: input.urlPattern }
+						: TRIGGER_ROUTES_FILTER),
 				});
-				const result = await ToolFactory.callApi(context, {
+
+				return ToolFactory.callApi(context, {
 					endpoint: `/v1/activity/requests?${query}`,
 					method: "GET",
 					unwrapData: false,
 				});
-				if (!result.ok) return activityError("list trigger requests", result);
+			};
+
+			for (let page = 0; matches.length < limit && scanned < REQUESTS_SCAN_CAP; page++) {
+				// Once a page falls back to the window's start, later pages search from there too.
+				const listed = await listInsideRetention(createdAfter, (after) =>
+					listPage(page, after),
+				);
+				createdAfter = listed.createdAfter;
+				retentionNote ??= listed.note;
+				const { result } = listed;
+				if (!result.ok) return activityListError("list trigger requests", result);
 
 				const rows = listRows(result.data);
 				const reportedTotal = asRecord(result.data)?.total;
@@ -392,11 +505,12 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				scanned >= REQUESTS_SCAN_CAP &&
 				(total === undefined || total > scanned);
 			const requests = matches.map(toTriggerRequestSummary);
+			const searched = { ...input, createdAfter };
 
 			return json({
-				dashboardPath: triggerRequestsDashboardPath(input),
+				dashboardPath: triggerRequestsDashboardPath(searched),
 				filters: {
-					createdAfter: input.createdAfter,
+					createdAfter: searched.createdAfter,
 					statusCodes: input.statusCodes,
 					subscriberId: input.subscriberId,
 					transactionId: input.transactionId,
@@ -405,6 +519,7 @@ export function registerActivityTools(server: McpServer, accessors: ToolAccessor
 				},
 				note:
 					[
+						retentionNote,
 						requests.length > 0
 							? undefined
 							: scanLimitReached

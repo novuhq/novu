@@ -2,6 +2,7 @@ import { EnvironmentTypeEnum } from '@novu/shared';
 import { HTMLAttributes, ReactNode } from 'react';
 import { RiSearchLine } from 'react-icons/ri';
 import { useCommandPalette } from '@/components/command-palette/hooks/use-command-palette';
+import { COPILOT_TOP_BAR_PROPS } from '@/components/copilot-web-chat/copilot-surface';
 import { InboxButton } from '@/components/inbox-button';
 import { MobileSideNavigation } from '@/components/side-navigation/mobile-side-navigation';
 import { UserProfile } from '@/components/user-profile';
@@ -42,6 +43,7 @@ export const HeaderNavigation = (props: HeaderNavigationProps) => {
         'bg-background flex h-12 w-full items-center justify-between border-b border-b-neutral-200 px-2.5 py-1.5',
         className
       )}
+      {...COPILOT_TOP_BAR_PROPS}
       {...rest}
     >
       <div className="flex items-center gap-1">

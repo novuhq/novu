@@ -13,6 +13,7 @@ import {
   GetEnvironmentTags,
   GetEnvironmentTagsCommand,
   GetEnvironmentTagsDto,
+  NoCustomerData,
   RequirePermissions,
   SkipPermissionsCheck,
 } from '@novu/application-generic';
@@ -22,6 +23,7 @@ import { ExternalApiAccessible } from '../auth/framework/external-api.decorator'
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
+import { isEnvironmentScopedListScheme } from '../shared/utils/auth.utils';
 import {
   DiffEnvironmentRequestDto,
   DiffEnvironmentResponseDto,
@@ -47,6 +49,7 @@ export class EnvironmentsController {
   ) {}
 
   @Get('/:environmentId/tags')
+  @NoCustomerData('workflow tags the team wrote')
   @ApiOperation({
     summary: 'List environment tags',
     description:
@@ -71,16 +74,19 @@ export class EnvironmentsController {
         environmentIdOrIdentifier,
         userId: user._id,
         organizationId: user.organizationId,
+        scopedToEnvironmentId: isEnvironmentScopedListScheme(user.scheme) ? user.environmentId : undefined,
       })
     );
   }
 
   @Post('/:targetEnvironmentId/publish')
+  @NoCustomerData('publish results per workflow and layout')
   @HttpCode(200)
   @ApiOperation({
     summary: 'Publish resources to target environment',
     description:
-      'Publishes all workflows and resources from the development environment to the target environment. Optionally specify specific resources to publish or use dryRun mode to preview changes.',
+      'Publishes all workflows and resources from the development environment to the target environment. Optionally specify specific resources to publish or use dryRun mode to preview changes. ' +
+      'When authenticating with an API key, use the secret key of the target environment: an API key can only publish to its own environment, and only from the Development environment.',
   })
   @ApiParam({
     name: 'targetEnvironmentId',
@@ -110,11 +116,13 @@ export class EnvironmentsController {
   }
 
   @Post('/:targetEnvironmentId/diff')
+  @NoCustomerData('workflow and layout diffs between environments')
   @HttpCode(200)
   @ApiOperation({
     summary: 'Compare resources between environments',
     description:
-      'Compares workflows and other resources between the development and target environments, returning detailed diff information including additions, modifications, and deletions.',
+      'Compares workflows and other resources between the development and target environments, returning detailed diff information including additions, modifications, and deletions. ' +
+      'When authenticating with an API key, use the secret key of the target environment.',
   })
   @ApiParam({
     name: 'targetEnvironmentId',

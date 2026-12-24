@@ -106,6 +106,7 @@ describe('CancelConversationTurn', () => {
       organizationId: ORG_ID,
       conversationId: CONVERSATION_ID,
       contextKeys: ['tenant:org-x'],
+      contextVerified: true,
     });
 
   it('marks the active turn aborted and finishes its open run as aborted under the run finish identifier', async () => {
@@ -159,7 +160,10 @@ describe('CancelConversationTurn', () => {
     expect(
       outboundGateway.stopTypingInConversation.calledOnceWith('agent-db-1', 'web-chat-integration', 'thread-1')
     ).to.equal(true);
-    expect(connectionContextResolver.resolve.firstCall.args[1]).to.deep.equal({ contextKeys: ['tenant:org-x'] });
+    expect(connectionContextResolver.resolve.firstCall.args[1]).to.deep.equal({
+      contextKeys: ['tenant:org-x'],
+      contextVerified: true,
+    });
     const params = bridgeExecutor.execute.firstCall.args[0];
     expect(params.event).to.equal(AgentEventEnum.ON_ABORT);
     expect(params.abortedTurn).to.deep.equal(TURN);

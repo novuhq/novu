@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { AnalyticsService, GetLayoutUseCaseV0, PinoLogger } from '@novu/application-generic';
-import { ChangeRepository, LayoutRepository } from '@novu/dal';
-import { ChangeEntityTypeEnum, ResourceOriginEnum } from '@novu/shared';
+import { AnalyticsService, AuditLogService, GetLayoutUseCaseV0, PinoLogger } from '@novu/application-generic';
+import { ChangeRepository, LayoutEntity, LayoutRepository } from '@novu/dal';
+import { AuditActionEnum, ChangeEntityTypeEnum, ResourceOriginEnum } from '@novu/shared';
 
 import { EnvironmentId, LayoutId, OrganizationId } from '../../types';
 import { CreateDefaultLayoutChangeCommand } from '../create-default-layout-change/create-default-layout-change.command';
 import { CreateDefaultLayoutChangeUseCase } from '../create-default-layout-change/create-default-layout-change.usecase';
+import { layoutResource } from '../layout-audit';
 import { SetDefaultLayoutCommand } from './set-default-layout.command';
 
 @Injectable()
@@ -16,7 +17,8 @@ export class SetDefaultLayoutUseCase {
     private layoutRepository: LayoutRepository,
     private changeRepository: ChangeRepository,
     private analyticsService: AnalyticsService,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -33,7 +35,8 @@ export class SetDefaultLayoutUseCase {
       origin: command.origin,
     });
 
-    const existingDefaultLayoutId = await this.findExistingDefaultLayoutId(layout._id as string, command, isV2Layout);
+    const existingDefaultLayout = await this.findExistingDefaultLayout(layout._id as string, command, isV2Layout);
+    const existingDefaultLayoutId = existingDefaultLayout?._id;
 
     if (!existingDefaultLayoutId) {
       await this.createDefaultChange(command, isV2Layout);
@@ -43,6 +46,18 @@ export class SetDefaultLayoutUseCase {
 
     try {
       await this.setIsDefaultForLayout(existingDefaultLayoutId, command.environmentId, command.organizationId, false);
+
+      if (!isV2Layout) {
+        await this.setIsDefaultForLayout(layout._id as string, command.environmentId, command.organizationId, true);
+      }
+
+      // Recorded once the default has moved, so the change bookkeeping below can't hide it by failing.
+      await this.auditLogService.record(command.organizationId, () => ({
+        action: AuditActionEnum.LAYOUT_DEFAULT_SET,
+        environmentId: command.environmentId,
+        resource: layoutResource(layout),
+        details: { previousDefaultLayout: existingDefaultLayout.name },
+      }));
 
       if (!isV2Layout) {
         const existingParentChangeId = await this.getParentChangeId(command.environmentId, existingDefaultLayoutId);
@@ -59,7 +74,6 @@ export class SetDefaultLayoutUseCase {
           isV2Layout
         );
 
-        await this.setIsDefaultForLayout(layout._id as string, command.environmentId, command.organizationId, true);
         await this.createDefaultChange(
           {
             ...command,
@@ -90,11 +104,11 @@ export class SetDefaultLayoutUseCase {
     await this.createDefaultChange({ ...command, layoutId, changeId }, isV2Layout);
   }
 
-  private async findExistingDefaultLayoutId(
+  private async findExistingDefaultLayout(
     layoutId: LayoutId,
     command: SetDefaultLayoutCommand,
     isV2Layout: boolean
-  ): Promise<LayoutId | undefined> {
+  ): Promise<LayoutEntity | undefined> {
     const defaultLayout = await this.layoutRepository.findOne({
       _environmentId: command.environmentId,
       _organizationId: command.organizationId,
@@ -103,11 +117,7 @@ export class SetDefaultLayoutUseCase {
       _id: { $ne: layoutId },
     });
 
-    if (!defaultLayout) {
-      return undefined;
-    }
-
-    return defaultLayout._id;
+    return defaultLayout ?? undefined;
   }
 
   private async setIsDefaultForLayout(

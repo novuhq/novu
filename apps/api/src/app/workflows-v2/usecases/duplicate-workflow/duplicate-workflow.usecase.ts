@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
+  AuditLogService,
   GetWorkflowCommand,
   GetWorkflowUseCase,
   InstrumentUsecase,
   PinoLogger,
   ResolveAgentInboundAddresses,
+  runWithoutAuditRecording,
   StepResponseDto,
   UpsertStepDataCommand,
   UpsertWorkflowCommand,
@@ -13,9 +15,10 @@ import {
   UpsertWorkflowUseCase,
   WorkflowPreferencesDto,
   WorkflowResponseDto,
+  workflowResource,
 } from '@novu/application-generic';
 import { LocalizationResourceEnum, PreferencesEntity, PreferencesRepository } from '@novu/dal';
-import { PreferencesTypeEnum, ResourceOriginEnum, WorkflowCreationSourceEnum } from '@novu/shared';
+import { AuditActionEnum, PreferencesTypeEnum, ResourceOriginEnum, WorkflowCreationSourceEnum } from '@novu/shared';
 import { env } from '../../../../config/env';
 import { DuplicateWorkflowDto } from '../../dtos';
 import { WorkflowNotDuplicableException } from '../../exceptions/workflow-not-duplicable-exception';
@@ -31,7 +34,8 @@ export class DuplicateWorkflowUseCase {
     private upsertWorkflowUseCase: UpsertWorkflowUseCase,
     private moduleRef: ModuleRef,
     private logger: PinoLogger,
-    private resolveAgentInboundAddresses: ResolveAgentInboundAddresses
+    private resolveAgentInboundAddresses: ResolveAgentInboundAddresses,
+    private auditLogService: AuditLogService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -60,20 +64,32 @@ export class DuplicateWorkflowUseCase {
       });
     }
 
-    const duplicatedWorkflow = await this.upsertWorkflowUseCase.execute(
-      UpsertWorkflowCommand.create({
-        workflowDto: duplicateWorkflowDto,
-        user: command.user,
-        preserveWorkflowId: !!command.overrides.workflowId,
-      })
+    // A duplicate is one action: the new workflow and the translations copied with it record nothing on their own.
+    const duplicatedWorkflow = await runWithoutAuditRecording(() =>
+      this.upsertWorkflowUseCase.execute(
+        UpsertWorkflowCommand.create({
+          workflowDto: duplicateWorkflowDto,
+          user: command.user,
+          preserveWorkflowId: !!command.overrides.workflowId,
+        })
+      )
     );
 
+    await this.auditLogService.record(command.user.organizationId, () => ({
+      action: AuditActionEnum.WORKFLOW_DUPLICATED,
+      environmentId: command.user.environmentId,
+      resource: workflowResource(duplicatedWorkflow),
+      details: { duplicatedFrom: { id: workflow._id, name: workflow.name } },
+    }));
+
     if (duplicatedWorkflow.isTranslationEnabled) {
-      await this.duplicateTranslationsForWorkflow({
-        sourceResourceId: workflow.workflowId,
-        targetResourceId: duplicatedWorkflow.workflowId,
-        command,
-      });
+      await runWithoutAuditRecording(() =>
+        this.duplicateTranslationsForWorkflow({
+          sourceResourceId: workflow.workflowId,
+          targetResourceId: duplicatedWorkflow.workflowId,
+          command,
+        })
+      );
     }
 
     return duplicatedWorkflow;

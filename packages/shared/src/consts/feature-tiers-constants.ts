@@ -60,6 +60,7 @@ export enum FeatureNameEnum {
   ACCOUNT_STANDARD_BUILT_IN_AUTHENTICATION_BOOLEAN = 'accountStandardBuiltInAuthenticationBoolean',
   ACCOUNT_CUSTOM_SAML_SSO_OIDC_BOOLEAN = 'accountCustomSamlSsoOidcBoolean',
   ACCOUNT_MULTI_FACTOR_AUTHENTICATION_BOOLEAN = 'accountMultiFactorAuthenticationBoolean',
+  ACCOUNT_AUDIT_LOGS_BOOLEAN = 'accountAuditLogsBoolean',
 
   // Compliance Features
   COMPLIANCE_GDPR_BOOLEAN = 'complianceGdprBoolean',
@@ -67,6 +68,7 @@ export enum FeatureNameEnum {
   COMPLIANCE_HIPAA_BAA_BOOLEAN = 'complianceHipaaBaaBoolean',
   COMPLIANCE_CUSTOM_SECURITY_REVIEWS = 'complianceCustomSecurityReviewsBoolean',
   COMPLIANCE_DATA_PROCESSING_AGREEMENTS = 'complianceDataProcessingAgreements',
+  COMPLIANCE_DATA_PRIVACY_BOOLEAN = 'complianceDataPrivacyBoolean',
 
   TIERS_ORDER_INDEX = 'tiersOrderIndex',
 
@@ -458,6 +460,13 @@ const novuServiceTiers: Record<FeatureNameEnum, Record<ApiServiceLevelEnum, Feat
     [ApiServiceLevelEnum.ENTERPRISE]: 1,
     [ApiServiceLevelEnum.UNLIMITED]: 1,
   },
+  [FeatureNameEnum.ACCOUNT_AUDIT_LOGS_BOOLEAN]: {
+    [ApiServiceLevelEnum.FREE]: { label: 'Audit logs', value: false },
+    [ApiServiceLevelEnum.PRO]: { label: 'Audit logs', value: false },
+    [ApiServiceLevelEnum.BUSINESS]: { label: 'Audit logs', value: false },
+    [ApiServiceLevelEnum.ENTERPRISE]: { label: 'Audit logs', value: true },
+    [ApiServiceLevelEnum.UNLIMITED]: 1,
+  },
   [FeatureNameEnum.ACCOUNT_CUSTOM_SAML_SSO_OIDC_BOOLEAN]: {
     [ApiServiceLevelEnum.FREE]: { label: 'SAML, SCIM and Enterprise SSO providers', value: false },
     [ApiServiceLevelEnum.PRO]: { label: 'SAML, SCIM and Enterprise SSO providers', value: false },
@@ -514,6 +523,13 @@ const novuServiceTiers: Record<FeatureNameEnum, Record<ApiServiceLevelEnum, Feat
     [ApiServiceLevelEnum.BUSINESS]: { label: 'Standard DPA', value: false },
     [ApiServiceLevelEnum.ENTERPRISE]: { label: 'Custom DPA', value: true },
     [ApiServiceLevelEnum.UNLIMITED]: { label: 'Custom DPA', value: true },
+  },
+  [FeatureNameEnum.COMPLIANCE_DATA_PRIVACY_BOOLEAN]: {
+    [ApiServiceLevelEnum.FREE]: { label: 'Data privacy controls', value: false },
+    [ApiServiceLevelEnum.PRO]: { label: 'Data privacy controls', value: false },
+    [ApiServiceLevelEnum.BUSINESS]: { label: 'Data privacy controls', value: false },
+    [ApiServiceLevelEnum.ENTERPRISE]: { label: 'Data privacy controls', value: true },
+    [ApiServiceLevelEnum.UNLIMITED]: 1,
   },
   [FeatureNameEnum.DOMAINS_BOOLEAN]: {
     [ApiServiceLevelEnum.FREE]: { label: 'Custom domains', value: false },

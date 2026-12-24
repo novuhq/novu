@@ -4,31 +4,14 @@ import {
   FeatureFlagsService,
   PinoLogger,
   QueryBuilder,
-  StepRun,
-  StepRunRepository,
   Trace,
   TraceLogRepository,
-  WorkflowRun,
-  WorkflowRunRepository,
 } from '@novu/application-generic';
-import {
-  ExecutionDetailFeedItem,
-  JobFeedItem,
-  JobStatusEnum,
-  NotificationFeedItemEntity,
-  NotificationRepository,
-  NotificationStepEntity,
-} from '@novu/dal';
-import {
-  ExecutionDetailsSourceEnum,
-  ExecutionDetailsStatusEnum,
-  FeatureFlagsKeysEnum,
-  ProvidersIdEnum,
-  StepTypeEnum,
-  TriggerTypeEnum,
-} from '@novu/shared';
+import { ExecutionDetailFeedItem, NotificationFeedItemEntity, NotificationRepository } from '@novu/dal';
+import { ExecutionDetailsSourceEnum, ExecutionDetailsStatusEnum, FeatureFlagsKeysEnum } from '@novu/shared';
 import { subDays } from 'date-fns';
 
+import { ActivityRetentionService } from '../../../shared/services/activity-retention.service';
 import { ActivityNotificationResponseDto } from '../../dtos/activities-response.dto';
 import { NotificationFeedV2Reader } from '../../services/notification-feed-v2-reader.service';
 import { mapFeedItemToDto } from '../get-activity-feed/map-feed-item-to.dto';
@@ -36,37 +19,6 @@ import { GetActivityCommand } from './get-activity.command';
 
 const TRACE_AFTER_BUFFER_DAYS = 1;
 const EXECUTION_DETAILS_TRACE_LIMIT = 200;
-
-const workflowRunSelectColumns = [
-  'workflow_run_id',
-  'workflow_id',
-  'workflow_name',
-  'organization_id',
-  'environment_id',
-  'subscriber_id',
-  'external_subscriber_id',
-  'trigger_identifier',
-  'transaction_id',
-  'channels',
-  'subscriber_to',
-  'payload',
-  'topics',
-  'context_keys',
-  'created_at',
-  'updated_at',
-] as const;
-
-const stepRunSelectColumns = [
-  'step_run_id',
-  'step_id',
-  'step_type',
-  'provider_id',
-  'status',
-  'created_at',
-  'updated_at',
-  'schedule_extensions_count',
-] as const;
-type StepRunFetchResult = Pick<StepRun, (typeof stepRunSelectColumns)[number]>;
 
 const traceSelectColumns = ['id', 'entity_id', 'title', 'status', 'created_at', 'raw_data'] as const;
 
@@ -76,11 +28,10 @@ export class GetActivity {
     private notificationRepository: NotificationRepository,
     private analyticsService: AnalyticsService,
     private traceLogRepository: TraceLogRepository,
-    private stepRunRepository: StepRunRepository,
-    private workflowRunRepository: WorkflowRunRepository,
     private logger: PinoLogger,
     private featureFlagsService: FeatureFlagsService,
-    private notificationFeedV2Reader: NotificationFeedV2Reader
+    private notificationFeedV2Reader: NotificationFeedV2Reader,
+    private activityRetentionService: ActivityRetentionService
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -115,55 +66,24 @@ export class GetActivity {
         });
       }
 
-      return mapFeedItemToDto(feedItemV2);
+      await this.assertWithinRetention(feedItemV2, command);
+
+      return mapFeedItemToDto(feedItemV2, { includeRawTraces: command.includeRawTraces });
     }
 
-    const [tracesEnabled, stepRunsEnabled, workflowRunsEnabled] = await Promise.all([
-      this.featureFlagsService.getFlag({
-        key: FeatureFlagsKeysEnum.IS_TRACE_LOGS_READ_ENABLED,
-        defaultValue: false,
-        ...flagContext,
-      }),
-      this.featureFlagsService.getFlag({
-        key: FeatureFlagsKeysEnum.IS_STEP_RUN_LOGS_READ_ENABLED,
-        defaultValue: false,
-        ...flagContext,
-      }),
-      this.featureFlagsService.getFlag({
-        key: FeatureFlagsKeysEnum.IS_WORKFLOW_RUN_LOGS_READ_ENABLED,
-        defaultValue: false,
-        ...flagContext,
-      }),
-    ]);
+    const tracesEnabled = await this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_TRACE_LOGS_READ_ENABLED,
+      defaultValue: false,
+      ...flagContext,
+    });
 
-    this.logger.debug(
-      {
-        tracesEnabled,
-        stepRunsEnabled,
-        workflowRunsEnabled,
-      },
-      'feature flags'
-    );
-
-    let feedItem: NotificationFeedItemEntity | null = null;
-
-    if (workflowRunsEnabled && stepRunsEnabled && tracesEnabled) {
-      this.logger.debug('analytics full ingegration enabled');
-      feedItem = await this.getFeedItemFromWorkflowRuns(command);
-    } else if (tracesEnabled && stepRunsEnabled) {
-      this.logger.debug('analytics step runs enabled, no workflow runs');
-      feedItem = await this.getFeedItemFromStepRuns(command);
-    } else if (tracesEnabled) {
-      this.logger.debug('analytics traces enabled, no step runs or workflow runs');
-      feedItem = await this.getFeedItemFromTraceLog(command);
-    } else {
-      this.logger.debug('analytics fallback to old method');
-      feedItem = await this.notificationRepository.getFeedItem(
-        command.notificationId,
-        command.environmentId,
-        command.organizationId
-      );
-    }
+    const feedItem = tracesEnabled
+      ? await this.getFeedItemFromTraceLog(command)
+      : await this.notificationRepository.getFeedItem(
+          command.notificationId,
+          command.environmentId,
+          command.organizationId
+        );
 
     if (!feedItem) {
       throw new NotFoundException('Notification not found', {
@@ -171,7 +91,20 @@ export class GetActivity {
       });
     }
 
-    return mapFeedItemToDto(feedItem);
+    await this.assertWithinRetention(feedItem, command);
+
+    return mapFeedItemToDto(feedItem, { includeRawTraces: command.includeRawTraces });
+  }
+
+  private async assertWithinRetention(feedItem: NotificationFeedItemEntity, command: GetActivityCommand) {
+    if (!feedItem.createdAt) {
+      return;
+    }
+
+    await this.activityRetentionService.assertWithinRetention({
+      organizationId: command.organizationId,
+      createdAt: new Date(feedItem.createdAt),
+    });
   }
 
   private mapTraceStatusToExecutionStatus(traceStatus: string): ExecutionDetailsStatusEnum {
@@ -243,7 +176,7 @@ export class GetActivity {
       const executionDetails: ExecutionDetailFeedItem[] = traces.map((trace) => ({
         _id: trace.id,
         // TODO: add providerId from traces
-        providerId: undefined, // Will be overridden by step runs if available
+        providerId: undefined,
         detail: trace.title,
         source: ExecutionDetailsSourceEnum.INTERNAL,
         _jobId: entityId,
@@ -258,159 +191,6 @@ export class GetActivity {
     }
 
     return executionDetailsByEntityId;
-  }
-
-  private async processStepRunsForFeedItem(
-    feedItem: NotificationFeedItemEntity,
-    command: GetActivityCommand
-  ): Promise<JobFeedItem[]> {
-    const stepRunsQuery = new QueryBuilder<StepRun>({
-      environmentId: command.environmentId,
-    })
-      .whereEquals('transaction_id', feedItem.transactionId)
-      .build();
-
-    const stepRunsResult = await this.stepRunRepository.find({
-      where: stepRunsQuery,
-      orderBy: 'created_at',
-      orderDirection: 'ASC',
-      useFinal: true,
-      select: stepRunSelectColumns,
-    });
-
-    if (!stepRunsResult.data || stepRunsResult.data.length === 0) {
-      return [];
-    }
-
-    const stepRunIds = stepRunsResult.data.map((stepRun) => stepRun.step_run_id);
-    const executionDetailsByStepRunId = await this.getExecutionDetailsByEntityId(
-      stepRunIds,
-      command,
-      feedItem.createdAt ? new Date(feedItem.createdAt) : undefined
-    );
-
-    return stepRunsResult.data.map((stepRun) => mapStepRunToJob(stepRun, executionDetailsByStepRunId));
-  }
-
-  private async getFeedItemFromStepRuns(command: GetActivityCommand): Promise<NotificationFeedItemEntity | null> {
-    try {
-      const feedItem = await this.notificationRepository.findNotificationMetadataOnly(
-        command.notificationId,
-        command.environmentId,
-        command.organizationId
-      );
-
-      if (!feedItem) {
-        return null;
-      }
-
-      // Process step runs and add them to the feed item
-      feedItem.jobs = await this.processStepRunsForFeedItem(feedItem, command);
-
-      return feedItem;
-    } catch (error) {
-      this.logger.error(
-        {
-          error: error instanceof Error ? error.message : 'Unknown error',
-          notificationId: command.notificationId,
-          environmentId: command.environmentId,
-          organizationId: command.organizationId,
-        },
-        'Failed to get feed item from step runs'
-      );
-
-      // Fall back to the current stage 1 method (traces + jobs from MongoDB)
-      return await this.getFeedItemFromTraceLog(command);
-    }
-  }
-
-  private async getFeedItemFromWorkflowRuns(command: GetActivityCommand): Promise<NotificationFeedItemEntity | null> {
-    try {
-      const workflowRunQuery = new QueryBuilder<WorkflowRun>({
-        environmentId: command.environmentId,
-      })
-        .whereEquals('workflow_run_id', command.notificationId)
-        .build();
-
-      const workflowRunsResult = await this.workflowRunRepository.find({
-        where: workflowRunQuery,
-        orderBy: 'created_at',
-        orderDirection: 'ASC',
-        limit: 1,
-        useFinal: true,
-        select: workflowRunSelectColumns,
-      });
-
-      if (!workflowRunsResult.data || workflowRunsResult.data.length === 0) {
-        this.logger.warn(
-          {
-            notificationId: command.notificationId,
-            environmentId: command.environmentId,
-            organizationId: command.organizationId,
-          },
-          'No workflow run found in ClickHouse, falling back to step runs'
-        );
-
-        // Fall back to step runs method
-        return await this.getFeedItemFromStepRuns(command);
-      }
-
-      const mostRecentWorkflowRun = workflowRunsResult.data[0];
-
-      // Create the base feed item from workflow run data
-      const feedItem: NotificationFeedItemEntity = {
-        _id: mostRecentWorkflowRun.workflow_run_id,
-        _organizationId: mostRecentWorkflowRun.organization_id,
-        _environmentId: mostRecentWorkflowRun.environment_id,
-        _templateId: mostRecentWorkflowRun.workflow_id,
-        _subscriberId: mostRecentWorkflowRun.subscriber_id,
-        transactionId: mostRecentWorkflowRun.transaction_id,
-        template: {
-          _id: mostRecentWorkflowRun.workflow_id,
-          name: mostRecentWorkflowRun.workflow_name,
-          triggers: [
-            {
-              identifier: mostRecentWorkflowRun.trigger_identifier,
-              type: TriggerTypeEnum.EVENT,
-              variables: [],
-            },
-          ],
-        },
-        subscriber: {
-          _id: mostRecentWorkflowRun.subscriber_id,
-          subscriberId: mostRecentWorkflowRun.external_subscriber_id || '',
-          firstName: '',
-          lastName: '',
-          email: '',
-          phone: undefined,
-        },
-        jobs: [],
-        to: mostRecentWorkflowRun.subscriber_to ? JSON.parse(mostRecentWorkflowRun.subscriber_to) : {},
-        payload: mostRecentWorkflowRun.payload ? JSON.parse(mostRecentWorkflowRun.payload) : {},
-        contextKeys: mostRecentWorkflowRun.context_keys,
-        createdAt: new Date(mostRecentWorkflowRun.created_at).toISOString(),
-        updatedAt: new Date(mostRecentWorkflowRun.updated_at).toISOString(),
-        channels: mostRecentWorkflowRun.channels ? JSON.parse(mostRecentWorkflowRun.channels) : [],
-        topics: mostRecentWorkflowRun.topics ? JSON.parse(mostRecentWorkflowRun.topics) : [],
-      };
-
-      feedItem.jobs = await this.processStepRunsForFeedItem(feedItem, command);
-
-      return feedItem;
-    } catch (error) {
-      this.logger.error(
-        {
-          error: error instanceof Error ? error.message : 'Unknown error',
-          notificationId: command.notificationId,
-          environmentId: command.environmentId,
-          organizationId: command.organizationId,
-        },
-        'Failed to get feed item from workflow runs'
-      );
-
-      // Fall back to step runs method
-      return await this.getFeedItemFromStepRuns(command);
-    }
   }
 
   private async getFeedItemFromTraceLog(command: GetActivityCommand) {
@@ -466,40 +246,4 @@ export class GetActivity {
       );
     }
   }
-}
-
-function mapStepRunToJob(
-  stepRun: StepRunFetchResult,
-  executionDetailsByStepRunId: Map<string, ExecutionDetailFeedItem[]>
-): JobFeedItem {
-  const baseExecutionDetails = executionDetailsByStepRunId.get(stepRun.step_run_id) || [];
-  // Create execution details with provider ID from step run data
-  const executionDetails: ExecutionDetailFeedItem[] = baseExecutionDetails.map((detail) => ({
-    ...detail,
-    providerId: stepRun.provider_id as ProvidersIdEnum,
-  }));
-
-  const stepRunDto: NotificationStepEntity = {
-    _id: stepRun.step_id,
-    _templateId: stepRun.step_id,
-    active: true,
-    filters: [],
-  };
-
-  const jobDto: JobFeedItem = {
-    _id: stepRun.step_run_id,
-    status: stepRun.status as JobStatusEnum,
-    overrides: {}, // Step runs don't have overrides, use empty object
-    payload: {}, // Step runs don't have payload, use empty object
-    step: stepRunDto,
-    type: stepRun.step_type as StepTypeEnum,
-    providerId: stepRun.provider_id as ProvidersIdEnum,
-    createdAt: new Date(stepRun.created_at).toISOString(),
-    updatedAt: new Date(stepRun.updated_at).toISOString(),
-    digest: undefined, // Step runs don't have digest info
-    executionDetails,
-    scheduleExtensionsCount: stepRun.schedule_extensions_count,
-  };
-
-  return jobDto;
 }

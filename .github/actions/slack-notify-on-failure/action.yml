@@ -8,14 +8,23 @@ inputs:
 runs:
   using: 'composite'
   steps:
-    - name: Notify Slack Action
-      if: ${{ github.ref_name == 'next' || github.ref_name == 'main' || github.ref_name == 'prod' }}
-      uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # v2
-      with:
-        footer: "Run: {run_url}\nCommit: {commit_url}"
-        message_format: '{emoji} *{workflow}* {status_message} in <{repo_url}|{repo}>'
-        notification_title: '{workflow} is now failing!'
-        notify_when: 'failure'
-        status: ${{ job.status }}
+    - name: Notify Slack
+      if: ${{ job.status == 'failure' && (github.ref_name == 'next' || github.ref_name == 'main' || github.ref_name == 'prod') }}
+      shell: bash
       env:
         SLACK_WEBHOOK_URL: ${{ inputs.slackWebhookURL }}
+        WORKFLOW: ${{ github.workflow }}
+        REPO: ${{ github.repository }}
+        REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+      # Same message the ravsamhq/notify-slack-action used to send. A failed notification
+      # only logs a warning: the job has already failed and that result should stand.
+      run: |
+        jq -n \
+          --arg title "$WORKFLOW is now failing!" \
+          --arg text ":x: *$WORKFLOW* failed in <$REPO_URL|$REPO>" \
+          --arg footer "Run: $RUN_URL"$'\n'"Commit: $COMMIT_URL" \
+          '{attachments: [{text: $text, fallback: $title, pretext: $title, color: "danger", mrkdwn_in: ["text"], footer: $footer}]}' |
+          curl -sS --fail-with-body -w '\n' -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL" ||
+          echo "::warning::Slack failure notification could not be sent"

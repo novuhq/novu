@@ -7,6 +7,7 @@ import {
   isAgentWebhookUrl,
   resolveAgentIntegrationForWebhook,
 } from '../../shared/resolve-agent-integration-webhook.util';
+import { toLoggablePhotonError } from '../shared/photon-log-error';
 import { deletePhotonWebhooks, listPhotonWebhooks } from '../shared/photon-webhook-client';
 import { RemovePhotonWebhooksCommand } from './remove-photon-webhooks.command';
 
@@ -79,7 +80,10 @@ export class RemovePhotonWebhooks {
       return { success: true, removedWebhookUrls: matched.map((entry) => entry.webhookUrl) };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.logger.warn({ err, integrationId: integration._id }, 'Photon remove-webhooks: deletion failed');
+      this.logger.warn(
+        { err: toLoggablePhotonError(err), integrationId: integration._id },
+        'Photon remove-webhooks: deletion failed'
+      );
 
       return {
         success: false,

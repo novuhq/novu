@@ -6,11 +6,13 @@ import {
   IEmailOptions,
   IEmailProvider,
   ISendMessageSuccessResponse,
+  IVerifyCredentialsResponse,
 } from '@novu/stateless';
 import { Braze, MessagesSendObject, UsersExportIdsObject, UsersExportIdsResponse } from 'braze-api';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { resolveSafeProviderUrl } from '../../../utils/safe-provider-url';
 import { WithPassthrough } from '../../../utils/types';
+import { verifyCredentialsWithTestEmail } from '../../../utils/verify-credentials';
 
 const BRAZE_REST_HOSTNAME_PATTERN = /^rest\.[a-z0-9-]+\.braze\.(com|eu)$/;
 
@@ -95,6 +97,11 @@ export class BrazeEmailProvider extends BaseProvider implements IEmailProvider {
     }
 
     return messageBody;
+  }
+
+  /** There is no read-only call to check the key with, so this sends the test email. */
+  async verifyCredentials(): Promise<IVerifyCredentialsResponse> {
+    return verifyCredentialsWithTestEmail((options) => this.checkIntegration(options));
   }
 
   async checkIntegration(options: IEmailOptions): Promise<ICheckIntegrationResponse> {
