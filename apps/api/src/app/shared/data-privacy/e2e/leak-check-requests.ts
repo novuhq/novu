@@ -80,10 +80,6 @@ export const LEAK_CHECK_REQUESTS: Record<string, LeakCheckRequest> = {
   'DELETE /v1/integrations/:integrationId': { params: { integrationId: ':spareIntegrationId' } },
   'POST /v1/agent-setup/progress': { body: { step: 'signed-in' } },
   'PUT /v1/agents/:identifier/mcp-servers': { body: { mcpIds: [] } },
-  // Refused while Hide is on, before Slack is called.
-  'POST /v1/agents/:identifier/integrations/:integrationIdentifier/platform-api': {
-    body: { method: 'POST', path: '/conversations.history' },
-  },
 
   // The human relay (Agent Inbox).
   'POST /v1/human/setup': { body: { subscriberId: ':subscriberId' } },
@@ -130,6 +126,8 @@ export const LEAK_CHECK_SKIPS: Record<string, string> = {
     'sends an iMessage through Sendblue',
   'POST /v1/agents/:identifier/integrations/:integrationIdentifier/photon/test-message':
     'sends an iMessage through Photon',
+  'POST /v1/agents/:identifier/integrations/:integrationIdentifier/platform-api':
+    'calls Slack’s own API; agent-integrations-hidden.e2e-ee.ts checks that an Author is refused before that',
   'POST /v1/human/listen/typing': 'shows a typing indicator through the chat platform’s API',
 
   // Stream or wait, so no answer comes back in time.
