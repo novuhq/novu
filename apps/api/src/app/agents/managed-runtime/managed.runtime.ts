@@ -70,6 +70,7 @@ export class ManagedRuntime implements AgentRuntime {
           userMessageText: turn.message?.text ?? '',
           senderName: turn.message?.author.fullName,
           storedAttachments: turn.storedAttachments,
+          receivedAttachmentCount: turn.message?.attachments?.length,
           workflowOrigin: turn.workflowOrigin,
           unseenThreadMessages: turn.unseenThreadMessages,
           platformThreadId: turn.platformThreadId,
