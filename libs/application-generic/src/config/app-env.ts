@@ -31,9 +31,9 @@ export function createAppEnv<S extends EnvSchema>(service: EnvService, appSchema
     },
 
     warnDeprecatedEnv() {
-      for (const [name, { replaces }] of definitions) {
-        if (replaces && process.env[replaces]) {
-          console.warn(`[Env] ${replaces} is deprecated. Use ${name} instead.`);
+      for (const [name, { deprecated }] of definitions) {
+        if (deprecated && process.env[name]) {
+          console.warn(`[Env] ${name} is deprecated. ${deprecated}`);
         }
       }
     },

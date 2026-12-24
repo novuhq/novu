@@ -7,6 +7,11 @@ export const envSchema = {
     boot: { api: 'required', ws: 'checked' },
     description: 'Address of the api. In the worker and ws it can be an internal one: they only call the api with it.',
   },
+  /** @deprecated */
+  IN_MEMORY_CLUSTER_MODE_ENABLED: {
+    deprecated: 'Use IS_IN_MEMORY_CLUSTER_MODE_ENABLED instead.',
+    description: 'Old name of IS_IN_MEMORY_CLUSTER_MODE_ENABLED. Self-hosted deployments may still set it.',
+  },
   IS_IN_MEMORY_CLUSTER_MODE_ENABLED: {
     type: 'boolean',
     replaces: 'IN_MEMORY_CLUSTER_MODE_ENABLED',

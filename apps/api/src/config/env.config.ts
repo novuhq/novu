@@ -25,8 +25,11 @@ if (dotenvPath) {
 // portless injects PORTLESS_NGROK_URL into the API process when PORTLESS_NGROK=1.
 const portlessNgrokUrl = process.env.PORTLESS_NGROK_URL?.trim();
 
-if (portlessNgrokUrl && !process.env.AGENT_API_HOSTNAME?.trim()) {
-  process.env.AGENT_API_HOSTNAME = portlessNgrokUrl;
+// biome-ignore lint/plugin: a tunnel set under the old name still wins over portless
+const configuredWebhookUrl = process.env.API_WEBHOOK_URL?.trim() || process.env.AGENT_API_HOSTNAME?.trim();
+
+if (portlessNgrokUrl && !configuredWebhookUrl) {
+  process.env.API_WEBHOOK_URL = portlessNgrokUrl;
 }
 
 export const CONTEXT_PATH = getContextPath(NovuComponentEnum.API);

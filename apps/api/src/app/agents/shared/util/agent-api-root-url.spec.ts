@@ -52,6 +52,6 @@ describe('buildAgentApiRootUrl', () => {
     delete process.env.API_ROOT_URL;
     delete process.env.AGENT_API_HOSTNAME;
 
-    expect(() => buildAgentApiRootUrl()).to.throw(/AGENT_API_HOSTNAME or API_ROOT_URL/i);
+    expect(() => buildAgentApiRootUrl()).to.throw(/API_WEBHOOK_URL or API_ROOT_URL/i);
   });
 });
