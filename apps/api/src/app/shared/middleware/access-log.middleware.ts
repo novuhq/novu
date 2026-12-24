@@ -203,6 +203,12 @@ const HEALTH_CHECK_PATH = '/v1/health-check';
  */
 const INTERNAL_BRIDGE_ROUTES: ReadonlySet<string> = new Set(['/v1/bridge/novu', '/v1/novu/bridge']);
 
+/*
+ * Routes Novu's own services call so often that a line per successful call only adds volume. A failed or aborted call
+ * still gets its line. The socket worker reads the subscriber tokens requirement on most connections.
+ */
+const ROUTES_LOGGED_ON_FAILURE_ONLY: ReadonlySet<string> = new Set(['/v1/internal/subscriber-tokens-requirement']);
+
 /**
  * What one access line says about a request: who called which path, from where, and how it ended. Only the fields
  * listed here are logged. The query string keeps only the names and values the API defines. The body and every other
@@ -252,9 +258,9 @@ export function buildAccessLog(
 }
 
 /**
- * Writes one access line per request when the response closes, whatever its status, and marks the request's New Relic
- * transaction with its caller. A middleware and not an interceptor, because interceptors never run when a guard
- * rejects the request or no route matches.
+ * Writes one access line per request when the response closes, except on the routes left out above, and marks the
+ * request's New Relic transaction with its caller. A middleware and not an interceptor, because interceptors never run
+ * when a guard rejects the request or no route matches.
  *
  * The line goes to the root logger. The request logger would add the `req` object, which holds every header except
  * `authorization`, and the query string.
@@ -286,6 +292,12 @@ export function accessLogMiddleware(req: AccessLogRequest, res: ServerResponse, 
       const line = buildAccessLog(req, res, { clientIp, responseTime: Date.now() - startedAt });
 
       if (line.route !== undefined && INTERNAL_BRIDGE_ROUTES.has(line.route)) {
+        return;
+      }
+
+      const succeeded = line.statusCode < 400 && !line.aborted;
+
+      if (succeeded && line.route !== undefined && ROUTES_LOGGED_ON_FAILURE_ONLY.has(line.route)) {
         return;
       }
 
