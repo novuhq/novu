@@ -456,12 +456,13 @@ describe('RequestLogResponseDtoRedactor', () => {
       const policy = buildRedactionPolicy(
         resolveDataPrivacySettings({
           hide: { enabled: true, payload: 'sensitive', messageContent: false, subscriber: false },
-          sensitiveFields: ['message', 'schemaPath'],
+          sensitiveFields: ['message', 'schemaPath', 'path'],
         })
       );
       const { body } = redactError(withErrors([ORDER_ERROR]), policy);
 
       expect(body.message).to.equal(H);
+      expect(body.path).to.equal(H);
       expect(body.ctx.errors).to.deep.equal([{ ...ORDER_ERROR, message: H, schemaPath: H }]);
     });
 

@@ -76,7 +76,12 @@ const SensitiveErrorDtoRedactor = defineRedactor<{ [K in keyof ValidationErrorDt
   {
     statusCode: ERROR_RULE,
     timestamp: ERROR_RULE,
-    path: custom(redactUrlQuery),
+    // The word list can match the key itself, which hides the path whole like any other key's value.
+    path: when<RedactableValue, unknown>(
+      (_path, _error, policy) => policy.matcher.match('path') !== undefined,
+      ERROR_RULE,
+      custom(redactUrlQuery)
+    ),
     message: ERROR_RULE,
     ctx: when<RedactableValue, unknown>(hasNamedFieldErrors, PayloadValidationContextRedactor, ERROR_RULE),
     errorId: ERROR_RULE,
