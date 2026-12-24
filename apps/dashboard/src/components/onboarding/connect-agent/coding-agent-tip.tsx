@@ -12,13 +12,15 @@ export function CodingAgentTip() {
   const prompt = buildOnboardingAgentPrompt(apiHostnameManager.getHostname());
 
   return (
-    <div className="flex w-full max-w-[648px] flex-wrap items-center gap-1.5 rounded-xl border border-[#f2f5f8] bg-[#fbfbfb] p-1">
-      <p className="min-w-0 flex-1 rounded-lg px-2 py-1 text-sm font-medium leading-5 tracking-[-0.084px] text-[#0e121b]">
-        Let your coding agent connect it for you.
-      </p>
-      <div className="flex items-center gap-1.5">
-        <OpenInAgentButton prompt={prompt} />
-        <CopyPromptButton prompt={prompt} />
+    <div className="w-full max-w-[650px] rounded-xl border border-[#f2f5f8] bg-[#fbfbfb] p-[3px]">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e1e4ea] bg-white py-1 pl-[9px] pr-[5px]">
+        <p className="min-w-0 flex-1 text-sm font-medium leading-5 tracking-[-0.084px] text-[#2f3037]">
+          Let your coding agent connect it for you.
+        </p>
+        <div className="flex items-center gap-1.5">
+          <OpenInAgentButton prompt={prompt} />
+          <CopyPromptButton prompt={prompt} />
+        </div>
       </div>
     </div>
   );
