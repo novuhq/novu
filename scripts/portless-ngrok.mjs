@@ -208,7 +208,7 @@ function formatTunnelBanner(url) {
     '  API tunnel (ngrok)',
     `  ${url}`,
     '',
-    '  OAuth / agent webhooks use this as API_WEBHOOK_URL',
+    '  OAuth / agent webhooks use this as AGENT_API_HOSTNAME',
     '  Copy: pnpm portless:ngrok:url',
     '',
   ].join('\n');

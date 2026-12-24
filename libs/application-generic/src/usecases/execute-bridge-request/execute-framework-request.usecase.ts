@@ -9,7 +9,6 @@ import {
   PostActionEnum,
 } from '@novu/framework/internal';
 import { EnvironmentTypeEnum, ResourceOriginEnum } from '@novu/shared';
-import { env } from '../../config/env';
 import { decryptApiKey } from '../../encryption';
 import { HttpRequestHeaderKeysEnum } from '../../http';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
@@ -96,7 +95,7 @@ export class ExecuteFrameworkRequest {
     }
 
     const url = bridgeActionUrl.toString();
-    const timeout = bridgeUrl?.includes(env.API_INTERNAL_ORIGIN) ? 60_000 : DEFAULT_TIMEOUT;
+    const timeout = bridgeUrl?.includes(process.env.API_INTERNAL_ORIGIN) ? 60_000 : DEFAULT_TIMEOUT;
     const method = [PostActionEnum.EXECUTE, PostActionEnum.PREVIEW].includes(command.action as PostActionEnum)
       ? 'POST'
       : 'GET';
@@ -319,9 +318,9 @@ export class ExecuteFrameworkRequest {
    */
   private getApiUrl(action: PostActionEnum | GetActionEnum): string {
     const tlsEnabled = isNovuTlsEnabled();
-    const useLoopback = action === PostActionEnum.PREVIEW && !(tlsEnabled && env.API_INTERNAL_ORIGIN);
+    const useLoopback = action === PostActionEnum.PREVIEW && !(tlsEnabled && process.env.API_INTERNAL_ORIGIN);
     const loopbackOrigin = `${tlsEnabled ? 'https' : 'http'}://localhost:${process.env.PORT}`;
-    const baseUrl = useLoopback ? loopbackOrigin : env.API_INTERNAL_ORIGIN || env.API_ROOT_URL;
+    const baseUrl = useLoopback ? loopbackOrigin : process.env.API_INTERNAL_ORIGIN || process.env.API_ROOT_URL;
 
     if (!baseUrl) {
       throw new Error('API URL is not properly configured');

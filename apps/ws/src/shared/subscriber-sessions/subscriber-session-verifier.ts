@@ -5,7 +5,6 @@ import {
   VerifiedSubscriberSession,
   verifySubscriberSession,
 } from '@novu/application-generic';
-import { env } from '../../config/env';
 
 const LOG_CONTEXT = 'SubscriberSessionVerifier';
 
@@ -14,7 +13,7 @@ export class SubscriberSessionVerifier {
   private readonly publicKey: PublicKeyLookup;
 
   constructor() {
-    const apiRootUrl = env.API_ROOT_URL;
+    const apiRootUrl = process.env.API_ROOT_URL;
     if (apiRootUrl) {
       this.publicKey = createJwksPublicKeys(apiRootUrl);
     } else {

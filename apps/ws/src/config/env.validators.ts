@@ -1,10 +1,9 @@
 import { assertQueueBackendConfig, createThrowingEnvReporter } from '@novu/application-generic';
-import { JobTopicNameEnum, QueueBackend } from '@novu/shared';
-import { bool, cleanEnv, json, num, port, str, ValidatorSpec } from 'envalid';
+import { JobTopicNameEnum, QueueBackend, StringifyEnv } from '@novu/shared';
+import { bool, CleanedEnv, cleanEnv, json, num, port, str, ValidatorSpec } from 'envalid';
 import { bootValidators, warnDeprecatedEnv } from './env';
 
 export function validateEnv() {
-  // Variables declared in the env schema are checked from there, the rest from the list below.
   const validators = { ...envValidators, ...bootValidators() };
   const env = cleanEnv(process.env, validators, { reporter: createThrowingEnvReporter('ws') });
   warnDeprecatedEnv();
@@ -15,6 +14,8 @@ export function validateEnv() {
 
   return env;
 }
+
+export type ValidatedEnv = StringifyEnv<CleanedEnv<typeof envValidators>>;
 
 export const envValidators = {
   JWT_SECRET: str(),

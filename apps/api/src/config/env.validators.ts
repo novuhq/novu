@@ -4,12 +4,12 @@ import {
   FeatureFlagsKeysEnum,
   JobTopicNameEnum,
   QueueBackend,
+  StringifyEnv,
 } from '@novu/shared';
-import { bool, cleanEnv, json, num, port, str, url, ValidatorSpec } from 'envalid';
+import { bool, CleanedEnv, cleanEnv, json, num, port, str, url, ValidatorSpec } from 'envalid';
 import { bootValidators, warnDeprecatedEnv } from './env';
 
 export function validateEnv() {
-  // Variables declared in the env schema are checked from there, the rest from the list below.
   const validators = { ...envValidators, ...bootValidators() };
   const env = cleanEnv(process.env, validators, { reporter: createThrowingEnvReporter('api') });
   warnDeprecatedEnv();
@@ -31,6 +31,7 @@ export function validateEnv() {
   return env;
 }
 
+export type ValidatedEnv = StringifyEnv<CleanedEnv<typeof envValidators>>;
 const processEnv = process.env as Record<string, string>; // Hold the initial process.env to avoid circular reference
 
 function getFeatureFlagValidator(key: FeatureFlagsKeysEnum): ValidatorSpec<string | number | boolean | undefined> {

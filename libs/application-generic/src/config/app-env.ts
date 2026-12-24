@@ -1,40 +1,41 @@
-import type { ValidatorSpec } from 'envalid';
-import { defineEnv, type Env, type EnvSchema, type EnvService } from './env';
+import { bool, port, str, url, type ValidatorSpec } from 'envalid';
+import { createEnv, type EnvSchema, type EnvService } from './env';
 import { envSchema } from './env.schema';
-import { buildBootValidators } from './env-validation';
+import { requiresStandaloneRedis } from './queue-backend';
 
-function warnDeprecatedEnv(schema: EnvSchema): void {
-  for (const [name, definition] of Object.entries(schema)) {
-    if (definition.deprecated && process.env[name]) {
-      console.warn(`[Env] ${name} is deprecated and still set. ${definition.deprecated}`);
-    }
-  }
-}
+const VALIDATORS = { string: str(), boolean: bool(), port: port(), url: url() };
+const CONDITIONS = { 'standalone-redis': requiresStandaloneRedis };
 
-/**
- * Builds an app's `env` from the shared schema plus the variables only that app reads.
- * Redeclaring a shared key does not compile.
- *
- * - `bootValidators`: the envalid checks for the app's declared variables, for its `validateEnv`.
- * - `warnDeprecatedEnv`: call once at boot. Logs the name of each deprecated variable that is still set,
- *   never its value.
- *
- * `env` is typed as two `Env`s because `Env<typeof envSchema & S>` collapses to `never` for apps
- * compiled with strictNullChecks.
- */
-export function createAppEnv<S extends EnvSchema & { readonly [K in keyof typeof envSchema]?: never }>(
-  service: EnvService,
-  appSchema: S
-): {
-  env: Env<typeof envSchema> & Env<S>;
-  bootValidators: () => Record<string, ValidatorSpec<unknown>>;
-  warnDeprecatedEnv: () => void;
-} {
-  const schema: EnvSchema = { ...envSchema, ...appSchema };
+/** One app's variables: the shared ones plus its own. */
+export function createAppEnv<S extends EnvSchema>(service: EnvService, appSchema: S) {
+  const schema = { ...envSchema, ...appSchema };
+  const definitions = Object.entries<EnvSchema[string]>(schema);
 
   return {
-    env: defineEnv(schema) as Env<typeof envSchema> & Env<S>,
-    bootValidators: () => buildBootValidators(service, schema),
-    warnDeprecatedEnv: () => warnDeprecatedEnv(schema),
+    env: createEnv(schema),
+
+    /** The envalid checks for `validateEnv`, built from the `boot` rules. */
+    bootValidators() {
+      const validators: Record<string, ValidatorSpec<unknown>> = {};
+
+      for (const [name, { boot, format, type = 'string' }] of definitions) {
+        const rule = boot?.[service];
+
+        if (rule && (typeof rule === 'string' || CONDITIONS[rule.when]())) {
+          const validator = VALIDATORS[format ?? type];
+          validators[name] = rule === 'checked' ? { ...validator, default: undefined } : validator;
+        }
+      }
+
+      return validators;
+    },
+
+    warnDeprecatedEnv() {
+      for (const [name, { replaces }] of definitions) {
+        if (replaces && process.env[replaces]) {
+          console.warn(`[Env] ${replaces} is deprecated. Use ${name} instead.`);
+        }
+      }
+    },
   };
 }
