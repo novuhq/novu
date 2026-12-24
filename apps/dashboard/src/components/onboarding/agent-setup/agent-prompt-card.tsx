@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -132,9 +132,22 @@ export function OpenInAgentButton({
   const [agent, setAgent] = useState<CodingAgent>(loadLastCodingAgent);
   const [isOpen, setIsOpen] = useState(false);
 
+  // The result of an open can come seconds later. It is not reported when the user has opened again or left the
+  // screen meanwhile, for example for the manual setup: it would replace the newer choice.
+  const latestOpen = useRef(0);
+  useEffect(
+    () => () => {
+      latestOpen.current = -1;
+    },
+    []
+  );
+
   // The use is reported after the result is known: an agent that did not open leaves a copied prompt, or nothing.
   const open = async (target: CodingAgent) => {
+    latestOpen.current += 1;
+    const thisOpen = latestOpen.current;
     const { isOpened, isCopied } = await openInAgent(target, prompt);
+    if (latestOpen.current !== thisOpen) return;
 
     if (isOpened) {
       onUse?.({ path: 'dashboard-prompt', codingAgent: target.id });

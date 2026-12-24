@@ -417,6 +417,9 @@ function nonDefaultHosts(): Pick<InboxSnippetInput, 'backendUrl' | 'socketUrl'> 
   };
 }
 
+// How long the progress waits for the setup path to be saved. The path is analytics: the screen does not wait longer.
+const PATH_SAVE_WAIT_MS = 3000;
+
 /** The setup by hand: pick a framework, install the package, add the Inbox code, then send the first notification. */
 export function ManualSetup({ onAgentSetup }: ManualSetupProps) {
   const navigate = useNavigate();
@@ -429,18 +432,21 @@ export function ManualSetup({ onAgentSetup }: ManualSetupProps) {
 
   // The user is on the manual steps: by the switch or by the link. The funnel events then carry this path. The
   // progress is read only after the path is saved: the API sends an event the first time a read shows its step, with
-  // the path it has at that moment. A save that fails does not hold the screen.
+  // the path it has at that moment. A save that fails or takes too long does not hold the screen.
   useEffect(() => {
     const saving = saveSetupPath('manual');
     if (!saving) return;
 
     let isCurrent = true;
-    void saving.then(() => {
+    const release = () => {
       if (isCurrent) setIsPathSaved(true);
-    });
+    };
+    const timer = setTimeout(release, PATH_SAVE_WAIT_MS);
+    void saving.then(release);
 
     return () => {
       isCurrent = false;
+      clearTimeout(timer);
     };
   }, [saveSetupPath]);
   // The keys are the Development ones, and that environment is watched, whichever one the user has selected.
