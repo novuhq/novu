@@ -30,19 +30,35 @@ function makeService({ cacheEnabled = true }: { cacheEnabled?: boolean } = {}) {
   return { service: make(), make, cache, analytics, logger };
 }
 
+const NOW = '2026-12-23T12:00:00.000Z';
+const STEP_AT = '2026-12-23T10:00:00.000Z';
+
+// As the API builds it: the progress has no time for the step that an app loaded the Inbox.
 function progressWith(completed: AgentSetupStepEnum[], extra: Partial<AgentSetupProgress> = {}): AgentSetupProgress {
   return {
-    steps: Object.values(AgentSetupStepEnum).map((id) =>
-      completed.includes(id)
-        ? { id, status: 'completed' as const, completedAt: '2026-12-23T10:00:00.000Z' }
-        : { id, status: 'pending' as const }
-    ),
+    steps: Object.values(AgentSetupStepEnum).map((id) => {
+      if (!completed.includes(id)) return { id, status: 'pending' as const };
+
+      return id === AgentSetupStepEnum.INBOX_LOADED
+        ? { id, status: 'completed' as const }
+        : { id, status: 'completed' as const, completedAt: STEP_AT };
+    }),
     workflows: [],
     ...extra,
   };
 }
 
 describe('AgentSetupFunnelService', () => {
+  let clock: sinon.SinonFakeTimers;
+
+  beforeEach(() => {
+    clock = sinon.useFakeTimers({ now: new Date(NOW), toFake: ['Date'] });
+  });
+
+  afterEach(() => {
+    clock.restore();
+  });
+
   it('sends the prompt event with the path and the coding agent', async () => {
     const { service, analytics } = makeService();
 
@@ -112,17 +128,57 @@ describe('AgentSetupFunnelService', () => {
     expect(sent).to.deep.equal([
       [
         AGENT_SETUP_FUNNEL_EVENTS.WORKFLOWS_CREATED,
-        { _organization: 'org-1', setupPath: 'unknown', completedAt: '2026-12-23T10:00:00.000Z', workflowCount: 2 },
+        {
+          _organization: 'org-1',
+          setupPath: 'unknown',
+          time: Date.parse(STEP_AT),
+          completedAt: STEP_AT,
+          workflowCount: 2,
+        },
       ],
-      [
-        AGENT_SETUP_FUNNEL_EVENTS.INBOX_LOADED,
-        { _organization: 'org-1', setupPath: 'unknown', completedAt: '2026-12-23T10:00:00.000Z' },
-      ],
+      // Novu has no time for this step, so the event has the time it is sent at.
+      [AGENT_SETUP_FUNNEL_EVENTS.INBOX_LOADED, { _organization: 'org-1', setupPath: 'unknown' }],
       [
         AGENT_SETUP_FUNNEL_EVENTS.FIRST_NOTIFICATION_DELIVERED,
-        { _organization: 'org-1', setupPath: 'unknown', completedAt: '2026-12-23T10:05:00.000Z' },
+        {
+          _organization: 'org-1',
+          setupPath: 'unknown',
+          time: Date.parse('2026-12-23T10:05:00.000Z'),
+          completedAt: '2026-12-23T10:05:00.000Z',
+        },
       ],
     ]);
+  });
+
+  it('gives Mixpanel no time for a step that is too old for it, or in the future', async () => {
+    const { service, analytics } = makeService();
+
+    await service.progressRead(
+      ACTOR,
+      progressWith([], {
+        steps: [
+          { id: AgentSetupStepEnum.WORKFLOWS_CREATED, status: 'completed', completedAt: '2026-06-01T10:00:00.000Z' },
+        ],
+        firstNotification: { deliveredAt: '2026-12-24T10:00:00.000Z' },
+      })
+    );
+
+    expect(analytics.track.getCalls().map((call) => call.args[2])).to.deep.equal([
+      { _organization: 'org-1', setupPath: 'unknown', completedAt: '2026-06-01T10:00:00.000Z', workflowCount: 0 },
+      { _organization: 'org-1', setupPath: 'unknown', completedAt: '2026-12-24T10:00:00.000Z' },
+    ]);
+  });
+
+  it('sends the event at the next call when the setup path could not be read', async () => {
+    const { service, cache, analytics } = makeService();
+    cache.get.onFirstCall().rejects(new Error('redis is down'));
+
+    await service.agentSignedIn(ACTOR);
+    expect(analytics.track.called).to.equal(false);
+    expect(cache.setIfNotExist.called).to.equal(false);
+
+    await service.agentSignedIn(ACTOR);
+    expect(analytics.track.calledOnce).to.equal(true);
   });
 
   it('does not infer the agent sign-in from the progress', async () => {

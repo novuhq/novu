@@ -425,12 +425,26 @@ export function ManualSetup({ onAgentSetup }: ManualSetupProps) {
   const saveSetupPath = useSaveAgentSetupPath();
   const isInboxConnected = useIsInboxConnected() === true;
 
-  // The user is on the manual steps: by the switch or by the link. The funnel events then carry this path.
+  const [isPathSaved, setIsPathSaved] = useState(false);
+
+  // The user is on the manual steps: by the switch or by the link. The funnel events then carry this path. The
+  // progress is read only after the path is saved: the API sends an event the first time a read shows its step, with
+  // the path it has at that moment. A save that fails does not hold the screen.
   useEffect(() => {
-    saveSetupPath('manual');
+    const saving = saveSetupPath('manual');
+    if (!saving) return;
+
+    let isCurrent = true;
+    void saving.then(() => {
+      if (isCurrent) setIsPathSaved(true);
+    });
+
+    return () => {
+      isCurrent = false;
+    };
   }, [saveSetupPath]);
   // The keys are the Development ones, and that environment is watched, whichever one the user has selected.
-  const { progress, environment } = useAgentSetupProgress();
+  const { progress, environment } = useAgentSetupProgress({ enabled: isPathSaved });
   const auth = useInboxAuth(environment);
   const demoWorkflow = useManualSetupWorkflow(environment, isInboxConnected);
 

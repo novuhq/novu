@@ -77,14 +77,16 @@ function openAppLink(link: string): Promise<boolean> {
 
 // Every path also leaves the prompt on the clipboard, so the user can paste it when the agent does not take it.
 // The copy and the link both start inside the click, before anything is awaited: browsers allow them only there.
-async function openInAgent(agent: CodingAgent, prompt: string) {
+// The result says what the user now has: the agent with the prompt, the prompt on the clipboard, or neither.
+async function openInAgent(agent: CodingAgent, prompt: string): Promise<{ isOpened: boolean; isCopied: boolean }> {
   const copying = copyPrompt(prompt);
   const link = agent.buildPromptLink(prompt);
 
   if (link.startsWith('https://')) {
+    // With `noopener` the browser does not say if the tab opened, so a web agent counts as opened.
     window.open(link, '_blank', 'noopener,noreferrer');
 
-    return;
+    return { isOpened: true, isCopied: await copying };
   }
 
   const fallbackLink = agent.buildFallbackLink?.(prompt);
@@ -98,6 +100,8 @@ async function openInAgent(agent: CodingAgent, prompt: string) {
         : `${agent.label} did not open. Copy the prompt and paste it into ${agent.label}.`
     );
   }
+
+  return { isOpened, isCopied };
 }
 
 // The prompt as the design shows it: the link to the instructions stands out from the rest.
@@ -128,15 +132,21 @@ export function OpenInAgentButton({
   const [agent, setAgent] = useState<CodingAgent>(loadLastCodingAgent);
   const [isOpen, setIsOpen] = useState(false);
 
-  const open = (target: CodingAgent) => {
-    onUse?.({ path: 'dashboard-prompt', codingAgent: target.id });
-    void openInAgent(target, prompt);
+  // The use is reported after the result is known: an agent that did not open leaves a copied prompt, or nothing.
+  const open = async (target: CodingAgent) => {
+    const { isOpened, isCopied } = await openInAgent(target, prompt);
+
+    if (isOpened) {
+      onUse?.({ path: 'dashboard-prompt', codingAgent: target.id });
+    } else if (isCopied) {
+      onUse?.({ path: 'copied-prompt' });
+    }
   };
 
   const handleChoose = (chosen: CodingAgent) => {
     setAgent(chosen);
     saveLastCodingAgent(chosen);
-    open(chosen);
+    void open(chosen);
   };
 
   return (
@@ -146,7 +156,7 @@ export function OpenInAgentButton({
     >
       <button
         type="button"
-        onClick={() => open(agent)}
+        onClick={() => void open(agent)}
         className={cn('flex items-center gap-0.5 py-1 pl-2 pr-1 hover:bg-[#0000000a]', FOCUS_RING)}
       >
         <img src={agent.icon} alt="" className="size-4 shrink-0" />

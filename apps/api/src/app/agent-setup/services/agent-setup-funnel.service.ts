@@ -29,6 +29,12 @@ export const AGENT_SETUP_FUNNEL_TTL_SECONDS = 90 * 24 * 60 * 60;
 const MAX_REMEMBERED = 5000;
 
 /**
+ * Mixpanel refuses an event that is more than five days old. A step that old is from an organization that was set up
+ * before these events were sent, so its event keeps the time it is sent at, and `completedAt` has the real time.
+ */
+const MAX_EVENT_AGE_MS = 4 * 24 * 60 * 60 * 1000;
+
+/**
  * Sends the activation funnel of the agent setup to Mixpanel: each event once per organization, with the path the
  * user chose in the dashboard. Nothing here is on the trigger path: it runs when the dashboard or the CLI reads or
  * reports the setup progress. An event is not sent without a cache, because nothing could then say it was sent.
@@ -70,7 +76,10 @@ export class AgentSetupFunnelService {
     await this.sendOnce(actor, AGENT_SETUP_FUNNEL_EVENTS.AGENT_SIGNED_IN);
   }
 
-  /** The steps Novu reads from its own data, sent when the progress first shows them. `at` is when each one happened. */
+  /**
+   * The steps Novu reads from its own data, sent when the progress first shows them. `at` is when each one happened.
+   * Novu does not save when an app first loaded the Inbox, so that event has the time the progress showed it.
+   */
   async progressRead(actor: Actor, progress: AgentSetupProgress): Promise<void> {
     const completedAt = (id: AgentSetupStepEnum) => {
       const step = progress.steps.find((item) => item.id === id);
@@ -107,17 +116,22 @@ export class AgentSetupFunnelService {
     if (this.remembered.has(key) || !this.cacheService.cacheEnabled()) return;
 
     try {
+      // The path is read before the event is marked as sent: a read that fails then leaves the event for the next call.
+      const chosen = await this.readPath(actor.organizationId);
+
       // Only the first caller sets the key, so two requests at the same moment send one event.
       const isFirst = await this.cacheService.setIfNotExist(key, '1', { ttl: AGENT_SETUP_FUNNEL_TTL_SECONDS });
       this.remember(key);
       if (!isFirst) return;
 
-      const chosen = await this.readPath(actor.organizationId);
+      const time = toEventTime(details.at);
 
       this.analyticsService.track(event, actor.userId ?? '', {
         _organization: actor.organizationId,
         setupPath: chosen?.path ?? AGENT_SETUP_PATH_UNKNOWN,
         ...(chosen?.codingAgent ? { codingAgent: chosen.codingAgent } : {}),
+        // Mixpanel's own time of the event. Without it a step that is seen later counts as done later.
+        ...(time !== undefined ? { time } : {}),
         ...(details.at ? { completedAt: details.at } : {}),
         ...(details.workflowCount !== undefined ? { workflowCount: details.workflowCount } : {}),
       });
@@ -152,4 +166,14 @@ export class AgentSetupFunnelService {
       return undefined;
     }
   }
+}
+
+/** The time Mixpanel gets for a step that happened at `at`, in milliseconds. Absent when Mixpanel would refuse it. */
+function toEventTime(at: string | undefined): number | undefined {
+  if (!at) return undefined;
+
+  const time = Date.parse(at);
+  const now = Date.now();
+
+  return Number.isFinite(time) && time <= now && now - time <= MAX_EVENT_AGE_MS ? time : undefined;
 }

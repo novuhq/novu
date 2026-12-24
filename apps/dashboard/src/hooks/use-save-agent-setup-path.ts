@@ -8,7 +8,8 @@ export type SetupPromptUse = { path: Exclude<AgentSetupPath, 'manual'>; codingAg
 
 /**
  * Tells the API how the user started the setup, so the activation funnel events carry the path. The setup is on
- * Development, so that environment sends it. It is analytics only: a failure changes nothing for the user.
+ * Development, so that environment sends it. It is analytics only: a failure changes nothing for the user, and the
+ * promise it returns never rejects. It is `undefined` while there is no environment to send it for.
  */
 export function useSaveAgentSetupPath() {
   const { currentEnvironment, environments } = useEnvironment();
@@ -17,9 +18,12 @@ export function useSaveAgentSetupPath() {
 
   return useCallback(
     (path: AgentSetupPath, codingAgent?: string) => {
-      if (!environment) return;
+      if (!environment) return undefined;
 
-      void saveAgentSetupPath({ environment, path, codingAgent }).catch(() => undefined);
+      return saveAgentSetupPath({ environment, path, codingAgent }).then(
+        () => undefined,
+        () => undefined
+      );
     },
     [environment]
   );
