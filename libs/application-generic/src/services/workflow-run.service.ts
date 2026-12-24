@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import {
   JobEntity,
   JobRepository,
@@ -22,6 +22,8 @@ import { PinoLogger } from '../logging';
 import { TraceLogRepository, WorkflowRunStatusEnum, WorkflowRunTraceInput } from './analytic-logs';
 import { LogRepository } from './analytic-logs/log.repository';
 import { FeatureFlagsService } from './feature-flags';
+import { FINAL_STAGE_JOB_PROJECTION, FinalStageJob } from './job-expiry/job-expiry';
+import { RunFinalizer } from './job-expiry/run-finalizer.service';
 
 const DELIVERY_STATUS_TO_EVENT: Record<DeliveryLifecycleStatusEnum, DeliveryLifecycleEventType> = {
   [DeliveryLifecycleStatusEnum.PENDING]: 'workflow_run_delivery_pending',
@@ -130,6 +132,12 @@ const jobResultProjection: ProjectionFromPick<JobResult> = {
   _mergedDigestId: 1,
 };
 
+/** The most jobs of a run one lifecycle update reads. */
+const RUN_JOBS_READ_LIMIT = 100;
+
+/** What a lifecycle update reads of a job, plus what the run's final stage needs, so finalizing costs no read. */
+const finalStageJobProjection = `${FINAL_STAGE_JOB_PROJECTION} deliveryLifecycleState _mergedDigestId`;
+
 const messageResultProjection: ProjectionFromPick<MessageResult> = {
   seen: 1,
   read: 1,
@@ -174,7 +182,8 @@ export class WorkflowRunService {
     private notificationTemplateRepository: NotificationTemplateRepository,
     private traceLogRepository: TraceLogRepository,
     private featureFlagsService: FeatureFlagsService,
-    private logger: PinoLogger
+    private logger: PinoLogger,
+    @Optional() private runFinalizer?: RunFinalizer
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -211,6 +220,13 @@ export class WorkflowRunService {
     try {
       let deliveryLifecycleStatus: DeliveryLifecycleStatusEnum;
       let deliveryLifecycleDetail: DeliveryLifecycleDetail | undefined;
+      const isFinalStage = await this.isFinalStage({
+        workflowStatus,
+        providedStatus,
+        emitStatusTrace,
+        organizationId,
+        environmentId,
+      });
 
       const [jobs, messages] = await Promise.all([
         this.getJobsUnlessStatusProvided({
@@ -220,9 +236,14 @@ export class WorkflowRunService {
           _subscriberId,
           providedStatus,
           isJobsUsedForProvidedStatus: false,
+          isFinalStage,
         }),
         this.getMessagesForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
       ]);
+
+      if (isFinalStage) {
+        await this.finalizeRun({ notificationId, environmentId, organizationId }, jobs);
+      }
 
       if (providedStatus) {
         deliveryLifecycleStatus = providedStatus;
@@ -333,6 +354,13 @@ export class WorkflowRunService {
       let deliveryLifecycleDetail: DeliveryLifecycleDetail | undefined;
       const isWorkflowComplete =
         workflowStatus === WorkflowRunStatusEnum.COMPLETED || workflowStatus === WorkflowRunStatusEnum.SUCCESS;
+      const isFinalStage = await this.isFinalStage({
+        workflowStatus,
+        providedStatus,
+        emitStatusTrace,
+        organizationId,
+        environmentId,
+      });
 
       const [jobs, messages] = await Promise.all([
         this.getJobsUnlessStatusProvided({
@@ -345,9 +373,14 @@ export class WorkflowRunService {
           isJobsUsedForProvidedStatus:
             providedStatus === DeliveryLifecycleStatusEnum.SENT ||
             providedStatus === DeliveryLifecycleStatusEnum.DELIVERED,
+          isFinalStage,
         }),
         this.getMessagesForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId),
       ]);
+
+      if (isFinalStage) {
+        await this.finalizeRun({ notificationId, environmentId, organizationId }, jobs);
+      }
 
       if (providedStatus) {
         deliveryLifecycleStatus = providedStatus;
@@ -819,6 +852,7 @@ export class WorkflowRunService {
     _subscriberId,
     providedStatus,
     isJobsUsedForProvidedStatus,
+    isFinalStage = false,
   }: {
     notificationId: string;
     environmentId: string;
@@ -826,6 +860,7 @@ export class WorkflowRunService {
     _subscriberId: string;
     providedStatus?: DeliveryLifecycleStatusEnum;
     isJobsUsedForProvidedStatus: boolean;
+    isFinalStage?: boolean;
   }): Promise<JobResult[]> {
     if (providedStatus && !isJobsUsedForProvidedStatus) {
       const isFinishedJobReadsDisabled = await this.featureFlagsService.getFlag({
@@ -841,14 +876,15 @@ export class WorkflowRunService {
       }
     }
 
-    return this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId);
+    return this.getJobsForWorkflowRun(notificationId, environmentId, organizationId, _subscriberId, isFinalStage);
   }
 
   private async getJobsForWorkflowRun(
     notificationId: string,
     environmentId: string,
     organizationId: string,
-    _subscriberId: string
+    _subscriberId: string,
+    isFinalStage = false
   ): Promise<JobResult[]> {
     const jobs = await this.jobRepository.find(
       {
@@ -857,14 +893,54 @@ export class WorkflowRunService {
         _organizationId: organizationId,
         _subscriberId,
       },
-      jobResultProjection,
+      isFinalStage ? finalStageJobProjection : jobResultProjection,
       {
-        limit: 100, // Should be enough for most workflows
+        limit: RUN_JOBS_READ_LIMIT, // Should be enough for most workflows
         sort: { updatedAt: 1 },
       }
     );
 
     return jobs;
+  }
+
+  /**
+   * Whether this update is the worker reporting that a run may have ended, for an organization whose jobs expire
+   * (IS_JOB_EXPIRY_ENABLED, read in memory). The jobs read that follows then also loads what the run's final stage
+   * needs. Updates that provide the status or skip the status trace come from interactions after the run.
+   */
+  private async isFinalStage({
+    workflowStatus,
+    providedStatus,
+    emitStatusTrace,
+    organizationId,
+    environmentId,
+  }: Pick<WorkflowStatusUpdateParams, 'workflowStatus' | 'emitStatusTrace' | 'organizationId' | 'environmentId'> & {
+    providedStatus?: DeliveryLifecycleStatusEnum;
+  }): Promise<boolean> {
+    if (!this.runFinalizer || providedStatus || emitStatusTrace === false) {
+      return false;
+    }
+
+    if (workflowStatus === WorkflowRunStatusEnum.PROCESSING || workflowStatus === WorkflowRunStatusEnum.PENDING) {
+      return false;
+    }
+
+    return this.runFinalizer.isEnabled({ organizationId, environmentId });
+  }
+
+  /**
+   * Hands the run to its final stage with the jobs the lifecycle update has just read. A read that hit its limit
+   * may have missed jobs, so the final stage then reads them itself. Never throws.
+   */
+  private async finalizeRun(
+    run: { notificationId: string; environmentId: string; organizationId: string },
+    jobs: JobResult[]
+  ): Promise<void> {
+    await this.runFinalizer?.finalizeRun({
+      ...run,
+      // Read with finalStageJobProjection, so each job carries the final stage's fields too.
+      jobs: jobs.length < RUN_JOBS_READ_LIMIT ? (jobs as FinalStageJob[]) : undefined,
+    });
   }
 
   private async getMessagesForWorkflowRun(

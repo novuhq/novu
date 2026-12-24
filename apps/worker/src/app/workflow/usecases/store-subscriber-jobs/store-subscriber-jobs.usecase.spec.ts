@@ -32,6 +32,7 @@ describe('StoreSubscriberJobs', () => {
   let bulkCreateExecutionDetails: { execute: sinon.SinonStub };
   let stepRunV2Writer: { writeMany: sinon.SinonStub };
   let filterRunIfDone: { execute: sinon.SinonStub };
+  let runFinalizer: { finalizeRun: sinon.SinonStub };
 
   beforeEach(() => {
     jobRepository = { storeJobs: sinon.stub() };
@@ -40,6 +41,7 @@ describe('StoreSubscriberJobs', () => {
     bulkCreateExecutionDetails = { execute: sinon.stub().resolves() };
     stepRunV2Writer = { writeMany: sinon.stub() };
     filterRunIfDone = { execute: sinon.stub().resolves() };
+    runFinalizer = { finalizeRun: sinon.stub().resolves() };
 
     usecase = new StoreSubscriberJobs(
       addJob as never,
@@ -47,7 +49,8 @@ describe('StoreSubscriberJobs', () => {
       bulkCreateExecutionDetails as never,
       traceLogRepository as never,
       stepRunV2Writer as never,
-      filterRunIfDone as never
+      filterRunIfDone as never,
+      runFinalizer as never
     );
   });
 
@@ -229,6 +232,11 @@ describe('StoreSubscriberJobs', () => {
       environmentId: 'env_1',
       organizationId: 'org_1',
     });
+    sinon.assert.calledOnceWithExactly(runFinalizer.finalizeRun, {
+      notificationId: 'notification_1',
+      environmentId: 'env_1',
+      organizationId: 'org_1',
+    });
   });
 
   for (const result of [
@@ -248,6 +256,7 @@ describe('StoreSubscriberJobs', () => {
       } as never);
 
       sinon.assert.notCalled(filterRunIfDone.execute);
+      sinon.assert.notCalled(runFinalizer.finalizeRun);
     });
   }
 });

@@ -7,6 +7,8 @@ export * from './log.repository';
 export * from './request-log';
 export {
   FindStepRunsV2ByWorkflowRunIdsParams,
+  mapJobToStepRunV2,
+  STEP_RUN_V2_JOB_PROJECTION,
   STEP_RUNS_V2_MAX_READ_LIMIT,
   StepRunV2ReadRow,
   StepRunV2Repository,

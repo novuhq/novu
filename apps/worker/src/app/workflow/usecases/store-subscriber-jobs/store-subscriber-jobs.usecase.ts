@@ -5,6 +5,7 @@ import {
   FilterRunIfDone,
   InstrumentUsecase,
   mapEventTypeToTitle,
+  RunFinalizer,
   StepRunV2Writer,
   TraceLogRepository,
 } from '@novu/application-generic';
@@ -21,7 +22,8 @@ export class StoreSubscriberJobs {
     protected bulkCreateExecutionDetails: BulkCreateExecutionDetails,
     private traceLogRepository: TraceLogRepository,
     private stepRunV2Writer: StepRunV2Writer,
-    private filterRunIfDone: FilterRunIfDone
+    private filterRunIfDone: FilterRunIfDone,
+    private runFinalizer: RunFinalizer
   ) {}
 
   @InstrumentUsecase()
@@ -57,6 +59,11 @@ export class StoreSubscriberJobs {
     // No worker job may be left to filter a run its skipped first step ended.
     if (mayHaveEndedRun(addJobResult)) {
       await this.filterRunIfDone.execute({
+        notificationId: firstJob._notificationId,
+        environmentId: firstJob._environmentId,
+        organizationId: firstJob._organizationId,
+      });
+      await this.runFinalizer.finalizeRun({
         notificationId: firstJob._notificationId,
         environmentId: firstJob._environmentId,
         organizationId: firstJob._organizationId,

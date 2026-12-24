@@ -31,6 +31,7 @@ import {
   PinoLogger,
   QueuesModule,
   RequestLogRepository,
+  RunFinalizer,
   SafeOutboundHttpService,
   SensitiveFieldsReader,
   StepRunV2Repository,
@@ -186,6 +187,8 @@ const ANALYTICS_PROVIDERS = [
   clickHouseService,
   { ...clickHouseBatchService, provide: REQUEST_LOG_BATCH_SERVICE },
   StepRunV2Writer,
+  // Here for `isEnabled`, which snooze reads to date its unsnooze job. Runs end, and are finalized, in the worker.
+  RunFinalizer,
 ];
 
 const PROVIDERS = [

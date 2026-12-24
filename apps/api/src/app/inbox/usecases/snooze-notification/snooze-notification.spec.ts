@@ -65,6 +65,7 @@ describe('SnoozeNotification', () => {
   let notificationTemplateRepositoryMock: sinon.SinonStubbedInstance<NotificationTemplateRepository>;
   let environmentRepositoryMock: sinon.SinonStubbedInstance<EnvironmentRepository>;
   let featureFlagsServiceMock: { getFlag: sinon.SinonStub };
+  let runFinalizerMock: { isEnabled: sinon.SinonStub };
 
   const mockMessage: MessageEntity = {
     _id: validNotificationId,
@@ -119,6 +120,7 @@ describe('SnoozeNotification', () => {
     notificationTemplateRepositoryMock = sinon.createStubInstance(NotificationTemplateRepository);
     environmentRepositoryMock = sinon.createStubInstance(EnvironmentRepository);
     featureFlagsServiceMock = { getFlag: sinon.stub().resolves(false) };
+    runFinalizerMock = { isEnabled: sinon.stub().resolves(false) };
 
     // Mock the MarkNotificationAsCommand.create method
     sinon.stub(MarkNotificationAsCommand, 'create').returns({
@@ -149,7 +151,8 @@ describe('SnoozeNotification', () => {
       stepRunV2WriterMock as any,
       notificationTemplateRepositoryMock as any,
       environmentRepositoryMock as any,
-      featureFlagsServiceMock as any
+      featureFlagsServiceMock as any,
+      runFinalizerMock as any
     );
 
     sinon.stub(JobRepository, 'createObjectId').returns('new-job-id');
@@ -321,11 +324,25 @@ describe('SnoozeNotification', () => {
   });
 
   it('does not copy expireAt from the original job onto the unsnooze job', async () => {
-    jobRepositoryMock.findOne.resolves({ ...mockJob, expireAt: new Date() } as JobEntity);
+    jobRepositoryMock.findOne.resolves({ ...mockJob, expireAt: new Date().toISOString() } as JobEntity);
 
     await snoozeNotification.execute(createCommand(SNOOZE_DURATION.ONE_HOUR));
 
     expect(jobRepositoryMock.create.firstCall.args[0]).to.not.have.property('expireAt');
+  });
+
+  it('dates the unsnooze job 7 days after it fires when job expiry is on, whatever date the original job has', async () => {
+    runFinalizerMock.isEnabled.resolves(true);
+    jobRepositoryMock.findOne.resolves({ ...mockJob, expireAt: new Date().toISOString() } as JobEntity);
+
+    await snoozeNotification.execute(createCommand(SNOOZE_DURATION.ONE_HOUR));
+
+    sinon.assert.calledWith(runFinalizerMock.isEnabled, { organizationId: validOrgId, environmentId: validEnvId });
+    const createdJob = jobRepositoryMock.create.firstCall.args[0] as JobEntity;
+    const firesAt = new Date(createdJob.waitUntil as string).getTime();
+    const expireAt = new Date(createdJob.expireAt as string).getTime();
+    expect(expireAt).to.be.at.least(firesAt + 7 * 24 * 60 * 60 * 1000);
+    expect(expireAt).to.be.below(firesAt + 8 * 24 * 60 * 60 * 1000);
   });
 
   describe('with IS_FINISHED_JOB_READS_DISABLED on', () => {
@@ -407,6 +424,18 @@ describe('SnoozeNotification', () => {
       expect(createdJob.step.template).to.deep.equal({ _id: messageTemplateId, type: StepTypeEnum.IN_APP });
       expect(createdJob).to.not.have.property('expireAt');
       expect(standardQueueServiceMock.add.calledOnce).to.be.true;
+    });
+
+    it('dates the unsnooze job 7 days after it fires when job expiry is on', async () => {
+      runFinalizerMock.isEnabled.resolves(true);
+
+      await snoozeNotification.execute(createCommand(SNOOZE_DURATION.ONE_HOUR));
+
+      const createdJob = jobRepositoryMock.create.firstCall.args[0] as JobEntity;
+      const firesAt = new Date(createdJob.waitUntil as string).getTime();
+      const expireAt = new Date(createdJob.expireAt as string).getTime();
+      expect(expireAt).to.be.at.least(firesAt + 7 * 24 * 60 * 60 * 1000);
+      expect(expireAt).to.be.below(firesAt + 8 * 24 * 60 * 60 * 1000);
     });
 
     it('resolves a variant message to its parent step', async () => {
