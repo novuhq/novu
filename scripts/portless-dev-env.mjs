@@ -8,10 +8,10 @@ import { execFileSync, spawn } from 'node:child_process';
 import { portlessCaEnv } from './portless-ca-env.mjs';
 import {
   findPortlessNgrokUrl,
-  findServiceRoute,
   isNgrokMode,
   normalizeNgrokDomain,
   pollUntil,
+  findServiceRoute,
   startReservedNgrokTunnel,
   stopNgrokTunnel,
   waitForNgrokUrl,
@@ -53,7 +53,7 @@ function escapeRegExp(value) {
 }
 
 async function resolveAgentApiHostname({ skipNgrokWait = false } = {}) {
-  const configured = process.env.API_WEBHOOK_URL?.trim() || process.env.AGENT_API_HOSTNAME?.trim();
+  const configured = process.env.AGENT_API_HOSTNAME?.trim();
 
   if (configured) {
     return configured;
@@ -173,7 +173,7 @@ async function main() {
     ...(process.env.PORTLESS_INJECT_CA === '1' ? portlessCaEnv() : {}),
     ...(agentApiHostname
       ? {
-          API_WEBHOOK_URL: agentApiHostname,
+          AGENT_API_HOSTNAME: agentApiHostname,
           VITE_AGENT_API_HOSTNAME: agentApiHostname,
         }
       : {}),

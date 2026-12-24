@@ -5,7 +5,12 @@
  * Usage: node scripts/portless-urls.mjs watch
  */
 import { fileURLToPath } from 'node:url';
-import { hostnameMatchesService, isNgrokMode, readRoutes, resolveTunnelUrl } from './portless-ngrok.mjs';
+import {
+  hostnameMatchesService,
+  isNgrokMode,
+  readRoutes,
+  resolveTunnelUrl,
+} from './portless-ngrok.mjs';
 
 const API_SERVICE = 'api.novu';
 
@@ -60,7 +65,7 @@ function formatBanner(routes, apiPublicUrl) {
   const lines = ['', '  Portless URLs', ''];
 
   if (apiPublicUrl) {
-    lines.push('  API public (ngrok) — API_WEBHOOK_URL', `  ${apiPublicUrl}`, '');
+    lines.push('  API public (ngrok) — AGENT_API_HOSTNAME', `  ${apiPublicUrl}`, '');
   }
 
   if (routes.length === 0) {

@@ -4,7 +4,6 @@ import { DomainRepository, DomainRouteRepository } from '@novu/dal';
 import { DomainRouteTypeEnum } from '@novu/shared';
 import { nanoid } from 'nanoid';
 
-import { env } from '../../../../config/env';
 import { TestDomainRouteResponseDto } from '../../dtos/test-domain-route-response.dto';
 import { resolveDomainName } from '../domain-route.utils';
 import { TestDomainRouteCommand } from './test-domain-route.command';
@@ -58,12 +57,12 @@ export class TestDomainRoute {
           matched: true,
           type: DomainRouteTypeEnum.WEBHOOK,
           wouldDeliverTo: 'configured outbound webhooks for this environment',
-          payload: { ...payload },
+          payload: payload as unknown as Record<string, unknown>,
         };
       }
 
       const agentPayload = this.inboundDomainRouteDelivery.previewAgentMailPayload(mail, { domain, route });
-      const apiBaseUrl = env.API_ROOT_URL ?? '';
+      const apiBaseUrl = process.env.API_ROOT_URL ?? '';
       const agentId = route.destination ?? '';
       const wouldDeliverTo =
         apiBaseUrl && agentId
@@ -75,7 +74,7 @@ export class TestDomainRoute {
         matched: true,
         type: DomainRouteTypeEnum.AGENT,
         wouldDeliverTo,
-        payload: { ...agentPayload },
+        payload: agentPayload as unknown as Record<string, unknown>,
       };
     }
 
