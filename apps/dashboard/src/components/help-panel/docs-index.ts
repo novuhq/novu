@@ -245,6 +245,11 @@ export const DOCS_PAGES: DocsPage[] = [
     keywords: ['rbac', 'access', 'admin'],
   },
   {
+    title: 'Audit logs',
+    path: '/platform/account/audit-logs',
+    keywords: ['audit', 'security', 'compliance', 'history', 'who changed', 'siem'],
+  },
+  {
     title: 'Novu MCP server',
     path: '/platform/build-with-ai/mcp',
     keywords: ['ai', 'cursor', 'claude', 'agents'],

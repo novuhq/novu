@@ -33,6 +33,9 @@ const PORTAL_VIEWS = [
 
 type PortalView = (typeof PORTAL_VIEWS)[number]['value'];
 
+/** Where "Learn more" leads: how to set audit webhooks up and what they send, on the docs' audit logs page. */
+const AUDIT_WEBHOOKS_DOCS_URL = 'https://docs.novu.co/platform/account/audit-logs#audit-webhooks';
+
 function portalUrl(baseUrl: string, nextPath: string): string {
   try {
     const url = new URL(baseUrl);
@@ -175,7 +178,10 @@ function AuditWebhooksPage({
           </div>
           <p className="text-paragraph-xs text-text-soft">
             Only for audit events, across your organization. Separate from your <EnvironmentWebhooksLink />, which send
-            each environment's notification events, such as message delivered.
+            each environment's notification events, such as message delivered.{' '}
+            <a href={AUDIT_WEBHOOKS_DOCS_URL} target="_blank" rel="noopener noreferrer" className={INLINE_LINK_CLASS}>
+              Learn more
+            </a>
           </p>
         </div>
         {actions}

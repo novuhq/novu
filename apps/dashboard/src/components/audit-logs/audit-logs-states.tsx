@@ -7,8 +7,8 @@ import { Root as LinkButtonRoot } from '@/components/primitives/button-link';
 import { ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 
-/** Where "What gets recorded" leads: the audit logs page of the docs. */
-const AUDIT_LOGS_DOCS_URL = 'https://docs.novu.co/platform/account/audit-logs';
+/** Where "What gets recorded" leads: that section of the docs' audit logs page. */
+const RECORDED_EVENTS_DOCS_URL = 'https://docs.novu.co/platform/account/audit-logs#what-gets-recorded';
 
 type IllustrationVariant = 'empty' | 'no-match' | 'error' | 'locked';
 
@@ -169,7 +169,7 @@ export function AuditLogsEmptyState({
           </Button>
         ) : (
           <StateLink>
-            <a href={AUDIT_LOGS_DOCS_URL} target="_blank" rel="noopener noreferrer">
+            <a href={RECORDED_EVENTS_DOCS_URL} target="_blank" rel="noopener noreferrer">
               What gets recorded
               {LINK_ARROW}
             </a>

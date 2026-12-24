@@ -1,0 +1,356 @@
+---
+title: 'Audit logs'
+description: 'See who changed what in your Novu organization, when, and from where. Filter and share the audit log, learn which events it records, and send them to your SIEM.'
+---
+
+<Note>
+  Audit logs are available on the Enterprise plan on [Novu Cloud](https://dashboard.novu.co) and in self-hosted Enterprise. They aren't part of the Community edition.
+</Note>
+
+The audit log records who changed your organization's configuration and access, what they changed, when, and from where. Use it to find out who edited a workflow, to review access, or to collect evidence for a compliance audit.
+
+There is one audit log for the whole organization. It lists the changes from every environment together.
+
+![The Audit logs tab of the Activity Feed, listing the date, actor, event, resource, scope, and IP address of each change](/images/account/audit-logs/audit-logs-list.png)
+
+## Open the audit log
+
+In the Novu Dashboard, open the [Activity Feed](https://dashboard.novu.co/activity-feed) and select the **Audit logs** tab.
+
+Only Owners and Admins can read the audit log. See [Roles and permissions](/platform/account/roles-and-permissions).
+
+What you can use depends on where Novu runs:
+
+| Feature | Novu Cloud | Self-hosted Enterprise |
+| --- | --- | --- |
+| Audit log in the Dashboard | Enterprise plan | After you [turn it on](#turn-on-audit-logs) |
+| [Audit webhooks](#audit-webhooks) | Enterprise plan | Not available |
+| [Reading the log with a secret key](#read-the-log-from-the-api) | Not available | Available |
+
+## Find an event
+
+The list starts with the last 30 days, newest first. Use the filters above it to narrow it down. An event must match every filter you set.
+
+| Filter | Which events it shows |
+| --- | --- |
+| Time range | Events from a preset period, such as **Last 24 hours**, or between two dates you choose. You can go back 12 months. Times are in your browser's time zone. |
+| **Scope** | Events in the environments you pick. **Organization** shows events that belong to no environment, such as changes to members and billing. |
+| **Actor** | Events by one person, secret key, or service. The filter lists everyone who acted in the time range. |
+| **Event** | Events of the types you pick. Select a group's heading, such as **Workflows**, to include the whole group and any event types Novu adds to it later. |
+| **Source** | Events for changes that reached Novu in one way, such as **Dashboard**, **API**, or **MCP**. |
+| **Resource ID** | Events about one resource. Enter its ID, or a workflow's identifier. |
+| **IP address** | Events from one address. Enter part of an address, such as `74.` or `2001:db8`, to match every address that contains it. |
+
+To follow one resource, hover over its name in the list and select **View history**. This replaces your filters with everything that happened to that resource in the last 12 months. A workflow's history includes the publishes it was part of.
+
+### Share a filtered view
+
+The page's URL holds your filters, the page you're on, and the open event. Copy it from the address bar to share exactly what you see. Only Owners and Admins of your organization can open it.
+
+A preset period, such as **Last 30 days**, counts back from the moment someone opens the link. To share a fixed period, for example for an audit, choose the dates yourself.
+
+### See what changed
+
+Select an event to open it.
+
+![An audit event for a workflow update, with who made it, the fields it changed, and each value before and after](/images/account/audit-logs/audit-event-details.png)
+
+- **Details** shows who made the change, how, and from which IP address and browser.
+- **Changed fields** shows each field before and after the change.
+- **Payload** holds the whole event as JSON, ready to copy.
+
+Some values are left out or cut:
+
+- **Secrets never appear.** For integration credentials and secret variables, the event says only that they changed.
+- **Long values are cut** after 4,000 characters.
+- **Very large changes keep up to 128 KB of values.** Fields past that limit are listed without their values.
+
+## What gets recorded
+
+Each event is named after a resource and what happened to it, such as `workflow.updated`. The Dashboard, the API, and audit webhooks use the same names.
+
+| Group | Events |
+| --- | --- |
+| **Sign-in and account** | `user.signed_in`, `user.signed_out`, `user.session_revoked`, `user.mfa_enabled`, `user.mfa_disabled`, `user.password_changed`, `user.password_reset`, `user.email_changed`, `user.deleted` |
+| **Members and roles** | `member.invited`, `member.invite_resent`, `member.invite_revoked`, `member.joined`, `member.removed`, `member.role_changed` |
+| **API keys and CLI** | `api_key.created`, `api_key.deleted`, `api_key.regenerated`, `cli_login.approved` |
+| **Workflows** | `workflow.created`, `workflow.updated`, `workflow.deleted`, `workflow.duplicated`, `workflow.status_changed`, `workflow.published`, `workflow.preferences_updated`, `workflow.step_resolver_deployed`, `workflow.step_resolver_disconnected` |
+| **Layouts** | `layout.created`, `layout.updated`, `layout.deleted`, `layout.duplicated`, `layout.default_set` |
+| **Translations** | `translation_group.created`, `translation_group.updated`, `translation_group.deleted`, `translation.created`, `translation.updated`, `translation.deleted`, `translation.imported`, `translation.default_locale_changed` |
+| **Environments** | `environment.created`, `environment.updated`, `environment.deleted`, `environment.published`, `environment.bridge_url_updated` |
+| **Environment variables** | `environment_variable.created`, `environment_variable.updated`, `environment_variable.deleted` |
+| **Integrations** | `integration.created`, `integration.updated`, `integration.deleted`, `integration.primary_set`, `vercel.connected`, `vercel.projects_linked`, `vercel.projects_unlinked`, `vercel.disconnected` |
+| **Webhook endpoints** | `webhook_endpoint.created`, `webhook_endpoint.updated`, `webhook_endpoint.deleted`, `webhook_endpoint.disabled`, `webhook_endpoint.enabled`, `webhook_endpoint.secret_rotated` |
+| **Domains** | `domain.created`, `domain.verified`, `domain.updated`, `domain.deleted`, `domain_route.created`, `domain_route.updated`, `domain_route.deleted` |
+| **Agents** | `agent.created`, `agent.updated`, `agent.deleted`, `agent.bridge_updated`, `agent.runtime_updated`, `agent.mcp_server_added`, `agent.mcp_server_updated`, `agent.mcp_server_removed`, `agent.integration_added`, `agent.integration_updated`, `agent.integration_removed` |
+| **Organization** | `organization.updated`, `organization.plan_changed`, `organization.usage_limit_set`, `organization.usage_limit_removed` |
+
+### Events to know about
+
+| Event | What to know |
+| --- | --- |
+| `environment.published` | Publishing from the Dashboard records this one event. It lists the workflows, layouts, and agents that changed, up to 100. A publish that changes nothing isn't recorded. |
+| `workflow.published` | Comes only from the API, when you publish one workflow with [Sync a workflow](/api-reference/workflows/sync-a-workflow). |
+| `layout.default_set`, `translation_group.created`, `translation_group.updated` | Come only from the older v1 API. Turning on translations in the Dashboard records an update to the workflow or layout, and `translation.created` for the default language. |
+| `workflow.updated` | Can stand for [several saves](#workflow-saves-that-show-as-one-event). A save that changes nothing isn't recorded. |
+| `environment_variable.*` | Belong to the organization, because one variable has a value in each environment. Each event names the environments it touched, so **Scope** finds it under each of them. |
+| `webhook_endpoint.*` | Cover the endpoints of both your environment webhooks and your [audit webhooks](#audit-webhooks). Novu Cloud only. |
+| `user.*` | Show in the audit log of every organization the person belongs to. |
+| `organization.updated` | Covers the organization's name, logo, branding, and settings. |
+| `organization.plan_changed` | Is the last event in the log if your organization moves off the Enterprise plan. |
+
+### Who made the change
+
+| Actor | What it means |
+| --- | --- |
+| A member's name | A person who was signed in to the Dashboard, to an [MCP client](/platform/build-with-ai/mcp), or to Copilot. The event keeps their name, email, and role from that moment. |
+| **Secret key …a1b2** | A request made with a secret key, for example from your backend, an SDK, or the Novu CLI. The event shows the key's last four characters and who created the key. It can't show who used it. |
+| **Vercel**, **Stripe**, or **Svix** | A connected service, with no person involved. For example, Svix turns off a webhook endpoint that keeps failing. |
+| **Unknown** | A person made the change, but Novu isn't told who. See [Why is the actor Unknown?](#troubleshooting) |
+| **Novu support** | A Novu employee who was signed in as one of your members to help you. The event names that member too. |
+
+**Source** shows how the change reached Novu. **API** covers every request with a secret key that doesn't come from the Novu CLI or an MCP client.
+
+People who left your organization and resources that were deleted stay in the log, with their names crossed out.
+
+### Workflow saves that show as one event
+
+The workflow editor saves while you work. To keep the log readable, saves to the same workflow by the same actor become one `workflow.updated` event. Open it to see how many saves it holds, what each one changed, and the overall change.
+
+The next save starts a new event when:
+
+- 15 minutes have passed since the last save.
+- 1 hour has passed since the first save.
+- Someone else saved the workflow in between, or the same person saved it from another source or IP address.
+- The event already holds 50 saves or 1 MB of changes.
+
+The event keeps its place in the list by the time of its first save.
+
+### What isn't recorded
+
+- **Notification activity**, such as triggers, workflow runs, and messages. See [Monitor and debug workflows](/platform/workflow/monitor-and-debug-workflow).
+- **Changes to your data**, such as subscribers, topics, and contexts.
+- **Reads.** Opening a page or reading through the API isn't recorded, and neither is reading the audit log.
+- **Failed sign-ins.**
+- **Creating or deleting an organization.**
+- **Locations.** An event has the IP address, but Novu doesn't look up a country or city for it.
+
+### Differences between Novu Cloud and self-hosted Enterprise
+
+Each edition has its own sign-in system, and the two report account and member changes differently.
+
+| Change | Novu Cloud | Self-hosted Enterprise |
+| --- | --- | --- |
+| A member is removed or leaves, a role changes, or an invitation is revoked | Recorded, with **Unknown** as the actor | Recorded, with the person who did it |
+| An invitation is resent | Not recorded | `member.invite_resent` |
+| A forgotten password is reset | `user.password_changed` | `user.password_reset` |
+| Multi-factor authentication (MFA) is turned on or off | `user.mfa_enabled`, `user.mfa_disabled` | Not recorded |
+| An account is deleted | `user.deleted` | Not recorded |
+
+## How long events are kept
+
+Novu keeps each event for 12 months, then deletes it.
+
+The log starts when audit logs are turned on for your organization. Earlier changes aren't added, and changes made while audit logs are off aren't recorded.
+
+You can't download the log from the Dashboard. To keep events for longer than 12 months, copy them to your own storage. On Novu Cloud, use [audit webhooks](#audit-webhooks). In self-hosted Enterprise, [read the log from the API](#read-the-log-from-the-api).
+
+## Audit webhooks
+
+Audit webhooks send each event to your SIEM, or to any other URL, as soon as it's recorded. They're available on Novu Cloud.
+
+They're separate from your [environment webhooks](/platform/developer/webhooks), which send each environment's notification events. You set audit webhooks up once, for the whole organization.
+
+<Steps>
+  <Step title="Open audit webhooks">
+    On the **Audit logs** tab, select **Webhooks**.
+  </Step>
+  <Step title="Set them up">
+    Select **Set up webhooks**. Novu sends nothing before this step, and events recorded earlier aren't sent afterward.
+  </Step>
+  <Step title="Add an endpoint">
+    In **Endpoints**, select **Add Endpoint**. Choose **Webhook** and enter your SIEM's URL, or choose another destination from the list. Subscribe the endpoint to `audit_event.recorded`.
+  </Step>
+  <Step title="Match what your SIEM expects">
+    If your SIEM needs an API key or its own payload format, add a custom header or a transformation to the endpoint. See [Advanced configuration](/platform/developer/webhooks#advanced-configuration).
+  </Step>
+</Steps>
+
+**Logs** shows each webhook that was sent and whether it was delivered.
+
+Audit webhooks are signed and retried in the same way as environment webhooks. See [Verifying signatures](/platform/developer/webhooks/webhooks#verifying-signatures), [Retry schedule](/platform/developer/webhooks/webhooks#retry-schedule), and [Recovering failed messages](/platform/developer/webhooks/webhooks#recovering-and-resending-failed-messages).
+
+### Webhook payload
+
+Every audit webhook has the type `audit_event.recorded`. The audit event is in `data`, and `data.action` says what happened.
+
+```json
+{
+  "id": "6943c1f4a4b1c83d5e0f7a21",
+  "type": "audit_event.recorded",
+  "timestamp": "2026-12-18T08:55:16.512Z",
+  "data": {
+    "id": "6943c1f4a4b1c83d5e0f7a21",
+    "action": "integration.updated",
+    "occurredAt": "2026-12-18T08:55:16.204Z",
+    "organizationId": "66f2b1c09d3e4a5b6c7d8e90",
+    "environment": {
+      "id": "66f2b1c09d3e4a5b6c7d8e92",
+      "name": "Production"
+    },
+    "actor": {
+      "type": "member",
+      "id": "66f2b1c09d3e4a5b6c7d8e01",
+      "name": "Maria Lopez",
+      "email": "maria@example.com",
+      "role": "org:admin"
+    },
+    "source": "dashboard",
+    "resource": {
+      "type": "integration",
+      "id": "66f2c77a1b2c3d4e5f607182",
+      "identifier": "sendgrid-production",
+      "name": "SendGrid"
+    },
+    "changes": [
+      { "field": "active", "before": false, "after": true },
+      { "field": "credentials.apiKey", "secret": true }
+    ],
+    "ip": "203.0.113.42",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+  }
+}
+```
+
+- `id` is the audit event's ID. Use it to skip an event you have already processed.
+- `timestamp` is when Novu sent the webhook. `data.occurredAt` is when the change happened.
+- Each workflow save is sent on its own, right away, even when the log shows [several saves as one event](#workflow-saves-that-show-as-one-event). Saves that belong together have the same `data.run.id`.
+
+### Event fields
+
+The [API](#read-the-log-from-the-api) returns events in the same format. Fields without a value are left out.
+
+| Field | Description |
+| --- | --- |
+| `id` | The event's ID. |
+| `action` | What happened, such as `workflow.updated`. |
+| `occurredAt` | When the change happened. |
+| `organizationId` | Your organization's ID. |
+| `environment` | The `id` and `name` of the environment, or `null` when the event belongs to the organization. |
+| `environmentIds` | For an organization event that touched certain environments, such as a variable's new value, the IDs of those environments. |
+| `actor` | Who made the change. `type` is `member`, `secret_key`, `service`, `unknown`, or `novu_support`. A person has `id`, `name`, `email`, `role`, and `imageUrl`. A secret key has `keyLast4` and `createdBy`. Novu support has `actingAs`, the member they were signed in as. |
+| `source` | How the change reached Novu: `dashboard`, `copilot`, `mcp`, `cli`, `api`, `vercel`, `stripe`, or `svix`. |
+| `resource` | What was changed: its `type`, `id`, `identifier`, and `name`. |
+| `changes` | The fields that changed, each with `field`, `before`, and `after`. `secret` marks a secret, `truncated` a value cut after 4,000 characters, and `omitted` a field listed without its values. |
+| `details` | More about the event. What it holds depends on the action, such as the published items for `environment.published`. |
+| `run` | For a workflow save, the group of saves it belongs to: its `id`, the number of `saves`, `firstSaveAt`, and `lastSaveAt`. |
+| `ip`, `userAgent` | The IP address and the browser or client the change came from. |
+
+## Self-hosted Enterprise
+
+### Turn on audit logs
+
+Set these environment variables, then restart both services:
+
+| Service | Variable |
+| --- | --- |
+| API | `IS_AUDIT_LOGS_ENABLED=true` |
+| Dashboard | `VITE_IS_AUDIT_LOGS_ENABLED=true` |
+
+### Record the right IP address
+
+If the API runs behind a proxy or a load balancer, set `CLIENT_IP_HEADER` on the API. Its value is the name of the header your proxy puts the client's IP address in, for example:
+
+```bash
+CLIENT_IP_HEADER=X-Real-IP
+```
+
+Your proxy must overwrite this header on every request, and the header must hold a single IP address. Without `CLIENT_IP_HEADER`, Novu uses the first common proxy header it finds, such as `X-Forwarded-For`, and a client can fake those.
+
+### Read the log from the API
+
+In self-hosted Enterprise, any secret key of your organization can read the audit log, whichever environment the key belongs to. On Novu Cloud, secret keys can't read it, and the API answers `403`.
+
+```bash
+curl -G 'https://<your-api-host>/v2/audit-logs' \
+  -H 'Authorization: ApiKey <YOUR_SECRET_KEY_HERE>' \
+  -d 'occurredGte=2026-12-01T00:00:00Z' \
+  -d 'actions=member.*' \
+  -d 'actions=api_key.*' \
+  -d 'limit=100'
+```
+
+| Endpoint | What it returns |
+| --- | --- |
+| `GET /v2/audit-logs` | A page of events, newest first, without their `changes`. |
+| `GET /v2/audit-logs/{eventId}` | One event with everything it holds, including `changes` and, for an event that stands for several saves, `saves`. |
+| `GET /v2/audit-logs/actors` | Everyone who acted in the last 30 days, or in the time range you give. Takes `occurredGte`, `occurredLte`, `environmentIds`, and `organizationWide`. |
+
+`GET /v2/audit-logs` takes these query parameters. All of them are optional.
+
+| Parameter | Description |
+| --- | --- |
+| `limit` | How many events to return, from 1 to 100. The default is 50. |
+| `cursor` | The `next` or `previous` value from another page. |
+| `occurredGte` | Events at or after this time, in ISO 8601 format. |
+| `occurredLte` | Events at or before this time, in ISO 8601 format. |
+| `environmentIds` | Events in these environments, by ID. |
+| `organizationWide` | Set to `true` for events that belong to no environment. Together with `environmentIds`, it returns both. |
+| `actions` | Events with these names, such as `workflow.updated`. End with `.*` for every event of one kind, such as `workflow.*`. |
+| `sources` | Events from these sources, such as `dashboard` or `api`. |
+| `actorIds` | Events by these actors, by the `actor.id` of an event. |
+| `actorTypes` | Events by these types of actor, such as `member` or `secret_key`. |
+| `resourceId` | Events about one resource, by its ID or by a workflow's identifier. |
+| `ip` | Events from an IP address, or from every address that contains this part of one, such as `74.`. |
+
+To pass several values, repeat the parameter, up to 100 times.
+
+The response holds the events in `data`. To read further back, pass `next` as the `cursor` until `next` is `null`. `totalCount` says how many events match, up to 50,000. `totalCountCapped` is `true` when there are more.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Why don't I see the audit log?">
+    - **There's an upgrade card.** Your organization's plan doesn't include audit logs. They're part of the Enterprise plan.
+    - **It says you don't have access.** Only Owners and Admins can read the audit log. Ask an Owner to change your role in [Team settings](https://dashboard.novu.co/settings/team).
+    - **There's no Audit logs tab.** In self-hosted Enterprise, check the variables in [Turn on audit logs](#turn-on-audit-logs).
+  </Accordion>
+  <Accordion title="Why is the actor Unknown?">
+    Some changes happen in a service that Novu relies on, and that service doesn't tell Novu who made them. On Novu Cloud, this applies to:
+
+    - Removing a member, changing a member's role, and revoking an invitation.
+    - Changing the organization's name or logo in **Settings** → **Organization**.
+    - Changing webhook endpoints.
+
+    The event still shows what changed and when.
+  </Accordion>
+  <Accordion title="Why can't I find a change?">
+    1. Widen the time range. The list starts with the last 30 days.
+    2. Select **Reset** to clear the other filters.
+    3. For a workflow, look at the time of the first save. [Several saves can show as one event](#workflow-saves-that-show-as-one-event).
+    4. Check that the change is something the log [records](#what-gets-recorded), and that it happened after audit logs were turned on.
+  </Accordion>
+  <Accordion title="Why do all events have the same IP address?">
+    In self-hosted Enterprise, the log probably shows the address of your proxy or load balancer. See [Record the right IP address](#record-the-right-ip-address).
+  </Accordion>
+  <Accordion title="Can I export the audit log?">
+    Not from the Dashboard. On Novu Cloud, [audit webhooks](#audit-webhooks) can send events to your own storage as they happen. In self-hosted Enterprise, you can [read the log from the API](#read-the-log-from-the-api).
+  </Accordion>
+</AccordionGroup>
+
+## Related topics
+
+<Columns cols={2}>
+  <Card title="Roles and permissions" icon="shield" href="/platform/account/roles-and-permissions">
+    What Owners, Admins, Authors, and Viewers can do.
+  </Card>
+  <Card title="Monitor and debug workflows" icon="activity" href="/platform/workflow/monitor-and-debug-workflow">
+    Inspect workflow runs and trigger requests.
+  </Card>
+  <Card title="Webhooks" icon="webhook" href="/platform/developer/webhooks">
+    Send each environment's notification events to your systems.
+  </Card>
+  <Card title="Security and compliance" icon="lock" href="/platform/additional-resources/security">
+    Certifications, data storage, and retention.
+  </Card>
+</Columns>
