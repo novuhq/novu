@@ -5,7 +5,7 @@ import {
   RequestLogSourceEnum,
   TraceLogRepository,
 } from '@novu/application-generic';
-import { HIDDEN_VALUE } from '@novu/shared';
+import { HIDDEN_SEARCH_MESSAGE, HIDDEN_VALUE } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import {
@@ -44,6 +44,53 @@ const ERROR_BODY = {
 };
 const RAW = JSON.stringify({ otp: '1234', step: 'request' });
 
+/** A trigger its payload schema rejected: the error lists each invalid field with its value, under the URL called. */
+const REJECTED_URL = `${TRIGGER_PATH}?token=tok-1&page=2`;
+const REJECTED_PAYLOAD = { orderId: 42, customer: { resetToken: 'reset-1' } };
+const REJECTED_ERRORS = [
+  { field: 'otpCode', message: 'must be string', value: 1234, schemaPath: '#/properties/otpCode/type' },
+  { field: 'customer.resetToken', message: 'must match pattern', value: 'reset-1', schemaPath: '#/pattern' },
+  { field: 'orderId', message: 'must be string', value: 42, schemaPath: '#/properties/orderId/type' },
+  { field: 'root.otpCode', message: 'must have required property', value: REJECTED_PAYLOAD, schemaPath: '#/required' },
+];
+const REJECTED_BODY = {
+  statusCode: 400,
+  path: REJECTED_URL,
+  message: 'Payload validation failed',
+  ctx: { errors: REJECTED_ERRORS, type: 'PAYLOAD_VALIDATION_ERROR' },
+};
+
+/** The rejected trigger's error with every value hidden. */
+const ALL_REJECTED_VALUES_HIDDEN = {
+  statusCode: H,
+  path: H,
+  message: H,
+  ctx: {
+    errors: REJECTED_ERRORS.map(({ value }) => ({
+      field: H,
+      message: H,
+      value: value === REJECTED_PAYLOAD ? { orderId: H, customer: { resetToken: H } } : H,
+      schemaPath: H,
+    })),
+    type: H,
+  },
+};
+
+/** The same error with only what matches the word list hidden. */
+const SENSITIVE_REJECTED_VALUES_HIDDEN = {
+  ...REJECTED_BODY,
+  path: `${TRIGGER_PATH}?token=${H}&page=2`,
+  ctx: {
+    ...REJECTED_BODY.ctx,
+    errors: [
+      { ...REJECTED_ERRORS[0], value: H },
+      { ...REJECTED_ERRORS[1], value: H },
+      REJECTED_ERRORS[2],
+      { ...REJECTED_ERRORS[3], value: { orderId: H, customer: { resetToken: H } } },
+    ],
+  },
+};
+
 /** The trigger's recipient with its details hidden. */
 const HIDDEN_RECIPIENT = { subscriberId: 'sub-1', email: H, firstName: H };
 const ALL_ERROR_VALUES_HIDDEN = {
@@ -61,6 +108,7 @@ type Expected = {
   bulkBody: object;
   broadcastBody: object;
   errorBody: object;
+  rejectedBody: object;
 };
 
 /** The paths of the trigger recipient's hidden details, inside the request body. */
@@ -83,6 +131,7 @@ const COMBINATIONS: { name: string; hide: HideOptions; expected: Expected }[] = 
       },
       broadcastBody: BROADCAST_BODY,
       errorBody: ALL_ERROR_VALUES_HIDDEN,
+      rejectedBody: ALL_REJECTED_VALUES_HIDDEN,
     },
   },
   {
@@ -95,6 +144,7 @@ const COMBINATIONS: { name: string; hide: HideOptions; expected: Expected }[] = 
       bulkBody: { events: [{ ...TRIGGER_BODY, payload: { otp: H, orderId: H } }, BULK_BODY.events[1]] },
       broadcastBody: { ...BROADCAST_BODY, payload: { otp: H, city: H } },
       errorBody: ALL_ERROR_VALUES_HIDDEN,
+      rejectedBody: ALL_REJECTED_VALUES_HIDDEN,
     },
   },
   {
@@ -107,6 +157,7 @@ const COMBINATIONS: { name: string; hide: HideOptions; expected: Expected }[] = 
       bulkBody: { events: [{ ...TRIGGER_BODY, payload: { otp: H, orderId: 'A-1' } }, BULK_BODY.events[1]] },
       broadcastBody: { ...BROADCAST_BODY, payload: { otp: H, city: 'Rome' } },
       errorBody: { ...ERROR_BODY, errors: { ...ERROR_BODY.errors, 'payload.otp': { messages: [H] } } },
+      rejectedBody: SENSITIVE_REJECTED_VALUES_HIDDEN,
     },
   },
   {
@@ -124,6 +175,7 @@ const COMBINATIONS: { name: string; hide: HideOptions; expected: Expected }[] = 
       },
       broadcastBody: { ...BROADCAST_BODY, payload: { otp: H, city: 'Rome' } },
       errorBody: ALL_ERROR_VALUES_HIDDEN,
+      rejectedBody: ALL_REJECTED_VALUES_HIDDEN,
     },
   },
 ];
@@ -196,6 +248,22 @@ describe('Request logs under Hide - /activity/requests #novu-v2', () => {
     );
   }
 
+  async function seedRejectedTrigger() {
+    await session.testServer?.getService(RequestLogRepository).create(
+      requestLog({
+        url: REJECTED_URL,
+        status_code: 400,
+        request_body: JSON.stringify({ name: 'welcome', to: 'sub-1', payload: REJECTED_PAYLOAD }),
+        response_body: JSON.stringify(REJECTED_BODY),
+      }),
+      { organizationId: session.organization._id, environmentId: session.environment._id, userId: session.user._id }
+    );
+  }
+
+  function searchByUrl(url: string) {
+    return session.testAgent.get('/v1/activity/requests').query({ url });
+  }
+
   async function listByPath(): Promise<Record<string, RequestLogResponseDto>> {
     const { body } = await session.testAgent.get('/v1/activity/requests').expect(200);
     expect(body.data).to.have.length(4);
@@ -228,7 +296,48 @@ describe('Request logs under Hide - /activity/requests #novu-v2', () => {
       expect(logs[TRIGGER_PATH].redaction?.hidden).to.have.members(expected.triggerNote.hidden);
       expect(logs[TRIGGER_PATH].redaction?.wholeBlocks).to.have.members(expected.triggerNote.wholeBlocks);
     });
+
+    it(`with ${name}, hides the values a rejected trigger's error quotes from an Author, in the list and on its own`, async () => {
+      session = await createSessionWithHide(hide);
+      await seedRejectedTrigger();
+      await signInAsAuthor(session);
+
+      const { body: list } = await session.testAgent.get('/v1/activity/requests').expect(200);
+      expect(list.data).to.have.length(1);
+      const { body: one } = await session.testAgent.get(`/v1/activity/requests/${list.data[0].id}`).expect(200);
+
+      expect(JSON.parse(list.data[0].responseBody)).to.deep.equal(expected.rejectedBody);
+      expect(JSON.parse(one.data.request.responseBody)).to.deep.equal(expected.rejectedBody);
+    });
+
+    it(`with ${name}, refuses an Author's search by URL, and keeps the other filters`, async () => {
+      session = await createSessionWithHide(hide);
+      await seedRequestLogs();
+      await signInAsAuthor(session);
+
+      const { body: refused } = await searchByUrl('otp=1234').expect(403);
+      expect(refused.message).to.equal(HIDDEN_SEARCH_MESSAGE);
+
+      const { body: unfiltered } = await searchByUrl('').expect(200);
+      expect(unfiltered.data).to.have.length(4);
+
+      const { body: byEndpoint } = await session.testAgent
+        .get('/v1/activity/requests')
+        .query({ endpoint: BULK_PATH })
+        .expect(200);
+      expect(byEndpoint.data.map((log: RequestLogResponseDto) => log.path)).to.deep.equal([BULK_PATH]);
+    });
   }
+
+  it('with Message content only, lets an Author search by URL, whose query values they see', async () => {
+    session = await createSessionWithHide({ payload: 'off', messageContent: true, subscriber: false });
+    await seedRequestLogs();
+    await signInAsAuthor(session);
+
+    const { body } = await searchByUrl('otp=1234').expect(200);
+
+    expect(body.data.map((log: RequestLogResponseDto) => log.url)).to.deep.equal([TRIGGER_URL]);
+  });
 
   describe('with every Hide option checked', () => {
     beforeEach(async () => {
@@ -297,6 +406,19 @@ describe('Request logs under Hide - /activity/requests #novu-v2', () => {
       expect(apiKeyLog).to.not.have.property('redaction');
     });
 
+    it('lets the Owner and an API key search by URL', async () => {
+      await seedRequestLogs();
+
+      const { body: ownerPage } = await searchByUrl('otp=1234').expect(200);
+      const { body: apiKeyPage } = await searchByUrl('otp=1234')
+        .set('Authorization', apiKeyHeader(session))
+        .expect(200);
+
+      for (const { data } of [ownerPage, apiKeyPage]) {
+        expect(data.map((log: RequestLogResponseDto) => log.url)).to.deep.equal([TRIGGER_URL]);
+      }
+    });
+
     it('shows an Author the stored logs in Development', async () => {
       await session.switchToDevEnvironment();
       await seedRequestLogs();
@@ -307,6 +429,9 @@ describe('Request logs under Hide - /activity/requests #novu-v2', () => {
       expect(JSON.parse(logs[TRIGGER_PATH].requestBody)).to.deep.equal(TRIGGER_BODY);
       expect(logs[TRIGGER_PATH].url).to.equal(TRIGGER_URL);
       expect(JSON.parse(logs[SUBSCRIBERS_PATH].responseBody)).to.deep.equal(ERROR_BODY);
+
+      const { body: found } = await searchByUrl('otp=1234').expect(200);
+      expect(found.data.map((log: RequestLogResponseDto) => log.url)).to.deep.equal([TRIGGER_URL]);
     });
   });
 });

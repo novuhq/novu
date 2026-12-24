@@ -4,7 +4,7 @@ import {
   RequestLogSourceEnum,
   UNRESTRICTED_POLICY,
 } from '@novu/application-generic';
-import { type DataPrivacySettings, HIDDEN_VALUE, resolveDataPrivacySettings } from '@novu/shared';
+import { type DataPrivacySettings, FILTERED_VALUE, HIDDEN_VALUE, resolveDataPrivacySettings } from '@novu/shared';
 import { expect } from 'chai';
 import { GetRequestResponseDto } from './get-request.response.dto';
 import { GetRequestResponseDtoRedactor } from './get-request.response.dto.redactor';
@@ -336,6 +336,152 @@ describe('RequestLogResponseDtoRedactor', () => {
       const log = requestLog({ statusCode: 422, responseBody: JSON.stringify(ERROR_BODY) });
 
       expect(RequestLogResponseDtoRedactor.redact(log, MESSAGE_CONTENT_ONLY).responseBody).to.equal(log.responseBody);
+    });
+  });
+
+  describe("a rejected trigger's error", () => {
+    const PAYLOAD = { orderId: 42, customer: { name: 'Jane', password: 'p-1' } };
+    const REJECTED_BODY = {
+      statusCode: 400,
+      timestamp: '2026-12-24T10:00:00.000Z',
+      path: '/v1/events/trigger?otp=1234&page=2',
+      message: 'Payload validation failed: otpCode: must be string',
+      ctx: {
+        errors: [
+          { field: 'otpCode', message: 'must be string', value: 1234, schemaPath: '#/properties/otpCode/type' },
+          { field: 'customer.password', message: 'must match pattern', value: 'p-1', schemaPath: '#/pattern' },
+          { field: 'orderId', message: 'must be string', value: 42, schemaPath: '#/properties/orderId/type' },
+          { field: 'root.otpCode', message: 'must have required property', value: PAYLOAD, schemaPath: '#/required' },
+          { field: 'customer', message: 'must be string', value: PAYLOAD.customer, schemaPath: '#/type' },
+        ],
+        schema: { type: 'object', required: ['otpCode'] },
+        type: 'PAYLOAD_VALIDATION_ERROR',
+      },
+    };
+    const [OTP_ERROR, PASSWORD_ERROR, ORDER_ERROR, MISSING_OTP_ERROR, CUSTOMER_ERROR] = REJECTED_BODY.ctx.errors;
+
+    function redactError(body: unknown, policy: RedactionPolicy) {
+      const redacted = RequestLogResponseDtoRedactor.redact(
+        requestLog({ requestBody: '', statusCode: 400, responseBody: JSON.stringify(body) }),
+        policy
+      );
+
+      return { body: JSON.parse(redacted.responseBody), note: redacted.redaction };
+    }
+
+    function withErrors(errors: unknown[]) {
+      return { ...REJECTED_BODY, path: '/v1/events/trigger', ctx: { errors } };
+    }
+
+    it('with "Sensitive fields only", hides the value of a field that matches the word list, and the matching query values', () => {
+      const { body, note } = redactError(REJECTED_BODY, SENSITIVE_ONLY);
+
+      expect(body).to.deep.equal({
+        ...REJECTED_BODY,
+        path: `/v1/events/trigger?otp=${H}&page=2`,
+        ctx: {
+          ...REJECTED_BODY.ctx,
+          errors: [
+            { ...OTP_ERROR, value: H },
+            { ...PASSWORD_ERROR, value: H },
+            ORDER_ERROR,
+            { ...MISSING_OTP_ERROR, value: { orderId: H, customer: { name: H, password: H } } },
+            { ...CUSTOMER_ERROR, value: { name: 'Jane', password: H } },
+          ],
+        },
+      });
+      expect(note).to.deep.equal({
+        hidden: [
+          'responseBody.path',
+          'responseBody.ctx.errors.0.value',
+          'responseBody.ctx.errors.1.value',
+          'responseBody.ctx.errors.3.value.orderId',
+          'responseBody.ctx.errors.4.value.password',
+        ],
+        wholeBlocks: ['responseBody.ctx.errors.3.value.customer'],
+        filtered: [],
+      });
+    });
+
+    it('notes the same values under the request when one request is read', () => {
+      const responseBody = JSON.stringify(withErrors([OTP_ERROR, ORDER_ERROR]));
+      const redacted = GetRequestResponseDtoRedactor.redact(
+        { request: requestLog({ requestBody: '', responseBody }), traces: [] },
+        SENSITIVE_ONLY
+      );
+
+      expect(JSON.parse(redacted.request.responseBody).ctx.errors).to.deep.equal([
+        { ...OTP_ERROR, value: H },
+        ORDER_ERROR,
+      ]);
+      expect(redacted.redaction?.hidden).to.deep.equal(['request.responseBody.ctx.errors.0.value']);
+    });
+
+    it('hides an array, and a value Filter already replaced, of a field that matches', () => {
+      const { body } = redactError(
+        withErrors([
+          { ...OTP_ERROR, value: ['1234', { code: 5678 }] },
+          { ...OTP_ERROR, value: FILTERED_VALUE },
+          { ...OTP_ERROR, value: null },
+        ]),
+        SENSITIVE_ONLY
+      );
+
+      expect(body.ctx.errors.map((error: { value: unknown }) => error.value)).to.deep.equal([
+        [H, { code: H }],
+        H,
+        null,
+      ]);
+    });
+
+    it('reads an error whose status code is a string', () => {
+      const { body } = redactError({ ...REJECTED_BODY, statusCode: '400' }, SENSITIVE_ONLY);
+
+      expect(body.statusCode).to.equal('400');
+      expect(body.path).to.equal(`/v1/events/trigger?otp=${H}&page=2`);
+      expect(body.ctx.errors[0].value).to.equal(H);
+    });
+
+    it('keeps the errors of a context that names no field, hiding only the keys that match', () => {
+      const zodErrors = [
+        { message: 'Required', path: ['payload', 'otp'] },
+        { message: 'Invalid', otp: '1234' },
+      ];
+      const { body } = redactError(withErrors(zodErrors), SENSITIVE_ONLY);
+
+      expect(body.ctx.errors).to.deep.equal([zodErrors[0], { ...zodErrors[1], otp: H }]);
+    });
+
+    it('hides the whole body, path included, with Subscriber details or payloads on "All fields"', () => {
+      for (const policy of [SUBSCRIBER_ONLY, PAYLOADS_ALL_ONLY, SUBSCRIBER_AND_SENSITIVE]) {
+        const { body, note } = redactError(REJECTED_BODY, policy);
+
+        expect(body).to.deep.equal({
+          statusCode: H,
+          timestamp: H,
+          path: H,
+          message: H,
+          ctx: {
+            errors: [
+              { field: H, message: H, value: H, schemaPath: H },
+              { field: H, message: H, value: H, schemaPath: H },
+              { field: H, message: H, value: H, schemaPath: H },
+              { field: H, message: H, value: { orderId: H, customer: { name: H, password: H } }, schemaPath: H },
+              { field: H, message: H, value: { name: H, password: H }, schemaPath: H },
+            ],
+            schema: { type: H, required: [H] },
+            type: H,
+          },
+        });
+        expect(note).to.deep.equal({ hidden: [], wholeBlocks: ['responseBody'], filtered: [] });
+      }
+    });
+
+    it('stays as stored while neither Payloads nor Subscriber details hides anything', () => {
+      const { body, note } = redactError(REJECTED_BODY, MESSAGE_CONTENT_ONLY);
+
+      expect(body).to.deep.equal(REJECTED_BODY);
+      expect(note).to.equal(undefined);
     });
   });
 
