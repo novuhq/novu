@@ -537,6 +537,32 @@ describe('accessLogMiddleware', () => {
     });
   }
 
+  describe('GET /v1/internal/subscriber-tokens-requirement', () => {
+    const routePath = '/v1/internal/subscriber-tokens-requirement';
+
+    for (const path of [routePath, `/api${routePath}`]) {
+      it(`writes no line for a successful call to ${path}`, () => {
+        handle(buildRequest({ url: path })).close(path);
+
+        expect(info.called).to.equal(false);
+      });
+    }
+
+    for (const statusCode of [401, 500]) {
+      it(`writes a line for a ${statusCode}`, () => {
+        handle(buildRequest({ url: routePath })).close(routePath, statusCode);
+
+        expect(info.calledOnce).to.equal(true);
+      });
+    }
+
+    it('writes a line when the caller hung up', () => {
+      handle(buildRequest({ url: routePath }), buildResponse({ writableEnded: false })).close(routePath);
+
+      expect(info.calledOnce).to.equal(true);
+    });
+  });
+
   it('writes a line for a POST to the health-check path, which no route answers', () => {
     handle(buildRequest({ method: 'POST', url: '/v1/health-check' })).close(undefined, 404);
 

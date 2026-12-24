@@ -2,6 +2,7 @@ import { UserSessionData } from '@novu/shared';
 
 type NewRelicAgent = {
   addCustomAttributes?: (attributes: Record<string, string | number | boolean>) => void;
+  getTransaction?: () => { ignore: () => void };
 };
 
 let nr: NewRelicAgent | null;
@@ -90,5 +91,19 @@ export function addNewRelicOldKeyHashAttributes({
     });
   } catch {
     // swallow – NR failures must never break a session
+  }
+}
+
+/**
+ * Drops the current transaction, with its spans and metrics, for calls too frequent to be worth storing. Call it once
+ * the request has succeeded, so that failed calls still reach New Relic.
+ */
+export function ignoreNewRelicTransaction() {
+  if (!nr || typeof nr.getTransaction !== 'function') return;
+
+  try {
+    nr.getTransaction().ignore();
+  } catch {
+    // swallow – NR failures must never break a request
   }
 }
