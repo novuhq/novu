@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { FeatureFlagsService, PinoLogger, RequestLogRepository } from '@novu/application-generic';
 import { ApiAuthSchemeEnum, FeatureFlagsKeysEnum, UserSessionData } from '@novu/shared';
 import { Response } from 'express';
+import { env } from '../../../config/env';
 import type { ErrorDto } from '../../../error-dto';
 import { RequestWithReqId } from '../middleware/request-id.middleware';
 import { RequestLogSensitiveFields } from '../services/request-log-sensitive-fields.service';
@@ -63,7 +64,7 @@ export class AnalyticsLogsGuard implements CanActivate {
 
     if (getAnalyticsStrategy(this.reflector, context) !== undefined) {
       request._shouldLogAnalytics = true;
-    } else if (process.env.IS_ANALYTICS_LOGS_ENABLED === 'true') {
+    } else if (env.IS_ANALYTICS_LOGS_ENABLED) {
       const response = context.switchToHttp().getResponse<Response>();
       const startedAt = Date.now();
 

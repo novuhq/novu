@@ -11,6 +11,7 @@ import { PinoLogger, RequestLogRepository } from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
+import { env } from '../../../config/env';
 import { TriggerEventResponseDto } from '../../events/dtos/trigger-event-response.dto';
 import { RequestLogSensitiveFields } from '../services/request-log-sensitive-fields.service';
 import { buildLog, RequestLogRow } from '../utils/mappers';
@@ -105,11 +106,9 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
 
     if (!shouldLog) return false;
 
-    const isEnabled = process.env.IS_ANALYTICS_LOGS_ENABLED === 'true';
+    const isEnabled = env.IS_ANALYTICS_LOGS_ENABLED;
 
-    this.logger.debug(
-      `Analytics logs should run IS_ANALYTICS_LOGS_ENABLED: ${process.env.IS_ANALYTICS_LOGS_ENABLED}, isEnabled: ${isEnabled}`
-    );
+    this.logger.debug(`Analytics logs should run IS_ANALYTICS_LOGS_ENABLED: ${isEnabled}`);
 
     if (!isEnabled) return false;
 

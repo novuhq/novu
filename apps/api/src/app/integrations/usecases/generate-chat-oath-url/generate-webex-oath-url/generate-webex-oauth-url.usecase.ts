@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { CreateOrUpdateSubscriberUseCase } from '@novu/application-generic';
 import { ICredentialsEntity, IntegrationEntity, SubscriberRepository } from '@novu/dal';
 import { ChatProviderIdEnum } from '@novu/shared';
+import { env } from '../../../../../config/env';
 import { validateConnectionMode } from '../../../../channel-connections/usecases/channel-connection.utils';
 import { ensureSubscriberProvisioned } from '../../../../channel-connections/usecases/ensure-connect-dashboard-subscriber';
 import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
@@ -129,7 +130,7 @@ export class GenerateWebexOauthUrl {
   }
 
   static buildRedirectUri(): string {
-    const rootUrl = process.env.AGENT_API_HOSTNAME ?? process.env.API_ROOT_URL;
+    const rootUrl = env.AGENT_API_HOSTNAME ?? env.API_ROOT_URL;
     if (!rootUrl) {
       throw new Error('AGENT_API_HOSTNAME or API_ROOT_URL environment variable is required');
     }

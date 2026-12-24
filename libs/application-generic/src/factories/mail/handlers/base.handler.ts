@@ -1,6 +1,7 @@
 import { CHECK_INTEGRATION_EMAIL } from '@novu/providers';
 import { EmailProviderIdEnum } from '@novu/shared';
 import { IEmailEventBody, IEmailOptions, IEmailProvider } from '@novu/stateless';
+import { env } from '../../../config/env';
 import { PlatformException } from '../../../utils/exceptions';
 import { BaseHandler } from '../../shared/interfaces';
 import { IMailHandler } from '../interfaces';
@@ -15,7 +16,7 @@ export abstract class BaseEmailHandler extends BaseHandler<IEmailProvider> imple
   abstract buildProvider(credentials, options);
 
   async send(mailData: IEmailOptions) {
-    if (process.env.NODE_ENV === 'test') {
+    if (env.NODE_ENV === 'test') {
       return {};
     }
 

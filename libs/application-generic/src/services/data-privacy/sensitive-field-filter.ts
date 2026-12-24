@@ -1,6 +1,7 @@
 import { type FactoryProvider, Inject, Injectable } from '@nestjs/common';
 import { ConversationActivityRepository, JobRepository, NotificationRepository } from '@novu/dal';
 import { FeatureFlagsKeysEnum } from '@novu/shared';
+import { env } from '../../config/env';
 import { PinoLogger } from '../../logging';
 import { SENSITIVE_FIELD_FILTER } from '../../utils/constants';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
@@ -155,7 +156,7 @@ export class FilterRunIfDone {
 }
 
 function isEnterprise(): boolean {
-  return process.env.NOVU_ENTERPRISE === 'true' || process.env.CI_EE_TEST === 'true';
+  return env.NOVU_ENTERPRISE === 'true' || env.CI_EE_TEST;
 }
 
 function loadEnterprisePackage(): EnterpriseSensitiveFieldFilterPackage {

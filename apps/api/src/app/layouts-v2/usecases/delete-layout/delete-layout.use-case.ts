@@ -11,6 +11,7 @@ import {
 } from '@novu/application-generic';
 import { ControlValuesRepository, LayoutRepository, LocalizationResourceEnum } from '@novu/dal';
 import { AuditActionEnum, ControlValuesLevelEnum } from '@novu/shared';
+import { env } from '../../../../config/env';
 import { layoutResource } from '../../../layouts-v1/usecases/layout-audit';
 import { DeleteLayoutCommand } from './delete-layout.command';
 
@@ -106,8 +107,8 @@ export class DeleteLayoutUseCase {
   }
 
   private async deleteTranslationGroup(layout: LayoutResponseDto, command: DeleteLayoutCommand) {
-    const isEnterprise = process.env.NOVU_ENTERPRISE === 'true' || process.env.CI_EE_TEST === 'true';
-    const isSelfHosted = process.env.IS_SELF_HOSTED === 'true';
+    const isEnterprise = env.NOVU_ENTERPRISE === 'true' || env.CI_EE_TEST;
+    const isSelfHosted = env.IS_SELF_HOSTED;
 
     if (!isEnterprise || isSelfHosted) {
       return;

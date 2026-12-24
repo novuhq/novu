@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { AuditLogService, ChannelFactory, GetDecryptedIntegrations, PinoLogger } from '@novu/application-generic';
 import { IntegrationRepository } from '@novu/dal';
 import { AuditActionEnum } from '@novu/shared';
+import { env } from '../../../../config/env';
 import { AutoConfigureIntegrationResponseDto } from '../../dtos/auto-configure-integration-response.dto';
 import { assertIntegrationEnvironmentScope } from '../../utils/assert-integration-environment-scope';
 import { integrationResource, integrationSecretFields } from '../../utils/integration-audit';
@@ -39,7 +40,7 @@ export class AutoConfigureIntegration {
 
     // A copy: decrypting in place would hand the decrypted credentials to every caller through the response.
     const integration = GetDecryptedIntegrations.getDecryptedCredentials({ ...encryptedIntegration });
-    const webhookUrl = `${process.env.API_ROOT_URL}/v2/inbound-webhooks/delivery-providers/${integration._environmentId}/${integration._id}`;
+    const webhookUrl = `${env.API_ROOT_URL}/v2/inbound-webhooks/delivery-providers/${integration._environmentId}/${integration._id}`;
 
     try {
       const channelHandler = this.channelFactory.getHandler(

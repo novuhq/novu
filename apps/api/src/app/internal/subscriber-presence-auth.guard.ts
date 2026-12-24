@@ -1,6 +1,7 @@
 import { ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
+import { env } from '../../config/env';
 import { getRequestHeaderValue } from '../shared/helpers/get-request-header-value';
 import { areSecretsEqual } from '../shared/helpers/timing-safe-equal';
 import { SubscriberSessionVerifier } from '../shared/services/subscriber-session-verifier.service';
@@ -42,8 +43,5 @@ export class SubscriberPresenceAuthGuard extends AuthGuard(SUBSCRIBER_JWT_STATEL
 }
 
 function carriesInternalServicesKey(headers: Record<string, string | string[] | undefined>): boolean {
-  return areSecretsEqual(
-    process.env.INTERNAL_SERVICES_API_KEY,
-    getRequestHeaderValue(headers[INTERNAL_SERVICES_KEY_HEADER])
-  );
+  return areSecretsEqual(env.INTERNAL_SERVICES_API_KEY, getRequestHeaderValue(headers[INTERNAL_SERVICES_KEY_HEADER]));
 }

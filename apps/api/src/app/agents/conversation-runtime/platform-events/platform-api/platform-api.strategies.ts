@@ -1,3 +1,4 @@
+import { env } from '../../../../../config/env';
 import { AgentPlatformEnum } from '../../../shared/enums/agent-platform.enum';
 
 export interface PlatformApiTarget {
@@ -58,7 +59,7 @@ export function isBlockedSlackMethod(slackMethod: string): boolean {
 
 const slackStrategy: PlatformApiStrategy = {
   // Same API root as the Chat SDK adapter: a Slack emulator in tests, a proxy in the Novu Box, or GovSlack.
-  baseUrl: () => process.env.SLACK_API_URL || 'https://slack.com/api/',
+  baseUrl: () => env.SLACK_API_URL || 'https://slack.com/api/',
   // One Web API method name: `/chat.unfurl`, `/conversations.info`.
   pathPattern: /^\/([A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+)$/,
   blockedReason(_method, path) {

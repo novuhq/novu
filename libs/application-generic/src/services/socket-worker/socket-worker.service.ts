@@ -3,6 +3,7 @@ import { MessageRepository } from '@novu/dal';
 import { ChannelTypeEnum, FeatureFlagsKeysEnum, WebSocketEventEnum } from '@novu/shared';
 import got, { HTTPError, RequestError } from 'got';
 
+import { env } from '../../config/env';
 import { FeatureFlagsService } from '../feature-flags';
 import { SubscriberTokensRequirement } from '../subscriber-tokens';
 
@@ -45,8 +46,8 @@ export class SocketWorkerService {
     private messageRepository: MessageRepository,
     private subscriberTokensRequirement: SubscriberTokensRequirement
   ) {
-    this.socketWorkerUrl = process.env.SOCKET_WORKER_URL;
-    this.socketWorkerApiKey = process.env.INTERNAL_SERVICES_API_KEY;
+    this.socketWorkerUrl = env.SOCKET_WORKER_URL;
+    this.socketWorkerApiKey = env.INTERNAL_SERVICES_API_KEY;
   }
 
   async sendMessage(params: SendMessageParams): Promise<void> {
@@ -288,7 +289,7 @@ export class SocketWorkerService {
       return false;
     }
 
-    if (process.env.NOVU_ENTERPRISE !== 'true') {
+    if (env.NOVU_ENTERPRISE !== 'true') {
       return false;
     }
 

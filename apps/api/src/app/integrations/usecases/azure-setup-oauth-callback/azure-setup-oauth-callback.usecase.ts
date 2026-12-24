@@ -3,6 +3,7 @@ import { AuditLogService, buildZip, encryptCredentials, PinoLogger, runAsAuditAc
 import { AgentIntegrationRepository, type IntegrationEntity, IntegrationRepository } from '@novu/dal';
 import { AuditActionEnum, AuditActorTypeEnum, AuditSourceEnum } from '@novu/shared';
 import axios, { AxiosError } from 'axios';
+import { env } from '../../../../config/env';
 import { buildAgentApiRootUrl } from '../../../agents/shared/util/agent-api-root-url';
 import { NovuTokens } from '../../../shared/services/novu-tokens.service';
 import { integrationAuditView, integrationResource, integrationSecretFields } from '../../utils/integration-audit';
@@ -146,8 +147,8 @@ export class AzureSetupOauthCallback {
   }
 
   private async exchangeCodeForToken(code: string): Promise<TokenResponse> {
-    const clientId = process.env.NOVU_AZURE_CLIENT_ID;
-    const clientSecret = process.env.NOVU_AZURE_CLIENT_SECRET;
+    const clientId = env.NOVU_AZURE_CLIENT_ID;
+    const clientSecret = env.NOVU_AZURE_CLIENT_SECRET;
 
     if (!clientId || !clientSecret) {
       throw new NotFoundException('Azure Quick Setup is not configured on this Novu instance');
@@ -186,8 +187,8 @@ export class AzureSetupOauthCallback {
    * Microsoft issues tokens per-resource, so a separate exchange is needed for management.azure.com.
    */
   private async exchangeRefreshTokenForManagementToken(refreshToken: string): Promise<string> {
-    const clientId = process.env.NOVU_AZURE_CLIENT_ID;
-    const clientSecret = process.env.NOVU_AZURE_CLIENT_SECRET;
+    const clientId = env.NOVU_AZURE_CLIENT_ID;
+    const clientSecret = env.NOVU_AZURE_CLIENT_SECRET;
 
     if (!clientId || !clientSecret) {
       throw new Error('Azure credentials not configured');

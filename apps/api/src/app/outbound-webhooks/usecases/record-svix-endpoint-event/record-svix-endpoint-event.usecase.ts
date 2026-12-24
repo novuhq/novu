@@ -12,6 +12,7 @@ import {
 import { EnvironmentRepository } from '@novu/dal';
 import { AuditActionEnum, AuditActorTypeEnum, AuditResourceTypeEnum, AuditSourceEnum } from '@novu/shared';
 import { Webhook, WebhookVerificationError } from 'svix';
+import { env } from '../../../../config/env';
 import { EndpointTogglePairs } from './endpoint-toggle-pairs';
 import { EndpointChange, endpointUpdateChanges, recordedEndpointUrl } from './endpoint-update-changes';
 
@@ -260,7 +261,7 @@ export class RecordSvixEndpointEvent {
   }
 
   private verify(payload: string, headers: SvixEventHeaders): SvixEndpointEvent {
-    const secret = process.env.SVIX_OPERATIONAL_WEBHOOK_SECRET;
+    const secret = env.SVIX_OPERATIONAL_WEBHOOK_SECRET;
 
     if (!secret) {
       throw new BadRequestException('Svix operational webhooks are not set up');

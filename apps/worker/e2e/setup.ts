@@ -59,7 +59,7 @@ before(async () => {
   // Before the boot, which creates the tables.
   await cleanupClickHouseDatabase();
   await testServer.create(await bootstrap());
-  await dalService.connect(process.env.MONGO_URL);
+  await dalService.connect(process.env.MONGO_URL ?? '');
 });
 
 after(async () => {

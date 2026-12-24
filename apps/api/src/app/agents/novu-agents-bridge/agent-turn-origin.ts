@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import type { AuditRequestOrigin } from '@novu/shared';
+import { env } from '../../../config/env';
 
 /**
  * The field of a signed turn that names the IP address and browser of the person's request that started it. Only
@@ -16,8 +17,8 @@ const MAX_USER_AGENT_LENGTH = 256;
  * `/bridge/novu` and its deprecated `/novu/bridge` alias. No other bridge can read what such a turn carries.
  */
 export function isSignedForNovuOwnBridge(secretKeys: readonly string[]): boolean {
-  const novuKeys = [process.env.NOVU_INTERNAL_SECRET_KEY, process.env.NOVU_SECRET_API_KEY].filter(
-    (key): key is string => Boolean(key?.trim())
+  const novuKeys = [env.NOVU_INTERNAL_SECRET_KEY, env.NOVU_SECRET_API_KEY].filter((key): key is string =>
+    Boolean(key?.trim())
   );
 
   return secretKeys.some((key) => novuKeys.includes(key));

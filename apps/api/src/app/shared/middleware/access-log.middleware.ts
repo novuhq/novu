@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { CREDENTIAL_PATH, CREDENTIAL_PATH_REPLACEMENT, PinoLogger } from '@novu/application-generic';
+import { env } from '../../../config/env';
 import { normalizeRoutePath } from '../../auth/api-key-revocation/api-key-revocation.policy';
 import { addNewRelicRequestAttributes } from '../../auth/services/passport/newrelic.util';
 import { getApiKeyLast4 } from '../utils/api-key-last4';
@@ -285,7 +286,7 @@ export function accessLogMiddleware(req: AccessLogRequest, res: ServerResponse, 
 
   res.once('close', () => {
     try {
-      if (DISABLED_VALUES.has(process.env.IS_API_ACCESS_LOG_ENABLED ?? '')) {
+      if (DISABLED_VALUES.has(env.IS_API_ACCESS_LOG_ENABLED ?? '')) {
         return;
       }
 
