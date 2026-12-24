@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Inject, Optional, Param, Post, Req, Scope } from '@nestjs/common';
+import { Body, Controller, Delete, Inject, Optional, Param, Post, Req, Scope, UseGuards } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  BridgeUrlRoleGuard,
   FeatureFlagsService,
   type IRedactionService,
   NoCustomerData,
@@ -88,6 +89,7 @@ export class EventsController {
   @SdkUsageExample('Trigger Notification Event')
   @SdkGroupName('')
   @RequirePermissions(PermissionsEnum.EVENT_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   async trigger(
     @UserSession() user: UserSessionData,
     @Req() req: RequestWithReqId,
@@ -145,6 +147,7 @@ export class EventsController {
     `,
   })
   @RequirePermissions(PermissionsEnum.EVENT_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   async triggerBulk(
     @UserSession() user: UserSessionData,
     @Body() body: BulkTriggerEventDto,

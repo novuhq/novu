@@ -26,6 +26,7 @@ import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
 import TruncatedText from '@/components/truncated-text';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
 import { useAgentRoutes } from '@/hooks/use-agent-routes';
+import { useCanSetBridgeUrl } from '@/hooks/use-can-set-bridge-url';
 import { useHasPermission } from '@/hooks/use-has-permission';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
@@ -220,6 +221,7 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
   const has = useHasPermission();
   const canWrite = has({ permission: PermissionsEnum.AGENT_WRITE });
   const canEditFields = canWrite && !readOnly;
+  const canSetBridgeUrl = useCanSetBridgeUrl();
   const agentRoutes = useAgentRoutes();
 
   const [isDeactivateModalOpen, setIsDeactivateModalOpen] = useState(false);
@@ -475,7 +477,7 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
         ) : (
           <BridgeUrlSection
             agent={agent}
-            canWrite={canWrite}
+            canWrite={canWrite && canSetBridgeUrl}
             isUpdatePending={isUpdatePending}
             onUpdate={updateAgentAsync}
             readOnly={readOnly}

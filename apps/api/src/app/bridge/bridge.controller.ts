@@ -16,6 +16,7 @@ import {
 import { ApiExcludeController } from '@nestjs/swagger';
 import {
   AnalyticsService,
+  BridgeUrlRoleGuard,
   ExternalApiAccessible,
   GeneratePreviewResponseDto,
   NoCustomerData,
@@ -109,6 +110,7 @@ export class BridgeController {
   @NoCustomerData('the synced workflow definitions')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   async createBridgesByDiscovery(
     @Headers(HttpHeaderKeysEnum.NOVU_ANONYMOUS) anonymousId: string,
     @UserSession() user: UserSessionData,

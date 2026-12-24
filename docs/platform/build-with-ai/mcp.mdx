@@ -276,7 +276,7 @@ API keys are already bound to one environment, so `environmentId` has no effect 
 <Note>
   Outside a development environment, an OAuth session can't create, update, or delete workflows, or create agents. Those tools return a `403`. Make the change in Development and [publish it](/platform/developer/environments#publish-changes-to-other-environments), or connect with the [API key](#api-key-fallback) of the target environment.
 
-  You can update an existing agent in any environment, but in Production only its active status and bridge URL can change, even with an API key.
+  You can update an existing agent in any environment, but in Production only its active status and bridge URL can change, even with an API key. Changing the bridge URL there takes an Owner, an Admin, or an API key.
 </Note>
 
 <Prompt description="Switch an OAuth session to a specific environment" icon="bot" actions={["copy", "cursor"]}>

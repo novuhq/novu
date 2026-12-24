@@ -44,7 +44,8 @@ export const EditBridgeUrlButton = () => {
   const { updateBridgeUrl, isPending: isUpdatingBridgeUrl } = useUpdateBridgeUrl();
   const has = useHasPermission();
 
-  const isReadOnly = !has({ permission: PermissionsEnum.BRIDGE_WRITE });
+  // The URL is saved on the environment, so this is the permission the API asks for.
+  const isReadOnly = !has({ permission: PermissionsEnum.ENVIRONMENT_WRITE });
 
   useLayoutEffect(() => {
     reset({ bridgeUrl: envBridgeUrl });
@@ -157,7 +158,7 @@ export const EditBridgeUrlButton = () => {
                 </a>
 
                 <PermissionButton
-                  permission={PermissionsEnum.BRIDGE_WRITE}
+                  permission={PermissionsEnum.ENVIRONMENT_WRITE}
                   type="submit"
                   variant="primary"
                   mode="filled"
