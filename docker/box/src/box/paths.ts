@@ -24,6 +24,10 @@ export const BRIDGE_SECRET = `${DATA}/bridge/secret-key`;
 // Per-box key for encrypting integration credentials at rest. Created once (at bake) and reused, so the
 // seeded data stays decryptable across restarts; see `prepareRuntime` in lifecycle.ts.
 export const STORE_ENCRYPTION_KEY_FILE = `${DATA}/store/encryption-key`;
+// The socket worker's wrangler secrets (per-boot JWT_SECRET and INTERNAL_API_KEY). The socket process writes this
+// file from its environment at start (image/process-compose.yaml), and `quiesce` removes it before every snapshot,
+// so no per-box signing secret is ever saved into a sleep snapshot or the baked `base`.
+export const SOCKET_DEV_VARS = `${REPO}/enterprise/workers/socket/.dev.vars`;
 export const BRIDGE_APP_ID = `${DATA}/bridge/app-id`;
 export const BRIDGE_SUBSCRIBER_ID = `${DATA}/bridge/subscriber-id`;
 export const MANAGED_AGENT = 'box-managed';

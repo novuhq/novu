@@ -166,9 +166,11 @@ async function prepareRuntime(): Promise<void> {
   vars.AWS_SECRET_ACCESS_KEY = randomBytes(20).toString('hex');
 
   // Per-box signing secrets, replacing the shared placeholders committed in box.env. Regenerated on
-  // every boot and never written to /data, so no two boxes — and no two boots of one box — share them,
-  // and none is baked into the golden `base` snapshot that new boxes clone from. They sign only
-  // transient things (subscriber sessions via JWT_SECRET, the internal socket call via
+  // every boot and kept only in this process environment, so no two boxes — and no two boots of one box —
+  // share them. The socket worker needs JWT_SECRET and INTERNAL_API_KEY in a wrangler `.dev.vars`; its own
+  // process writes that file from the environment at start (image/process-compose.yaml) and `quiesce` removes
+  // it before every snapshot, so no boot secret is ever saved into a sleep snapshot or the baked `base`. They
+  // sign only transient things (subscriber sessions via JWT_SECRET, the internal socket call via
   // INTERNAL_SERVICES_API_KEY), so a fresh value each boot costs nothing but invalidating live sessions.
   vars.JWT_SECRET = randomBytes(32).toString('hex');
   vars.INTERNAL_SERVICES_API_KEY = randomBytes(32).toString('hex');
@@ -187,10 +189,10 @@ async function prepareRuntime(): Promise<void> {
   await addHosts();
   prepareDashboard();
 
-  fs.writeFileSync(
-    `${REPO}/enterprise/workers/socket/.dev.vars`,
-    `JWT_SECRET=${vars.JWT_SECRET}\nINTERNAL_API_KEY=${vars.INTERNAL_SERVICES_API_KEY}\n`
-  );
+  // The socket worker's .dev.vars (JWT_SECRET, INTERNAL_API_KEY) is written by the socket process itself from its
+  // environment at start, so the per-boot secrets are never placed on disk here and are removed before every
+  // snapshot (see quiesce). THALAMUS_CF_API_KEY is a committed shared secret, not a per-boot one, so it is written
+  // here as before.
   fs.writeFileSync(`${REPO}/enterprise/workers/thalamus-observer/.dev.vars`, `API_KEY=${vars.THALAMUS_CF_API_KEY}\n`);
 }
 
