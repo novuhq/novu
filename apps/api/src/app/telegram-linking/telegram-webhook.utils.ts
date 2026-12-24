@@ -1,3 +1,5 @@
+import { env } from '../../config/env';
+
 /**
  * Telegram `?start=` allows at most 64 base64url chars; we only treat non-empty payloads.
  */
@@ -39,7 +41,7 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 }
 
 export function resolveTelegramApiBaseUrl(): string {
-  return (process.env.TELEGRAM_API_BASE_URL ?? 'https://api.telegram.org').replace(/\/$/, '');
+  return env.TELEGRAM_API_BASE_URL.replace(/\/$/, '');
 }
 
 export function buildTelegramBotApiUrl(botToken: string, method: string): string {
