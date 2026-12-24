@@ -1,0 +1,8 @@
+language js(typescript)
+
+or {
+  `process.env.AGENT_API_HOSTNAME`,
+  `process.env.IN_MEMORY_CLUSTER_MODE_ENABLED`
+} as $read where {
+  register_diagnostic(span=$read, severity="error", message="This variable is deprecated and kept only for existing deployments. Read its replacement with `env` from config/env.")
+}

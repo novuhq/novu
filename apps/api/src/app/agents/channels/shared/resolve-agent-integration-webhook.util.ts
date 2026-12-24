@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { AgentIntegrationRepository, AgentRepository, IntegrationEntity, IntegrationRepository } from '@novu/dal';
+import { buildAgentApiRootUrl } from '../../shared/util/agent-api-root-url';
 
 export interface ResolvedAgentIntegrationWebhook {
   agent: { _id: string; identifier: string };
@@ -13,17 +14,7 @@ export interface ResolvedAgentIntegrationWebhook {
 const AGENT_WEBHOOK_URL_PATTERN = /\/v1\/agents\/[^/]+\/webhook\/[^/]+\/?$/;
 
 export function buildAgentWebhookUrl(agentId: string, integrationIdentifier: string): string {
-  // Prefer `AGENT_API_HOSTNAME` (a publicly reachable HTTPS host chat platforms can call back
-  // to — typically a tunnel URL in dev) and fall back to the standard `API_ROOT_URL`.
-  const base = (process.env.AGENT_API_HOSTNAME ?? process.env.API_ROOT_URL ?? '').replace(/\/$/, '');
-
-  if (!base) {
-    throw new Error(
-      `buildAgentWebhookUrl: neither AGENT_API_HOSTNAME nor API_ROOT_URL is configured (agentId="${agentId}", integrationIdentifier="${integrationIdentifier}")`
-    );
-  }
-
-  return `${base}/v1/agents/${agentId}/webhook/${integrationIdentifier}`;
+  return `${buildAgentApiRootUrl()}/v1/agents/${agentId}/webhook/${integrationIdentifier}`;
 }
 
 /**

@@ -17,6 +17,7 @@ import {
 } from '@novu/shared';
 import axios, { AxiosError } from 'axios';
 import { humanRelayProfile } from '../../../agents/human-relay/human-relay-identity';
+import { buildAgentApiRootUrl } from '../../../agents/shared/util/agent-api-root-url';
 import { agentIntegrationDetails, agentResource } from '../../../agents/shared/util/agent-audit';
 import { AgentInboxFeaturesService } from '../../../human/services/agent-inbox-features.service';
 import { agentPictureOrDefaultUrl, type MascotLook } from '../../../human/services/agent-picture-url';
@@ -295,14 +296,8 @@ export class SlackQuickSetup {
   ): object {
     // Slack must reach both the OAuth callback and the agent webhook over the
     // public internet — so `api.novu.localhost` and any LAN-only hostname are
-    // unreachable. `AGENT_API_HOSTNAME` (e.g. an ngrok URL) takes precedence
-    // over the standard `API_ROOT_URL` so a tunnelled API can be addressed
-    // without rewriting the regular root URL. Matches the convention already
-    // used by the Telegram and WhatsApp webhook configurators.
-    const apiBaseUrl = (process.env.AGENT_API_HOSTNAME ?? process.env.API_ROOT_URL ?? 'https://api.novu.co').replace(
-      /\/$/,
-      ''
-    );
+    // unreachable. `API_WEBHOOK_URL` (e.g. an ngrok URL) addresses a tunnelled API.
+    const apiBaseUrl = buildAgentApiRootUrl();
     const oauthCallbackUrl = `${apiBaseUrl}${CHAT_OAUTH_CALLBACK_PATH}`;
     const displayName = this.sanitizeBotDisplayName(botName, nameFallback);
 

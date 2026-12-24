@@ -2,6 +2,7 @@ import Redis, { RedisOptions, ScanStream } from 'ioredis';
 import newrelic from 'newrelic';
 import { ConnectionOptions } from 'tls';
 
+import { env } from '../../../config/env';
 import { convertStringValues } from './variable-mappers';
 
 export { Redis, RedisOptions, ScanStream };
@@ -45,8 +46,8 @@ export interface IRedisProviderConfig {
 export const getRedisProviderConfig = (): IRedisProviderConfig => {
   const redisConfig: IRedisConfig = {
     db: convertStringValues(process.env.REDIS_DB_INDEX),
-    host: convertStringValues(process.env.REDIS_HOST),
-    port: convertStringValues(process.env.REDIS_PORT),
+    host: convertStringValues(env.REDIS_HOST),
+    port: convertStringValues(env.REDIS_PORT),
     ttl: convertStringValues(process.env.REDIS_TTL),
     password: convertStringValues(process.env.REDIS_PASSWORD),
     connectTimeout: convertStringValues(process.env.REDIS_CONNECT_TIMEOUT),
@@ -55,7 +56,7 @@ export const getRedisProviderConfig = (): IRedisProviderConfig => {
     keyPrefix: convertStringValues(process.env.REDIS_PREFIX),
     tls: process.env.REDIS_TLS
       ? {
-          servername: convertStringValues(process.env.REDIS_HOST),
+          servername: convertStringValues(env.REDIS_HOST),
         }
       : undefined,
   };

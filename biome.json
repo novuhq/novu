@@ -472,6 +472,10 @@
       "plugins": ["./biome-plugins/pino-logger-arg-order.grit"]
     },
     {
+      "includes": ["apps/*/src/**/*.ts", "libs/*/src/**/*.ts", "!**/*.{spec,e2e,e2e-ee}.ts", "!**/e2e/**"],
+      "plugins": ["./biome-plugins/no-deprecated-env.grit"]
+    },
+    {
       "includes": [
         "apps/api/**/*.{ts,tsx,js}",
         "apps/worker/**/*.{ts,tsx,js}",

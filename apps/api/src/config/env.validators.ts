@@ -1,8 +1,4 @@
-import {
-  assertQueueBackendConfig,
-  createThrowingEnvReporter,
-  requiresStandaloneRedis,
-} from '@novu/application-generic';
+import { assertQueueBackendConfig, createThrowingEnvReporter } from '@novu/application-generic';
 import {
   DEFAULT_NOTIFICATION_RETENTION_DAYS,
   FeatureFlagsKeysEnum,
@@ -11,9 +7,12 @@ import {
   StringifyEnv,
 } from '@novu/shared';
 import { bool, CleanedEnv, cleanEnv, json, num, port, str, url, ValidatorSpec } from 'envalid';
+import { bootValidators, warnDeprecatedEnv } from './env';
 
 export function validateEnv() {
-  const env = cleanEnv(process.env, envValidators, { reporter: createThrowingEnvReporter('api') });
+  const validators = { ...envValidators, ...bootValidators() };
+  const env = cleanEnv(process.env, validators, { reporter: createThrowingEnvReporter('api') });
+  warnDeprecatedEnv();
 
   /*
    * The API only produces, and only to these three - inbound parse is enqueued
@@ -84,19 +83,6 @@ export const envValidators = {
   // How long a message must be stored before the listen wait reads it. 2000 when unset; see LISTEN_SETTLE_MS.
   HUMAN_LISTEN_SETTLE_MS: num({ default: undefined }),
   DISABLE_USER_REGISTRATION: bool({ default: false }),
-  /*
-   * Standalone Redis. Cluster mode uses ElastiCache for cache, and SQS-only
-   * does not open the BullMQ Redis (MemoryDB), so REDIS_HOST is not required.
-   */
-  ...(requiresStandaloneRedis()
-    ? {
-        REDIS_HOST: str(),
-        REDIS_PORT: port(),
-      }
-    : {
-        REDIS_HOST: str({ default: undefined }),
-        REDIS_PORT: str({ default: undefined }),
-      }),
   REDIS_TLS: json({ default: undefined }),
   REDIS_MASTER_HOST: str({ default: '' }),
   REDIS_MASTER_PORT: str({ default: '' }),
@@ -139,7 +125,6 @@ export const envValidators = {
   REDIS_CLUSTER_USERNAME: str({ default: undefined }),
   REDIS_CLUSTER_PASSWORD: str({ default: undefined }),
   REDIS_CLUSTER_TLS: str({ default: undefined }),
-  IS_IN_MEMORY_CLUSTER_MODE_ENABLED: bool({ default: false }),
   STORE_NOTIFICATION_CONTENT: bool({ default: false }),
   STORAGE_SERVICE: str({ default: undefined }),
   WORKER_DEFAULT_CONCURRENCY: num({ default: undefined }),
@@ -168,7 +153,6 @@ export const envValidators = {
   ENABLE_OTEL_LOGS: bool({ default: false }),
   OTEL_PROMETHEUS_PORT: num({ default: 9464 }),
   NOTIFICATION_RETENTION_DAYS: num({ default: DEFAULT_NOTIFICATION_RETENTION_DAYS }),
-  API_ROOT_URL: url(),
   NOVU_INVITE_TEAM_MEMBER_NUDGE_TRIGGER_IDENTIFIER: str({ default: undefined }),
   SUBSCRIBER_WIDGET_JWT_EXPIRATION_TIME: str({ default: '15 days' }),
   NOVU_TOKEN_SIGNING_KEYS: str({ default: undefined }),

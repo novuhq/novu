@@ -37,6 +37,7 @@ import {
   SsrfBlockedError,
 } from '@novu/shared/utils/ssrf-url-validation';
 import type { Message, Root } from 'chat';
+import { env } from '../../../../config/env';
 import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AGENT_TURN_ORIGIN_FIELD, isSignedForNovuOwnBridge } from '../../novu-agents-bridge/agent-turn-origin';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
@@ -86,11 +87,11 @@ function isLoopbackHttpsUrl(rawUrl: string): boolean {
 }
 
 /**
- * Agent bridge replyUrl origin: prefer AGENT_API_HOSTNAME / API_ROOT_URL, else
+ * Agent bridge replyUrl origin: prefer API_WEBHOOK_URL / API_ROOT_URL, else
  * localhost on PORT. When the origin comes from the ambient API_ROOT_URL and is
  * loopback HTTPS, it is downgraded to the API's own plain-HTTP port — a bridge
  * on the same machine can reach it directly, and TLS (with its untrusted
- * private dev CA) never enters the picture. An explicit AGENT_API_HOSTNAME is
+ * private dev CA) never enters the picture. An explicit API_WEBHOOK_URL is
  * trusted verbatim so unusual self-host topologies keep full control.
  *
  * Under NOVU_TLS_ENABLED there is no plain-HTTP port to fall back to and the
@@ -108,7 +109,7 @@ function resolveAgentReplyApiOrigin(): string {
     return localOrigin;
   }
 
-  if (process.env.AGENT_API_HOSTNAME?.trim()) {
+  if (env.API_WEBHOOK_URL?.trim()) {
     return rootUrl;
   }
 
