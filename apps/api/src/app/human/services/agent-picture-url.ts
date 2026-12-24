@@ -1,4 +1,5 @@
 import type { AgentEntity, AgentLook } from '@novu/dal';
+import { env } from '../../../config/env';
 import { resolveHumanDashboardBaseUrl } from '../../shared/helpers/resolve-human-dashboard-base-url';
 
 /** Where anyone can load the agent's picture, or nothing when it has none. */
@@ -15,7 +16,7 @@ export function agentPictureUrl(agent: Pick<AgentEntity, '_id' | '_environmentId
     return `${resolveHumanDashboardBaseUrl()}/api/v1/agent-pictures/${path}`;
   }
 
-  return `${(process.env.API_ROOT_URL ?? 'https://api.novu.co').replace(/\/$/, '')}/v1/human/agent-pictures/${path}`;
+  return `${(env.API_ROOT_URL ?? 'https://api.novu.co').replace(/\/$/, '')}/v1/human/agent-pictures/${path}`;
 }
 
 /** The part of a look a mascot is drawn from. */

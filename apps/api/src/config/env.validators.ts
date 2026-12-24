@@ -152,7 +152,6 @@ export const envValidators = {
   ENABLE_OTEL_LOGS: bool({ default: false }),
   OTEL_PROMETHEUS_PORT: num({ default: 9464 }),
   NOTIFICATION_RETENTION_DAYS: num({ default: DEFAULT_NOTIFICATION_RETENTION_DAYS }),
-  API_ROOT_URL: url(),
   NOVU_INVITE_TEAM_MEMBER_NUDGE_TRIGGER_IDENTIFIER: str({ default: undefined }),
   SUBSCRIBER_WIDGET_JWT_EXPIRATION_TIME: str({ default: '15 days' }),
   NOVU_TOKEN_SIGNING_KEYS: str({ default: undefined }),

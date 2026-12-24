@@ -1,6 +1,7 @@
 import { X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import * as tls from 'node:tls';
+import { env } from '../../config/env';
 import { parseBooleanString } from '../secrets-manager/secrets-manager.service';
 
 /**
@@ -141,7 +142,7 @@ export function getNovuServiceCa(): string[] | undefined {
  * runtime, so the API checks this at boot.
  */
 export function assertNovuTlsCoversLoopback(config: NovuTlsConfig): void {
-  if (process.env.API_INTERNAL_ORIGIN) {
+  if (env.API_INTERNAL_ORIGIN) {
     return;
   }
 

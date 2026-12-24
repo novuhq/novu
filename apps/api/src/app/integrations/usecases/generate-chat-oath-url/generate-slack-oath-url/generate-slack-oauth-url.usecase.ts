@@ -13,6 +13,7 @@ import {
   ChatProviderIdEnum,
   SLACK_AGENT_OAUTH_SCOPES,
 } from '@novu/shared';
+import { buildAgentApiRootUrl } from '../../../../agents/shared/util/agent-api-root-url';
 import { validateConnectionMode } from '../../../../channel-connections/usecases/channel-connection.utils';
 import { ensureSubscriberProvisioned } from '../../../../channel-connections/usecases/ensure-connect-dashboard-subscriber';
 import { NovuTokens } from '../../../../shared/services/novu-tokens.service';
@@ -180,17 +181,8 @@ export class GenerateSlackOauthUrl {
 
   static buildRedirectUri(): string {
     // Must match exactly the redirect URL baked into the Slack app manifest
-    // (see slack-quick-setup.usecase.ts). When AGENT_API_HOSTNAME is set
-    // (typically a tunnel URL for local dev), both sides resolve to the
-    // tunnel; otherwise both fall back to API_ROOT_URL.
-    const rootUrl = process.env.AGENT_API_HOSTNAME ?? process.env.API_ROOT_URL;
-    if (!rootUrl) {
-      throw new Error('AGENT_API_HOSTNAME or API_ROOT_URL environment variable is required');
-    }
-
-    const baseUrl = rootUrl.replace(/\/$/, ''); // Remove trailing slash
-
-    return `${baseUrl}${CHAT_OAUTH_CALLBACK_PATH}`;
+    // (see slack-quick-setup.usecase.ts), which uses the same helper.
+    return `${buildAgentApiRootUrl()}${CHAT_OAUTH_CALLBACK_PATH}`;
   }
 
   private async getIntegrationCredentials(integration: IntegrationEntity): Promise<ICredentialsEntity> {

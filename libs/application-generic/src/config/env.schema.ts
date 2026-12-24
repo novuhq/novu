@@ -8,6 +8,16 @@ import type { EnvVarDefinition } from './env';
  * `config/env.validators.ts`.
  */
 export const envSchema = {
+  API_INTERNAL_ORIGIN: {
+    description:
+      'Address our own services use to call the api, when it differs from API_ROOT_URL. Workflow bridge calls use it. Not for links or callbacks: it may not be reachable from outside the deployment.',
+  },
+  API_ROOT_URL: {
+    format: 'url',
+    boot: { api: 'required', ws: 'checked' },
+    description:
+      'Address of the api. In the api it is the public one, used in links, webhooks and OAuth callbacks. The worker and ws only call the api with it, so there it can be an internal address.',
+  },
   /** @deprecated Use IS_IN_MEMORY_CLUSTER_MODE_ENABLED. */
   IN_MEMORY_CLUSTER_MODE_ENABLED: {
     type: 'boolean',

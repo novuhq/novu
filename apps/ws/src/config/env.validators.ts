@@ -1,6 +1,6 @@
 import { assertQueueBackendConfig, createThrowingEnvReporter } from '@novu/application-generic';
 import { JobTopicNameEnum, QueueBackend } from '@novu/shared';
-import { bool, cleanEnv, json, num, port, str, url, ValidatorSpec } from 'envalid';
+import { bool, cleanEnv, json, num, port, str, ValidatorSpec } from 'envalid';
 import { bootValidators, warnDeprecatedEnv } from './env';
 
 export function validateEnv() {
@@ -18,7 +18,6 @@ export function validateEnv() {
 
 export const envValidators = {
   JWT_SECRET: str(),
-  API_ROOT_URL: url({ default: undefined }),
   MONGO_AUTO_CREATE_INDEXES: bool({ default: false }),
   MONGO_MAX_IDLE_TIME_IN_MS: num({ default: 1000 * 30 }),
   MONGO_MAX_POOL_SIZE: num({ default: 50 }),
