@@ -181,3 +181,7 @@ This means:
 - Invalid values are rejected before the workflow executes.
 
 Validation occurs at the HTTP trigger level and prevents invalid data being used in the workflow execution.
+
+### Sensitive properties
+
+When your organization uses [Data privacy](/platform/account/data-privacy), the payload schema marks each property whose name matches a word in **Sensitive fields**, for example "Sensitive in Production. Matches otp." In Production, the values of marked properties are filtered after each workflow run, or hidden from Authors and Viewers, depending on your Data privacy settings. See [Check which fields match](/platform/account/data-privacy#check-which-fields-match).

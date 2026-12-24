@@ -32,7 +32,7 @@ import {
 import type { CredentialActions } from './credential-row';
 import { CredentialSection } from './credential-section';
 
-const CREDENTIALS_DOCS_URL = 'https://docs.novu.co/platform/concepts/subscribers#updating-subscriber-credentials';
+const CREDENTIALS_DOCS_URL = 'https://docs.novu.co/platform/concepts/subscribers#channel-specific-credentials';
 
 const toastOptions: ExternalToast = {
   position: 'bottom-right',

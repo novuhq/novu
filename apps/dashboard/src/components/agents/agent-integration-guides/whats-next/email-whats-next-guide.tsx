@@ -21,7 +21,7 @@ import type { StepStatus } from '../../setup-guide-step-utils';
 import { useEmailSetupCredentials } from '../../use-email-setup-credentials';
 import { ConnectedBadge } from './connected-badge';
 
-const DELIVERABILITY_DOCS_URL = 'https://docs.novu.co/platform/domains';
+const DELIVERABILITY_DOCS_URL = 'https://docs.novu.co/platform/inbound-email/overview#add-a-domain';
 
 type EmailWhatsNextGuideProps = {
   agent: AgentResponse;

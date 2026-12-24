@@ -67,7 +67,7 @@ function WhereValuesAreFiltered() {
           <li>Subscriber details. Use Hide.</li>
           <li>Delivered messages</li>
           <li>Your providers’ own logs</li>
-          <li>Workflow runs that finished before the field was added</li>
+          <li>Workflow runs that started before the field was added</li>
         </ul>
       </div>
     </DataPrivacyInfo>

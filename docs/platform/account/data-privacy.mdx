@@ -1,0 +1,252 @@
+---
+title: 'Data privacy'
+description: 'Hide customer data from Authors and Viewers, and filter sensitive values out of stored workflow runs in Production. Learn what each setting covers, who can change it, and how sensitive fields match by name.'
+---
+
+<Note>
+  Data privacy is available on the Enterprise plan on [Novu Cloud](https://dashboard.novu.co) and in self-hosted Enterprise. It needs [role-based access control](/platform/account/roles-and-permissions). It isn't part of the Community edition.
+</Note>
+
+Data privacy controls what your team sees in the dashboard and what Novu keeps after a workflow run. It has two settings in **Settings** → **Organization** → [**Data privacy**](https://dashboard.novu.co/settings/organization#data-privacy). Both are off by default.
+
+- **Hide customer data**: Authors and Viewers see `••••••`. Owners and Admins see everything. Nothing is deleted, so you can turn it off at any time.
+- **Filter sensitive fields**: once a workflow run finishes, values in sensitive fields become `[filtered]` for everyone, the API included. This can't be undone.
+
+Both settings apply only in Production. Custom environments, such as staging, count as Production. Development is never hidden or filtered, so test runs keep their values for debugging.
+
+## Who sees what
+
+| Who | With Hide on | Sensitive fields, with Filter on |
+| --- | --- | --- |
+| Owners and Admins | Real values | `[filtered]` |
+| Authors and Viewers | `••••••` | `[filtered]` |
+| API keys: the REST API, SDKs, CLI, and [MCP with an API key](/platform/build-with-ai/mcp#api-key-fallback) | Real values | `[filtered]` |
+| [MCP clients](/platform/build-with-ai/mcp) signed in with OAuth | What the member's role sees | `[filtered]` |
+| Subscribers, in the Inbox | Unchanged | Unchanged |
+
+API keys always see real values, so Hide doesn't change what the API, SDKs, and webhooks return. Filter changes the stored values, so every caller gets `[filtered]`. With both settings on, Authors and Viewers see `••••••` wherever Hide applies, filtered or not.
+
+## Availability
+
+| Edition | How to turn it on |
+| --- | --- |
+| Novu Cloud | Enterprise plan, which includes role-based access control. On other plans, the section shows an upgrade card with **Upgrade to Enterprise**. |
+| Self-hosted Enterprise | Set `IS_DATA_PRIVACY_ENABLED=true` and `IS_RBAC_ENABLED=true` on the API and the worker, and `VITE_IS_DATA_PRIVACY_ENABLED=true` and `VITE_IS_RBAC_ENABLED=true` on the dashboard. The worker needs them too, because it applies Filter to workflow runs. |
+| Community | Not available. |
+
+Data privacy needs role-based access control (RBAC). Without RBAC, every member holds every permission, including reading API keys, and API keys see real values. So while RBAC is off, the Data privacy section isn't shown and nothing is hidden or filtered.
+
+## Who can change the settings
+
+Owners and Admins change the settings. Authors and Viewers see the section read-only. Hovering a control tells them "Only Owners and Admins can change this."
+
+Every saved change shows in the audit log as **Organization updated**, with the settings before and after. In self-hosted Enterprise, this needs audit logs turned on with `IS_AUDIT_LOGS_ENABLED=true` on the API and `VITE_IS_AUDIT_LOGS_ENABLED=true` on the dashboard.
+
+## Turn on Data privacy
+
+<Steps>
+  <Step title="Open Data privacy">
+    As an Owner or Admin, go to **Settings** → **Organization** and scroll to **Data privacy**.
+  </Step>
+  <Step title="Check the sensitive fields">
+    Review the words under **Sensitive fields**, and add words that match the sensitive field names in your payloads. See [Sensitive fields](#sensitive-fields).
+  </Step>
+  <Step title="Turn on Hide customer data">
+    Choose what to hide, then select **Save changes**. You can turn Hide off again later, and nothing is lost.
+  </Step>
+  <Step title="Turn on Filter sensitive fields">
+    Turn it on only if Novu shouldn't keep sensitive values after delivery. Novu asks you to confirm, because filtered values can't be recovered. Select **Turn on**, then **Save changes**.
+  </Step>
+</Steps>
+
+The sensitive fields, Hide, and Filter save together. Nothing changes until you select **Save changes**.
+
+## Hide customer data
+
+Hide works at read time. Values stay stored, Owners and Admins still see them, and Hide covers data stored before you turned it on.
+
+The first time you turn Hide on, all three options start checked, and payloads start on **All fields**.
+
+| Option | What it hides from Authors and Viewers |
+| --- | --- |
+| **Payloads and step results** | Values in trigger payloads, step results, overrides, digest events, and API request bodies. Choose **All fields** to hide every payload field, or **Sensitive fields only** to hide only the fields that match [Sensitive fields](#sensitive-fields). |
+| **Message content and agent conversations** | Sent messages, agent messages, tool inputs, and tool results, hidden whole. Conversation titles are hidden too. |
+| **Subscriber details** | Name, email, phone, avatar, custom data, and credentials. The subscriber ID stays visible. |
+
+**Sensitive fields only** applies to payloads and step results. Message content and subscriber details are always hidden whole. While either of them is checked, a step's raw provider data is hidden whole too, because it can hold the recipient or the message.
+
+Hidden values keep their keys, so you still see which fields a payload has. Each value shows `••••••`, and hovering it shows "Hidden from your role. Owners and Admins can see it." Custom data, and the credentials of chat apps such as Slack, show as one hidden block.
+
+What stays visible for everyone:
+
+- **IDs**: subscriber, transaction, topic, and context IDs.
+- **Workflow templates**: subjects, bodies, and URLs as your team wrote them.
+- **Run details**: status, timing, and step names.
+
+On **Requests**, a request body is hidden field by field. Payloads and overrides follow **Payloads and step results**, recipient and actor details follow **Subscriber details**, and IDs stay visible. Error responses and URL query values are hidden whole while **Subscriber details** is checked. Otherwise they follow **Payloads and step results**.
+
+While **Subscriber details** is checked, email addresses and phone numbers that appear in step details and provider errors also show as `••••••`. This is the one place Hide looks at values, not only field names.
+
+A few side effects for Authors and Viewers:
+
+- They can't search by a hidden value. While **Subscriber details** is hidden, Activity, Subscribers, Topics, and the subscriber pickers search by subscriber ID only. While **Message content and agent conversations** is hidden, Conversations search by conversation ID only.
+- While **Subscriber details** is hidden, a subscriber's profile and credentials are read-only in the dashboard. Authors can still delete the subscriber.
+- Authors can still use **Resend** in Activity. Novu resends the stored values on the server, so hidden values never pass through the browser.
+- Members always see their own test subscriber, the one the dashboard creates for them.
+
+Hide doesn't cover context, topic, and tenant data.
+
+## Filter sensitive fields
+
+Every step of a workflow run uses the real values. Once the run finishes, Novu replaces the values of sensitive fields in what it stores for that run with `[filtered]`. Everyone then sees `[filtered]`, including Owners, Admins, and API keys.
+
+Some copies are filtered before Novu stores them, so they never hold the value:
+
+- Request logs on **Requests**. Novu filters them with the word list in place when the request is logged.
+- Step logs in Activity.
+- The payload and overrides stored with sent email, SMS, push, and tool messages.
+
+<Warning>
+  Filtered values can't be recovered, even if you turn Filter off later. Turning Filter off applies to workflow runs that start afterward. Runs already in progress are still filtered when they finish.
+</Warning>
+
+Filter matches field names against your [Sensitive fields](#sensitive-fields). Nothing is filtered until the list holds at least one word.
+
+### Example
+
+With the default words, this trigger payload is stored like this once the run finishes:
+
+<CodeGroup>
+```json title="Trigger payload"
+{
+  "orderId": "ord_8F2kQ",
+  "otpCode": "482913",
+  "message": "Your code is 482913",
+  "customer": {
+    "firstName": "Maria",
+    "resetToken": "rt_7Hq2Lw"
+  },
+  "devices": [{ "platform": "ios", "pushToken": "f3a9c1e2" }]
+}
+```
+
+```json title="Stored after the run"
+{
+  "orderId": "ord_8F2kQ",
+  "otpCode": "[filtered]",
+  "message": "Your code is 482913",
+  "customer": {
+    "firstName": "Maria",
+    "resetToken": "[filtered]"
+  },
+  "devices": [{ "platform": "ios", "pushToken": "[filtered]" }]
+}
+```
+</CodeGroup>
+
+- `otpCode` matches `otp`. `resetToken` and `pushToken` match `token`, at any depth and inside arrays.
+- `message` keeps the code. Filter checks field names, never values, so a sensitive value under a neutral name stays.
+
+### Where values are filtered
+
+- Trigger payloads, and control values sent with the trigger
+- API request and response bodies, paths, and query parameters
+- Step results, overrides, and step logs
+- HTTP and provider responses
+- Digest events
+- Agent tool inputs and results, and signal payloads, once the conversation is resolved
+
+In the dashboard, a filtered value shows as `[filtered]`. Hover it to see which word it matched. In the API, [List all events](/api-reference/notifications/list-all-events) and [Retrieve an event](/api-reference/notifications/retrieve-an-event) return `redaction.filtered`, with the `path` and the matching `word` of each filtered value.
+
+### What reads filtered values
+
+Anything that reads a run after it finishes gets `[filtered]` in place of sensitive values:
+
+- **Resend.** Resending would deliver `[filtered]`, so a run whose payload or overrides had values filtered can't be resent. **Resend** is turned off in Activity, with the tooltip "Can’t resend. Sensitive values were filtered.", and the API returns `409 Conflict`.
+- **Reply callbacks.** When a subscriber replies to an email after the run finished, the reply callback carries `[filtered]` for sensitive payload values, in its body and in a callback URL built from them.
+- **Agents answering a reply to a workflow message.** The workflow payload the agent receives shows `[filtered]` once the run has finished.
+- **Reopened conversations.** Agent tool data is filtered when the conversation is resolved, with the word list in place at that moment. If the conversation reopens, its history keeps `[filtered]`.
+
+### What Filter doesn't cover
+
+- **Messages in your subscribers' Inbox.** In-app messages keep their values, so the Inbox keeps working. Reading in-app messages through the API still returns real values to API keys, Owners, and Admins.
+- **Message content rendered from the values.** If a message shows a code, its stored content keeps the code. Hide's **Message content and agent conversations** option hides it from Authors and Viewers.
+- **Values inside text.** Values are never checked, so `"message": "Your code is 482913"` stays as it is.
+- **Subscriber data.** Hide controls who sees it.
+- **Context, topic, and tenant data.**
+- **Webhooks.** Webhook events don't include payload values, so Filter doesn't change them. Webhook logs on the **Webhooks** page aren't filtered either.
+- **A digest's group value.** When a digest step groups events by a sensitive field, for example **Group events by** `payload.token`, the value it groups by isn't filtered. Later digests look up earlier events by that value, so filtering it would change what gets digested.
+- **Digests that span a change.** Each run is filtered with its own word list. The copies of events that a digest collects, and the digest's step logs, follow the list of the run that started the digest. So if you edit the list while a digest is collecting events, those copies follow the earlier list. If the digest started before Filter was on, the runs that joined it aren't filtered.
+- **Delivery events your providers send back to Novu**, such as delivered, opened, or bounced.
+- **Your providers' own logs.**
+- **Earlier runs and requests.** Runs that started before you turned Filter on aren't filtered, and neither are requests logged before then. A run keeps the word list it had when it started, so a word you add later doesn't apply to it.
+- **Runs that end while Data privacy is switched off.** If Data privacy is switched off for your organization while a run is in progress (in self-hosted Enterprise, `IS_DATA_PRIVACY_ENABLED=false`), a run that then fails, is canceled, or ends when a subscriber unsnoozes it keeps its values. Runs that finish normally are still filtered.
+
+## Sensitive fields
+
+Sensitive fields is one word list for the whole organization. It covers every workflow, including workflows you define in code. Filter uses it, and so does Hide when **Payloads and step results** is set to **Sensitive fields only**.
+
+The list starts with seven words: `secret`, `token`, `apiKey`, `otp`, `passcode`, `sensitive`, and `password`. It holds up to 50 words. Each word uses letters and numbers only, with no spaces, and appears in the list once, ignoring case.
+
+### How matching works
+
+A field matches when a word from the list is a whole word in its name:
+
+- Novu splits field names into words at camelCase, snake_case, kebab-case, acronyms, and between letters and digits. Case is ignored.
+- Words match whether a name writes them apart or together. `apiKey` matches `api_key` and `apikey`, and `passcode` matches `passCode`.
+- Novu checks keys at any depth, inside arrays, and inside strings that hold a JSON object or array.
+- Everything inside a matching field is sensitive too. If `otp` matches, so does `otp.code`.
+- Values are never checked.
+
+| Word | Matches | Doesn't match |
+| --- | --- | --- |
+| `otp` | `otpCode`, `user_otp`, `otp-code`, `otp2` | `footprint`, `otps`, `otpcode` |
+| `apiKey` | `userApiKey`, `API_KEY`, `x-api-key`, `apikey`, `x-apikey` | `apiSecretKey`, `apiKeys` |
+| `verificationCode` | `verificationCodeExpiry` | `verification` |
+
+With the default list, `apiSecretKey` is still sensitive, because it matches `secret`.
+
+Pick words with care:
+
+- Short words match more fields. `token` also matches `tokenCount`, and `sensitive` also matches `isSensitive`.
+- A word only matches names that contain it. `otp` doesn't catch a field named `code`.
+- A word doesn't match its plural. `token` doesn't match `tokens` or `accessTokens`, so add `tokens` if your payloads use it.
+- A name written as one lowercase word isn't split. `otp` doesn't match `otpcode`, so add the whole name as a word.
+
+### Check which fields match
+
+In the workflow editor, the [payload schema](/platform/workflow/configure-workflow#payload-schema) marks each property that matches, for example "Sensitive in Production. Matches otp." A property inside a matching one names its parent: "Sensitive in Production. Inside otpData, which matches otp." The marks show while Filter is on, or while Hide is on with **Sensitive fields only**. Every member sees them, and only Owners and Admins change the list, in Settings.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Why does a value show ••••••?">
+    Hide customer data is on with the option that covers this value, you're an Author or Viewer, or an MCP client signed in as one, and the value is in a Production environment. Owners, Admins, and API keys see the real value. Ask an Owner or Admin if you need it.
+  </Accordion>
+  <Accordion title="Why does a value show [filtered]?">
+    Filter sensitive fields was on when the run started, and the field name matches a word in Sensitive fields, or sits inside a field that does. Every step used the real value, then Novu replaced it. On **Requests**, Novu filtered the value before storing the request. Hover `[filtered]` to see the word it matched. Nobody can recover the value, Owners and API keys included.
+  </Accordion>
+  <Accordion title="Why is a sensitive value still visible?">
+    Check that the field name matches a word, in the workflow's payload schema, and remember that plurals and names written as one lowercase word don't match. Then check that the run is in Production, that it started after Filter was turned on and after the word was added, and that it has finished. A run waiting on a delay or a digest keeps its values until it ends. Last, check that the value isn't in one of the places [Filter doesn't cover](#what-filter-doesnt-cover).
+  </Accordion>
+  <Accordion title="Why don't I see the Data privacy section?">
+    On Novu Cloud plans below Enterprise, the section shows an upgrade card. If there's no section at all, check that role-based access control is on, and in self-hosted Enterprise, that the API, worker, and dashboard have the settings in [Availability](#availability). Data privacy isn't available in the Community edition. Every member sees the section, so your role isn't the reason.
+  </Accordion>
+</AccordionGroup>
+
+## Related topics
+
+<Columns cols={2}>
+  <Card title="Roles and permissions" icon="shield" href="/platform/account/roles-and-permissions">
+    What Owner, Admin, Author, and Viewer can do.
+  </Card>
+  <Card title="Environments" icon="layers" href="/platform/developer/environments">
+    Development, Production, and custom environments.
+  </Card>
+  <Card title="Payload schema" icon="braces" href="/platform/workflow/configure-workflow#payload-schema">
+    Define the payload a workflow expects.
+  </Card>
+  <Card title="Monitor and debug workflows" icon="activity" href="/platform/workflow/monitor-and-debug-workflow">
+    Inspect workflow runs and trigger requests.
+  </Card>
+</Columns>
