@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import { dirname } from 'node:path';
 import { log } from '../node/main.ts';
 import * as proc from '../node/process.ts';
 import { type Baked, PackageJson } from '../shared/contracts.ts';
@@ -25,6 +26,7 @@ import {
   REPO_URL,
   RUN,
   SINK_URL,
+  STORE_ENCRYPTION_KEY_FILE,
   WORKER_HEALTH,
 } from './paths.ts';
 import { DEPLOYED_APPS, PROJECT_PROCESSES } from './processes.ts';
@@ -163,6 +165,22 @@ async function prepareRuntime(): Promise<void> {
   vars.AWS_ACCESS_KEY_ID = randomBytes(10).toString('hex');
   vars.AWS_SECRET_ACCESS_KEY = randomBytes(20).toString('hex');
 
+  // Per-box signing secrets, replacing the shared placeholders committed in box.env. Regenerated on
+  // every boot and never written to /data, so no two boxes — and no two boots of one box — share them,
+  // and none is baked into the golden `base` snapshot that new boxes clone from. They sign only
+  // transient things (subscriber sessions via JWT_SECRET, the internal socket call via
+  // INTERNAL_SERVICES_API_KEY), so a fresh value each boot costs nothing but invalidating live sessions.
+  vars.JWT_SECRET = randomBytes(32).toString('hex');
+  vars.INTERNAL_SERVICES_API_KEY = randomBytes(32).toString('hex');
+  vars.NOVU_SECRET_KEY = randomBytes(32).toString('hex');
+
+  // STORE_ENCRYPTION_KEY encrypts integration credentials at rest (application-generic's cipher.ts), so
+  // unlike the above it must stay constant from bake through every start or the seeded data stops
+  // decrypting. Generated once and persisted under /data; it rides along in the baked snapshot, so boxes
+  // cloned from one `base` share it — acceptable because in a box it only guards the seeded local
+  // Mailpit/sink credentials, never a real secret. It must be exactly 32 chars (AES-256 key).
+  vars.STORE_ENCRYPTION_KEY = persistedSecret(STORE_ENCRYPTION_KEY_FILE, 16);
+
   // The signing secret of `stripe listen` (the `stripe` process) for this key; Stripe returns the same one every time.
   vars.STRIPE_CONNECT_SECRET = await output('stripe', ['listen', '--print-secret', '--skip-update']);
 
@@ -174,6 +192,17 @@ async function prepareRuntime(): Promise<void> {
     `JWT_SECRET=${vars.JWT_SECRET}\nINTERNAL_API_KEY=${vars.INTERNAL_SERVICES_API_KEY}\n`
   );
   fs.writeFileSync(`${REPO}/enterprise/workers/thalamus-observer/.dev.vars`, `API_KEY=${vars.THALAMUS_CF_API_KEY}\n`);
+}
+
+// A hex secret of `bytes` random bytes kept in `file` (0600). Created on first use and reused after, so the
+// value is stable for the life of a box's /data while never appearing in the repo.
+function persistedSecret(file: string, bytes: number): string {
+  if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8').trim();
+  fs.mkdirSync(dirname(file), { recursive: true });
+  const secret = randomBytes(bytes).toString('hex');
+  fs.writeFileSync(file, secret, { mode: 0o600 });
+
+  return secret;
 }
 
 // The SSRF guards reject localhost and literal private IPs, so Mailpit, the sink and the bridge app are

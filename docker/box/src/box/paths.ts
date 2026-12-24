@@ -21,6 +21,9 @@ export const MAIL_HOST = 'mail.box.internal';
 export const SINK_URL = 'http://sink.box.internal:8026';
 export const BRIDGE_URL = 'http://bridge.box.internal:4000/api/novu';
 export const BRIDGE_SECRET = `${DATA}/bridge/secret-key`;
+// Per-box key for encrypting integration credentials at rest. Created once (at bake) and reused, so the
+// seeded data stays decryptable across restarts; see `prepareRuntime` in lifecycle.ts.
+export const STORE_ENCRYPTION_KEY_FILE = `${DATA}/store/encryption-key`;
 export const BRIDGE_APP_ID = `${DATA}/bridge/app-id`;
 export const BRIDGE_SUBSCRIBER_ID = `${DATA}/bridge/subscriber-id`;
 export const MANAGED_AGENT = 'box-managed';
