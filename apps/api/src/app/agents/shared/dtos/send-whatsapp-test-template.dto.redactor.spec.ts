@@ -50,19 +50,32 @@ describe('SendWhatsAppTestTemplateResponseDtoRedactor', () => {
     }
   });
 
-  it('hides a number or an email in Meta’s own text, with or without a plus, keeping its error codes', () => {
-    const { error } = redact(
-      failed('meta_rejected', '(#131026) 14155551234 and +1 415-555-1234 (maya@acme.com) can’t receive it, see 2494010')
-    );
+  it('hides Meta’s own text, which can quote the recipient in any format', () => {
+    for (const quoted of ['14155551234', '5551234', '415-555-1234', 'Maya']) {
+      const { error, redaction } = redact(failed('meta_rejected', `(#131026) ${quoted} can’t receive it`));
 
-    expect(error?.message).to.equal(`(#131026) ${H} and ${H} (${H}) can’t receive it, see 2494010`);
+      expect(error, quoted).to.deep.equal({ code: 'meta_rejected', message: H, helpUrl: HELP_URL });
+      expect(redaction?.hidden, quoted).to.deep.equal(['error.message']);
+    }
+  });
+
+  it('hides the text of a code it doesn’t know', () => {
+    expect(redact(failed('new_code', '14155551234 was refused')).error?.message).to.equal(H);
+  });
+
+  it('keeps the text of an error Novu words itself', () => {
+    const expired = failed('token_expired', 'This access token has expired.');
+
+    expect(redact(expired)).to.deep.equal(expired);
   });
 
   it('leaves the answer as it is with Subscriber details unchecked', () => {
     const refused = failed('recipient_not_allowed', recipientNotAllowedMessage('+14155551234'));
+    const rejected = failed('meta_rejected', '14155551234 can’t receive it');
 
     expect(redact(sent(), { subscriber: false })).to.deep.equal(sent());
     expect(redact(refused, { subscriber: false })).to.deep.equal(refused);
+    expect(redact(rejected, { subscriber: false })).to.deep.equal(rejected);
   });
 
   it('leaves the answer as it is for a member testing with their own subscriber', () => {

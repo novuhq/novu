@@ -83,10 +83,12 @@ import {
   SendPhotonTestMessageRequestDto,
   SendPhotonTestMessageResponseDto,
 } from '../../shared/dtos/send-photon-test-message.dto';
+import { SendPhotonTestMessageResponseDtoRedactor } from '../../shared/dtos/send-photon-test-message.dto.redactor';
 import {
   SendSendblueTestMessageRequestDto,
   SendSendblueTestMessageResponseDto,
 } from '../../shared/dtos/send-sendblue-test-message.dto';
+import { SendSendblueTestMessageResponseDtoRedactor } from '../../shared/dtos/send-sendblue-test-message.dto.redactor';
 import {
   SendWhatsAppTestTemplateRequestDto,
   SendWhatsAppTestTemplateResponseDto,
@@ -420,7 +422,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/sendblue/test-message')
-  @NoCustomerData('whether the provider accepted the test message')
+  @SensitiveResource(SendSendblueTestMessageResponseDtoRedactor)
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -434,13 +436,13 @@ export class AgentIntegrationsController {
   })
   @ApiNotFoundResponse({ description: 'The agent or integration was not found.' })
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
-  sendAgentSendblueTestMessage(
+  async sendAgentSendblueTestMessage(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,
     @Param('integrationIdentifier') integrationIdentifier: string,
     @Body() body: SendSendblueTestMessageRequestDto
   ): Promise<SendSendblueTestMessageResponseDto> {
-    return this.sendAgentSendblueTestMessageUsecase.execute(
+    const result = await this.sendAgentSendblueTestMessageUsecase.execute(
       SendSendblueTestMessageCommand.create({
         userId: user._id,
         environmentId: user.environmentId,
@@ -450,6 +452,8 @@ export class AgentIntegrationsController {
         subscriberId: body.subscriberId,
       })
     );
+
+    return { ...result, subscriberId: body.subscriberId };
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/photon/device-auth/start')
@@ -615,7 +619,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/photon/test-message')
-  @NoCustomerData('whether the provider accepted the test message')
+  @SensitiveResource(SendPhotonTestMessageResponseDtoRedactor)
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
@@ -629,13 +633,13 @@ export class AgentIntegrationsController {
   })
   @ApiNotFoundResponse({ description: 'The agent or integration was not found.' })
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
-  sendAgentPhotonTestMessage(
+  async sendAgentPhotonTestMessage(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,
     @Param('integrationIdentifier') integrationIdentifier: string,
     @Body() body: SendPhotonTestMessageRequestDto
   ): Promise<SendPhotonTestMessageResponseDto> {
-    return this.sendAgentPhotonTestMessageUsecase.execute(
+    const result = await this.sendAgentPhotonTestMessageUsecase.execute(
       SendPhotonTestMessageCommand.create({
         userId: user._id,
         environmentId: user.environmentId,
@@ -645,6 +649,8 @@ export class AgentIntegrationsController {
         subscriberId: body.subscriberId,
       })
     );
+
+    return { ...result, subscriberId: body.subscriberId };
   }
 
   @Post('/:identifier/test-email')

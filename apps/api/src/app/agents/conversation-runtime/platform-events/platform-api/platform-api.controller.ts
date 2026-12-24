@@ -36,7 +36,7 @@ export class PlatformApiController {
   constructor(private readonly platformApiProxy: PlatformApiProxyService) {}
 
   @Post('/:identifier/integrations/:integrationIdentifier/platform-api')
-  @NoCustomerData('the chat platform’s own answer, and a 403 for a caller Hide restricts')
+  @NoCustomerData('nothing to a caller Hide restricts: they get a 403 before the platform is called')
   @UseInterceptors(RedactionInterceptor)
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()

@@ -1,17 +1,14 @@
-import { custom, defineRedactor, exceptOwnSubscriber, maskContactDetails, when } from '@novu/application-generic';
+import { custom, defineRedactor, exceptOwnSubscriber, when } from '@novu/application-generic';
 import { DataClassEnum, HIDDEN_VALUE } from '@novu/shared';
 import { recipientNotAllowedMessage } from '../util/recipient-not-allowed-message';
+import { novuWordedFor } from './novu-worded-error.rule';
 import type {
   SendWhatsAppTestTemplateErrorDto,
   SendWhatsAppTestTemplateResponseDto,
 } from './send-whatsapp-test-template.dto';
 
-/** A phone number as Meta gets it, digits only. Meta's error codes are shorter. */
-const BARE_PHONE_NUMBER = /\d{8,}/g;
-
-/** Meta's own text can quote the recipient, with or without the `+` that `maskContactDetails` looks for. */
-const hideQuotedRecipient = custom<string>((message, policy) =>
-  maskContactDetails.custom(message, policy).replace(BARE_PHONE_NUMBER, HIDDEN_VALUE)
+const hideRefusedRecipient = custom<string>((message, policy) =>
+  policy.modes[DataClassEnum.SUBSCRIBER_PROFILE] === 'visible' ? message : recipientNotAllowedMessage(HIDDEN_VALUE)
 );
 
 /**
@@ -28,12 +25,15 @@ export const SendWhatsAppTestTemplateResponseDtoRedactor = exceptOwnSubscriber(
         {
           code: 'visible',
           message: when(
-            (_message, _error, policy) => policy.modes[DataClassEnum.SUBSCRIBER_PROFILE] === 'visible',
-            'visible',
-            when(
-              (_message, error) => error.code === 'recipient_not_allowed',
-              custom(() => recipientNotAllowedMessage(HIDDEN_VALUE)),
-              hideQuotedRecipient
+            (_message, error) => error.code === 'recipient_not_allowed',
+            hideRefusedRecipient,
+            novuWordedFor(
+              'missing_credentials',
+              'token_expired',
+              'template_unavailable',
+              'invalid_recipient',
+              'rate_limited',
+              'unknown'
             )
           ),
           helpUrl: 'visible',

@@ -7,6 +7,8 @@ import {
   IntegrationRepository,
   SubscriberRepository,
 } from '@novu/dal';
+import { PhotonImessageChatProvider } from '@novu/providers/dist/cjs/lib/chat/photon-imessage/photon-imessage.provider';
+import { SendblueChatProvider } from '@novu/providers/dist/cjs/lib/chat/sendblue/sendblue.provider';
 import { ChannelTypeEnum, ChatProviderIdEnum, HIDDEN_VALUE, type ICredentials } from '@novu/shared';
 import * as safeOutboundHttp from '@novu/shared/utils/safe-outbound-http';
 import { UserSession } from '@novu/testing';
@@ -230,4 +232,80 @@ describe('Sending a WhatsApp test under Hide - /agents/:identifier/integrations/
     expect(refused.error.message).to.include(PHONE);
     expect(sent.messageId).to.equal(MESSAGE_ID);
   });
+});
+
+/**
+ * Photon and Sendblue refuse in their own words, which can quote the recipient's stored number. Each test starts in
+ * Production with Hide on, as the Owner. The provider is stubbed.
+ */
+describe('Sending an iMessage test under Hide - /agents/:identifier/integrations/:integrationIdentifier/:provider/test-message (POST) #novu-v2', () => {
+  const PHONE = '+14155551234';
+  const PROVIDERS = [
+    {
+      path: 'photon',
+      providerId: ChatProviderIdEnum.PhotonImessage,
+      provider: PhotonImessageChatProvider,
+      refusal: `${PHONE} must text their assigned Photon number once, or accept an invite, before this project can message them.`,
+      code: 'recipient_not_opted_in',
+    },
+    {
+      path: 'sendblue',
+      providerId: ChatProviderIdEnum.Sendblue,
+      provider: SendblueChatProvider,
+      refusal: `${PHONE} is not a verified contact`,
+      code: 'recipient_not_verified',
+    },
+  ];
+
+  useDataPrivacyEnv({ IS_CONVERSATIONAL_AGENTS_ENABLED: 'true' });
+  let session: UserSession;
+
+  beforeEach(async () => {
+    session = await createSessionWithHide();
+    for (const subscriberId of ['maya', session.user._id]) {
+      await subscriberRepository.create({ ...scopeOf(session), subscriberId, phone: PHONE });
+    }
+  });
+
+  afterEach(() => {
+    restore();
+  });
+
+  for (const { path, providerId, provider, refusal, code } of PROVIDERS) {
+    describe(path, () => {
+      beforeEach(async () => {
+        await seedAgent(session, providerId, { apiKey: 'key', secretKey: 'secret', from: '+15122164639' });
+        stub(provider.prototype, 'sendMessage').rejects(new Error(refusal));
+      });
+
+      async function sendTest(subscriberId: string, authorization?: string) {
+        const request = session.testAgent
+          .post(`/v1/agents/${AGENT}/integrations/${INTEGRATION}/${path}/test-message`)
+          .send({ subscriberId });
+        const { body } = await (authorization ? request.set('Authorization', authorization) : request).expect(200);
+
+        return body.data;
+      }
+
+      it('hides a customer’s number from an Author, keeping the error code', async () => {
+        await signInAsAuthor(session);
+
+        const refused = await sendTest('maya');
+
+        expect(refused).to.deep.include({ success: false, error: { code, message: H } });
+        expect(JSON.stringify(refused)).to.not.include('4155551234');
+      });
+
+      it('shows an Author their own number when they test with their own subscriber', async () => {
+        await signInAsAuthor(session);
+
+        expect((await sendTest(session.user._id)).error.message).to.include(PHONE);
+      });
+
+      it('shows the Owner and an API key a customer’s number', async () => {
+        expect((await sendTest('maya')).error.message).to.include(PHONE);
+        expect((await sendTest('maya', apiKeyHeader(session))).error.message).to.include(PHONE);
+      });
+    });
+  }
 });

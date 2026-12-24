@@ -227,6 +227,10 @@ export class SendWhatsAppTestTemplate {
     return `${META_DEV_CONSOLE_URL_BASE}/`;
   }
 
+  /**
+   * Hide shows an Author every text here except `recipient_not_allowed` and `meta_rejected`. Adding Meta's `message` or
+   * the recipient to another code means removing it from the redactor's `novuWordedFor` list.
+   */
   private classifyMetaError(
     error: MetaErrorSummary | undefined,
     statusCode: number,
