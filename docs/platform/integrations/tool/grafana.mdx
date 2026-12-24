@@ -245,9 +245,11 @@ curl -L -X PATCH 'https://api.novu.co/v1/channel-endpoints/<ENDPOINT_IDENTIFIER>
 }'
 ```
 
+If the endpoint has an `authToken`, send it again in full next to the new URL. A masked `authToken` sent with a new URL is refused with `400`, so a stored token never goes to a new address.
+
 ### Reading and disconnecting
 
-Reads return the full wire shape (including the webhook URL), so you can display connection status. Mask it in your UI (the Novu dashboard shows only the last four characters).
+Reads with your secret key return the full wire shape (including the webhook URL), so you can display connection status. Mask it in your UI. The Novu dashboard never receives it in full; see [Subscriber credentials are masked](/platform/integrations#subscriber-credentials-are-masked).
 
 ```bash
 curl -L 'https://api.novu.co/v1/channel-endpoints?subscriberId=<SUBSCRIBER_ID>&integrationIdentifier=grafana' \

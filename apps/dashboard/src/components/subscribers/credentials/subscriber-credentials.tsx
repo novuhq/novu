@@ -3,6 +3,7 @@ import { ChannelTypeEnum, DataClassEnum, FeatureFlagsKeysEnum } from '@novu/shar
 import { formatDistanceToNow } from 'date-fns';
 import { useMemo, useState } from 'react';
 import { ExternalToast } from 'sonner';
+import { NovuApiError } from '@/api/api.client';
 import type { ChannelEndpointPayload } from '@/api/channel-endpoints';
 import type { SubscriberCredentialsProviderId } from '@/api/subscriber-credentials';
 import { ConfirmationModal } from '@/components/confirmation-modal';
@@ -149,8 +150,13 @@ export function SubscriberCredentials({
       showSuccessToast('Credential updated', undefined, toastOptions);
 
       return true;
-    } catch {
-      showErrorToast('Failed to update credential', undefined, toastOptions);
+    } catch (error) {
+      // A 400 says what to send instead, such as every masked header again after the url changed.
+      if (error instanceof NovuApiError && error.status === 400) {
+        showErrorToast(error.message, 'Failed to update credential', toastOptions);
+      } else {
+        showErrorToast('Failed to update credential', undefined, toastOptions);
+      }
 
       return false;
     }

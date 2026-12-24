@@ -1,5 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
-import { createSensitiveFieldMatcher, DataClassEnum, HIDDEN_VALUE, type HideMode } from '@novu/shared';
+import {
+  createSensitiveFieldMatcher,
+  DataClassEnum,
+  HIDDEN_VALUE,
+  type HideMode,
+  MASKED_SECRET_FILL,
+  maskSecret,
+} from '@novu/shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
   assertHiddenValuesRestored,
@@ -39,6 +46,13 @@ describe('containsHiddenValue', () => {
   it('ignores everything else', () => {
     expect(containsHiddenValue({ firstName: 'Jane', note: 'code ••', data: null, count: 3 })).toBe(false);
     expect(containsHiddenValue(undefined)).toBe(false);
+  });
+
+  it('ignores a credential’s mask, whose longer run of dots holds the same six', () => {
+    const endpoint = { routingKey: maskSecret('R0NV9604PAGERDUTYROUTINGKEY12345'), url: MASKED_SECRET_FILL };
+
+    expect(containsHiddenValue({ endpoint })).toBe(false);
+    expect(containsHiddenValue({ endpoint, region: H })).toBe(true);
   });
 });
 
@@ -145,6 +159,16 @@ describe('restoreHiddenValuesFrom', () => {
 
     expect(await restoreHiddenValuesFrom(RESTRICTED, update, { loadStored })).toBe(update);
     expect(await restoreHiddenValuesFrom(UNRESTRICTED, masked, { loadStored })).toBe(masked);
+    expect(loadStored).not.toHaveBeenCalled();
+  });
+
+  it('leaves a restricted caller’s unchanged credential masks to the route, which restores them itself', async () => {
+    const loadStored = vi.fn(async () => STORED);
+    const unchanged = { endpoint: { routingKey: maskSecret('R0NV9604PAGERDUTYROUTINGKEY12345'), region: 'us' } };
+
+    expect(await restoreHiddenValuesFrom(RESTRICTED, unchanged, { wholeBlocks: ['endpoint'], loadStored })).toBe(
+      unchanged
+    );
     expect(loadStored).not.toHaveBeenCalled();
   });
 

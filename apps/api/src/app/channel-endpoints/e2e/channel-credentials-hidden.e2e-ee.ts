@@ -1,4 +1,4 @@
-import { ENDPOINT_TYPES, HIDDEN_VALUE } from '@novu/shared';
+import { ENDPOINT_TYPES, HIDDEN_VALUE, maskSecret } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import {
@@ -218,5 +218,50 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
       .send({ integrationIdentifier, subscriberId, workspace: { id: 'T9' }, auth: { accessToken: H } })
       .expect(400);
     expect(connection.message).to.equal("Hidden values can't be saved: auth.accessToken. Leave hidden fields out.");
+  });
+});
+
+/** Hide on without Subscriber details leaves an Author's view of channel credentials to the credentials mask. */
+describe('Channel credentials under Hide and the credentials mask - /channel-endpoints #novu-v2', () => {
+  useDataPrivacyEnv({ IS_INTEGRATION_CREDENTIALS_MASK_ENABLED: 'true' });
+  let session: UserSession;
+
+  beforeEach(async () => {
+    session = await createSessionWithHide({ subscriber: false });
+  });
+
+  it('keeps the stored secrets when an Author saves back the masks they were shown', async () => {
+    const integration = await createToolWebhookIntegration(session);
+    const subscriber = await createSubscribersService(session).createSubscriber();
+    const stored = { url: VALID_TOOL_WEBHOOK_URL, headers: { Authorization: 'Bearer maya-secret-token' } };
+    const { body: created } = await session.testAgent
+      .post('/v1/channel-endpoints')
+      .send({
+        integrationIdentifier: integration.identifier,
+        subscriberId: subscriber.subscriberId,
+        type: ENDPOINT_TYPES.TOOL_WEBHOOK,
+        endpoint: stored,
+      })
+      .expect(201);
+    const endpointId = created.data.identifier as string;
+    await signInAsAuthor(session);
+
+    const { body: read } = await session.testAgent.get(`/v1/channel-endpoints/${endpointId}`).expect(200);
+    expect(read.data.endpoint).to.deep.include({
+      url: maskSecret(stored.url),
+      headers: { Authorization: maskSecret(stored.headers.Authorization) },
+    });
+
+    await session.testAgent
+      .patch(`/v1/channel-endpoints/${endpointId}`)
+      .send({ endpoint: read.data.endpoint })
+      .expect(200);
+
+    // The Owner sees masks too while the mask is on; an API key reads the stored secrets in full.
+    const { body: apiKeyView } = await session.testAgent
+      .get(`/v1/channel-endpoints/${endpointId}`)
+      .set('Authorization', apiKeyHeader(session))
+      .expect(200);
+    expect(apiKeyView.data.endpoint).to.deep.include(stored);
   });
 });
