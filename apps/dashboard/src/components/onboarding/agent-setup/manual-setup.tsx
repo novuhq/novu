@@ -1,10 +1,11 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { RiCheckLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useAuth } from '@/context/auth/hooks';
 import { useAgentSetupProgress } from '@/hooks/use-agent-setup-progress';
 import { useInboxAuth } from '@/hooks/use-inbox-auth';
+import { useSaveAgentSetupPath } from '@/hooks/use-save-agent-setup-path';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
 import { buildRoute, ROUTES } from '@/utils/routes';
@@ -421,7 +422,13 @@ export function ManualSetup({ onAgentSetup }: ManualSetupProps) {
   const navigate = useNavigate();
   const telemetry = useTelemetry();
   const { currentUser } = useAuth();
+  const saveSetupPath = useSaveAgentSetupPath();
   const isInboxConnected = useIsInboxConnected() === true;
+
+  // The user is on the manual steps: by the switch or by the link. The funnel events then carry this path.
+  useEffect(() => {
+    saveSetupPath('manual');
+  }, [saveSetupPath]);
   // The keys are the Development ones, and that environment is watched, whichever one the user has selected.
   const { progress, environment } = useAgentSetupProgress();
   const auth = useInboxAuth(environment);
