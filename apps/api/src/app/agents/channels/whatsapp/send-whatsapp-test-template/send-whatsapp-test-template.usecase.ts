@@ -10,6 +10,7 @@ import {
   sendWhatsAppTemplate,
 } from '../../../../integrations/usecases/whatsapp/whatsapp-graph-api.utils';
 import { normalizePhoneForMeta } from '../../../shared/util/phone-normalization';
+import { recipientNotAllowedMessage } from '../../../shared/util/recipient-not-allowed-message';
 import { SendWhatsAppTestTemplateCommand } from './send-whatsapp-test-template.command';
 
 const MANUAL_TEST_TEMPLATE = 'hello_world';
@@ -226,6 +227,10 @@ export class SendWhatsAppTestTemplate {
     return `${META_DEV_CONSOLE_URL_BASE}/`;
   }
 
+  /**
+   * Hide shows an Author every text here except `recipient_not_allowed` and `meta_rejected`. Adding Meta's `message` or
+   * the recipient to another code means removing it from the redactor's `novuWordedFor` list.
+   */
   private classifyMetaError(
     error: MetaErrorSummary | undefined,
     statusCode: number,
@@ -247,7 +252,7 @@ export class SendWhatsAppTestTemplate {
     if (error?.code === 131030 || error?.subcode === 2494051) {
       return {
         code: 'recipient_not_allowed',
-        message: `${recipient} isn't on your test recipient list. In Meta's WhatsApp dev console go to To → Manage phone number list, add the number, then enter the WhatsApp OTP Meta sends before retrying.`,
+        message: recipientNotAllowedMessage(recipient),
       };
     }
 
