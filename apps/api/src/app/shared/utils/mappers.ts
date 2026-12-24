@@ -248,7 +248,8 @@ function filterNamedFieldValues(ctx: object | undefined, matcher: SensitiveField
   };
 }
 
-function isNamedFieldError(error: unknown): error is { field: string; value: unknown } {
+/** An error that names its field in `field`, not in a key, so the word list is matched against that name. */
+export function isNamedFieldError(error: unknown): error is { field: string; value: unknown } {
   return (
     typeof error === 'object' &&
     error !== null &&
