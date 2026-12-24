@@ -4,7 +4,7 @@ import type { CacheService } from '@novu/application-generic';
  * How long the first of the two events Svix sends for turning an endpoint on or off waits for the other: they arrive
  * within milliseconds of each other, or seconds apart when Svix delivers one again.
  */
-export const TOGGLE_PAIR_TTL_SECONDS = 10;
+const TOGGLE_PAIR_TTL_SECONDS = 10;
 
 type ToggleMark = 'toggle' | 'update';
 

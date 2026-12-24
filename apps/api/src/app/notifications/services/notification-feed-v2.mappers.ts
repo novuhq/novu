@@ -12,12 +12,12 @@ export type StepTraceFetchResult = Pick<Trace, 'entity_id' | 'id' | 'status' | '
 type DigestMetadata = NonNullable<JobFeedItem['digest']>;
 
 /** ClickHouse returns DateTime64 as `YYYY-MM-DD HH:mm:ss.SSS` in UTC. */
-export function parseClickHouseDateTime(value: string): Date {
+function parseClickHouseDateTime(value: string): Date {
   return new Date(`${value.replace(' ', 'T')}Z`);
 }
 
 /** Same order the jobs populate used: creation time, then id. */
-export function sortStepRuns(rows: StepRunV2ReadRow[]): StepRunV2ReadRow[] {
+function sortStepRuns(rows: StepRunV2ReadRow[]): StepRunV2ReadRow[] {
   return [...rows].sort((left, right) => {
     if (left.created_at !== right.created_at) {
       return left.created_at < right.created_at ? -1 : 1;
@@ -97,7 +97,7 @@ function mapTraceStatus(traceStatus: string): ExecutionDetailsStatusEnum {
  * Same mapping as the ClickHouse-only execution details read of `/v1/notifications`: traces carry no retry, test or
  * source information, and that read leaves the provider unset.
  */
-export function mapTraceToExecutionDetail(trace: StepTraceFetchResult): ExecutionDetailFeedItem {
+function mapTraceToExecutionDetail(trace: StepTraceFetchResult): ExecutionDetailFeedItem {
   return {
     _id: trace.id,
     _jobId: trace.entity_id,
