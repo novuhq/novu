@@ -1,13 +1,13 @@
-import {
-  assertQueueBackendConfig,
-  createThrowingEnvReporter,
-  requiresStandaloneRedis,
-} from '@novu/application-generic';
-import { JobTopicNameEnum, QueueBackend, StringifyEnv } from '@novu/shared';
-import { bool, CleanedEnv, cleanEnv, json, num, port, str, url, ValidatorSpec } from 'envalid';
+import { assertQueueBackendConfig, createThrowingEnvReporter } from '@novu/application-generic';
+import { JobTopicNameEnum, QueueBackend } from '@novu/shared';
+import { bool, cleanEnv, json, num, port, str, url, ValidatorSpec } from 'envalid';
+import { bootValidators, warnDeprecatedEnv } from './env';
 
 export function validateEnv() {
-  const env = cleanEnv(process.env, envValidators, { reporter: createThrowingEnvReporter('ws') });
+  // Variables declared in the env schema are checked from there, the rest from the list below.
+  const validators = { ...envValidators, ...bootValidators() };
+  const env = cleanEnv(process.env, validators, { reporter: createThrowingEnvReporter('ws') });
+  warnDeprecatedEnv();
 
   // Sockets are the only topic this service touches, and they never carry a
   // delay, so no scheduler config is required here.
@@ -15,8 +15,6 @@ export function validateEnv() {
 
   return env;
 }
-
-export type ValidatedEnv = StringifyEnv<CleanedEnv<typeof envValidators>>;
 
 export const envValidators = {
   JWT_SECRET: str(),
@@ -28,21 +26,7 @@ export const envValidators = {
   MONGO_URL: str(),
   NODE_ENV: str({ choices: ['dev', 'test', 'production', 'ci', 'local'], default: 'local' }),
   PORT: port(),
-  /*
-   * Standalone Redis. Cluster mode uses ElastiCache for the socket adapter, and
-   * SQS-only does not open the BullMQ Redis (MemoryDB), so REDIS_HOST is not required.
-   */
-  ...(requiresStandaloneRedis()
-    ? {
-        REDIS_HOST: str(),
-        REDIS_PORT: port(),
-      }
-    : {
-        REDIS_HOST: str({ default: undefined }),
-        REDIS_PORT: str({ default: undefined }),
-      }),
   REDIS_TLS: json({ default: undefined }),
-  IS_IN_MEMORY_CLUSTER_MODE_ENABLED: bool({ default: false }),
   REDIS_CLUSTER_SERVICE_HOST: str({ default: undefined }),
   REDIS_CLUSTER_SERVICE_PORT: str({ default: undefined }),
   REDIS_CLUSTER_SERVICE_PORTS: str({ default: undefined }),
