@@ -40,9 +40,9 @@ const HiddenWholeRedactor = defineRedactor<object>({}, 'HiddenWhole');
  */
 const NamedFieldErrorRedactor = defineRedactor<IPayloadValidationError>(
   {
-    field: 'visible',
-    message: 'visible',
-    schemaPath: 'visible',
+    field: DataClassEnum.PAYLOAD,
+    message: DataClassEnum.PAYLOAD,
+    schemaPath: DataClassEnum.PAYLOAD,
     value: when<RedactableValue, IPayloadValidationError>(
       (_value, error, policy) => policy.matcher.match(error.field) !== undefined,
       HiddenWholeRedactor,

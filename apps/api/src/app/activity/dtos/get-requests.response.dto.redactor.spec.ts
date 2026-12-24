@@ -452,6 +452,19 @@ describe('RequestLogResponseDtoRedactor', () => {
       expect(body.ctx.errors).to.deep.equal([zodErrors[0], { ...zodErrors[1], otp: H }]);
     });
 
+    it("hides an error's own keys that match the word list, as in the rest of the body", () => {
+      const policy = buildRedactionPolicy(
+        resolveDataPrivacySettings({
+          hide: { enabled: true, payload: 'sensitive', messageContent: false, subscriber: false },
+          sensitiveFields: ['message', 'schemaPath'],
+        })
+      );
+      const { body } = redactError(withErrors([ORDER_ERROR]), policy);
+
+      expect(body.message).to.equal(H);
+      expect(body.ctx.errors).to.deep.equal([{ ...ORDER_ERROR, message: H, schemaPath: H }]);
+    });
+
     it('hides the whole body, path included, with Subscriber details or payloads on "All fields"', () => {
       for (const policy of [SUBSCRIBER_ONLY, PAYLOADS_ALL_ONLY, SUBSCRIBER_AND_SENSITIVE]) {
         const { body, note } = redactError(REJECTED_BODY, policy);
