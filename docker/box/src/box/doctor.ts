@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { log } from '../node/main.ts';
 import { poll } from '../node/poll.ts';
 import { output } from '../node/process.ts';
@@ -5,7 +6,7 @@ import { Applied, Applying, Baked, type BoxState, type DoctorReport } from '../s
 import { runnable } from './apply.ts';
 import { readFlags } from './flags.ts';
 import { isAlive, lockHolder } from './lock.ts';
-import { API_HEALTH, APPLIED, APPLYING, BAKED } from './paths.ts';
+import { API_HEALTH, APPLIED, APPLYING, BAKED, SOCKET_DEV_VARS } from './paths.ts';
 import { APPS, PROCESSES, STORES } from './processes.ts';
 import { httpStatus, readJson, waitForHttp } from './runtime.ts';
 import { list, pc, running, stopRunning, storesReady } from './supervisor.ts';
@@ -102,6 +103,10 @@ async function descendants(root: number): Promise<Array<number>> {
 export async function quiesce(): Promise<void> {
   await stopRunning(APPS);
   await stopRunning(STORES);
+  // Once the socket worker is stopped and before the snapshot is taken, remove its .dev.vars: it holds the per-boot
+  // JWT_SECRET and INTERNAL_API_KEY, which must never be saved into a sleep snapshot or the baked `base`. The socket
+  // process rewrites it from its environment on next start, so start and resume both recreate it.
+  fs.rmSync(SOCKET_DEV_VARS, { force: true });
 }
 
 export async function resume(): Promise<void> {
