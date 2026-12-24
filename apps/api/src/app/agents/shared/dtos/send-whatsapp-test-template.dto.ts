@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { IsNotEmpty, IsString, Matches } from 'class-validator';
 
 export class SendWhatsAppTestTemplateRequestDto {
@@ -42,6 +43,9 @@ export class SendWhatsAppTestTemplateErrorDto {
 }
 
 export class SendWhatsAppTestTemplateResponseDto {
+  @ApiProperty({ type: String, description: 'The subscriber the test was sent to' })
+  subscriberId: string;
+
   @ApiProperty({ type: Boolean, description: 'Whether Meta accepted the send request' })
   success: boolean;
 
@@ -50,4 +54,7 @@ export class SendWhatsAppTestTemplateResponseDto {
 
   @ApiPropertyOptional({ type: SendWhatsAppTestTemplateErrorDto, description: 'Populated when success is false' })
   error?: SendWhatsAppTestTemplateErrorDto;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }

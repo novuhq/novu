@@ -7,6 +7,7 @@ import {
 } from '@novu/application-generic';
 import {
   AgentIntegrationRepository,
+  AgentRepository,
   ChannelConnectionRepository,
   ChannelEndpointRepository,
   ConversationActivityRepository,
@@ -68,6 +69,8 @@ export const MARKERS = {
   channelEndpoint: 'zq9endpoint',
   connectionWorkspace: 'zq9workspace',
   connectionToken: 'zq9token',
+  waitingSender: 'zq9waitingsender',
+  waitingSubject: 'zq9waitingsubject',
 } as const;
 
 /** The seeded subscriber's ID, which Hide keeps visible. */
@@ -97,6 +100,7 @@ const notificationRepository = new NotificationRepository();
 const jobRepository = new JobRepository();
 const executionDetailsRepository = new ExecutionDetailsRepository();
 const messageRepository = new MessageRepository();
+const agentRepository = new AgentRepository();
 const agentIntegrationRepository = new AgentIntegrationRepository();
 const conversationRepository = new ConversationRepository();
 const conversationActivityRepository = new ConversationActivityRepository();
@@ -116,9 +120,10 @@ export type Seed = {
  * One organization in Production with Hide on (all three options, payloads on "All fields"), and a customer value
  * holding a marker in every place Hide hides: two subscribers' details and credentials, a run's payload and overrides,
  * a step's result, a message's content, a request log, its trace and an error body, a conversation's title and
- * metadata, an agent's message and question, a contact's answer and a channel endpoint. Customer data is stored through
- * the repositories, as the worker would store it; what holds none is created through the API, as the Owner, or with
- * Production's API key where only an API key writes outside Development.
+ * metadata, an agent's message and question, a contact's answer, the message waiting when a host first checked the
+ * inbox and a channel endpoint. Customer data is stored through the repositories, as the worker would store it; what
+ * holds none is created through the API, as the Owner, or with Production's API key where only an API key writes outside
+ * Development.
  */
 export async function seedOrganization(): Promise<Seed> {
   const session = await createSessionWithHide();
@@ -368,8 +373,8 @@ async function seedRun(session: UserSession, workflow: NotificationTemplateEntit
 }
 
 /**
- * A Slack thread of the relay agent with the subscriber, holding the agent's message, and a question the subscriber
- * answered.
+ * A Slack thread of the relay agent with the subscriber, holding the agent's message, a question the subscriber
+ * answered, and what a host found waiting when it first checked the inbox.
  */
 async function seedRelayThread(session: UserSession, relayAgentId: string, slackIntegrationId: string): Promise<void> {
   const environmentId = session.environment._id;
@@ -419,6 +424,22 @@ async function seedRelayThread(session: UserSession, relayAgentId: string, slack
     },
     expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   } satisfies Omit<HumanInteractionEntity, '_id' | 'createdAt' | 'updatedAt'>);
+  const checkedAt = new Date().toISOString();
+  await agentRepository.update(
+    { ...scope, _id: relayAgentId },
+    {
+      $set: {
+        'hosts.firstCheckedAt': checkedAt,
+        'hosts.waitingMessage': {
+          conversationId: IDENTIFIER,
+          from: `Maya ${MARKERS.waitingSender}`,
+          subject: `Refund for order 1042 ${MARKERS.waitingSubject}`,
+          at: checkedAt,
+          seenAt: checkedAt,
+        },
+      },
+    }
+  );
 }
 
 /**

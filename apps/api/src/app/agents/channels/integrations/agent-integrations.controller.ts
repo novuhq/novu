@@ -14,7 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { NoCustomerData, ProductFeature, RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, ProductFeature, RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import {
   ApiRateLimitCategoryEnum,
   DirectionEnum,
@@ -91,6 +91,7 @@ import {
   SendWhatsAppTestTemplateRequestDto,
   SendWhatsAppTestTemplateResponseDto,
 } from '../../shared/dtos/send-whatsapp-test-template.dto';
+import { SendWhatsAppTestTemplateResponseDtoRedactor } from '../../shared/dtos/send-whatsapp-test-template.dto.redactor';
 import { ConfigurePhotonWebhookCommand } from '../photon-imessage/configure-photon-webhook/configure-photon-webhook.command';
 import { ConfigurePhotonWebhook } from '../photon-imessage/configure-photon-webhook/configure-photon-webhook.usecase';
 import { PollPhotonDeviceAuthCommand } from '../photon-imessage/poll-photon-device-auth/poll-photon-device-auth.command';
@@ -387,6 +388,7 @@ export class AgentIntegrationsController {
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/whatsapp/test-template')
+  @SensitiveResource(SendWhatsAppTestTemplateResponseDtoRedactor)
   @ApiExcludeEndpoint()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -396,13 +398,13 @@ export class AgentIntegrationsController {
   })
   @ApiNotFoundResponse({ description: 'The agent or integration was not found.' })
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
-  sendAgentWhatsAppTestTemplate(
+  async sendAgentWhatsAppTestTemplate(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,
     @Param('integrationIdentifier') integrationIdentifier: string,
     @Body() body: SendWhatsAppTestTemplateRequestDto
   ): Promise<SendWhatsAppTestTemplateResponseDto> {
-    return this.sendWhatsAppTestTemplateUsecase.execute(
+    const result = await this.sendWhatsAppTestTemplateUsecase.execute(
       SendWhatsAppTestTemplateCommand.create({
         userId: user._id,
         environmentId: user.environmentId,
@@ -412,6 +414,9 @@ export class AgentIntegrationsController {
         subscriberId: body.subscriberId,
       })
     );
+
+    // The redactor reads whose number the answer holds.
+    return { ...result, subscriberId: body.subscriberId };
   }
 
   @Post('/:identifier/integrations/:integrationIdentifier/sendblue/test-message')

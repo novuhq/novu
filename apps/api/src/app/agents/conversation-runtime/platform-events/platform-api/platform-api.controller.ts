@@ -1,6 +1,21 @@
-import { Body, Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Req,
+  UseInterceptors,
+} from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import {
+  NoCustomerData,
+  RedactionInterceptor,
+  type RedactionRequest,
+  RequirePermissions,
+} from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../../../../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../../../../auth/framework/external-api.decorator';
@@ -21,6 +36,8 @@ export class PlatformApiController {
   constructor(private readonly platformApiProxy: PlatformApiProxyService) {}
 
   @Post('/:identifier/integrations/:integrationIdentifier/platform-api')
+  @NoCustomerData('the chat platform’s own answer, and a 403 for a caller Hide restricts')
+  @UseInterceptors(RedactionInterceptor)
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @SdkMethodName('callPlatformApi')
@@ -37,10 +54,21 @@ export class PlatformApiController {
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
   callPlatformApi(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Param('identifier') identifier: string,
     @Param('integrationIdentifier') integrationIdentifier: string,
     @Body() body: PlatformApiProxyRequestDto
   ): Promise<PlatformApiProxyResponseDto> {
+    /*
+     * The platform's answer can hold any message or profile, in a shape Novu doesn't know, so it can't be masked, and
+     * the call itself acts as the bot. Owners, Admins and API keys, such as a bridge's `ctx.platformApi`, still call it.
+     */
+    if (request.redactionPolicy?.restricted) {
+      throw new ForbiddenException(
+        "The platform API can't be called while Hide is on for your role. Owners and Admins can call it."
+      );
+    }
+
     return this.platformApiProxy.call(
       {
         environmentId: user.environmentId,

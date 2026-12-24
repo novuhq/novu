@@ -56,14 +56,7 @@ export const EXEMPT_CONTROLLERS: Record<string, string> = {
  * Routes that send customer data to callers Hide restricts, with the ticket that fixes each. They carry neither label
  * until then; the route check fails once one does, so its entry goes with the fix.
  */
-export const KNOWN_LEAKS: Record<string, string> = {
-  'apps/api/src/app/human/human-hosts.controller.ts#HumanHostsController.getHosts':
-    'NV-9976: a contact’s name and a conversation subject in waitingMessage',
-  'apps/api/src/app/agents/channels/integrations/agent-integrations.controller.ts#AgentIntegrationsController.sendAgentWhatsAppTestTemplate':
-    'NV-9976: the subscriber’s phone number in the recipient_not_allowed error',
-  'apps/api/src/app/agents/conversation-runtime/platform-events/platform-api/platform-api.controller.ts#PlatformApiController.callPlatformApi':
-    'NV-9976: Slack messages and user profiles from any Web API call',
-};
+export const KNOWN_LEAKS: Record<string, string> = {};
 
 const HTTP_METHOD_DECORATORS = new Set(['Get', 'Post', 'Put', 'Patch', 'Delete', 'Options', 'Head', 'All', 'Search']);
 /** How far into a route's response the check looks for a DTO with a redactor: the response, then three levels of fields. */
