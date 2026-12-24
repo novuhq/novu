@@ -23,6 +23,15 @@ When writing or reviewing a change, check these and call them out in the PR desc
 - Hot path: see above.
 - Edition gating: see Novu Distribution below.
 
+## Environment variables
+
+`api` and `ws` are moving to declared variables: each one is declared once, and that declaration gives the typed read (`env.X`) and the boot check. Prefer it for a new variable in those two apps. Everything else still uses `process.env` and the app's `config/env.validators.ts`.
+- Declare: in the app's `src/config/env.ts` if only that app reads it, otherwise in `libs/application-generic/src/config/env.schema.ts`. Give it a `description` of what it controls, and put `type: 'boolean'` and `default` there instead of parsing or falling back where it is read.
+- Read: `import { env } from '<relative path>/config/env'`, then `env.MY_VAR`. An undeclared name does not compile.
+- Check at boot: `boot: { api: 'required' }`, or `'checked'` when only a set value must be valid. Add `format: 'url' | 'port'` when it has one. Use `{ when: '<condition>', required: true }` for a rule that depends on the deployment (`ENV_CONDITIONS` in `env-validation.ts`).
+- Rename: declare the new name with `replaces: 'OLD_NAME'` and keep the old one with `deprecated: 'Use NEW_NAME instead.'`. The old name still works for deployments, boot warns about it, and new code can't read it.
+- Move an existing variable: declare it, switch every `process.env` read to `env.X`, and delete it from both `env.validators.ts` files.
+
 ## AI Boundaries
 
 ### Always
