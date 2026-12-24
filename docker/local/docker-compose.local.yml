@@ -1,13 +1,13 @@
 services:
   api:
     build:
-      dockerfile: "./apps/api/Dockerfile"
+      dockerfile: "./apps/api/Dockerfile.community"
       context: "../../.."
   worker:
     build:
-      dockerfile: "./apps/worker/Dockerfile"
+      dockerfile: "./apps/worker/Dockerfile.community"
       context: "../../.."
   ws:
     build:
-      dockerfile: "./apps/ws/Dockerfile"
+      dockerfile: "./apps/ws/Dockerfile.community"
       context: "../../.."

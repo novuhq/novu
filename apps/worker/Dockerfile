@@ -1,67 +1,78 @@
-FROM node:24.24.0-alpine3.24 AS dev_base
-RUN apk --update --no-cache add curl g++ make py3-pip git
+# Image for Novu Cloud and Enterprise self-hosted. Community: Dockerfile.community.
+# Targets: prod (one process, Enterprise), prod-cluster (pm2, Cloud, the default).
+
+ARG BASE_REGISTRY=cgr.dev/novu.co
+ARG NODE_VERSION=24
+
+# ------- BUILD ----------
+FROM ${BASE_REGISTRY}/node:${NODE_VERSION}-dev AS build
+ARG PACKAGE_PATH
 ENV NX_DAEMON=false
 
+# Toolchain for native addons.
+USER root
+RUN apk add --no-cache build-base libstdc++-dev python3 && \
+    npm --no-update-notifier --no-fund --global install pnpm@11.28.2 && \
+    pnpm --version
 
-RUN npm i pm2@6.0.14 -g
-RUN npm --no-update-notifier --no-fund --global install pnpm@11.28.2
-RUN pnpm --version
-
-
-USER 1000
 WORKDIR /usr/src/app
 
-# ------- DEV BUILD ----------
-FROM dev_base AS dev
-ARG PACKAGE_PATH
+COPY ./meta .
+COPY ./deps .
+COPY ./pkg .
 
-COPY --chown=1000:1000 ./meta .
-COPY --chown=1000:1000 ./deps .
-COPY --chown=1000:1000 ./pkg .
-
-RUN --mount=type=cache,id=pnpm-store-worker,target=/root/.pnpm-store \
- pnpm install --filter "novuhq" --filter "{${PACKAGE_PATH}}..."\
+RUN pnpm install --filter "novuhq" --filter "{${PACKAGE_PATH}}..."\
  --frozen-lockfile\
- --unsafe-perm\
- --reporter=silent
+ --unsafe-perm
 
 RUN NODE_ENV=production NX_DAEMON=false pnpm build:worker
 
 WORKDIR /usr/src/app/apps/worker
 
-RUN cp src/.example.env dist/.env
-RUN cp src/.env.development dist/.env.development
-RUN cp src/.env.production dist/.env.production
-RUN rm -f dist/.env.test dist/.env.ci
+RUN cp src/.example.env dist/.env && \
+    cp src/.env.development dist/.env.development && \
+    cp src/.env.production dist/.env.production && \
+    rm -f dist/.env.test dist/.env.ci
 
 WORKDIR /usr/src/app
 
-# ------- DEPLOY ----------
-FROM dev AS deploy
-
-WORKDIR /usr/src/app
+# Flat node_modules (no symlinks, no hoisting issues)
 RUN pnpm --filter @novu/worker deploy --legacy --prod /usr/src/deploy
 
-# ------- PRODUCTION BUILD ----------
-FROM node:24.24.0-alpine3.24 AS prod
+# pm2 for the prod-cluster target: the runtime image has no npm.
+RUN npm --no-update-notifier --no-fund --no-audit install --omit=dev --prefix /opt/pm2 pm2@6.0.14
+
+# ------- PRODUCTION: SINGLE PROCESS ----------
+FROM ${BASE_REGISTRY}/node:${NODE_VERSION}-slim AS prod
 
 ENV CI=true
+ENV NEW_RELIC_NO_CONFIG_FILE=true
+# The default (the working directory) is read-only here.
+ENV NEW_RELIC_LOG=/tmp/newrelic_agent.log
 
-RUN apk upgrade --no-cache && \
-    apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main --upgrade libcrypto3 libssl3 musl musl-utils && \
-    apk --no-cache add curl && \
-    npm i pm2@6.0.14 -g && \
-    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
-
-USER 1000
+# App files are owned by root, so the runtime user cannot change them.
+USER root
 WORKDIR /usr/src/app
 
-# Flat node_modules from pnpm deploy (no symlinks, no hoisting issues)
-COPY --chown=1000:1000 --from=deploy /usr/src/deploy .
+COPY --chown=0:0 --from=build /usr/src/deploy .
 
 # Built output (not included by pnpm deploy because dist is gitignored)
-COPY --chown=1000:1000 --from=dev /usr/src/app/apps/worker/dist ./dist
+COPY --chown=0:0 --from=build /usr/src/app/apps/worker/dist ./dist
 
-ENV NEW_RELIC_NO_CONFIG_FILE=true
+# Health probe: ["CMD", "node", "healthcheck.mjs"]
+COPY --chown=0:0 --from=build /usr/src/app/apps/worker/healthcheck.mjs ./healthcheck.mjs
 
-ENTRYPOINT [ "sh", "-c", "pm2-runtime start dist/main.js -i max" ]
+USER 65532:65532
+
+ENTRYPOINT [ "node", "dist/main.js" ]
+
+# ------- PRODUCTION: PM2 CLUSTER ----------
+FROM prod AS prod-cluster
+
+COPY --from=build /opt/pm2 /opt/pm2
+
+ENV PM2_HOME=/tmp/.pm2
+# pm2 runs `getconf` through a shell at start; without one it logs two errors.
+ENV PIDUSAGE_SILENT=1
+
+ENTRYPOINT [ "node", "/opt/pm2/node_modules/pm2/bin/pm2-runtime", "start", "dist/main.js", "-i", "max" ]

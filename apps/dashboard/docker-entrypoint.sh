@@ -1,5 +1,8 @@
 #!/bin/sh
 
+# Entrypoint of ./dockerfile.community. Keep in step with docker-entrypoint.mjs
+# (./dockerfile).
+
 # Build window._env_ object dynamically from all VITE_ environment variables
 ENV_VARS=""
 for var in $(printenv | grep '^VITE_' | cut -d= -f1); do
