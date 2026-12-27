@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertSafeSmtpOutboundTarget,
   assertSafeSmtpOutboundTargetSync,
@@ -50,6 +50,33 @@ describe('validate-smtp-outbound-target', () => {
         address: '8.8.8.8',
         port: 587,
       });
+    });
+  });
+
+  describe('NOVU_SAFE_OUTBOUND_ALLOW', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it.each(['10.0.0.5', '10.0.0.0/8'])('allows a private IP listed as %s', async (allowed) => {
+      vi.stubEnv('NOVU_SAFE_OUTBOUND_ALLOW', allowed);
+
+      expect(() => assertSafeSmtpOutboundTargetSync('10.0.0.5', 587, tlsEnabled)).not.toThrow();
+      await expect(resolveSafeSmtpPinnedTarget('10.0.0.5', 587, tlsEnabled)).resolves.toMatchObject({
+        address: '10.0.0.5',
+      });
+    });
+
+    it('still rejects a private IP that is not listed', () => {
+      vi.stubEnv('NOVU_SAFE_OUTBOUND_ALLOW', '10.0.0.5');
+
+      expect(() => assertSafeSmtpOutboundTargetSync('10.0.0.6', 587, tlsEnabled)).toThrow(SsrfBlockedError);
+    });
+
+    it('never allows the cloud metadata address', () => {
+      vi.stubEnv('NOVU_SAFE_OUTBOUND_ALLOW', '169.254.169.254');
+
+      expect(() => assertSafeSmtpOutboundTargetSync('169.254.169.254', 587, tlsEnabled)).toThrow(SsrfBlockedError);
     });
   });
 });
