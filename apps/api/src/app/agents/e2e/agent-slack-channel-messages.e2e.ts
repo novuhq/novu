@@ -246,11 +246,14 @@ describe('Agent Slack channel messages - emulate.dev #novu-v2', () => {
     expect(responses.map(({ status }) => status)).to.deep.equal([200, 200]);
     await waitFor('both turns', () => messages.length === 2);
 
-    const conversations = await conversationRepository.find({
-      _environmentId: ctx.session.environment._id,
-      _organizationId: ctx.session.organization._id,
-      'channels.platformThreadId': `slack:${channelId}:${threadTs}`,
-    });
+    const conversations = await conversationRepository.find(
+      {
+        _environmentId: ctx.session.environment._id,
+        _organizationId: ctx.session.organization._id,
+        'channels.platformThreadId': `slack:${channelId}:${threadTs}`,
+      },
+      ['_id']
+    );
     expect(conversations).to.have.length(1);
   });
 
