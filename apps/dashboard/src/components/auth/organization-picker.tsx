@@ -1230,7 +1230,14 @@ export function OrganizationPicker({
 
   const otherRegionsNote =
     hiddenOtherRegionCount > 0 ? (
-      <OtherRegionsNote count={hiddenOtherRegionCount} onShowAll={() => setIsShowingOtherRegions(true)} />
+      <OtherRegionsNote
+        count={hiddenOtherRegionCount}
+        // Back to the list: with every organization hidden the create form is open, and the list is what they asked for.
+        onShowAll={() => {
+          setIsShowingOtherRegions(true);
+          setView('picker');
+        }}
+      />
     ) : null;
 
   if (view === 'create') {
