@@ -209,11 +209,7 @@ export class AgentSubscriberResolver {
         ? await this.channelEndpointRepository.findByPlatformIdentity(identity)
         : await this.findEndpointInWorkspace(identity, params.platformWorkspaceId);
 
-    if (
-      endpoint &&
-      params.inboundWorkspaceId &&
-      (await this.isLinkedInOtherWorkspace(endpoint, params.inboundWorkspaceId))
-    ) {
+    if (params.inboundWorkspaceId && (await this.isHeldByOtherWorkspace(endpoint, params.inboundWorkspaceId))) {
       return this.resolveWorkspaceProvisionedSubscriber(params, params.inboundWorkspaceId);
     }
 
@@ -231,8 +227,11 @@ export class AgentSubscriberResolver {
   }
 
   /** Whether the link was made under a connection of a workspace that belongs to someone else than `workspaceId` does. */
-  private async isLinkedInOtherWorkspace(endpoint: ChannelEndpointEntity, workspaceId: string): Promise<boolean> {
-    if (!endpoint.connectionIdentifier) {
+  private async isHeldByOtherWorkspace(
+    endpoint: ChannelEndpointEntity | null,
+    workspaceId: string | undefined
+  ): Promise<boolean> {
+    if (!workspaceId || !endpoint?.connectionIdentifier) {
       return false;
     }
 
@@ -389,8 +388,9 @@ export class AgentSubscriberResolver {
    *   - Hit on lookup → return existing subscriberId.
    *   - Miss → provision and return the new subscriberId. The subscriberId is
    *     deterministic from `(orgId, integrationIdentifier, platform,
-   *     platformUserId)`, plus the workspace when it has a connection, so any retry — race-loss, transient error,
-   *     redelivery — lands on the same `Subscriber` row instead of
+   *     platformUserId)`, plus the workspace when it has a connection or
+   *     another workspace holds the user's link, so any retry — race-loss,
+   *     transient error, redelivery — lands on the same `Subscriber` row instead of
    *     accumulating phantoms. Slack/Teams/Telegram also create the
    *     ChannelEndpoint binding; email/WhatsApp/Sendblue identity lives on
    *     `Subscriber.email` / `Subscriber.phone` alone.
@@ -902,13 +902,28 @@ export class AgentSubscriberResolver {
      * unique index, and on E11000 we read back the winner row, unless that
      * row links the user in another customer's workspace.
      */
+    const identity = {
+      _environmentId: params.environmentId,
+      _organizationId: params.organizationId,
+      integrationIdentifier: params.integrationIdentifier,
+      type: endpointConfig.endpointType,
+      endpointField: endpointConfig.identityField,
+      endpointValue: params.platformUserId,
+    };
     const connection = await this.findWorkspaceConnection(params);
+    // The id that `resolveWorkspaceProvisionedSubscriber` looks for, so the next turn finds this subscriber.
+    const hasOwnId =
+      !!connection ||
+      (await this.isHeldByOtherWorkspace(
+        params.inboundWorkspaceId ? await this.channelEndpointRepository.findByPlatformIdentity(identity) : null,
+        params.inboundWorkspaceId
+      ));
     const subscriberId = buildPlatformSubscriberId({
       organizationId: params.organizationId,
       integrationIdentifier: params.integrationIdentifier,
       platform: params.platform,
       platformUserId: params.platformUserId,
-      workspaceId: connection ? params.inboundWorkspaceId : undefined,
+      workspaceId: hasOwnId ? params.inboundWorkspaceId : undefined,
     });
     const firstName = params.authorFullName?.trim() || params.authorUserName?.trim() || undefined;
     const firstSeenAt = new Date().toISOString();
@@ -962,14 +977,7 @@ export class AgentSubscriberResolver {
         throw err;
       }
 
-      const winner = await this.channelEndpointRepository.findByPlatformIdentity({
-        _environmentId: params.environmentId,
-        _organizationId: params.organizationId,
-        integrationIdentifier: params.integrationIdentifier,
-        type: endpointConfig.endpointType,
-        endpointField: endpointConfig.identityField,
-        endpointValue: params.platformUserId,
-      });
+      const winner = await this.channelEndpointRepository.findByPlatformIdentity(identity);
 
       if (!winner) {
         // Duplicate key fired but no winning row visible — pathological
@@ -977,8 +985,9 @@ export class AgentSubscriberResolver {
         throw err;
       }
 
-      if (params.inboundWorkspaceId && (await this.isLinkedInOtherWorkspace(winner, params.inboundWorkspaceId))) {
-        return subscriberId;
+      if (await this.isHeldByOtherWorkspace(winner, params.inboundWorkspaceId)) {
+        // Linked there only just now: start again, to get an id of this workspace's own.
+        return hasOwnId ? subscriberId : this.provisionSubscriberAndEndpoint(params);
       }
 
       this.logger.debug(
@@ -1108,7 +1117,7 @@ function buildPlatformSubscriberId(params: {
   integrationIdentifier: string;
   platform: AgentPlatformEnum;
   platformUserId: string;
-  /** Set for a user provisioned under a workspace's connection. Ids made without it must not change. */
+  /** Set when the workspace has a connection or another one holds the user's link. Ids made without it must not change. */
   workspaceId?: string;
 }): string {
   const identity = `${params.organizationId}:${params.integrationIdentifier}:${params.platform}:${params.platformUserId}`;

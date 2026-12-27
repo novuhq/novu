@@ -1185,5 +1185,41 @@ describe('AgentSubscriberResolver', () => {
       expect(await resolver.resolveOrProvision(inboundLookup)).to.deep.equal(first);
       expect(createOrUpdateSubscriber.execute.calledOnce).to.equal(true);
     });
+
+    it('finds the separate subscriber again when this workspace has no connection', async () => {
+      const findBySubscriberId = sinon.stub().resolves(null);
+      const { resolver, createOrUpdateSubscriber } = makeResolver({
+        findByPlatformIdentity: sinon.stub().resolves(linkedInA),
+        findConnection: connectionsStub([connA]),
+        createChannelEndpointExecute: sinon.stub().rejects(DUPLICATE_KEY_ERROR),
+        findBySubscriberId,
+      });
+
+      const inB = await resolver.resolveOrProvision(inboundLookup);
+      const { subscriberId, data } = createOrUpdateSubscriber.execute.firstCall.args[0];
+      const inC = await resolver.resolveOrProvision({ ...inboundLookup, inboundWorkspaceId: 'T-C' });
+      expect(inB).to.deep.equal({ outcome: 'resolved', subscriberId });
+      expect(inC).to.not.deep.equal(inB);
+
+      findBySubscriberId.withArgs('env-1', subscriberId).resolves({ subscriberId, data });
+      expect(await resolver.resolveSubscriber(inboundLookup)).to.deep.equal(inB);
+    });
+
+    it('gives an id of its own when another workspace links the user while it is provisioned', async () => {
+      const findByPlatformIdentity = sinon.stub().resolves(linkedInA);
+      findByPlatformIdentity.onCall(0).resolves(null);
+      findByPlatformIdentity.onCall(1).resolves(null);
+      const { resolver, createOrUpdateSubscriber } = makeResolver({
+        findByPlatformIdentity,
+        findConnection: connectionsStub([connA]),
+        createChannelEndpointExecute: sinon.stub().rejects(DUPLICATE_KEY_ERROR),
+      });
+
+      const result = await resolver.resolveOrProvision(inboundLookup);
+      const [first, second] = createOrUpdateSubscriber.execute.getCalls().map((call) => call.args[0].subscriberId);
+
+      expect(second).to.not.equal(first);
+      expect(result).to.deep.equal({ outcome: 'resolved', subscriberId: second });
+    });
   });
 });

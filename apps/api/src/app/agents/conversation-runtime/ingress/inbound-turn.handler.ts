@@ -55,7 +55,6 @@ import { extractMsTeamsTenantId } from '../../shared/util/msteams-activity';
 import { type AutoProvisionPlatform, shouldAutoProvisionInbound } from '../../shared/util/platform-endpoint-config';
 import { asRecord } from '../../shared/util/raw-record';
 import { inboundWorkspaceIdOf } from '../../shared/util/slack-event-workspace';
-import { extractWorkspaceId } from '../../shared/util/workspace-id';
 import { decideInboundAccess, type InboundAccess, type InboundSender, replyToRefusal } from '../access/inbound-access';
 import { InboundAckService } from '../ack/inbound-ack.service';
 import { AgentAttachmentStorage, type StoredAttachment } from '../conversation/agent-attachment-storage.service';
@@ -503,7 +502,7 @@ export class AgentInboundHandler implements OnModuleInit {
       platformUserId: message.author.userId,
       firstMessageText: resolveInboundFirstMessageText(config.platform, message),
       isDirectMessage: thread.isDM,
-      workspaceId: extractWorkspaceId(config.platform, message.raw) ?? undefined,
+      workspaceId: inboundWorkspaceIdOf(config.platform, message.raw),
       identifier: this.webChatConversationIdentifier(config.platform, platformThreadId),
       notificationId: workflowOriginResolution?.notificationId,
       contextKeys:
@@ -1691,7 +1690,7 @@ export class AgentInboundHandler implements OnModuleInit {
     switch (config.platform) {
       case AgentPlatformEnum.SLACK: {
         try {
-          const workspaceId = extractWorkspaceId(config.platform, message.raw) ?? undefined;
+          const workspaceId = inboundWorkspaceIdOf(config.platform, message.raw);
           const installation = await this.agentConfigResolver.resolveSlackInstallation(
             config.environmentId,
             config.organizationId,
@@ -2496,7 +2495,7 @@ export class AgentInboundHandler implements OnModuleInit {
       platformUserId: userId,
       firstMessageText: `[action:${action.id}]`,
       isDirectMessage: thread.isDM,
-      workspaceId: extractWorkspaceId(config.platform, rawEvent) ?? undefined,
+      workspaceId: inboundWorkspaceIdOf(config.platform, rawEvent),
       notificationId: workflowOriginResolution?.notificationId,
       contextKeys:
         config.platform === AgentPlatformEnum.WEB_CHAT

@@ -592,6 +592,11 @@ describe('Cross-tenant Slack and Teams subscriber binding #novu-v2', () => {
       await mentionFromWorkspaceA(WORKSPACE_B);
 
       expect(bridgeCalls[0].subscriber).to.equal(null);
+      const [conversation] = await conversationRepository.find(
+        { _environmentId: ctx.session.environment._id, _organizationId: ctx.session.organization._id },
+        '*'
+      );
+      expect(conversation.channels[0].workspace?.id).to.equal(WORKSPACE_B);
     });
 
     it('still binds the user in the workspace they were linked in', async () => {
