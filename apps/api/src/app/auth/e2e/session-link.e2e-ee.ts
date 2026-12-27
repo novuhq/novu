@@ -35,6 +35,8 @@ describe('Novu links of a dashboard session #novu-v2', () => {
   it('refuses a session that names an organization linked to another Clerk organization', async () => {
     const other = await organizationRepository.create({ name: 'Other', externalId: `org_other_${Date.now()}` });
     await session.updateEETokenClaims({ externalOrgId: other._id });
+    // Without an environment, only the organization link can refuse the session.
+    session.testAgent.set('Novu-Environment-Id', '');
 
     await expectStatusEverywhere(401);
     await organizationRepository.delete({ _id: other._id });

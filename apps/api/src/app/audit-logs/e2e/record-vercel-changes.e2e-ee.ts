@@ -59,7 +59,10 @@ describe('Audit log: Vercel #novu-v2', () => {
       );
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    // Every test links the same projects, which only one organization may hold.
+    await organizationRepository.update({ _id: session().organization._id }, { $set: { partnerConfigurations: [] } });
+
     for (const key of VERCEL_ENV) {
       if (savedEnv[key] === undefined) {
         delete process.env[key];
