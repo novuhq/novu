@@ -96,6 +96,10 @@ A few side effects for Authors and Viewers:
 
 Hide doesn't cover context, topic, and tenant data.
 
+<Note>
+  **Hide controls what Novu shows, not what your team can send.** A member who can trigger workflows can still send customer data to someone else, for example by adding themselves as a recipient with `overrides.email`. A workflow change made in Development, such as an HTTP request step that sends subscriber data to another server, does the same once an Owner or Admin publishes it.
+</Note>
+
 ## Filter sensitive fields
 
 Every step of a workflow run uses the real values. Once the run finishes, Novu replaces the values of sensitive fields in what it stores for that run with `[filtered]`. Everyone then sees `[filtered]`, including Owners, Admins, and API keys.
