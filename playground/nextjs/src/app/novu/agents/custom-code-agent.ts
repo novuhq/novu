@@ -21,7 +21,7 @@ const HELP = [
   '- `ask` / `choose` / `tell` — `ctx.ask(...)` / `ctx.choose(...)` / `ctx.tell(...)`',
   '- `weather <city>` — a `get_weather` tool call gated by `ctx.toolApproval`',
   '- `watch` — in a Slack channel, without a mention: I follow the thread (needs `message.channels` under Platform events)',
-  '- `unwatch` — I go back to answering only @mentions in this thread',
+  '- `unwatch` — I go back to answering only when mentioned in this thread',
 ].join('\n');
 
 const DEPLOY_QUESTION = 'Deploy v2.4.1 to production?';
@@ -149,11 +149,11 @@ export const customCodeAgent = agent('custom-code-agent', {
       case 'weather':
         return ctx.toolApproval.request({ id: `weather-${Date.now()}`, name: 'get_weather', input: { city: arg || 'Berlin' } });
       case 'watch':
-        return 'Watching this thread. No need to @mention me. Say `unwatch` to stop.';
+        return 'Watching this thread. No need to mention me. Say `unwatch` to stop.';
       case 'unwatch':
         ctx.unsubscribe();
 
-        return 'Stopped watching. @mention me when you need me.';
+        return 'Stopped watching. Mention me when you need me.';
       default:
         return HELP;
     }
