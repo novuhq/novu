@@ -1417,6 +1417,7 @@ export class AgentInboundHandler implements OnModuleInit {
         // A relay's WhatsApp senders are its contacts only by a number they proved, never by a profile phone.
         isHumanRelay: config.isHumanRelay,
         inboundWorkspaceId: inboundWorkspaceIdOf(config.platform, raw),
+        isOpenAccess: config.subscriberAccess === AgentSubscriberAccessEnum.OPEN,
       });
     } catch (err) {
       this.logger.warn(err, `[agent:${agentId}] Subscriber resolution failed (${operation}), continuing without it`);

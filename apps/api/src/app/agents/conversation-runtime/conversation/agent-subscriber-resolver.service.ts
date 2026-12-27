@@ -69,6 +69,11 @@ export interface ResolveSubscriberParams {
    * connection, or one since deleted) is still used. Omit when unknown.
    */
   inboundWorkspaceId?: string;
+  /**
+   * The agent admits anyone. Only then is a user with no link found by the subscriber provisioned for them in this
+   * workspace: a found subscriber counts as known, so elsewhere it would let an unlinked user back in.
+   */
+  isOpenAccess?: boolean;
 }
 
 export interface ResolveOrProvisionParams extends ResolveSubscriberParams {
@@ -217,6 +222,10 @@ export class AgentSubscriberResolver {
       this.logger.debug(`Resolved platform user ${platform}:${platformUserId} → subscriber ${endpoint.subscriberId}`);
 
       return { outcome: 'resolved', subscriberId: endpoint.subscriberId };
+    }
+
+    if (params.isOpenAccess && params.inboundWorkspaceId) {
+      return this.resolveWorkspaceProvisionedSubscriber(params, params.inboundWorkspaceId);
     }
 
     this.logger.debug(
@@ -911,13 +920,7 @@ export class AgentSubscriberResolver {
       endpointValue: params.platformUserId,
     };
     const connection = await this.findWorkspaceConnection(params);
-    // The id that `resolveWorkspaceProvisionedSubscriber` looks for, so the next turn finds this subscriber.
-    const hasOwnId =
-      !!connection ||
-      (await this.isHeldByOtherWorkspace(
-        params.inboundWorkspaceId ? await this.channelEndpointRepository.findByPlatformIdentity(identity) : null,
-        params.inboundWorkspaceId
-      ));
+    const hasOwnId = !!connection || (await this.needsOwnWorkspaceId(params, identity));
     const subscriberId = buildPlatformSubscriberId({
       organizationId: params.organizationId,
       integrationIdentifier: params.integrationIdentifier,
@@ -1010,6 +1013,28 @@ export class AgentSubscriberResolver {
     );
 
     return subscriberId;
+  }
+
+  /**
+   * Whether a user of a workspace with no connection gets the id `resolveWorkspaceProvisionedSubscriber` looks for:
+   * another workspace holds their link, or held it when they were first provisioned here.
+   */
+  private async needsOwnWorkspaceId(
+    params: ResolveOrProvisionParams,
+    identity: Parameters<ChannelEndpointRepository['findByPlatformIdentity']>[0]
+  ): Promise<boolean> {
+    if (!params.inboundWorkspaceId) {
+      return false;
+    }
+
+    const endpoint = await this.channelEndpointRepository.findByPlatformIdentity(identity);
+    if (await this.isHeldByOtherWorkspace(endpoint, params.inboundWorkspaceId)) {
+      return true;
+    }
+
+    const provisioned = await this.resolveWorkspaceProvisionedSubscriber(params, params.inboundWorkspaceId);
+
+    return provisioned.outcome === 'resolved';
   }
 
   /** A connection of the workspace the turn happened in, so the new link is tied to that workspace. */
