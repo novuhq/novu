@@ -1,10 +1,18 @@
 import { useClerk, useAuth as useClerkAuth, useUser } from '@clerk/react';
-import { CLI_DEVICE_SESSION_NAME_NOVU_CONNECT, FeatureFlagsKeysEnum, PermissionsEnum } from '@novu/shared';
+import {
+  CLI_AUTH_PROJECT_PARAM,
+  CLI_DEVICE_SESSION_NAME_NOVU_CONNECT,
+  FeatureFlagsKeysEnum,
+  PermissionsEnum,
+  sanitizeCliAuthProjectName,
+} from '@novu/shared';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RiArrowRightSLine, RiCheckLine, RiCommandLine, RiLockLine } from 'react-icons/ri';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { approveCliDeviceSession } from '@/api/cli-auth';
+import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
+import { CliSetupSignIn } from '@/components/auth/cli-setup-sign-in';
 import { AuthLayout } from '@/components/auth-layout';
 import { PageMeta } from '@/components/page-meta';
 import { Button } from '@/components/primitives/button';
@@ -12,11 +20,12 @@ import { showErrorToast, showSuccessToast } from '@/components/primitives/sonner
 import { EnvironmentProvider } from '@/context/environment/environment-provider';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useSegment } from '@/context/segment';
-import { useFeatureFlag } from '@/hooks/use-feature-flag';
+import { useFeatureFlag, useLaunchDarklyIdentified } from '@/hooks/use-feature-flag';
 import { useFetchApiKeys } from '@/hooks/use-fetch-api-keys';
 import { useHasPermission } from '@/hooks/use-has-permission';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { useTelemetry } from '@/hooks/use-telemetry';
-import { clearPendingCliAuth, storePendingCliAuth } from '@/utils/cli-auth-pending';
+import { clearPendingCliAuth, isCliSetupSignIn, storePendingCliAuth } from '@/utils/cli-auth-pending';
 import { persistCliOnboardingSessionId, readActiveCliOnboardingSessionId } from '@/utils/cli-onboarding-identity';
 import { clearConnectProvisioning } from '@/utils/connect';
 import { readOnboardingSessionId } from '@/utils/onboarding-session-id';
@@ -36,6 +45,12 @@ export const CliAuthPage = () => {
   const deviceCode = searchParams.get('device_code');
   const callerName = searchParams.get('name');
   const onboardingSessionId = readOnboardingSessionId(searchParams);
+  const project = sanitizeCliAuthProjectName(searchParams.get(CLI_AUTH_PROJECT_PARAM)) ?? null;
+
+  // A coding agent's setup sign-in has its own screens, with the rest of the agent setup onboarding.
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
+  const isSetupSignIn = isCliSetupSignIn(callerName) && isValidDeviceCode(deviceCode);
+  const isFlagContextReady = useFlagContextReadyWithin(FLAG_CONTEXT_TIMEOUT_MS);
 
   useEffect(() => {
     if (isValidDeviceCode(deviceCode)) {
@@ -43,9 +58,10 @@ export const CliAuthPage = () => {
         deviceCode,
         name: callerName,
         onboardingSessionId: onboardingSessionId ?? null,
+        project,
       });
     }
-  }, [deviceCode, callerName, onboardingSessionId]);
+  }, [deviceCode, callerName, onboardingSessionId, project]);
 
   useEffect(() => {
     if (!onboardingSessionId) return;
@@ -65,9 +81,29 @@ export const CliAuthPage = () => {
   if (!isSignedIn) {
     const search = window.location.search;
     const redirectUrl = `${ROUTES.CLI_AUTH}${search}`;
-    const signInUrl = `${ROUTES.SIGN_IN}?redirect_url=${encodeURIComponent(redirectUrl)}`;
+    // The agent's prompt reaches people who have no account yet, so its sign-in starts on the sign-up page.
+    const authRoute = isSetupSignIn && isAgentSetupOnboardingEnabled ? ROUTES.SIGN_UP : ROUTES.SIGN_IN;
+    const signInUrl = `${authRoute}?redirect_url=${encodeURIComponent(redirectUrl)}`;
 
     return <Navigate to={signInUrl} replace />;
+  }
+
+  if (isSetupSignIn) {
+    // The flag is evaluated for the organization, so wait for it rather than show one page and then the other.
+    if (!isFlagContextReady) {
+      return null;
+    }
+
+    if (isAgentSetupOnboardingEnabled) {
+      return (
+        <AuthSplitLayout>
+          <EnvironmentProvider>
+            <PageMeta title="Connect your coding agent" />
+            <CliSetupSignIn deviceCode={deviceCode} project={project} onboardingSessionId={onboardingSessionId} />
+          </EnvironmentProvider>
+        </AuthSplitLayout>
+      );
+    }
   }
 
   return (
@@ -78,6 +114,30 @@ export const CliAuthPage = () => {
       </EnvironmentProvider>
     </AuthLayout>
   );
+};
+
+const FLAG_CONTEXT_TIMEOUT_MS = 3000;
+
+/** True once the flags are evaluated for the user's organization, or after `timeoutMs` so the page never hangs. */
+function useFlagContextReadyWithin(timeoutMs: number): boolean {
+  const isIdentified = useLaunchDarklyIdentified();
+  const [hasTimedOut, setHasTimedOut] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setHasTimedOut(true), timeoutMs);
+
+    return () => clearTimeout(timer);
+  }, [timeoutMs]);
+
+  return isIdentified || hasTimedOut;
+}
+
+type CliCaller = 'connect' | 'setup' | 'wizard';
+
+const CALLER_DISPLAY_NAMES: Record<CliCaller, string> = {
+  connect: 'Novu Connect',
+  setup: 'Novu CLI',
+  wizard: 'Novu Wizard',
 };
 
 function CliAuthContent() {
@@ -100,7 +160,9 @@ function CliAuthContent() {
   const canReadApiKeys = has({ permission: PermissionsEnum.API_KEY_READ });
 
   const isConnect = callerName === CLI_DEVICE_SESSION_NAME_NOVU_CONNECT;
-  const callerDisplayName = isConnect ? 'Novu Connect' : 'Novu Wizard';
+  // The setup sign-in of `novu init` lands here when the agent setup onboarding is off for the organization.
+  const caller: CliCaller = isConnect ? 'connect' : isCliSetupSignIn(callerName) ? 'setup' : 'wizard';
+  const callerDisplayName = CALLER_DISPLAY_NAMES[caller];
   const signedInEmail = user?.primaryEmailAddress?.emailAddress;
 
   const apiKey = apiKeysQuery.data?.data?.[0]?.key;
@@ -175,7 +237,7 @@ function CliAuthContent() {
 
   const reason = (() => {
     if (!deviceCodeOk) return 'This page must be opened from the Novu CLI.';
-    if (!isConnect && !isLlmGatewayEnabled) {
+    if (caller === 'wizard' && !isLlmGatewayEnabled) {
       return `${callerDisplayName} is not enabled for your account yet.`;
     }
     if (isAuthorizeDataLoading) return null;
@@ -220,7 +282,7 @@ function CliAuthContent() {
               <br />
               account and be able to:
             </h1>
-            <ScopeList isConnect={isConnect} />
+            <ScopeList caller={caller} />
           </div>
 
           {reason ? (
@@ -333,40 +395,55 @@ type ScopeItem = {
   parts: ScopePart[];
 };
 
-function ScopeList({ isConnect }: { isConnect: boolean }) {
-  const scopes: ScopeItem[] = isConnect
-    ? [
-        {
-          parts: [{ text: 'Read', bold: true }, { text: ' your Novu API key for the selected environment' }],
-        },
-        {
-          parts: [
-            { text: 'Create', bold: true },
-            { text: ' and ' },
-            { text: 'manage', bold: true },
-            { text: ' agents on your behalf' },
-          ],
-        },
-        {
-          parts: [{ text: 'Connect', bold: true }, { text: ' channels to your agent' }],
-        },
-      ]
-    : [
-        {
-          parts: [{ text: 'Read', bold: true }, { text: ' your Novu API key for the selected environment' }],
-        },
-        {
-          parts: [{ text: 'Trigger', bold: true }, { text: ' workflows on your behalf during the integration' }],
-        },
-        {
-          parts: [
-            { text: 'Create', bold: true },
-            { text: ' or ' },
-            { text: 'update', bold: true },
-            { text: ' workflows via Novu MCP' },
-          ],
-        },
-      ];
+const SETUP_SCOPES: ScopeItem[] = [
+  {
+    parts: [{ text: 'Read', bold: true }, { text: ' your Novu API key for the selected environment' }],
+  },
+  {
+    parts: [{ text: 'Create', bold: true }, { text: ' workflows on your behalf' }],
+  },
+  {
+    parts: [{ text: 'Send', bold: true }, { text: ' test notifications' }],
+  },
+];
+
+function ScopeList({ caller }: { caller: CliCaller }) {
+  const scopes: ScopeItem[] =
+    caller === 'setup'
+      ? SETUP_SCOPES
+      : caller === 'connect'
+        ? [
+            {
+              parts: [{ text: 'Read', bold: true }, { text: ' your Novu API key for the selected environment' }],
+            },
+            {
+              parts: [
+                { text: 'Create', bold: true },
+                { text: ' and ' },
+                { text: 'manage', bold: true },
+                { text: ' agents on your behalf' },
+              ],
+            },
+            {
+              parts: [{ text: 'Connect', bold: true }, { text: ' channels to your agent' }],
+            },
+          ]
+        : [
+            {
+              parts: [{ text: 'Read', bold: true }, { text: ' your Novu API key for the selected environment' }],
+            },
+            {
+              parts: [{ text: 'Trigger', bold: true }, { text: ' workflows on your behalf during the integration' }],
+            },
+            {
+              parts: [
+                { text: 'Create', bold: true },
+                { text: ' or ' },
+                { text: 'update', bold: true },
+                { text: ' workflows via Novu MCP' },
+              ],
+            },
+          ];
 
   return (
     <ul className="flex w-full flex-col px-3 py-2">

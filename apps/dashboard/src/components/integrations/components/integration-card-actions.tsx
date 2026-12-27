@@ -32,8 +32,8 @@ import {
 import { ToastIcon } from '@/components/primitives/sonner';
 import { showErrorToast, showSuccessToast, showToast, showWarningToast } from '@/components/primitives/sonner-helpers';
 import { useEnvironment } from '@/context/environment/hooks';
+import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
-import { useHasPermission } from '@/hooks/use-has-permission';
 import { QueryKeys } from '@/utils/query-keys';
 import { cn } from '@/utils/ui';
 import { canOfferVerifyIntegration, useVerifyIntegration } from './hooks/use-integration-verification';
@@ -58,7 +58,7 @@ type IntegrationCardActionsProps = {
 
 /** The card's "…" menu: quick actions on the integration, in the current environment. */
 export function IntegrationCardActions({ integration, onEdit }: IntegrationCardActionsProps) {
-  const has = useHasPermission();
+  const canManage = useCanManageIntegrations();
   const queryClient = useQueryClient();
   const { currentEnvironment, environments = [] } = useEnvironment();
   const { integrations = [] } = useFetchIntegrations();
@@ -68,7 +68,7 @@ export function IntegrationCardActions({ integration, onEdit }: IntegrationCardA
   // Setting primary clears an integration's routing conditions; this holds the action awaiting that confirmation.
   const [conditionsLossAction, setConditionsLossAction] = useState<{ run: () => void } | null>(null);
 
-  const canWrite = has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !!currentEnvironment;
+  const canWrite = canManage(integration._environmentId) && !!currentEnvironment;
   const supportsPrimary = !!integration.channel && CHANNELS_WITH_PRIMARY.includes(integration.channel);
   // Same rule as the settings sheet: Inbox and Novu's demo providers can't be deleted.
   const canDelete = integration.channel !== ChannelTypeEnum.IN_APP && !isDemoIntegration(integration.providerId);

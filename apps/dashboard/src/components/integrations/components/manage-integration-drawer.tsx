@@ -394,8 +394,8 @@ export function IntegrationDetailsPanel({
   onSelect: (integration: IIntegration) => void;
   /** Opens an empty form to set the integration up in an environment that doesn't have it. */
   onAddToEnvironment?: (environment: IEnvironment) => void;
-  /** False where it can't be added: read-only members, Inbox and Novu's demo providers. */
-  canAddToEnvironment?: boolean;
+  /** False where it can't be added: an environment the member can't change, Inbox and Novu's demo providers. */
+  canAddToEnvironment?: (environment: IEnvironment) => boolean;
 }) {
   const isLive = (environment: IEnvironment) => environment.type === EnvironmentTypeEnum.PROD;
   const isSetUp = (environment: IEnvironment) => matches.some((match) => match._environmentId === environment._id);
@@ -414,7 +414,7 @@ export function IntegrationDetailsPanel({
   // A dashed row: the integration isn't set up in this environment (env/list-item, Setup=Missing). The whole row opens
   // an empty form to add it there; copying the open one's setup is "Copy to…" beside the environment's name.
   const renderMissingRow = (environment: IEnvironment) => {
-    const canAdd = canAddToEnvironment && !!onAddToEnvironment;
+    const canAdd = !!canAddToEnvironment?.(environment) && !!onAddToEnvironment;
     const content = (
       <>
         <DashedOutline />
