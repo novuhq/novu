@@ -444,8 +444,8 @@ function deliverySteps({ delay }: { delay: boolean }): CreateTemplatePayload['st
 }
 
 /**
- * Runs a one-step workflow in Production until its log reaches ClickHouse, and returns the run, its step logs, and all
- * the step logs, traces and job errors stored for the organization as one text.
+ * Runs a one-step workflow in Production until its log reaches ClickHouse, and returns the run, its step logs, and as
+ * one text its step logs and job errors with every trace of the organization.
  */
 async function runStep(
   organization: Organization,

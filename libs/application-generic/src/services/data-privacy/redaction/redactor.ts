@@ -6,6 +6,7 @@ import {
   HIDDEN_VALUE,
   type HideMode,
   type RedactionNote,
+  type SensitiveFieldMatch,
   type SensitiveFieldMatcher,
   type SensitiveFieldPathSegment,
 } from '@novu/shared';
@@ -500,13 +501,18 @@ function applyBlockRule(rule: BlockRule, value: RedactableValue, visit: Visit): 
   }
 
   if (rule.json) {
-    return applyJsonBlockRule(rule, value, visit);
+    return applyJsonBlockRule(rule, mode, value, visit);
   }
 
   return isNarrowedToSensitiveFields(mode, visit) ? hideSensitiveFields(value, visit) : hideBlock(value, visit);
 }
 
-function applyJsonBlockRule(rule: JsonBlockRule, value: RedactableValue, visit: Visit): RedactableValue {
+function applyJsonBlockRule(
+  rule: JsonBlockRule,
+  mode: HideMode,
+  value: RedactableValue,
+  visit: Visit
+): RedactableValue {
   // An empty string holds no JSON and nothing to hide.
   if (value === '') {
     return value;
@@ -518,7 +524,7 @@ function applyJsonBlockRule(rule: JsonBlockRule, value: RedactableValue, visit: 
     return hideBlock(value, visit);
   }
 
-  if (!isNarrowedToSensitiveFields(visit.policy.modes[rule.block], visit)) {
+  if (!isNarrowedToSensitiveFields(mode, visit)) {
     return JSON.stringify(hideBlock(parsed, visit));
   }
 
@@ -538,22 +544,22 @@ function applyJsonBlockRule(rule: JsonBlockRule, value: RedactableValue, visit: 
  */
 function hideSensitiveFields(value: RedactableValue, visit: Visit, quoted: QuotedValue[] = []): RedactableValue {
   try {
-    const quotes = quoted.map(({ path, hidden }) => ({
-      path,
-      replace: () => {
-        record(visit.note.hidden, [...visit.path, ...path]);
+    // The last match given for a path wins, so a matching key comes after a value quoted under it.
+    const matches = [...quoted, ...findSensitiveFields(value, visit.policy.matcher)];
 
-        return hidden;
-      },
-    }));
-    const matches = findSensitiveFields(value, visit.policy.matcher).map(({ path }) => ({
-      path,
-      replace: (matched: RedactableValue) => hideWhole(matched, { ...visit, path: [...visit.path, ...path] }),
-    }));
-    // The last replacement given for a path wins, and one higher up covers everything below it.
-    const replacements = [...quotes, ...matches];
+    return matches.length === 0
+      ? value
+      : replaceMatches(value, matches, (matched, match) => {
+          const path = [...visit.path, ...match.path];
 
-    return replacements.length === 0 ? value : applyReplacements(value, replacements);
+          if (!('hidden' in match)) {
+            return hideWhole(matched, { ...visit, path });
+          }
+
+          record(visit.note.hidden, path);
+
+          return match.hidden;
+        });
   } catch (error) {
     if (error instanceof RangeError) {
       return hideWhole(value, visit);
@@ -645,27 +651,28 @@ function maskAll(value: RedactableValue, depth = 0): RedactableValue {
 
 const JSON_KEY = Symbol('JSON string');
 
-/** What the caller sees in place of the value at a path. */
-type Replacement = {
-  path: readonly SensitiveFieldPathSegment[];
-  replace(found: RedactableValue): RedactableValue;
-};
+/** What the caller doesn't see: the value of a matching key, or a quoted one. */
+type HiddenMatch = SensitiveFieldMatch | QuotedValue;
 
-/** The replacements under one point of a value: the one for it, or the keys (or JSON string) leading to deeper ones. */
-type ReplacementTree = {
-  replace?: Replacement['replace'];
-  children: Map<string | number | typeof JSON_KEY, ReplacementTree>;
+/** The matches under one point of a value: the match ending there, or the keys (or JSON string) leading to deeper ones. */
+type MatchTree = {
+  match?: HiddenMatch;
+  children: Map<string | number | typeof JSON_KEY, MatchTree>;
 };
 
 /**
- * The value with every replacement made in one rebuild: each object on the way to one copied once, and each string
- * holding JSON parsed and serialized once, however many it holds.
+ * The value with every match replaced in one rebuild: each object on the way to a match copied once, and each string
+ * holding JSON parsed and serialized once, however many matches it holds.
  */
-function applyReplacements(value: RedactableValue, replacements: readonly Replacement[]): RedactableValue {
-  const root: ReplacementTree = { children: new Map() };
-  for (const { path, replace } of replacements) {
+function replaceMatches(
+  value: RedactableValue,
+  matches: readonly HiddenMatch[],
+  replace: (found: RedactableValue, match: HiddenMatch) => RedactableValue
+): RedactableValue {
+  const root: MatchTree = { children: new Map() };
+  for (const match of matches) {
     let node = root;
-    for (const segment of path) {
+    for (const segment of match.path) {
       const key = typeof segment === 'object' ? JSON_KEY : segment;
       let child = node.children.get(key);
       if (!child) {
@@ -674,21 +681,25 @@ function applyReplacements(value: RedactableValue, replacements: readonly Replac
       }
       node = child;
     }
-    node.replace = replace;
+    node.match = match;
   }
 
-  return rebuild(value, root);
+  return rebuild(value, root, replace);
 }
 
-function rebuild(value: RedactableValue, node: ReplacementTree): RedactableValue {
-  if (node.replace) {
-    return node.replace(value);
+function rebuild(
+  value: RedactableValue,
+  node: MatchTree,
+  replace: (found: RedactableValue, match: HiddenMatch) => RedactableValue
+): RedactableValue {
+  if (node.match) {
+    return replace(value, node.match);
   }
 
   const json = node.children.get(JSON_KEY);
   if (json) {
     // Parsed the way the matcher found the keys in it: trimmed, so a leading byte order mark or space parses too.
-    return JSON.stringify(rebuild(JSON.parse(String(value).trim()), json));
+    return JSON.stringify(rebuild(JSON.parse(String(value).trim()), json, replace));
   }
 
   const container = value as Record<string | number, RedactableValue>;
@@ -700,7 +711,7 @@ function rebuild(value: RedactableValue, node: ReplacementTree): RedactableValue
   }
   for (const [key, child] of node.children) {
     if (key !== JSON_KEY) {
-      setOwn(copy, key, rebuild(container[key], child));
+      setOwn(copy, key, rebuild(container[key], child, replace));
     }
   }
 

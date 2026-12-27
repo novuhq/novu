@@ -57,13 +57,15 @@ function findInNonObjectResponse({ message, url }: StepLog, matcher: SensitiveFi
   const hideUrl = (value: string) => hideQueryValues(value, (name) => matcher.match(name) !== undefined);
   const hiddenMessage = replaceUrlInMessage(message, hideUrl);
 
-  if (hiddenMessage === undefined || hiddenMessage === message) {
+  if (hiddenMessage === undefined) {
     return [];
   }
 
+  const hiddenUrl = hideUrl(url);
+
   return [
-    { path: ['message'], hidden: hiddenMessage },
-    { path: ['url'], hidden: hideUrl(url) },
+    ...(hiddenMessage === message ? [] : [{ path: ['message'], hidden: hiddenMessage }]),
+    ...(hiddenUrl === url ? [] : [{ path: ['url'], hidden: hiddenUrl }]),
   ];
 }
 
