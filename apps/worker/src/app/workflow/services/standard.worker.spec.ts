@@ -6,6 +6,7 @@ import {
   FilterRunIfDone,
   JobsOptions,
   PinoLogger,
+  RunFinalizer,
   SqsService,
   StandardQueueService,
   StepRunV2Writer,
@@ -93,6 +94,7 @@ describe('Standard Worker', () => {
   let runJob: RunJob;
   let stepRunV2Writer: StepRunV2Writer;
   let filterRunIfDone: FilterRunIfDone;
+  let runFinalizer: RunFinalizer;
 
   before(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -163,6 +165,7 @@ describe('Standard Worker', () => {
     // Same singleton RunJob was injected with, so stubbing it here reaches the use case.
     stepRunV2Writer = moduleRef.get<StepRunV2Writer>(StepRunV2Writer);
     filterRunIfDone = moduleRef.get<FilterRunIfDone>(FilterRunIfDone);
+    runFinalizer = moduleRef.get<RunFinalizer>(RunFinalizer);
 
     standardWorker = new StandardWorker(
       handleLastFailedJob,
@@ -175,7 +178,8 @@ describe('Standard Worker', () => {
       mockLogger,
       featureFlagsService,
       stepRunV2Writer,
-      filterRunIfDone
+      filterRunIfDone,
+      runFinalizer
     );
   });
 
@@ -592,13 +596,16 @@ describe('Standard Worker', () => {
 
     describe('sensitive fields of an unsnoozed run', () => {
       let filterRun: sinon.SinonStub;
+      let finalizeRun: sinon.SinonStub;
 
       beforeEach(() => {
         filterRun = sinon.stub(filterRunIfDone, 'execute').resolves();
+        finalizeRun = sinon.stub(runFinalizer, 'finalizeRun').resolves();
       });
 
       afterEach(() => {
         filterRun.restore();
+        finalizeRun.restore();
       });
 
       const buildUnsnoozeJob = (status: JobStatusEnum) =>
@@ -610,6 +617,12 @@ describe('Standard Worker', () => {
         await completeViaWorker(running);
 
         sinon.assert.calledOnceWithExactly(filterRun, {
+          notificationId: String(running._notificationId),
+          environmentId: String(running._environmentId),
+          organizationId: String(running._organizationId),
+        });
+        // The final stage confirms the unsnooze job's last status before its own delete date passes.
+        sinon.assert.calledOnceWithExactly(finalizeRun, {
           notificationId: String(running._notificationId),
           environmentId: String(running._environmentId),
           organizationId: String(running._organizationId),

@@ -1,6 +1,12 @@
 import * as dns from 'node:dns';
 import { BadRequestException } from '@nestjs/common';
-import { EmailProviderIdEnum, PushProviderIdEnum, SmsProviderIdEnum, ToolProviderIdEnum } from '@novu/shared';
+import {
+  ChatProviderIdEnum,
+  EmailProviderIdEnum,
+  PushProviderIdEnum,
+  SmsProviderIdEnum,
+  ToolProviderIdEnum,
+} from '@novu/shared';
 import { expect } from 'chai';
 import { restore, stub } from 'sinon';
 import { validateOutboundIntegrationCredentials } from './validate-outbound-integration-credentials';
@@ -47,6 +53,15 @@ describe('validateOutboundIntegrationCredentials', () => {
     restoreEnv('CI_EE_TEST', ORIGINAL_CI_EE_TEST);
     restoreEnv('IS_SELF_HOSTED', ORIGINAL_SELF_HOSTED);
     restoreEnv('NOVU_SAFE_OUTBOUND_TEST_ALLOW_IPS', ORIGINAL_TEST_ALLOW_IPS);
+  });
+
+  it('should reject a chat Server URL that resolves to a private address', async () => {
+    for (const providerId of [ChatProviderIdEnum.RocketChat, ChatProviderIdEnum.GetStream]) {
+      await expectRejection(
+        validateOutboundIntegrationCredentials(providerId, { baseUrl: 'https://private.example.test' }),
+        'Server URL is not allowed'
+      );
+    }
   });
 
   it('should reject an email webhook URL pointing at the cloud metadata endpoint', async () => {
@@ -221,6 +236,23 @@ describe('validateOutboundIntegrationCredentials', () => {
       host: 'smtp.example.com',
       port: '587',
     });
+  });
+
+  it('blocks private EmailJS targets', async () => {
+    for (const host of ['127.0.0.1', '10.0.0.1', '169.254.169.254', 'localhost']) {
+      await expectRejection(
+        validateOutboundIntegrationCredentials(EmailProviderIdEnum.EmailJS, { host, port: '587' }),
+        'not allowed'
+      );
+    }
+  });
+
+  it('allows a public EmailJS host with or without a port', async () => {
+    await validateOutboundIntegrationCredentials(EmailProviderIdEnum.EmailJS, {
+      host: 'smtp.example.com',
+      port: '587',
+    });
+    await validateOutboundIntegrationCredentials(EmailProviderIdEnum.EmailJS, { host: 'smtp.example.com' });
   });
 
   describe('Amazon SES SMTP', () => {

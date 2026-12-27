@@ -183,6 +183,11 @@ export function SetupStep({
    * passive suggestion dot used by informational/optional steps (e.g. the "What's next" overview).
    */
   indicator = 'number',
+  /**
+   * `'md'` is the larger heading of the onboarding's first step: a 16px title under a medium eyebrow. Defaults to
+   * `'sm'`, the heading of every other step.
+   */
+  size = 'sm',
 }: {
   index: number;
   status: StepStatus;
@@ -196,13 +201,16 @@ export function SetupStep({
   dimmed?: boolean;
   inlineSectionLabel?: boolean;
   indicator?: SetupStepIndicatorVariant;
+  size?: 'sm' | 'md';
 }) {
+  const isMedium = size === 'md';
   let indicatorTopClass = 'top-[3px]';
 
   if (inlineSectionLabel) {
     indicatorTopClass = 'top-px';
   } else if (sectionLabel) {
-    indicatorTopClass = 'top-6';
+    // The indicator sits on the middle of the title: 24px tall at `md`, 20px otherwise.
+    indicatorTopClass = isMedium ? 'top-[29px]' : 'top-6';
   }
 
   return (
@@ -219,11 +227,24 @@ export function SetupStep({
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className="flex flex-col gap-2">
             {sectionLabel && (
-              <p className="text-text-soft text-code-xs font-normal leading-4 tracking-[-0.24px]">{sectionLabel}</p>
+              <p
+                className={cn(
+                  'text-text-soft text-code-xs leading-4 tracking-[-0.24px]',
+                  isMedium ? 'font-code font-medium' : 'font-normal'
+                )}
+              >
+                {sectionLabel}
+              </p>
             )}
             {headerSlot}
-            <p className={cn('text-label-sm font-medium leading-5 text-text-strong')}>{title}</p>
-            <div className={cn('text-label-xs font-normal leading-4 text-text-soft')}>{description}</div>
+            <p className={cn('font-medium text-text-strong', isMedium ? 'text-label-md' : 'text-label-sm leading-5')}>
+              {title}
+            </p>
+            <div
+              className={cn('text-label-xs leading-4 text-text-soft', isMedium ? '-mt-1 font-medium' : 'font-normal')}
+            >
+              {description}
+            </div>
           </div>
           {extraContent}
         </div>

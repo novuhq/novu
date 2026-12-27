@@ -16,6 +16,8 @@ type CredentialItemsCardProps<Item> = {
   /** Inline editor shown as the first row while adding; `null`/`undefined` when not adding. */
   addEditor?: ReactNode;
   emptyLabel?: string;
+  /** Shows the eye toggle. Defaults to having items; off when every value it would reveal is masked by the API. */
+  canRevealValues?: boolean;
 };
 
 /**
@@ -30,11 +32,10 @@ export function CredentialItemsCard<Item>({
   addControl,
   addEditor,
   emptyLabel = 'Credentials not set',
+  canRevealValues = items.length > 0,
 }: CredentialItemsCardProps<Item>) {
   const [showAll, setShowAll] = useState(false);
   const [valuesVisible, setValuesVisible] = useState(false);
-
-  const hasCredentialValues = items.length > 0;
 
   const canCollapse = items.length > COLLAPSED_ITEM_COUNT;
   const visibleItems = canCollapse ? items.slice(0, COLLAPSED_ITEM_COUNT) : items;
@@ -46,9 +47,9 @@ export function CredentialItemsCard<Item>({
       <div className="flex min-h-7 items-center gap-1.5 px-0.5">
         <ProviderIcon providerId={providerId} providerDisplayName={displayName} className="size-5 shrink-0" />
         <span className="text-label-xs truncate font-medium text-text-strong">{displayName}</span>
-        {(hasCredentialValues || addControl) && (
+        {(canRevealValues || addControl) && (
           <div className="ml-auto flex shrink-0 items-center gap-1">
-            {hasCredentialValues && (
+            {canRevealValues && (
               <CredentialVisibilityToggle
                 visible={valuesVisible}
                 ariaLabel={`${displayName} credentials`}

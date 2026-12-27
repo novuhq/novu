@@ -1,10 +1,11 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { RiCheckLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useAuth } from '@/context/auth/hooks';
 import { useAgentSetupProgress } from '@/hooks/use-agent-setup-progress';
 import { useInboxAuth } from '@/hooks/use-inbox-auth';
+import { useSaveAgentSetupPath } from '@/hooks/use-save-agent-setup-path';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
 import { buildRoute, ROUTES } from '@/utils/routes';
@@ -416,14 +417,40 @@ function nonDefaultHosts(): Pick<InboxSnippetInput, 'backendUrl' | 'socketUrl'> 
   };
 }
 
+// How long the progress waits for the setup path to be saved. The path is analytics: the screen does not wait longer.
+const PATH_SAVE_WAIT_MS = 3000;
+
 /** The setup by hand: pick a framework, install the package, add the Inbox code, then send the first notification. */
 export function ManualSetup({ onAgentSetup }: ManualSetupProps) {
   const navigate = useNavigate();
   const telemetry = useTelemetry();
   const { currentUser } = useAuth();
+  const saveSetupPath = useSaveAgentSetupPath();
   const isInboxConnected = useIsInboxConnected() === true;
+
+  const [isPathSaved, setIsPathSaved] = useState(false);
+
+  // The user is on the manual steps: by the switch or by the link. The funnel events then carry this path. The
+  // progress is read only after the path is saved: the API sends an event the first time a read shows its step, with
+  // the path it has at that moment. A save that fails or takes too long does not hold the screen.
+  useEffect(() => {
+    const saving = saveSetupPath('manual');
+    if (!saving) return;
+
+    let isCurrent = true;
+    const release = () => {
+      if (isCurrent) setIsPathSaved(true);
+    };
+    const timer = setTimeout(release, PATH_SAVE_WAIT_MS);
+    void saving.then(release);
+
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [saveSetupPath]);
   // The keys are the Development ones, and that environment is watched, whichever one the user has selected.
-  const { progress, environment } = useAgentSetupProgress();
+  const { progress, environment } = useAgentSetupProgress({ enabled: isPathSaved });
   const auth = useInboxAuth(environment);
   const demoWorkflow = useManualSetupWorkflow(environment, isInboxConnected);
 

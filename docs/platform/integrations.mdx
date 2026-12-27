@@ -127,6 +127,20 @@ This has a few practical consequences:
 - Non-secret values, such as the From address, sender name, region, or app ID, stay visible and editable.
 - Requests made with a Novu API key never return provider secrets, masked or not.
 
+### Subscriber credentials are masked
+
+The secrets you store per subscriber, as channel endpoints and channel connections, are encrypted at rest too: a PagerDuty routing key, an Opsgenie API key, a Grafana webhook URL and bearer token, a tool webhook's URL and header values, and a chat connection's access token. What `/v1/channel-endpoints` and `/v1/channel-connections` return depends on who asks:
+
+| Caller | What the API returns |
+| --- | --- |
+| Your server, with your Novu secret key | The secret in full, so you can read back what you stored. |
+| Dashboard members who can manage integrations (Owner, Admin, Author) | A mask, built like the integration credential masks above. |
+| Dashboard members who can only view integrations (Viewer), OAuth apps such as the Novu MCP server, and keyless environments | Dots only: `••••••••••••••••`. |
+
+A connection to Novu's demo Slack app holds Novu's own bot token, so every caller gets it as dots only.
+
+To save an endpoint or connection without changing a secret, send the mask back as you received it, and Novu keeps the stored secret. To change a secret, send the new value in full. A mask that doesn't match the stored secret is refused with `400`. When you change a webhook URL, send its header values (or the Grafana `authToken`) again in full: a mask sent next to a new URL is refused with `400`, so a stored secret never goes to a new address.
+
 ### Give Novu least-privilege credentials
 
 Novu only needs credentials that can send through the provider. Create a dedicated key, user, or service account for Novu, give it only the permissions it sends with, and don't reuse an administrator or owner credential. Use one per environment, so you can revoke one without affecting the others.

@@ -4,6 +4,7 @@ import type { StoredAttachment } from '../conversation-runtime/conversation/agen
 import {
   applyUserContentToLatestUserTurn,
   buildUserMessageContent,
+  isBlankTurn,
   preserveMediaThroughThalamusPacking,
 } from './build-user-message-content';
 
@@ -120,14 +121,55 @@ describe('buildUserMessageContent', () => {
     expect(content).to.equal('Attached file "notes.txt":\nhello');
   });
 
-  it('falls back to text-only when the only attachment is an unsupported type', async () => {
+  it('notes an unsupported attachment ahead of the user text', async () => {
     const content = await buildUserMessageContent({
       userMessageText: 'here is a file',
       attachments: [attachment({ type: 'file', name: 'archive.zip', mimeType: 'application/zip' })],
       getBytes,
     });
 
-    expect(content).to.equal('here is a file');
+    expect(content).to.equal(
+      '[Attached file "archive.zip" (application/zip) could not be read: unsupported file type]\n\nhere is a file'
+    );
+  });
+
+  it('returns a non-empty turn when an unsupported file is sent with no message', async () => {
+    const content = await buildUserMessageContent({
+      userMessageText: '',
+      attachments: [attachment({ type: 'audio', name: 'Audio Message.caf', mimeType: 'audio/x-caf' })],
+      getBytes,
+    });
+
+    expect(content).to.equal(
+      '[Attached file "Audio Message.caf" (audio/x-caf) could not be read: unsupported file type]'
+    );
+  });
+
+  for (const [name, mimeType] of [
+    ['export.csv', 'text/csv'],
+    ['readme.md', 'text/markdown'],
+    ['data.json', 'application/json'],
+  ]) {
+    it(`inlines ${mimeType} contents when sent with no message`, async () => {
+      const content = await buildUserMessageContent({
+        userMessageText: '',
+        attachments: [attachment({ type: 'file', name, mimeType })],
+        getBytes,
+      });
+
+      expect(content).to.equal(`Attached file "${name}":\nhello`);
+    });
+  }
+
+  it('notes received attachments that were never stored', async () => {
+    const content = await buildUserMessageContent({
+      userMessageText: '',
+      attachments: [],
+      receivedAttachmentCount: 2,
+      getBytes,
+    });
+
+    expect(content).to.equal('[2 attached file(s) could not be read: file could not be loaded]');
   });
 
   it('skips unsupported attachments but keeps whitelisted ones', async () => {
@@ -166,7 +208,9 @@ describe('buildUserMessageContent', () => {
       getBytes: async () => Buffer.from('   '),
     });
 
-    expect(content).to.equal('hi');
+    expect(content).to.equal(
+      '[Attached file "empty.txt" (text/plain) could not be read: file is empty or not readable as text]\n\nhi'
+    );
   });
 
   it('skips a text/plain file whose known size exceeds the text cap without reading bytes', async () => {
@@ -182,7 +226,7 @@ describe('buildUserMessageContent', () => {
     });
 
     expect(called).to.equal(false);
-    expect(content).to.equal('big');
+    expect(content).to.equal('[Attached file "notes.txt" (text/plain) could not be read: file is too large]\n\nbig');
   });
 
   it('skips a file whose known size exceeds the per-file cap without reading bytes', async () => {
@@ -198,7 +242,7 @@ describe('buildUserMessageContent', () => {
     });
 
     expect(called).to.equal(false);
-    expect(content).to.equal('big');
+    expect(content).to.equal('[Attached file "photo.png" (image/png) could not be read: file is too large]\n\nbig');
   });
 
   it('skips an attachment that is missing from storage', async () => {
@@ -208,7 +252,9 @@ describe('buildUserMessageContent', () => {
       getBytes: async () => null,
     });
 
-    expect(content).to.equal('gone');
+    expect(content).to.equal(
+      '[Attached file "photo.png" (image/png) could not be read: file could not be loaded]\n\ngone'
+    );
   });
 
   it('omits an empty text part when the user sent only a file', async () => {
@@ -292,5 +338,23 @@ describe('preserveMediaThroughThalamusPacking', () => {
         ],
       },
     ]);
+  });
+});
+
+describe('isBlankTurn', () => {
+  it('is true when the only row is an empty user message', () => {
+    expect(isBlankTurn([{ role: MessageRole.USER, content: '  ' }])).to.equal(true);
+  });
+
+  it('is false when a media part or context row carries content', () => {
+    expect(
+      isBlankTurn([{ role: MessageRole.USER, content: [{ type: 'image', data: 'AAAA', mediaType: 'image/png' }] }])
+    ).to.equal(false);
+    expect(
+      isBlankTurn([
+        { role: MessageRole.ASSISTANT, content: 'Thread messages' },
+        { role: MessageRole.USER, content: '' },
+      ])
+    ).to.equal(false);
   });
 });

@@ -44,7 +44,7 @@ const agentIntegrationRepository = new AgentIntegrationRepository();
  * Each test starts in Production with Hide on, signed in as the Owner who turned it on. The relay's thread, message
  * and answered question are stored directly: delivering them through a chat app isn't what these tests are about.
  */
-describe('Human relay under Hide - /human/inbox, /human/interactions, /human/contacts #novu-v2', () => {
+describe('Human relay under Hide - /human/inbox, /human/interactions, /human/contacts, /human/agent/hosts #novu-v2', () => {
   useDataPrivacyEnv({ IS_CONVERSATIONAL_AGENTS_ENABLED: 'true' });
   let session: UserSession;
 
@@ -173,6 +173,31 @@ describe('Human relay under Hide - /human/inbox, /human/interactions, /human/con
 
     const { body: read } = await session.testAgent.post(`/v1/human/inbox/${threadId}/read`).expect(200);
     expect(read.data).to.deep.include({ id: threadId, subject: H, from: H });
+  });
+
+  it('hides from an Author who wrote the message a host found waiting, and its subject', async () => {
+    const { threadId } = await seedRelay();
+    await conversationRepository.update(
+      { _environmentId: session.environment._id, _organizationId: session.organization._id, identifier: threadId },
+      { $set: { lastHumanMessageAt: new Date().toISOString() } }
+    );
+    // A host's first look at the inbox, with the environment's key, keeps the message that was waiting for it.
+    await session.testAgent
+      .get('/v1/human/inbox')
+      .query({ tab: 'all' })
+      .set('Authorization', apiKeyHeader(session))
+      .set('agent-inbox-via', 'cli')
+      .set('agent-inbox-host', 'claude-code')
+      .expect(200);
+
+    const { data: ownerView } = await get('/v1/human/agent/hosts');
+    expect(ownerView.waitingMessage).to.deep.include({ conversationId: threadId, subject: SUBJECT });
+    expect(ownerView.waitingMessage.from).to.include('Maya');
+
+    await signInAsAuthor(session);
+    const { data: authorView } = await get('/v1/human/agent/hosts');
+    expect(authorView.waitingMessage).to.deep.equal({ ...ownerView.waitingMessage, from: H, subject: H });
+    expect(authorView.hosts).to.deep.equal(ownerView.hosts);
   });
 
   it('shows an Author each contact with their details hidden, the subscriber ID kept', async () => {

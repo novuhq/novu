@@ -22,6 +22,7 @@ describe('HandleLastFailedJob', () => {
   let queueNextJob: { execute: sinon.SinonStub };
   let stepRunV2Writer: { writeByIds: sinon.SinonStub };
   let filterRunIfDone: { execute: sinon.SinonStub };
+  let runFinalizer: { finalizeRun: sinon.SinonStub };
   let usecase: HandleLastFailedJob;
 
   function failedJob(shouldStopOnFail: boolean) {
@@ -47,6 +48,7 @@ describe('HandleLastFailedJob', () => {
     queueNextJob = { execute: sinon.stub().resolves() };
     stepRunV2Writer = { writeByIds: sinon.stub() };
     filterRunIfDone = { execute: sinon.stub().resolves() };
+    runFinalizer = { finalizeRun: sinon.stub().resolves() };
     const logger = { setContext: sinon.stub(), error: sinon.stub() };
     const cancelPendingSteps = new CancelPendingSteps(
       jobRepository as never,
@@ -60,7 +62,8 @@ describe('HandleLastFailedJob', () => {
       jobRepository as never,
       logger as never,
       cancelPendingSteps,
-      filterRunIfDone as never
+      filterRunIfDone as never,
+      runFinalizer as never
     );
   });
 
@@ -88,6 +91,9 @@ describe('HandleLastFailedJob', () => {
     const details = createExecutionDetails.execute.getCalls().map((call) => call.args[0].detail);
     expect(details).to.deep.equal([DetailEnum.WEBHOOK_FILTER_FAILED_LAST_RETRY, DetailEnum.STEP_CANCELED]);
     sinon.assert.calledOnceWithExactly(filterRunIfDone.execute, RUN);
+    // Only now is the run over: the steps after the failed one were pending until they were canceled.
+    sinon.assert.calledOnceWithExactly(runFinalizer.finalizeRun, RUN);
+    sinon.assert.callOrder(jobRepository.cancelPendingJobs, runFinalizer.finalizeRun);
     sinon.assert.notCalled(queueNextJob.execute);
   });
 
@@ -99,5 +105,6 @@ describe('HandleLastFailedJob', () => {
     sinon.assert.calledOnce(queueNextJob.execute);
     sinon.assert.notCalled(jobRepository.cancelPendingJobs);
     sinon.assert.notCalled(filterRunIfDone.execute);
+    sinon.assert.notCalled(runFinalizer.finalizeRun);
   });
 });

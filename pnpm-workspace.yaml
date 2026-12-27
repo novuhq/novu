@@ -588,7 +588,10 @@ overrides:
   # `<4.13.11` floor so transitive consumers (packages/framework,
   # enterprise/workers/socket, @modelcontextprotocol/sdk, @hono/node-server)
   # pick up the fix.
-  hono@<4.13.16: ^4.13.16
+  # GHSA-fchq-xxfc-3c5m (low): the AWS Lambda adapters put an unchecked `Host`
+  # header into the request URL, so it can change the routed path. Patched in
+  # 4.13.26 (patch bump within the 4.13.x line; 5.x is a major).
+  hono@<4.13.26: ^4.13.26
   # GHSA-rmxm-3fg6-px4f (moderate): @hono/node-server 1.19.10 - 2.1.2 passes
   # the full request URL (including query string) to the Node.js HTTP response
   # body-less code path, enabling response-splitting / request-smuggling-like
@@ -779,7 +782,9 @@ overrides:
   # 7.1.x patch branch. v7 only drops Node <4 and legacy iteration helpers,
   # which tailwindcss/postcss/cssnano consumers don't use. Pulled transitively
   # via tailwindcss, postcss-preset-env, cssnano, and @tailwindcss/typography.
-  postcss-selector-parser@<7.1.6: ^7.1.6
+  # GHSA-67xj-gfww-g738 (moderate): four more quadratic selector parsing paths
+  # (CPU exhaustion). Patched in 7.1.8.
+  postcss-selector-parser@<7.1.8: ^7.1.8
   # GHSA-2wm5-q62r-hmrv: colord slow rejection of oversized malformed color
   # strings (DoS via CPU). Patched in 2.9.4. Only pulled transitively via
   # cssnano (postcss-colormin / postcss-minify-gradients) in packages/js.

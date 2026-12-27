@@ -1,4 +1,6 @@
+import { isIP } from 'node:net';
 import { EmailProviderIdEnum } from '@novu/shared';
+import { resolveSafeSmtpPinnedTarget } from '@novu/shared/utils/validate-smtp-outbound-target';
 import {
   ChannelTypeEnum,
   CheckIntegrationResponseEnum,
@@ -12,6 +14,10 @@ import {
 import type { Message, MessageAttachment, SMTPClient } from 'emailjs';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
 import { IEmailJsConfig } from './emailjs.config';
+
+/** The defaults emailjs applies itself when no port is configured. */
+const DEFAULT_SMTP_PORT = 25;
+const DEFAULT_SMTP_SSL_PORT = 465;
 
 /**
  * emailjs opens `attachment.path` with `fs.open` and pipes `attachment.stream`.
@@ -49,6 +55,12 @@ function sanitizeAttachment(attachment: Record<string, unknown>, depth: number):
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The socket connects to an IP, so the certificate has to be checked against the configured hostname. */
+function buildSslOptions(hostname: string): true | { servername: string } {
+  // TLS doesn't allow an IP address as the server name; Node then checks the certificate against the IP itself.
+  return isIP(hostname) ? true : { servername: hostname };
 }
 
 export class EmailJsProvider extends BaseProvider implements IEmailProvider {
@@ -94,13 +106,19 @@ export class EmailJsProvider extends BaseProvider implements IEmailProvider {
 
   private async ensureClientInitialized() {
     if (!this.client) {
-      const { host, port, secure: ssl, user, password } = this.config;
+      const { host, port, secure, user, password } = this.config;
+      const pinned = await resolveSafeSmtpPinnedTarget(
+        host,
+        port || (secure ? DEFAULT_SMTP_SSL_PORT : DEFAULT_SMTP_PORT),
+        { secure }
+      );
 
       const { SMTPClient: EmailJsClient } = await import('emailjs');
       this.client = new EmailJsClient({
-        host,
-        port,
-        ssl,
+        // Connect to the address that passed the check, so a second DNS lookup can't return a private one.
+        host: pinned.address,
+        port: pinned.port,
+        ssl: secure ? buildSslOptions(pinned.hostname) : false,
         user,
         password,
       });

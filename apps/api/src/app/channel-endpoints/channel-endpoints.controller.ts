@@ -38,6 +38,7 @@ import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.de
 import { KeylessAccessible } from '../shared/framework/swagger/keyless.security';
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
+import { CredentialsViewService } from '../shared/services/credentials-view.service';
 import { CreateChannelEndpointRequest } from './dtos/create-channel-endpoint-request.dto';
 import {
   CreateGrafanaOnCallIntegrationEndpointDto,
@@ -133,7 +134,8 @@ export class ChannelEndpointsController {
     private readonly getChannelEndpointUsecase: GetChannelEndpoint,
     private readonly createChannelEndpointUsecase: CreateChannelEndpoint,
     private readonly updateChannelEndpointUsecase: UpdateChannelEndpoint,
-    private readonly deleteChannelEndpointUsecase: DeleteChannelEndpoint
+    private readonly deleteChannelEndpointUsecase: DeleteChannelEndpoint,
+    private readonly credentialsViewService: CredentialsViewService
   ) {}
 
   @Get()
@@ -172,8 +174,10 @@ export class ChannelEndpointsController {
       })
     );
 
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
+
     return {
-      data: result.data.map(mapChannelEndpointEntityToDto),
+      data: result.data.map((channelEndpoint) => mapChannelEndpointEntityToDto(channelEndpoint, credentialsView)),
       next: result.next,
       previous: result.previous,
       totalCount: result.totalCount ?? 0,
@@ -203,8 +207,9 @@ export class ChannelEndpointsController {
         identifier,
       })
     );
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
 
-    return mapChannelEndpointEntityToDto(channelEndpoint);
+    return mapChannelEndpointEntityToDto(channelEndpoint, credentialsView);
   }
 
   @Post()
@@ -278,8 +283,9 @@ export class ChannelEndpointsController {
         endpoint: body.endpoint as ChannelEndpointByType[typeof body.type],
       })
     );
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
 
-    return mapChannelEndpointEntityToDto(channelEndpoint);
+    return mapChannelEndpointEntityToDto(channelEndpoint, credentialsView);
   }
 
   @Patch('/:identifier')
@@ -322,8 +328,9 @@ export class ChannelEndpointsController {
         endpoint: endpoint as ChannelEndpointByType[ChannelEndpointType],
       })
     );
+    const credentialsView = await this.credentialsViewService.getSubscriberCredentialsView(user);
 
-    return mapChannelEndpointEntityToDto(channelEndpoint);
+    return mapChannelEndpointEntityToDto(channelEndpoint, credentialsView);
   }
 
   @Delete('/:identifier')

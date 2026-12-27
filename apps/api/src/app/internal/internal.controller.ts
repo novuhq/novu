@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@n
 import { AuthGuard } from '@nestjs/passport';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { NoCustomerData, SubscriberTokensRequirement } from '@novu/application-generic';
+import { ignoreNewRelicTransaction } from '../auth/services/passport/newrelic.util';
 import { SubscriberSession } from '../shared/framework/user.decorator';
 import {
   UpdateSubscriberOnlineStateRequestDto,
@@ -31,6 +32,9 @@ export class InternalController {
       { organizationId: subscriberSession._organizationId, environmentId: subscriberSession._environmentId },
       { fresh: true }
     );
+
+    // The socket worker calls this on most connections, so only failed calls are kept in New Relic
+    ignoreNewRelicTransaction();
 
     return { required };
   }

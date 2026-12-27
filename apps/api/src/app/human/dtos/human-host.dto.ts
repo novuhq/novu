@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { AGENT_HOST_IDS, AGENT_HOST_VIAS, type AgentHostId, type AgentHostVia } from '@novu/dal';
 import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import {
@@ -198,4 +199,7 @@ export class HumanHostStatusResponseDto {
       'The first time a host showed the agent’s card (`agent_card`, `agentinbox card`), and which host. Null until one did.',
   })
   cardShown: AgentCardShownDto | null;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }

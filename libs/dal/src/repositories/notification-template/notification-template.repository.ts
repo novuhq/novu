@@ -390,7 +390,7 @@ export class NotificationTemplateRepository extends BaseRepository<
       .sort({ [orderBy]: orderDirection === DirectionEnum.ASC ? 1 : -1 })
       .skip(skip)
       .limit(limit)
-      .populate({ path: 'notificationGroup' })
+      .populate({ path: 'notificationGroup', match: { _organizationId: organizationId } })
       .populate('steps.template', { type: 1 })
       .select('-steps.variants')
       .populate('updatedBy')

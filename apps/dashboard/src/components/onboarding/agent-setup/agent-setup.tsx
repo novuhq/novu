@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
 import { type AgentSetupWorkflowPreview, useAgentSetupProgress } from '@/hooks/use-agent-setup-progress';
+import { type SetupPromptUse, useSaveAgentSetupPath } from '@/hooks/use-save-agent-setup-path';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { loadFromStorage, saveToStorage } from '@/utils/local-storage';
 import { buildRoute, ROUTES } from '@/utils/routes';
@@ -50,6 +51,8 @@ export type AgentSetupLiveProgress = {
 
 type AgentSetupViewProps = AgentSetupProps & {
   isInboxConnected: boolean;
+  /** Called when the user copies the setup prompt or opens it in a coding agent. */
+  onPromptUse?: (use: SetupPromptUse) => void;
   /** Absent until the agent connects: the screen then shows the prompt. */
   liveProgress?: AgentSetupLiveProgress;
   /** Present once the Inbox is connected and the agent has a workflow to send: the screen then shows the third step. */
@@ -130,6 +133,7 @@ export function AgentSetupView({
   firstNotification,
   appHost,
   onManualSetup,
+  onPromptUse,
   onSkip,
   onGoToDashboard,
   onNextStep,
@@ -167,7 +171,12 @@ export function AgentSetupView({
           />
         </div>
       ) : (
-        <AgentInstallSteps liveProgress={liveProgress} onManualSetup={onManualSetup} onSkip={onSkip} />
+        <AgentInstallSteps
+          liveProgress={liveProgress}
+          onManualSetup={onManualSetup}
+          onPromptUse={onPromptUse}
+          onSkip={onSkip}
+        />
       )}
     </SetupPage>
   );
@@ -177,8 +186,9 @@ export function AgentSetupView({
 function AgentInstallSteps({
   liveProgress,
   onManualSetup,
+  onPromptUse,
   onSkip,
-}: Pick<AgentSetupViewProps, 'liveProgress' | 'onManualSetup' | 'onSkip'>) {
+}: Pick<AgentSetupViewProps, 'liveProgress' | 'onManualSetup' | 'onPromptUse' | 'onSkip'>) {
   const agent = liveProgress?.agentLabel;
   const isStalled = liveProgress?.isStalled ?? false;
   const liveDescription = `Stay in ${agent ?? 'your agent'}. Each step shows up here as it happens.`;
@@ -201,14 +211,19 @@ function AgentInstallSteps({
               reservedDescription={isStalled ? liveDescription : stalledDescription}
               isActive
             >
-              <AgentProgressCard rows={liveProgress.rows} workflows={liveProgress.workflows} isStalled={isStalled} />
+              <AgentProgressCard
+                rows={liveProgress.rows}
+                workflows={liveProgress.workflows}
+                isStalled={isStalled}
+                onPromptUse={onPromptUse}
+              />
             </Step>
           ) : (
             <Step number={1} title="Prompt your agent to install Novu" isActive>
               <p className="-mt-2 text-[13px] font-medium leading-[1.6] text-[#99a0ae]">
                 Paste it into any coding agent. It asks before it changes a file.
               </p>
-              <AgentPromptCard />
+              <AgentPromptCard onPromptUse={onPromptUse} />
             </Step>
           )}
           <Step
@@ -299,6 +314,7 @@ function useLiveProgress({
 export function AgentSetup({ onManualSetup }: AgentSetupProps) {
   const navigate = useNavigate();
   const telemetry = useTelemetry();
+  const saveSetupPath = useSaveAgentSetupPath();
   const isInboxConnected = useIsInboxConnected();
   const setup = useAgentSetupProgress();
   const liveProgress = useLiveProgress(setup);
@@ -370,6 +386,7 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
       firstNotification={firstNotification}
       appHost={formatAppHost(setup.progress?.inbox?.origin)}
       onManualSetup={onManualSetup}
+      onPromptUse={({ path, codingAgent }) => saveSetupPath(path, codingAgent)}
       onSkip={handleSkip}
       onGoToDashboard={handleGoToDashboard}
       onNextStep={() => telemetry(TelemetryEvent.INBOX_NEXT_STEP_CLICKED, { nextStep: 'mcp', from: 'agent-setup' })}

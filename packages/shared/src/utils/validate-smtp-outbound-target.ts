@@ -1,7 +1,5 @@
-import { isIP } from 'node:net';
 import {
   assertSafeOutboundUrl,
-  isPrivateIp,
   normalizeHostnameForLookup,
   resolvePublicAddresses,
   SsrfBlockedError,
@@ -30,17 +28,8 @@ export function assertSafeSmtpHostFormat(host: string | undefined): string {
 
   const normalized = normalizeHostnameForLookup(trimmed);
 
+  // Also rejects private IP addresses, unless NOVU_SAFE_OUTBOUND_ALLOW lists them.
   assertSafeOutboundUrl(`https://${normalized}`);
-
-  const literalFamily = isIP(normalized);
-
-  if (literalFamily !== 0 && isPrivateIp(normalized)) {
-    throw new SsrfBlockedError(
-      'PRIVATE_IP',
-      `Requests to private or reserved IP addresses are not allowed (resolved: ${normalized}).`,
-      { hostname: normalized, resolvedAddress: normalized }
-    );
-  }
 
   return normalized;
 }

@@ -2,6 +2,7 @@ import { AgentSetupStepEnum, StepTypeEnum } from '@novu/shared';
 import { type ReactNode, useState } from 'react';
 import { STEP_TYPE_TO_ICON } from '@/components/icons/utils';
 import type { AgentSetupWorkflowPreview } from '@/hooks/use-agent-setup-progress';
+import type { SetupPromptUse } from '@/hooks/use-save-agent-setup-path';
 import { STEP_TYPE_LABELS } from '@/utils/constants';
 import { cn } from '@/utils/ui';
 import type { AgentProgressRow, AgentProgressRowStatus } from './agent-progress';
@@ -197,10 +198,12 @@ export function AgentProgressCard({
   rows,
   workflows,
   isStalled = false,
+  onPromptUse,
 }: {
   rows: AgentProgressRow[];
   workflows: AgentSetupWorkflowPreview[];
   isStalled?: boolean;
+  onPromptUse?: (use: SetupPromptUse) => void;
 }) {
   return (
     <div className="flex w-full flex-col rounded-xl border border-[#f2f5f8] bg-[#fbfbfb] px-1 pt-1">
@@ -224,11 +227,11 @@ export function AgentProgressCard({
             )}
           >
             {/* The key changes when the agent reports again. The button is then made anew, so an open agent menu closes with the buttons it belongs to. The buttons stay in the layout and keep the footer's height. */}
-            <OpenInAgentButton key={isStalled ? 'stalled' : 'live'} />
-            <CopyPromptButton />
+            <OpenInAgentButton key={isStalled ? 'stalled' : 'live'} onUse={onPromptUse} />
+            <CopyPromptButton onUse={onPromptUse} />
           </div>
           <div className={cn('col-start-1 row-start-1', isStalled && 'invisible')}>
-            <CopyPromptButton variant="stroke" />
+            <CopyPromptButton variant="stroke" onUse={onPromptUse} />
           </div>
         </div>
       </div>

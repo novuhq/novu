@@ -26,8 +26,26 @@ const MASKED_CREDENTIAL_KEYS: readonly string[] = [
   CredentialsKeyEnum.AccessKey,
 ];
 
-/** `sk_live_abc123def456` becomes `sk_••••••••••••••••f456`; a short `hunter2024` becomes `••••••••••••••••2024`. */
+/**
+ * Authorization schemes whose credential is one opaque token, so the scheme can show and the token is masked like any
+ * other secret. `Basic` isn't one: its token is a username and password in base64, and its edges would give
+ * characters of both away. Any other scheme shows nothing.
+ */
+const OPAQUE_TOKEN_AUTH_SCHEMES: readonly string[] = ['bearer', 'token', 'bot', 'apikey'];
+
+/** `<scheme> <token>`: a scheme of letters, one space, then a single token. */
+const AUTH_SCHEME_VALUE = /^([A-Za-z]+) (\S+)$/;
+
+/**
+ * `sk_live_abc123def456` becomes `sk_••••••••••••••••f456`; a short `hunter2024` becomes `••••••••••••••••2024`;
+ * `Bearer abc123def456ghi` becomes `Bearer abc••••••••••••••••6ghi`.
+ */
 export function maskSecret(value: string): string {
+  const [, scheme, token] = value.match(AUTH_SCHEME_VALUE) ?? [];
+  if (scheme && token && OPAQUE_TOKEN_AUTH_SCHEMES.includes(scheme.toLowerCase())) {
+    return `${scheme} ${maskSecret(token)}`;
+  }
+
   // Multi-line and JSON secrets (a service account file) have no meaningful first or last characters.
   const isSingleToken = !/\s/.test(value) && !value.startsWith('{');
   if (!isSingleToken || value.length < MIN_LENGTH_FOR_SUFFIX) {

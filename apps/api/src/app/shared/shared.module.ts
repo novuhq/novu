@@ -31,6 +31,7 @@ import {
   PinoLogger,
   QueuesModule,
   RequestLogRepository,
+  RunFinalizer,
   SafeOutboundHttpService,
   SensitiveFieldsReader,
   StepRunV2Repository,
@@ -81,6 +82,7 @@ import { isClerkEnabled, JobTopicNameEnum } from '@novu/shared';
 import packageJson from '../../../package.json';
 import { ApiKeyRevocationService } from '../auth/api-key-revocation/api-key-revocation.service';
 import { ActivityRetentionService } from './services/activity-retention.service';
+import { CredentialsViewService } from './services/credentials-view.service';
 import { NovuTokens } from './services/novu-tokens.service';
 import { RequestLogSensitiveFields } from './services/request-log-sensitive-fields.service';
 import { SubscriberSessionAuthStatsService } from './services/subscriber-session-auth-stats.service';
@@ -186,6 +188,8 @@ const ANALYTICS_PROVIDERS = [
   clickHouseService,
   { ...clickHouseBatchService, provide: REQUEST_LOG_BATCH_SERVICE },
   StepRunV2Writer,
+  // Here for `isEnabled`, which snooze reads to date its unsnooze job. Runs end, and are finalized, in the worker.
+  RunFinalizer,
 ];
 
 const PROVIDERS = [
@@ -195,6 +199,7 @@ const PROVIDERS = [
   AgentEmailInboxQuotaService,
   // The hook every config or access change calls; it does nothing unless @novu/ee-audit-logs is loaded.
   AuditLogService,
+  CredentialsViewService,
   SensitiveFieldsReader,
   RequestLogSensitiveFields,
   SubscriberSessionAuthStatsService,

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -6,6 +6,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/primitives/dropdown-menu';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
+import type { SetupPromptUse } from '@/hooks/use-save-agent-setup-path';
 import { cn } from '@/utils/ui';
 import {
   AGENT_SETUP_PROMPT,
@@ -76,14 +77,16 @@ function openAppLink(link: string): Promise<boolean> {
 
 // Every path also leaves the prompt on the clipboard, so the user can paste it when the agent does not take it.
 // The copy and the link both start inside the click, before anything is awaited: browsers allow them only there.
-async function openInAgent(agent: CodingAgent, prompt: string) {
+// The result says what the user now has: the agent with the prompt, the prompt on the clipboard, or neither.
+async function openInAgent(agent: CodingAgent, prompt: string): Promise<{ isOpened: boolean; isCopied: boolean }> {
   const copying = copyPrompt(prompt);
   const link = agent.buildPromptLink(prompt);
 
   if (link.startsWith('https://')) {
+    // With `noopener` the browser does not say if the tab opened, so a web agent counts as opened.
     window.open(link, '_blank', 'noopener,noreferrer');
 
-    return;
+    return { isOpened: true, isCopied: await copying };
   }
 
   const fallbackLink = agent.buildFallbackLink?.(prompt);
@@ -97,6 +100,8 @@ async function openInAgent(agent: CodingAgent, prompt: string) {
         : `${agent.label} did not open. Copy the prompt and paste it into ${agent.label}.`
     );
   }
+
+  return { isOpened, isCopied };
 }
 
 // The prompt as the design shows it: the link to the instructions stands out from the rest.
@@ -116,14 +121,45 @@ function PromptText() {
  * Opens a prompt in the user's coding agent, with a menu to choose another agent. The prompt is the setup prompt
  * unless another one is given, for example the prompt that connects a conversational agent.
  */
-export function OpenInAgentButton({ prompt = AGENT_SETUP_PROMPT }: { prompt?: string }) {
+export function OpenInAgentButton({
+  prompt = AGENT_SETUP_PROMPT,
+  onUse,
+}: {
+  prompt?: string;
+  /** Called when the prompt is opened in an agent. Only the setup screen gives it: its prompt starts the setup. */
+  onUse?: (use: SetupPromptUse) => void;
+}) {
   const [agent, setAgent] = useState<CodingAgent>(loadLastCodingAgent);
   const [isOpen, setIsOpen] = useState(false);
+
+  // The result of an open can come seconds later. It is not reported when the user has opened again or left the
+  // screen meanwhile, for example for the manual setup: it would replace the newer choice.
+  const latestOpen = useRef(0);
+  useEffect(
+    () => () => {
+      latestOpen.current = -1;
+    },
+    []
+  );
+
+  // The use is reported after the result is known: an agent that did not open leaves a copied prompt, or nothing.
+  const open = async (target: CodingAgent) => {
+    latestOpen.current += 1;
+    const thisOpen = latestOpen.current;
+    const { isOpened, isCopied } = await openInAgent(target, prompt);
+    if (latestOpen.current !== thisOpen) return;
+
+    if (isOpened) {
+      onUse?.({ path: 'dashboard-prompt', codingAgent: target.id });
+    } else if (isCopied) {
+      onUse?.({ path: 'copied-prompt' });
+    }
+  };
 
   const handleChoose = (chosen: CodingAgent) => {
     setAgent(chosen);
     saveLastCodingAgent(chosen);
-    void openInAgent(chosen, prompt);
+    void open(chosen);
   };
 
   return (
@@ -133,7 +169,7 @@ export function OpenInAgentButton({ prompt = AGENT_SETUP_PROMPT }: { prompt?: st
     >
       <button
         type="button"
-        onClick={() => void openInAgent(agent, prompt)}
+        onClick={() => void open(agent)}
         className={cn('flex items-center gap-0.5 py-1 pl-2 pr-1 hover:bg-[#0000000a]', FOCUS_RING)}
       >
         <img src={agent.icon} alt="" className="size-4 shrink-0" />
@@ -188,9 +224,12 @@ export function OpenInAgentButton({ prompt = AGENT_SETUP_PROMPT }: { prompt?: st
 export function CopyPromptButton({
   variant = 'neutral',
   prompt = AGENT_SETUP_PROMPT,
+  onUse,
 }: {
   variant?: 'neutral' | 'stroke';
   prompt?: string;
+  /** Called when the prompt is copied. Only the setup screen gives it: its prompt starts the setup. */
+  onUse?: (use: SetupPromptUse) => void;
 }) {
   const [isCopied, setIsCopied] = useState(false);
   const isStroke = variant === 'stroke';
@@ -198,6 +237,7 @@ export function CopyPromptButton({
   const handleCopy = async () => {
     if (!(await copyPrompt(prompt))) return;
 
+    onUse?.({ path: 'copied-prompt' });
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);
   };
@@ -244,7 +284,7 @@ export function DocsLink() {
 }
 
 /** The setup prompt with its two actions: open it in a coding agent, or copy it. */
-export function AgentPromptCard() {
+export function AgentPromptCard({ onPromptUse }: { onPromptUse?: (use: SetupPromptUse) => void }) {
   return (
     <div className="flex w-full flex-col rounded-xl border border-[#f2f5f8] bg-[#fbfbfb] px-1 pt-1">
       <div className="flex w-full items-start overflow-hidden rounded-lg border border-[#e1e4ea] bg-white p-3">
@@ -253,8 +293,8 @@ export function AgentPromptCard() {
       <div className="flex min-h-10 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-px py-1">
         <DocsLink />
         <div className="flex items-center gap-1.5">
-          <OpenInAgentButton />
-          <CopyPromptButton />
+          <OpenInAgentButton onUse={onPromptUse} />
+          <CopyPromptButton onUse={onPromptUse} />
         </div>
       </div>
     </div>

@@ -17,6 +17,7 @@ import { LangChainIcon } from '@/components/icons/langchain';
 import { NovuIcon } from '@/components/icons/novu-icon';
 import { isDemoIntegration } from '@/components/integrations/components/utils/helpers';
 import { Badge } from '@/components/primitives/badge';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { useManagedAgentRuntimeEnabled } from '@/hooks/use-managed-agent-runtime-enabled';
 import { cn } from '@/utils/ui';
 
@@ -72,6 +73,15 @@ function ConnectorCardIcon({ connectorId }: { connectorId: ConnectorId }) {
   }
 }
 
+// The Novu mark on a white disc, as the agent setup onboarding draws the demo agent.
+function AgentSetupDemoCardIcon() {
+  return (
+    <div className="flex size-[18px] items-center justify-center rounded-full bg-white shadow-[0_0_0_2px_#a6a6a614,0_1px_3px_0_#21212633,0_0_0_1px_white]">
+      <img src="/images/onboarding/choose-path/novu-mark.svg" alt="" className="size-2.5" />
+    </div>
+  );
+}
+
 function DemoCardIcon() {
   return (
     <div
@@ -106,6 +116,7 @@ function ConnectorCard({
   isSelected,
   isDisabled,
   comingSoon,
+  isCompact,
   onClick,
 }: {
   label: string;
@@ -114,6 +125,8 @@ function ConnectorCard({
   isSelected: boolean;
   isDisabled?: boolean;
   comingSoon?: boolean;
+  /** The 150px card of the agent setup onboarding, as tall as its icon and label. */
+  isCompact?: boolean;
   onClick: () => void;
 }) {
   const [isHovered, setIsHovered] = useState(false);
@@ -131,7 +144,8 @@ function ConnectorCard({
       onFocus={() => setIsHovered(true)}
       onBlur={() => setIsHovered(false)}
       className={cn(
-        'group bg-bg-white border-stroke-weak relative flex h-[68px] w-40 flex-col items-start gap-2 overflow-hidden rounded-lg border p-2 text-left shadow-xs transition-colors',
+        'group bg-bg-white border-stroke-weak relative flex flex-col items-start gap-2 overflow-hidden rounded-lg border p-2 text-left shadow-xs transition-colors',
+        isCompact ? 'h-16 w-[150px]' : 'h-[68px] w-40',
         'hover:border-stroke-soft focus-visible:border-stroke-soft focus-visible:outline-none',
         isSelected && 'border-stroke-sub',
         comingSoon && 'cursor-not-allowed',
@@ -179,6 +193,7 @@ export function ConnectorIntegrationCards({
   onRequestSetupCredentials,
 }: ConnectorIntegrationCardsProps) {
   const isManagedRuntimeEnabled = useManagedAgentRuntimeEnabled(showManagedOptionsOverride);
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
 
   const demoIntegration = useMemo(() => {
     const allClaude = getClaudeManagedAgentIntegrations(integrations);
@@ -240,21 +255,34 @@ export function ConnectorIntegrationCards({
   }
 
   return (
-    <div className="grid w-full grid-cols-2 gap-x-3 gap-y-3.5 sm:grid-cols-3 md:grid-cols-[repeat(4,160px)]">
+    <div
+      className={
+        isAgentSetupOnboardingEnabled
+          ? 'flex w-full flex-wrap gap-2'
+          : 'grid w-full grid-cols-2 gap-x-3 gap-y-3.5 sm:grid-cols-3 md:grid-cols-[repeat(4,160px)]'
+      }
+    >
       {items.map((item) => {
         if (item.kind === 'demo') {
           return (
             <ConnectorCard
               key={`demo-${item.integration._id}`}
               label="Demo agent"
-              icon={<DemoCardIcon />}
+              icon={isAgentSetupOnboardingEnabled ? <AgentSetupDemoCardIcon /> : <DemoCardIcon />}
               badge={
-                <Badge color="yellow" variant="lighter" size="sm" className="shrink-0 rounded-sm px-1 uppercase">
-                  DEMO
-                </Badge>
+                isAgentSetupOnboardingEnabled ? (
+                  <span className="font-code block rounded bg-[#f6b51e1a] px-1 py-0.5 text-[9px] font-medium uppercase leading-3 tracking-[0.54px] text-[#f6b51e]">
+                    DEMO
+                  </span>
+                ) : (
+                  <Badge color="yellow" variant="lighter" size="sm" className="shrink-0 rounded-sm px-1 uppercase">
+                    DEMO
+                  </Badge>
+                )
               }
               isSelected={isDemoSelected}
               isDisabled={disabled}
+              isCompact={isAgentSetupOnboardingEnabled}
               onClick={() => handleDemoClick(item.integration)}
             />
           );
@@ -279,6 +307,7 @@ export function ConnectorIntegrationCards({
             isSelected={isSelected}
             isDisabled={disabled || isComingSoon}
             comingSoon={isComingSoon}
+            isCompact={isAgentSetupOnboardingEnabled}
             onClick={() => handleConnectorClick(option)}
           />
         );

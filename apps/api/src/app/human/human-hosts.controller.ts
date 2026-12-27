@@ -12,7 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
-import { NoCustomerData, RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import type { Request } from 'express';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -32,6 +32,7 @@ import {
   CreateConnectCodeRequestDto,
   type HumanHostStatusResponseDto,
 } from './dtos/human-host.dto';
+import { HumanHostStatusResponseDtoRedactor } from './dtos/human-host.dto.redactor';
 import {
   AGENT_INBOX_HOST_HEADER,
   AGENT_INBOX_VIA_HEADER,
@@ -117,6 +118,7 @@ export class HumanHostsController {
   }
 
   @Get('/hosts')
+  @SensitiveResource(HumanHostStatusResponseDtoRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)

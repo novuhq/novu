@@ -31,6 +31,7 @@ import {
   ProcessTenant,
   QueuesModule,
   RequestLogRepository,
+  RunFinalizer,
   SafeOutboundHttpService,
   SensitiveFieldsReader,
   StepRunV2Repository,
@@ -119,6 +120,8 @@ const ANALYTICS_PROVIDERS = [
 
   // Services
   StepRunV2Writer,
+  // The final stage of a run whose jobs expire (IS_JOB_EXPIRY_ENABLED): confirms the final statuses, then dates the jobs.
+  RunFinalizer,
   clickHouseService,
   clickHouseBatchService,
   WorkflowRunService,

@@ -80,6 +80,11 @@ export class JobEntity {
    * Resolved end of the current delay, digest window or snooze, set when the job is deferred.
    */
   waitUntil?: string;
+  /**
+   * When Mongo deletes the job (TTL index). Set only for jobs created under `IS_JOB_EXPIRY_ENABLED`: at creation as
+   * the latest date the run's jobs can stay, then pulled in to about 7 days once the run is over.
+   */
+  expireAt?: string;
 }
 
 export type JobDBModel = ChangePropsValueType<

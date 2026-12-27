@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   FilterRunIfDone,
   InstrumentUsecase,
+  RunFinalizer,
   WorkflowRunService,
   WorkflowRunStatusEnum,
 } from '@novu/application-generic';
@@ -17,7 +18,8 @@ export class SetJobAsFailed {
     private updateJobStatus: UpdateJobStatus,
     private jobRepository: JobRepository,
     private workflowRunService: WorkflowRunService,
-    private filterRunIfDone: FilterRunIfDone
+    private filterRunIfDone: FilterRunIfDone,
+    private runFinalizer: RunFinalizer
   ) {}
 
   @InstrumentUsecase()
@@ -55,6 +57,18 @@ export class SetJobAsFailed {
       environmentId: command.environmentId,
       organizationId: command.organizationId,
     });
+
+    /*
+     * The same guess decides whether the update above reported the run as ended. When it said no, the run may be
+     * over all the same, so its final stage is asked here. It does nothing while a step can still run.
+     */
+    if (!command.isLastJobFailed) {
+      await this.runFinalizer.finalizeRun({
+        notificationId: String(jobEntity._notificationId),
+        environmentId: command.environmentId,
+        organizationId: command.organizationId,
+      });
+    }
 
     return jobEntity;
   }

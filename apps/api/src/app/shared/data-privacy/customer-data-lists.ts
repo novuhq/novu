@@ -56,7 +56,8 @@ export const REVIEWED_RUNTIME_LOOKUPS: Record<string, string> = {
 export const NO_CUSTOMER_DATA_REPOSITORIES: Record<string, string> = {
   AgentIntegrationRepository: 'links between agents and integrations',
   AgentMcpServerRepository: 'agents’ MCP server settings',
-  AgentRepository: 'agents the team set up',
+  AgentRepository:
+    'agents the team set up. `hosts.waitingMessage` holds a sender and subject, returned only by GET /human/agent/hosts',
   AgentToolTrustRepository: 'agent tools the team trusts',
   AiChatRepository: 'a member’s own Copilot chats about workflows and agents',
   AuditEventRepository: 'changes the team made to workflows, settings and members',

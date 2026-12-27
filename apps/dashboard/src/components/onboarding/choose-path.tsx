@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { RiArrowRightLine } from 'react-icons/ri';
 import { BOOK_DEMO_URL } from '@/components/help-panel/help-links';
 import { cn } from '@/utils/ui';
@@ -468,14 +468,20 @@ function useFitScale(): number {
   return scale;
 }
 
-export function ChoosePath({ onChoose, isDisabled }: ChoosePathProps) {
-  const scale = useFitScale();
+type PathShellProps = {
+  children: ReactNode;
+  style?: CSSProperties;
+};
 
+/**
+ * The page of the onboarding paths: the grid and glow behind the logo, the white sheet under it and the channel
+ * nodes at the sides. The path chooser and the conversational agents setup both sit on it.
+ */
+export function PathShell({ children, style }: PathShellProps) {
   return (
     <div
       className="relative flex min-h-screen w-full flex-col items-center overflow-x-clip bg-white px-6 pb-12"
-      // `zoom` scales the viewport units too, so the full-window height is restated in the scaled space.
-      style={scale < 1 ? { zoom: scale, minHeight: `${100 / scale}vh` } : undefined}
+      style={style}
     >
       <ShellBackdrop />
       <Sheet />
@@ -484,7 +490,19 @@ export function ChoosePath({ onChoose, isDisabled }: ChoosePathProps) {
         <SignalLayer />
       </div>
       <img src="/images/novu-logo-dark.svg" alt="Novu" className="relative mt-10 h-6 w-24" />
+      {children}
+    </div>
+  );
+}
 
+export function ChoosePath({ onChoose, isDisabled }: ChoosePathProps) {
+  const scale = useFitScale();
+
+  return (
+    <PathShell
+      // `zoom` scales the viewport units too, so the full-window height is restated in the scaled space.
+      style={scale < 1 ? { zoom: scale, minHeight: `${100 / scale}vh` } : undefined}
+    >
       <div className="relative mt-[141px] flex flex-col items-center gap-2 text-center max-md:mt-16">
         <h1 className="text-2xl font-medium leading-[1.25] tracking-tight text-[#18181b]">
           What do you want to build first?
@@ -524,6 +542,6 @@ export function ChoosePath({ onChoose, isDisabled }: ChoosePathProps) {
           Book a 15-minute walkthrough
         </a>
       </p>
-    </div>
+    </PathShell>
   );
 }

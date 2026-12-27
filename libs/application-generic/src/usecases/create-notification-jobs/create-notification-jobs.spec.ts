@@ -26,7 +26,7 @@ describe('CreateNotificationJobs', () => {
     vi.restoreAllMocks();
   });
 
-  function buildUsecase() {
+  function buildUsecase({ isJobExpiryEnabled }: { isJobExpiryEnabled?: boolean } = {}) {
     const notificationRepository = {
       create: vi.fn().mockResolvedValue({
         _id: NOTIFICATION_ID,
@@ -42,6 +42,9 @@ describe('CreateNotificationJobs', () => {
     const sensitiveFieldsReader = { getWords: vi.fn().mockResolvedValue(undefined) };
     const logger = { error: vi.fn(), setContext: vi.fn() };
     const digestFilterSteps = new DigestFilterSteps();
+    // Left out, the use case is built as it is where job expiry is not provided at all.
+    const runFinalizer =
+      isJobExpiryEnabled === undefined ? undefined : { isEnabled: vi.fn().mockResolvedValue(isJobExpiryEnabled) };
 
     const usecase = new CreateNotificationJobs(
       digestFilterSteps,
@@ -50,11 +53,13 @@ describe('CreateNotificationJobs', () => {
       featureFlagsService as never,
       cacheService as never,
       sensitiveFieldsReader as never,
-      logger as never
+      logger as never,
+      runFinalizer as never
     );
 
     return {
       usecase,
+      runFinalizer,
       notificationRepository,
       digestFilterSteps,
       traceLogRepository,
@@ -402,6 +407,55 @@ describe('CreateNotificationJobs', () => {
         { steps: { email: { loginLink: FILTERED_VALUE, subject: 'Hi' } } },
       ]);
       expect(notificationRepository.create.mock.calls[0][0].payload).toEqual({ loginLink: LOGIN_LINK, name: 'Ada' });
+    });
+  });
+
+  describe('job expiry (IS_JOB_EXPIRY_ENABLED)', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const expireAtOf = (jobs: { expireAt?: string }[]) => jobs.map((job) => job.expireAt);
+
+    it('gives every job of a workflow without delay or digest steps the same date, 7 to 8 days away', async () => {
+      const { usecase, runFinalizer } = buildUsecase({ isJobExpiryEnabled: true });
+      const before = Date.now();
+
+      const jobs = await usecase.execute(buildCommand([buildEmailStep(), buildEmailStep({ stepId: 'email-2' })]));
+
+      expect(runFinalizer?.isEnabled).toHaveBeenCalledWith({
+        organizationId: ORGANIZATION_ID,
+        environmentId: ENVIRONMENT_ID,
+      });
+      const dates = expireAtOf(jobs);
+      expect(dates).toHaveLength(3); // The trigger job and the two steps.
+      expect(new Set(dates).size).toBe(1);
+      const expireAt = new Date(dates[0] as string).getTime();
+      expect(expireAt).toBeGreaterThanOrEqual(before + 7 * DAY_MS);
+      expect(expireAt).toBeLessThan(Date.now() + 8 * DAY_MS);
+    });
+
+    it('gives the jobs of a workflow with a digest a far date, for its final stage to pull in', async () => {
+      const { usecase } = buildUsecase({ isJobExpiryEnabled: true });
+      const before = Date.now();
+
+      const jobs = await usecase.execute(buildCommand([buildDigestStep(), buildEmailStep()]));
+
+      const dates = expireAtOf(jobs);
+      expect(new Set(dates).size).toBe(1);
+      const expireAt = new Date(dates[0] as string).getTime();
+      expect(expireAt).toBeGreaterThanOrEqual(before + 207 * DAY_MS);
+      expect(expireAt).toBeLessThan(Date.now() + 208 * DAY_MS);
+    });
+
+    it.each([
+      ['the flag is off or ClickHouse is not configured', { isJobExpiryEnabled: false }],
+      ['job expiry is not provided', {}],
+    ])('leaves the jobs without a date when %s', async (_name, options) => {
+      const { usecase } = buildUsecase(options);
+
+      const jobs = await usecase.execute(buildCommand([buildDigestStep(), buildEmailStep()]));
+
+      for (const job of jobs) {
+        expect(job).not.toHaveProperty('expireAt');
+      }
     });
   });
 });

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { IsNotEmpty, IsString } from 'class-validator';
 
 export class SendSendblueTestMessageRequestDto {
@@ -26,6 +27,9 @@ export class SendSendblueTestMessageErrorDto {
 }
 
 export class SendSendblueTestMessageResponseDto {
+  @ApiProperty({ type: String, description: 'The subscriber the test was sent to' })
+  subscriberId: string;
+
   @ApiProperty({ type: Boolean, description: 'Whether Sendblue accepted the send request' })
   success: boolean;
 
@@ -34,4 +38,7 @@ export class SendSendblueTestMessageResponseDto {
 
   @ApiPropertyOptional({ type: SendSendblueTestMessageErrorDto, description: 'Populated when success is false' })
   error?: SendSendblueTestMessageErrorDto;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }

@@ -100,6 +100,19 @@ export class StepRunV2Repository implements OnModuleInit {
     await this.clickhouseService.insert(TABLE_NAME, rows, this.insertOptions);
   }
 
+  /**
+   * Inserts the rows and resolves only once ClickHouse has stored them; rejects when it has not. For the final
+   * stage of a workflow run, which may let Mongo delete the jobs afterwards. One request for all the rows, so a
+   * caller batches: each call holds a ClickHouse connection until the server-side flush.
+   */
+  async insertManyAndWait(rows: StepRunV2Row[]): Promise<void> {
+    if (rows.length === 0) {
+      return;
+    }
+
+    await this.clickhouseService.insert(TABLE_NAME, rows, { asyncInsert: true, waitForAsyncInsert: true });
+  }
+
   async findByWorkflowRunIds({
     environmentId,
     workflowRunIds,

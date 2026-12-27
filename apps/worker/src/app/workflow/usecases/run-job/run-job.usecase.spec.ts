@@ -43,6 +43,7 @@ type RunJobTestDouble = {
   createExecutionDetails: { execute: sinon.SinonStub };
   cancelPendingSteps: CancelPendingSteps;
   filterRunIfDone: { execute: sinon.SinonStub };
+  runFinalizer: { finalizeRun: sinon.SinonStub; holdRunUntil: sinon.SinonStub };
   logger: { debug: sinon.SinonStub; warn: sinon.SinonStub; error: sinon.SinonStub };
 };
 
@@ -67,6 +68,7 @@ function buildUsecase(sandbox: sinon.SinonSandbox): RunJobTestDouble {
   usecase.workflowRunService = { updateDeliveryLifecycle: sandbox.stub().resolves() };
   usecase.createExecutionDetails = { execute: sandbox.stub().resolves() };
   usecase.filterRunIfDone = { execute: sandbox.stub().resolves() };
+  usecase.runFinalizer = { finalizeRun: sandbox.stub().resolves(), holdRunUntil: sandbox.stub().resolves() };
   usecase.logger = { debug: sandbox.stub(), warn: sandbox.stub(), error: sandbox.stub() };
   usecase.cancelPendingSteps = new CancelPendingSteps(
     usecase.jobRepository as never,
@@ -713,6 +715,18 @@ describe('RunJob - sensitive fields', () => {
         usecase.triggerAttachmentsService.releaseReader as sinon.SinonStub,
         usecase.filterRunIfDone.execute
       );
+      // The lifecycle update ran while the later steps were pending, so the final stage is asked again here.
+      sinon.assert.calledOnceWithExactly(usecase.runFinalizer.finalizeRun, RUN);
+      sinon.assert.callOrder(usecase.jobRepository.cancelPendingJobs, usecase.runFinalizer.finalizeRun);
+    });
+
+    it('leaves the final stage to the lifecycle update when the chain ends without a failed step', async () => {
+      usecase.jobRepository.claimNextChildAsQueued.resolves(null);
+
+      await usecase.tryQueueNextJobs(triggerJob, notification);
+
+      sinon.assert.calledOnce(usecase.workflowRunService.updateDeliveryLifecycle);
+      sinon.assert.notCalled(usecase.runFinalizer.finalizeRun);
     });
 
     it('filters the run when a throttle skips the steps after it', async () => {
