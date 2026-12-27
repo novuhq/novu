@@ -27,6 +27,17 @@ describe('test onesignal notification api', () => {
     mockedAxios.create.mockReturnThis();
   });
 
+  test.each([undefined, null, 'playerModel' as const])(
+    'should call api.onesignal.com when apiVersion is %s',
+    (apiVersion) => {
+      new OneSignalPushProvider({ appId: 'test-app-id', apiKey: 'test-key', apiVersion });
+
+      expect(mockedAxios.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ baseURL: 'https://api.onesignal.com' })
+      );
+    }
+  );
+
   test('should trigger OneSignal library correctly', async () => {
     const provider = new OneSignalPushProvider({
       appId: 'test-app-id',
