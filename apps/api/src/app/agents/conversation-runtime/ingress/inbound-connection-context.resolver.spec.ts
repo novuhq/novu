@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
+import { runWithSlackEventWorkspace } from '../../shared/util/slack-event-workspace';
 import { InboundConnectionContextResolver } from './inbound-connection-context.resolver';
 
 interface FakeContext {
@@ -176,6 +177,35 @@ describe('InboundConnectionContextResolver', () => {
       const result = await resolver.resolve(makeConfig(AgentPlatformEnum.SLACK), { team_id: 'W1' }, 'U1');
 
       expect(result.bridgeUrl).to.equal('https://workspace.example.com/api/novu');
+    });
+
+    it("uses the context of the workspace that received the event, not of the author's own", async () => {
+      const findOne = sinon.stub().resolves(null);
+      findOne
+        .withArgs(sinon.match({ 'workspace.id': 'W-AUTHOR' }))
+        .resolves({ identifier: 'conn-a', contextKeys: ['tenant:a'] });
+      findOne
+        .withArgs(sinon.match({ 'workspace.id': 'W-RECEIVER' }))
+        .resolves({ identifier: 'conn-b', contextKeys: ['tenant:b'] });
+      const resolver = new InboundConnectionContextResolver(
+        { findOne } as any,
+        { findByPlatformIdentity: sinon.stub().resolves(null) } as any,
+        makeContextRepository([
+          makeContext('tenant', 'a', 'https://a.example.com/api/novu'),
+          makeContext('tenant', 'b', 'https://b.example.com/api/novu'),
+        ]) as any,
+        makeIntegrationRepository() as any,
+        makeLogger() as any
+      );
+
+      const result = await runWithSlackEventWorkspace(
+        AgentPlatformEnum.SLACK,
+        { type: 'event_callback', team_id: 'W-RECEIVER' },
+        () => resolver.resolve(makeConfig(AgentPlatformEnum.SLACK), { team: 'W-AUTHOR' }, 'U1')
+      );
+
+      expect(result.bridgeUrl).to.equal('https://b.example.com/api/novu');
+      expect(result.context).to.deep.equal({ tenant: 'b' });
     });
   });
 
