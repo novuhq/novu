@@ -233,7 +233,7 @@ describe('Cross-tenant Slack and Teams subscriber binding #novu-v2', () => {
     } as unknown as Thread;
   }
 
-  function boundIdentities(): BoundIdentity[] {
+  function boundIdentities(): (BoundIdentity | null)[] {
     return [
       ...bridgeCalls.map((call) => call.subscriber as AgentSubscriber | null),
       ...managedTurns.map((turn) => turn.subscriber),
