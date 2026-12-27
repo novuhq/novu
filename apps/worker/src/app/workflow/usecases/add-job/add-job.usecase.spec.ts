@@ -252,7 +252,7 @@ describe('AddJob - a dynamic delay that fails on a sensitive field', () => {
     logger: { debug: sinon.SinonStub };
     computeJobWaitDurationService: ComputeJobWaitDurationService;
     createExecutionDetails: { execute: sinon.SinonStub };
-    jobRepository: { findOneAndUpdate: sinon.SinonStub };
+    jobRepository: { findOneAndUpdate: sinon.SinonStub; updateOne: sinon.SinonStub };
     subscriberRepository: { findOne: sinon.SinonStub };
     stepRunV2Writer: { write: sinon.SinonStub };
   };
@@ -268,13 +268,16 @@ describe('AddJob - a dynamic delay that fails on a sensitive field', () => {
     sandbox.restore();
   });
 
-  async function failDelay(sensitiveFields: string[] | undefined) {
+  /** Runs a delay that fails: without a bridge, on the key in its step's settings, or on the key a bridge returned. */
+  async function failDelay(sensitiveFields: string[] | undefined, bridgeKey?: string) {
     const usecase = buildUsecase(sandbox) as AddJobDelayTestDouble;
-    usecase.executeBridgeJob.execute.resolves(null);
+    usecase.executeBridgeJob.execute.resolves(
+      bridgeKey ? { outputs: { type: DelayTypeEnum.DYNAMIC, dynamicKey: bridgeKey } } : null
+    );
     usecase.logger = { debug: sandbox.stub() };
     usecase.computeJobWaitDurationService = new ComputeJobWaitDurationService();
     usecase.createExecutionDetails = { execute: sandbox.stub().resolves() };
-    usecase.jobRepository = { findOneAndUpdate: sandbox.stub().resolves({}) };
+    usecase.jobRepository = { findOneAndUpdate: sandbox.stub().resolves({}), updateOne: sandbox.stub().resolves() };
     usecase.subscriberRepository = { findOne: sandbox.stub().resolves(null) };
     usecase.stepRunV2Writer = { write: sandbox.stub() };
 
@@ -295,6 +298,7 @@ describe('AddJob - a dynamic delay that fails on a sensitive field', () => {
       result,
       stepLog: usecase.createExecutionDetails.execute.lastCall.args[0].raw as string,
       jobUpdate: usecase.jobRepository.findOneAndUpdate.firstCall.args[1].$set,
+      storedSettings: usecase.jobRepository.updateOne.firstCall?.args[1].$set,
       serverLogs: JSON.stringify(usecase.logger.debug.args),
     };
   }
@@ -315,5 +319,23 @@ describe('AddJob - a dynamic delay that fails on a sensitive field', () => {
 
     expect(JSON.parse(stepLog).error).to.contain(SECRET);
     expect(jobUpdate.error.message).to.contain(SECRET);
+  });
+
+  it('stores the key a bridge returned when it is a path in the payload', async () => {
+    const { storedSettings } = await failDelay(undefined, 'payload.tokenExpiry');
+
+    expect(storedSettings).to.deep.equal({
+      'step.metadata.type': DelayTypeEnum.DYNAMIC,
+      'step.metadata.dynamicKey': 'payload.tokenExpiry',
+    });
+  });
+
+  it("stores nothing of a key that was rendered to the payload's value, and still fails the delay", async () => {
+    const { result, storedSettings, stepLog, jobUpdate } = await failDelay(undefined, SECRET);
+
+    expect(storedSettings).to.deep.equal({ 'step.metadata.type': DelayTypeEnum.DYNAMIC });
+    expect(result.workflowStatus).to.equal(WorkflowRunStatusEnum.ERROR);
+    expect(JSON.parse(stepLog).error).to.contain('Dynamic delay key not found in payload');
+    expect(`${stepLog}${JSON.stringify(jobUpdate)}`).to.not.contain(SECRET);
   });
 });

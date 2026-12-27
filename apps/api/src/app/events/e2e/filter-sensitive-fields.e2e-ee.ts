@@ -314,6 +314,26 @@ describe('Filter sensitive fields after delivery #novu-v2', function () {
       expect(delayJob?.error).to.deep.include({ message: delayError });
       expect(stored).to.not.include(TOKEN_EXPIRY);
     });
+
+    it("stores nothing of a dynamic delay's key that was rendered to its value", async () => {
+      const keyError = 'Dynamic delay key not found in payload';
+      const { run, stored } = await runStep(
+        organization,
+        {
+          name: 'Wait on a rendered key',
+          type: StepTypeEnum.DELAY,
+          controlValues: { type: DelayTypeEnum.DYNAMIC, dynamicKey: '{{payload.tokenExpiry}}' },
+        },
+        { tokenExpiry: TOKEN_EXPIRY },
+        keyError
+      );
+
+      const delayJob = run.jobs.find((job) => job.type === StepTypeEnum.DELAY);
+      expect(delayJob?.status).to.equal(JobStatusEnum.FAILED);
+      expect(delayJob?.step.metadata).to.deep.include({ type: DelayTypeEnum.DYNAMIC });
+      expect(delayJob?.step.metadata).to.not.have.property('dynamicKey');
+      expect(stored + JSON.stringify(run.jobs)).to.not.include(TOKEN_EXPIRY);
+    });
   });
 
   describe('a digest of two runs, in Production with Filter on', () => {
@@ -454,7 +474,7 @@ async function runStep(
   loggedText: string
 ) {
   const { session } = organization;
-  const workflowId = `step-log-${step.type.replace('_', '-')}`;
+  const workflowId = `step-log-${step.name.toLowerCase().replaceAll(' ', '-')}`;
   await publishToProduction(organization, workflowId, [step]);
   const transactionId = await trigger(organization, workflowId, { ...payload, loginLink: LOGIN_LINK });
   const run = await waitForFilteredRun(organization, transactionId);

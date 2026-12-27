@@ -83,7 +83,11 @@ export function replaceDynamicDelayValue(text: string, replacement: string): str
   return quotesKeyName ? undefined : `${before}${replacement}${after}`;
 }
 
-function isPayloadPath(dynamicKey: string): boolean {
+/**
+ * Whether a dynamic delay's key is a path in the payload, the only place the delay reads from. Any other key can be a
+ * value of the payload: `{{payload.tokenExpiry}}` arrives rendered.
+ */
+export function isPayloadPath(dynamicKey: string): boolean {
   return dynamicKey === 'payload' || dynamicKey.startsWith('payload.');
 }
 

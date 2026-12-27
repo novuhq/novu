@@ -1,18 +1,21 @@
 import {
   arrayOf,
+  custom,
   defineRedactor,
   exceptOwnSubscriber,
+  isPayloadPath,
   listOf,
   maskContactDetails,
   stepRawData,
   TriggerRecipientsRedactor,
 } from '@novu/application-generic';
-import { DataClassEnum } from '@novu/shared';
+import { DataClassEnum, HIDDEN_VALUE } from '@novu/shared';
 import {
   ActivitiesResponseDto,
   ActivityNotificationExecutionDetailResponseDto,
   ActivityNotificationJobResponseDto,
   ActivityNotificationResponseDto,
+  ActivityNotificationStepResponseDto,
   ActivityNotificationSubscriberResponseDto,
   DigestMetadataDto,
 } from './activities-response.dto';
@@ -64,13 +67,51 @@ const ActivityNotificationExecutionDetailResponseDtoRedactor =
     'ActivityNotificationExecutionDetailResponseDto'
   );
 
+/**
+ * A step's settings. One can hold a value of the payload: the worker used to store a dynamic delay's key as it was
+ * rendered, so `{{payload.tokenExpiry}}` as that field's value. Nothing says which field it came from, so "Sensitive
+ * fields only" hides it too.
+ */
+const stepMetadata = custom<unknown>((metadata, policy) => {
+  if (policy.modes[DataClassEnum.PAYLOAD] === 'visible' || !holdsRenderedDelayKey(metadata)) {
+    return metadata;
+  }
+
+  return { ...metadata, dynamicKey: HIDDEN_VALUE };
+});
+
+function holdsRenderedDelayKey(metadata: unknown): metadata is { dynamicKey: string } {
+  const dynamicKey = (metadata as { dynamicKey?: unknown }).dynamicKey;
+
+  return typeof dynamicKey === 'string' && !isPayloadPath(dynamicKey);
+}
+
+const ActivityNotificationStepResponseDtoRedactor = defineRedactor<ActivityNotificationStepResponseDto>(
+  {
+    _id: 'visible',
+    active: 'visible',
+    replyCallback: 'visible',
+    controlVariables: 'visible',
+    metadata: stepMetadata,
+    issues: 'visible',
+    filters: 'visible',
+    template: 'visible',
+    variants: 'visible',
+    _templateId: 'visible',
+    name: 'visible',
+    stepId: 'visible',
+    _parentId: 'visible',
+  },
+  'ActivityNotificationStepResponseDto'
+);
+
 const ActivityNotificationJobResponseDtoRedactor = defineRedactor<ActivityNotificationJobResponseDto>(
   {
     _id: 'visible',
     type: 'visible',
     digest: DigestMetadataDtoRedactor,
     executionDetails: arrayOf(ActivityNotificationExecutionDetailResponseDtoRedactor),
-    step: 'visible',
+    step: ActivityNotificationStepResponseDtoRedactor,
     overrides: { block: DataClassEnum.PAYLOAD },
     payload: { block: DataClassEnum.PAYLOAD },
     providerId: 'visible',

@@ -1,6 +1,7 @@
 import { buildNonObjectResponseLog } from '@novu/application-generic';
 import {
   ExecutionDetailsRepository,
+  JobEntity,
   JobRepository,
   JobStatusEnum,
   MessageRepository,
@@ -8,6 +9,7 @@ import {
 } from '@novu/dal';
 import {
   ChannelTypeEnum,
+  DelayTypeEnum,
   DigestTypeEnum,
   DigestUnitEnum,
   ExecutionDetailsSourceEnum,
@@ -51,7 +53,7 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
     session = await createSessionWithHide();
   });
 
-  async function seedRun(raw: string = RAW) {
+  async function seedRun(raw: string = RAW, stepSettings?: JobEntity['step']['metadata']) {
     const owner = { _environmentId: session.environment._id, _organizationId: session.organization._id };
     // Production has no feeds or layouts of its own.
     const template = await session.createTemplate({
@@ -83,7 +85,7 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
       transactionId: notification.transactionId,
       type: StepTypeEnum.IN_APP,
       status: JobStatusEnum.COMPLETED,
-      step: template.steps[0],
+      step: stepSettings ? { ...template.steps[0], metadata: stepSettings } : template.steps[0],
       providerId: 'novu',
       payload: PAYLOAD,
       overrides: OVERRIDES,
@@ -322,6 +324,29 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
         expect(author.runNote.hidden).to.include.members(hidden.map((path) => `jobs.0.executionDetails.0.${path}`));
         expect(author.detailNote).to.deep.equal({ hidden, wholeBlocks: [], filtered: [] });
       });
+    }
+  });
+
+  it("hides a dynamic delay's key that was stored as its value from an Author, and shows it to the Owner", async () => {
+    await setHide(session, { payload: 'sensitive', messageContent: false, subscriber: false });
+    const { notificationId } = await seedRun(RAW, { type: DelayTypeEnum.DYNAMIC, dynamicKey: '4821' });
+
+    /** The run on each of the two routes that return a step's settings. */
+    async function readRuns() {
+      const { body } = await session.testAgent.get(`/v1/notifications/${notificationId}`).expect(200);
+      const { body: list } = await session.testAgent.get('/v1/notifications').expect(200);
+
+      return [body.data, list.data[0]];
+    }
+
+    for (const run of await readRuns()) {
+      expect(run.jobs[0].step.metadata).to.deep.equal({ type: DelayTypeEnum.DYNAMIC, dynamicKey: '4821' });
+    }
+
+    await signInAsAuthor(session);
+    for (const run of await readRuns()) {
+      expect(run.jobs[0].step.metadata).to.deep.equal({ type: DelayTypeEnum.DYNAMIC, dynamicKey: H });
+      expect(run.redaction.hidden).to.include('jobs.0.step.metadata');
     }
   });
 
