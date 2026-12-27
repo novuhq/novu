@@ -1,4 +1,4 @@
-import { CommunityOrganizationRepository, CommunityUserRepository } from '@novu/dal';
+import { CommunityOrganizationRepository, CommunityUserRepository, NotificationTemplateRepository } from '@novu/dal';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 
@@ -7,6 +7,7 @@ const DASHBOARD_PATHS = ['/v1/environments', '/v1/integrations', '/v2/workflows'
 describe('Novu links of a dashboard session #novu-v2', () => {
   const organizationRepository = new CommunityOrganizationRepository();
   const userRepository = new CommunityUserRepository();
+  const workflowRepository = new NotificationTemplateRepository();
   let session: UserSession;
 
   beforeEach(async () => {
@@ -49,9 +50,15 @@ describe('Novu links of a dashboard session #novu-v2', () => {
     await userRepository.delete({ _id: other._id });
   });
 
-  it('refuses a session that names a user Novu does not have, when its Clerk user has one', async () => {
+  it('uses the Novu user of the Clerk user when the session names one Novu does not have', async () => {
     await session.updateEETokenClaims({ externalId: CommunityUserRepository.createObjectId() });
 
-    await expectStatusEverywhere(401);
+    await expectStatusEverywhere(200);
+    const { body } = await session.testAgent
+      .post('/v2/workflows')
+      .send({ name: 'Created by the local user', workflowId: 'created-by-the-local-user', active: true, steps: [] })
+      .expect(201);
+    const workflow = await workflowRepository.findOne({ _id: body.data._id, _environmentId: session.environment._id });
+    expect(workflow?._creatorId).to.equal(session.user._id);
   });
 });

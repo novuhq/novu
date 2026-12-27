@@ -161,14 +161,16 @@ describe('ClerkStrategy', () => {
       const session = await strategy.validate(mockRequest, { ...mockPayload, externalId: NOVU_USER_ID });
 
       expect(session._id).to.equal('internal-user-123');
+      expect(mockLinkEntitiesService.linkInternalExternalEntities.firstCall.args[1].externalId).to.equal(NOVU_USER_ID);
     });
 
-    it('rejects an unknown user id when the Clerk user already has a Novu user here', async () => {
-      mockUserRepository.findOne
-        .withArgs({ externalId: mockPayload._id })
-        .resolves({ _id: '6650a0000000000000000003' });
+    it('replaces an unknown user id with the Novu user this region has for the Clerk user', async () => {
+      const localUserId = '6650a0000000000000000003';
+      mockUserRepository.findOne.withArgs({ externalId: mockPayload._id }).resolves({ _id: localUserId });
 
-      await expectRejected({ externalId: NOVU_USER_ID });
+      await strategy.validate(mockRequest, { ...mockPayload, externalId: NOVU_USER_ID });
+
+      expect(mockLinkEntitiesService.linkInternalExternalEntities.firstCall.args[1].externalId).to.equal(localUserId);
     });
 
     it('rejects malformed Novu ids without a database lookup', async () => {
