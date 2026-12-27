@@ -144,6 +144,7 @@ describe('ClerkStrategy', () => {
         _id: NOVU_ORGANIZATION_ID,
         externalId: mockPayload.org_id,
       });
+      expect(mockUserRepository.findOne.calledOnce, 'one user lookup for a linked user').to.equal(true);
     });
 
     it('rejects an organization that Novu does not link to the Clerk one', async () => {
@@ -160,6 +161,14 @@ describe('ClerkStrategy', () => {
       const session = await strategy.validate(mockRequest, { ...mockPayload, externalId: NOVU_USER_ID });
 
       expect(session._id).to.equal('internal-user-123');
+    });
+
+    it('rejects an unknown user id when the Clerk user already has a Novu user here', async () => {
+      mockUserRepository.findOne
+        .withArgs({ externalId: mockPayload._id })
+        .resolves({ _id: '6650a0000000000000000003' });
+
+      await expectRejected({ externalId: NOVU_USER_ID });
     });
 
     it('rejects malformed Novu ids without a database lookup', async () => {

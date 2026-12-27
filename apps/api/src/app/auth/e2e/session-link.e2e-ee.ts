@@ -48,4 +48,10 @@ describe('Novu links of a dashboard session #novu-v2', () => {
     await expectStatusEverywhere(401);
     await userRepository.delete({ _id: other._id });
   });
+
+  it('refuses a session that names a user Novu does not have, when its Clerk user has one', async () => {
+    await session.updateEETokenClaims({ externalId: CommunityUserRepository.createObjectId() });
+
+    await expectStatusEverywhere(401);
+  });
 });
