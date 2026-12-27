@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useRegisterCopilotPageView } from '@/components/copilot-web-chat';
 import { useEnvironment } from '@/context/environment/hooks';
+import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { useFeatureFlag } from '@/hooks/use-feature-flag';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
 import { useHasPermission } from '@/hooks/use-has-permission';
@@ -73,6 +74,7 @@ type UpdateIntegrationSidebarProps = {
 
 export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarProps) {
   const has = useHasPermission();
+  const canManage = useCanManageIntegrations();
   const navigate = useNavigate();
   const { integrationId } = useParams();
   const { integrations } = useFetchIntegrations();
@@ -111,7 +113,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
   });
   const makePrimary = useMakePrimary(integration);
 
-  const isReadOnly = !has({ permission: PermissionsEnum.INTEGRATION_WRITE });
+  const isReadOnly = !canManage(integration?._environmentId);
   const queryClient = useQueryClient();
   const { environments, currentEnvironment } = useEnvironment();
   /**
@@ -338,7 +340,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
   const { duplicateTargets, duplicateNote } = getDuplicateMenu({
     integration,
     environment,
-    environments: environments ?? [],
+    environments: (environments ?? []).filter(({ _id }) => canManage(_id)),
     matches,
     isReadOnly,
   });

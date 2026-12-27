@@ -14,9 +14,9 @@ import { Badge } from '@/components/primitives/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
 import { UpgradeCTATooltip } from '@/components/upgrade-cta-tooltip';
 import { useEnvironment } from '@/context/environment/hooks';
+import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
 import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
-import { useHasPermission } from '@/hooks/use-has-permission';
 import { formatDateSimple } from '@/utils/format-date';
 import { ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
@@ -235,7 +235,7 @@ function IntegrationTitleTags({ integration, provider }: { integration: IIntegra
 
 /** Filled for the primary integration; clicking asks to make this one primary, then does. */
 function PrimaryStarButton({ integration }: { integration: IIntegration }) {
-  const has = useHasPermission();
+  const canManage = useCanManageIntegrations();
   const { currentEnvironment, environments = [] } = useEnvironment();
   const { integrations = [] } = useFetchIntegrations();
   const makePrimary = useMakePrimary(integration);
@@ -247,7 +247,7 @@ function PrimaryStarButton({ integration }: { integration: IIntegration }) {
       other.channel === integration.channel &&
       other._environmentId === integration._environmentId
   );
-  const canSetPrimary = has({ permission: PermissionsEnum.INTEGRATION_WRITE });
+  const canSetPrimary = canManage(integration._environmentId);
   const isPrimary = integration.primary;
 
   let tooltip = 'Set as primary';
