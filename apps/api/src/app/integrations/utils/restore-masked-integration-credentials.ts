@@ -18,14 +18,18 @@ function serverOrigin(credentials: object | undefined): string | undefined {
   return url ? new URL(url).origin : undefined;
 }
 
-/** Whoever only sees a secret's mask must not be able to have the secret sent to a server they choose. */
+/**
+ * Whoever only sees a secret's mask must not be able to have the secret sent to a server they choose, by changing the
+ * saved server or by removing it. An integration without one isn't pinned yet, so adding the first server is fine.
+ */
 function assertServerKeptForMasks(providerId: string, credentials: object, storedCredentials?: object): void {
   if (!PINNED_SERVER_PROVIDERS.includes(providerId)) {
     return;
   }
 
+  const isPinned = Boolean((storedCredentials as ICredentials | undefined)?.baseUrl?.trim());
   const origin = serverOrigin(credentials);
-  if (!origin || origin === serverOrigin(storedCredentials)) {
+  if (!isPinned || (origin && origin === serverOrigin(storedCredentials))) {
     return;
   }
 

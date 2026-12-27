@@ -84,19 +84,37 @@ test('should trigger getstream correctly with _passthrough', async () => {
   });
 });
 
-test.each([
-  ['another host', 'https://chat.stream-io-api.com', 'https://attacker.example.com/hook'],
-  ['an integration without a Server URL', undefined, 'https://chat.stream-io-api.com/hook'],
-])('should not send the API key to %s', async (_case, baseUrl, url) => {
+test.each([['another host', 'https://chat.stream-io-api.com', 'https://attacker.example.com/hook']])(
+  'should not send the API key to %s',
+  async (_case, baseUrl, url) => {
+    const { mockSafeOutboundJsonRequest } = safeOutboundJsonSpy();
+    const provider = new GetstreamChatProvider({ apiKey: 'test', baseUrl });
+
+    await expect(
+      provider.sendMessage({
+        channelData: { endpoint: { url }, type: ENDPOINT_TYPES.WEBHOOK, identifier: 'test-webhook-identifier' },
+        content: 'chat message',
+      })
+    ).rejects.toThrow('Server URL');
+
+    expect(mockSafeOutboundJsonRequest).not.toHaveBeenCalled();
+  }
+);
+
+test.each([undefined, ''])('should keep sending when the integration has no Server URL (%j)', async (baseUrl) => {
   const { mockSafeOutboundJsonRequest } = safeOutboundJsonSpy();
   const provider = new GetstreamChatProvider({ apiKey: 'test', baseUrl });
 
-  await expect(
-    provider.sendMessage({
-      channelData: { endpoint: { url }, type: ENDPOINT_TYPES.WEBHOOK, identifier: 'test-webhook-identifier' },
-      content: 'chat message',
-    })
-  ).rejects.toThrow('Server URL');
+  await provider.sendMessage({
+    channelData: {
+      endpoint: { url: 'https://hooks.example.com/hook' },
+      type: ENDPOINT_TYPES.WEBHOOK,
+      identifier: 'test-webhook-identifier',
+    },
+    content: 'chat message',
+  });
 
-  expect(mockSafeOutboundJsonRequest).not.toHaveBeenCalled();
+  expect(mockSafeOutboundJsonRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ url: 'https://hooks.example.com/hook' })
+  );
 });

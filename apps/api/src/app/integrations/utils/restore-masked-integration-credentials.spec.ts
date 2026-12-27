@@ -25,11 +25,19 @@ describe('restoreMaskedIntegrationCredentials - pinned server', () => {
     );
   });
 
-  it('rejects a masked token when the integration had no server yet', () => {
-    expect(() => restore({ ...stored, token: maskSecret(TOKEN) }, { token: TOKEN, user: 'user-id' })).to.throw(
-      BadRequestException,
-      'send token in full'
-    );
+  it('rejects a masked token when the saved server is removed', () => {
+    for (const baseUrl of [undefined, '', ' ']) {
+      expect(() => restore({ ...stored, token: maskSecret(TOKEN), baseUrl })).to.throw(
+        BadRequestException,
+        'send token in full'
+      );
+    }
+  });
+
+  it('restores a masked token when the first server is added', () => {
+    const saved = restore({ ...stored, token: maskSecret(TOKEN) }, { token: TOKEN, user: 'user-id' });
+
+    expect(saved).to.deep.equal(stored);
   });
 
   it('accepts another server with the full token', () => {
