@@ -46,6 +46,7 @@ export class UpdateEnvironment {
       updatePayload.name = normalizedName;
     }
     if (command._parentId && command.name !== '') {
+      await this.assertValidParent(command._parentId, command);
       updatePayload._parentId = command._parentId;
     }
 
@@ -83,6 +84,19 @@ export class UpdateEnvironment {
     await this.recordChanges(command, environment, updatePayload);
 
     return result;
+  }
+
+  /** Changes are promoted along `_parentId`, so it must never link environments of two organizations. */
+  private async assertValidParent(parentId: string, command: UpdateEnvironmentCommand): Promise<void> {
+    if (parentId === command.environmentId) {
+      throw new BadRequestException('An environment cannot be its own parent');
+    }
+
+    const parent = await this.environmentRepository.findByIdAndOrganization(parentId, command.organizationId);
+
+    if (!parent) {
+      throw new BadRequestException('Parent environment not found');
+    }
   }
 
   /** The settings and the bridge URL are separate actions; each records only what this save changed. */
