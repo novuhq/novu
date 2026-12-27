@@ -223,6 +223,17 @@ describe('Channel endpoint credentials masking - /channel-endpoints #novu-v2', (
       expect(await findStoredEndpoint(identifier)).to.deep.equal(TOOL_WEBHOOK_ENDPOINT);
     });
 
+    it('rejects masked secrets kept next to a Host header that names another site', async () => {
+      const updated = await updateEndpoint(asSessionMember, identifier, {
+        ...MASKED_TOOL_WEBHOOK_ENDPOINT,
+        headers: { ...MASKED_TOOL_WEBHOOK_ENDPOINT.headers, Host: 'other-site.example' },
+      });
+
+      expect(updated.status).to.equal(400);
+      expect(updated.body.message).to.equal('The Host header must match the url.');
+      expect(await findStoredEndpoint(identifier)).to.deep.equal(TOOL_WEBHOOK_ENDPOINT);
+    });
+
     it('saves a new url with its headers sent again in full', async () => {
       const moved = { ...TOOL_WEBHOOK_ENDPOINT, url: MOVED_TOOL_WEBHOOK_URL };
 

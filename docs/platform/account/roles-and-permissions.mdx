@@ -67,6 +67,8 @@ The same roles are needed to test an HTTP request step in Production, because No
 
 An integration decides which provider account your Production messages go through. In Production, only **Owners** and **Admins** can add, change, or delete integrations, choose the primary one, and see saved credentials. Authors can view integrations. Requests that use a [Secret Key](https://dashboard.novu.co/api-keys) are not limited by role.
 
+The same roles are needed to add or change a subscriber's [Tool Webhook](/platform/integrations/tool/webhook) in Production, because it also receives the headers saved on the integration.
+
 ## Billing access
 
 On Novu Cloud, every member can open **Settings → Billing**, but only **Owners** can view plans, change subscriptions, and manage payment methods. Other roles see a restricted-state message with links to team settings and this permissions matrix.

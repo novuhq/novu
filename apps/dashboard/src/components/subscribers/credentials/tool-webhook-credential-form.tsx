@@ -6,6 +6,8 @@ import { DeleteButton } from '@/components/primitives/delete-button';
 import { EditButton } from '@/components/primitives/edit-button';
 import { Input } from '@/components/primitives/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
+import { useIsRestrictedInProduction } from '@/hooks/use-is-restricted-in-production';
+import { cn } from '@/utils/ui';
 import { generateUUID } from '@/utils/uuid';
 import { CREDENTIAL_CARD_CLASS, CREDENTIAL_FIELD_LABEL_CLASS } from './credential-fields';
 import { getCredentialDisplayValue, getSavedSecret } from './credential-masking';
@@ -265,6 +267,8 @@ export function ToolWebhookCredentialFormRow({
   onSave,
   onDelete,
 }: ToolWebhookCredentialFormRowProps) {
+  // The webhook also receives the headers saved on the integration, so the API refuses this member's change.
+  const isEditRestricted = useIsRestrictedInProduction();
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<ToolWebhookDraft>({ url: '', method: '', headerRows: [] });
   const [showError, setShowError] = useState(false);
@@ -319,9 +323,14 @@ export function ToolWebhookCredentialFormRow({
           <div className="flex shrink-0 items-center gap-1">
             <EditButton
               size="2xs"
-              className="p-0.5 hover:bg-transparent"
+              className={cn('p-0.5 hover:bg-transparent', isEditRestricted && 'cursor-not-allowed opacity-50')}
               aria-label={`Edit ${ariaEntity}`}
-              onClick={handleEdit}
+              // Not `disabled`, which would keep the tooltip from showing.
+              aria-disabled={isEditRestricted}
+              tooltip={
+                isEditRestricted ? 'Only Owners and Admins can add or change tool webhooks in Production.' : 'Edit'
+              }
+              onClick={isEditRestricted ? undefined : handleEdit}
             />
             <DeleteButton
               size="2xs"

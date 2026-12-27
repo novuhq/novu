@@ -40,6 +40,15 @@ const toastOptions: ExternalToast = {
   classNames: { toast: 'mb-4 right-0 pointer-events-none' },
 };
 
+/** A 400 says what to send instead, such as every masked header again after the url changed. */
+function showSaveError(error: unknown, title: string): void {
+  if (error instanceof NovuApiError && error.status === 400) {
+    showErrorToast(error.message, title, toastOptions);
+  } else {
+    showErrorToast(title, undefined, toastOptions);
+  }
+}
+
 type TokenDeleteState = { row: EditableCredentialRow; index: number };
 
 type SubscriberCredentialsProps = {
@@ -151,12 +160,7 @@ export function SubscriberCredentials({
 
       return true;
     } catch (error) {
-      // A 400 says what to send instead, such as every masked header again after the url changed.
-      if (error instanceof NovuApiError && error.status === 400) {
-        showErrorToast(error.message, 'Failed to update credential', toastOptions);
-      } else {
-        showErrorToast('Failed to update credential', undefined, toastOptions);
-      }
+      showSaveError(error, 'Failed to update credential');
 
       return false;
     }
@@ -181,8 +185,8 @@ export function SubscriberCredentials({
       showSuccessToast('Credential added', undefined, toastOptions);
 
       return true;
-    } catch {
-      showErrorToast('Failed to add credential', undefined, toastOptions);
+    } catch (error) {
+      showSaveError(error, 'Failed to add credential');
 
       return false;
     }
