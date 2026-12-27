@@ -34,7 +34,7 @@ export function RequestEndpoint() {
   const { step, digestStepBeforeCurrent } = useWorkflow();
   const { variables, isAllowedVariable } = useParseVariables(step?.variables, digestStepBeforeCurrent?.stepId);
   const { editorValue, isReadOnly } = useStepEditor();
-  const { triggerTest, isTestPending } = useHttpRequestTest();
+  const { triggerTest, isTestPending, canTest } = useHttpRequestTest();
 
   const handleTestEndpoint = useCallback(async () => {
     const controlValues = getValues() as Record<string, unknown>;
@@ -60,7 +60,7 @@ export function RequestEndpoint() {
             size="2xs"
             className="gap-1 px-1 text-xs font-medium text-text-strong"
             onClick={handleTestEndpoint}
-            disabled={isTestPending || isReadOnly}
+            disabled={isTestPending || isReadOnly || !canTest}
           >
             {isTestPending ? (
               <RiLoader4Line className="size-3.5 animate-spin" />

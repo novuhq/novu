@@ -1,3 +1,4 @@
+import { PreviewStep } from '@novu/application-generic';
 import { AgentRepository, ContextRepository, EnvironmentRepository } from '@novu/dal';
 import { ApiServiceLevelEnum, MemberRoleEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
@@ -6,6 +7,8 @@ import sinon, { type SinonStub } from 'sinon';
 import { apiKeyHeader, signInAsAuthor, signInAsOwner, useDataPrivacyEnv } from '../../../../e2e/data-privacy-hide';
 import { ParseEventRequest } from '../../events/usecases/parse-event-request';
 import { ProcessBulkTrigger } from '../../events/usecases/process-bulk-trigger';
+import { DiscoverVirtualWorkflows } from '../usecases/discover-virtual-workflows';
+import { GetBridgeStatus } from '../usecases/get-bridge-status/get-bridge-status.usecase';
 import { Sync } from '../usecases/sync/sync.usecase';
 
 const SAVED_URL = 'https://example.com/saved';
@@ -14,8 +17,8 @@ const REFUSAL = 'Only Owners and Admins can set a bridge URL in Production.';
 
 type Send = (session: UserSession) => ReturnType<UserSession['testAgent']['post']>;
 
-/** Every request that sets, changes or clears a bridge URL. */
-const REQUESTS_SETTING_A_BRIDGE_URL: Array<[string, number, Send]> = [
+/** Every request that sets, changes or clears a bridge URL, or has Novu sign a request to one. */
+const REQUESTS_WITH_A_BRIDGE_URL: Array<[string, number, Send]> = [
   [
     'POST /v1/events/trigger',
     201,
@@ -63,11 +66,32 @@ const REQUESTS_SETTING_A_BRIDGE_URL: Array<[string, number, Send]> = [
     200,
     ({ testAgent }) => testAgent.patch('/v2/contexts/tenant/saved').send({ data: { a: 2 }, bridgeUrl: null }),
   ],
+  [
+    'POST /v1/bridge/validate',
+    201,
+    ({ testAgent }) => testAgent.post('/v1/bridge/validate').send({ bridgeUrl: NEW_URL }),
+  ],
+  [
+    'POST /v1/bridge/stateless/status',
+    201,
+    ({ testAgent }) => testAgent.post('/v1/bridge/stateless/status').send({ bridgeUrl: NEW_URL }),
+  ],
+  [
+    'POST /v1/bridge/stateless/discover',
+    201,
+    ({ testAgent }) => testAgent.post('/v1/bridge/stateless/discover').send({ bridgeUrl: NEW_URL }),
+  ],
+  [
+    'POST /v1/bridge/stateless/preview/:workflowId/:stepId',
+    201,
+    ({ testAgent }) =>
+      testAgent.post('/v1/bridge/stateless/preview/wf/step').send({ bridgeUrl: NEW_URL, stepType: 'in_app' }),
+  ],
 ];
 
 /**
  * In Production only Owners, Admins and API keys set a bridge URL, because Novu sends customer details to it. The rule
- * goes by role, so Data privacy is off here. The trigger and sync use cases are stubbed: no worker or bridge runs.
+ * goes by role, so Data privacy is off here. The use cases that would call a bridge are stubbed: no worker or bridge runs.
  */
 describe('Who can set a bridge URL #novu-v2', () => {
   useDataPrivacyEnv({ IS_DATA_PRIVACY_ENABLED: 'false' });
@@ -89,6 +113,9 @@ describe('Who can set a bridge URL #novu-v2', () => {
       sinon.stub(ParseEventRequest.prototype, 'execute').resolves({ acknowledged: true, status: 'processed' } as never),
       sinon.stub(ProcessBulkTrigger.prototype, 'execute').resolves([]),
       sinon.stub(Sync.prototype, 'execute').resolves([]),
+      sinon.stub(GetBridgeStatus.prototype, 'execute').resolves({ status: 'ok' } as never),
+      sinon.stub(DiscoverVirtualWorkflows.prototype, 'execute').resolves({ workflows: [] }),
+      sinon.stub(PreviewStep.prototype, 'execute').resolves({ outputs: {} } as never),
     ];
   });
 
@@ -112,7 +139,7 @@ describe('Who can set a bridge URL #novu-v2', () => {
       .expect(201);
   }
 
-  /** What is stored where a bridge URL can be saved, and how many triggers and syncs got past the route. */
+  /** What is stored where a bridge URL can be saved, and how many requests got past the route. */
   async function readState() {
     const scope = { _environmentId: session.environment._id, _organizationId: session.organization._id };
     const [agent, contexts, environment] = await Promise.all([
@@ -132,7 +159,7 @@ describe('Who can set a bridge URL #novu-v2', () => {
   describe('an Author in Production', () => {
     beforeEach(() => signInAsAuthor(session));
 
-    for (const [name, , send] of REQUESTS_SETTING_A_BRIDGE_URL) {
+    for (const [name, , send] of REQUESTS_WITH_A_BRIDGE_URL) {
       it(`is refused ${name}, with no effect`, async () => {
         const before = await readState();
 
@@ -164,19 +191,22 @@ describe('Who can set a bridge URL #novu-v2', () => {
     });
   });
 
-  for (const [name, status, send] of REQUESTS_SETTING_A_BRIDGE_URL) {
-    it(`lets an Owner, an Admin and an API key send ${name} in Production`, async () => {
+  for (const [name, status, send] of REQUESTS_WITH_A_BRIDGE_URL) {
+    it(`lets an Owner and an Admin send ${name} in Production`, async () => {
       await signInAsOwner(session);
       await send(session).expect(status);
 
       await session.updateEETokenClaims({ org_role: MemberRoleEnum.ADMIN });
       await contextRepository.delete({ _environmentId: session.environment._id, key: 'tenant:new' });
       await send(session).expect(status);
-
-      await signInAsAuthor(session);
-      await contextRepository.delete({ _environmentId: session.environment._id, key: 'tenant:new' });
-      await send(session).set('authorization', apiKeyHeader(session)).expect(status);
     });
+
+    // The stateless routes serve the dashboard's local mode only, so they take no API key.
+    if (!name.includes('/stateless/')) {
+      it(`lets an API key send ${name} in Production`, async () => {
+        await send(session).set('authorization', apiKeyHeader(session)).expect(status);
+      });
+    }
 
     it(`lets an Author send ${name} in Development`, async () => {
       await session.switchToDevEnvironment();
