@@ -1,6 +1,6 @@
 import { CommunityOrganizationRepository, OrganizationRepository } from '@novu/dal';
 import { ApiServiceLevelEnum } from '@novu/shared';
-import { getEERepository } from './ee.repository.factory';
+import { getEERepository, getRelinkingOrganizationRepository } from './ee.repository.factory';
 
 export class EEOrganizationService {
   private organizationRepository = getEERepository<OrganizationRepository>('OrganizationRepository');
@@ -22,7 +22,7 @@ export class EEOrganizationService {
      * Links Clerk organization with internal organization collection
      * (!) this is without org creation side-effects
      */
-    return this.organizationRepository.create(syncExternalOrg);
+    return getRelinkingOrganizationRepository().create(syncExternalOrg);
   }
 
   async getOrganization(organizationId: string) {

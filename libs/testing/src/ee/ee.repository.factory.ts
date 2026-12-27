@@ -1,4 +1,9 @@
-import { CommunityMemberRepository, CommunityOrganizationRepository, CommunityUserRepository } from '@novu/dal';
+import {
+  CommunityMemberRepository,
+  CommunityOrganizationRepository,
+  CommunityUserRepository,
+  OrganizationRepository,
+} from '@novu/dal';
 import { isClerkEnabled } from '@novu/shared';
 import { ClerkClientMock } from './clerk-client.mock';
 
@@ -46,11 +51,23 @@ function getEEUserRepository() {
   return new EEUserRepository(new CommunityUserRepository(), new AnalyticsService(), clerkClientMock);
 }
 
-function getEEOrganizationRepository() {
+function getEEOrganizationRepository(clerkClient: Pick<ClerkClientMock, 'organizations'> = clerkClientMock) {
   // nx-ignore-next-line
   const { EEOrganizationRepository } = require('@novu/ee-auth');
 
-  return new EEOrganizationRepository(new CommunityOrganizationRepository(), clerkClientMock);
+  return new EEOrganizationRepository(new CommunityOrganizationRepository(), clerkClient);
+}
+
+/**
+ * Every session links the same mock organization again, and one that is already linked is refused. This hides the
+ * current link from the create call only: clearing it in the mock would sign out sessions running in parallel.
+ */
+export function getRelinkingOrganizationRepository(): OrganizationRepository {
+  const { organizations } = clerkClientMock;
+  const getOrganization: typeof organizations.getOrganization = async (params) =>
+    Object.assign({}, await organizations.getOrganization(params), { publicMetadata: {} });
+
+  return getEEOrganizationRepository({ organizations: { ...organizations, getOrganization } });
 }
 
 function getEEMemberRepository() {
