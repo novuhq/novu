@@ -7,7 +7,11 @@ import {
   type RedactionNote,
 } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
-import { type DynamicDelayError, describeDynamicDelayError } from '../../calculate-delay/dynamic-delay-errors';
+import {
+  type DynamicDelayError,
+  describeDynamicDelayError,
+  describeDynamicDelayKeyNotFound,
+} from '../../calculate-delay/dynamic-delay-errors';
 import { buildNonObjectResponseLog } from '../../http-client/non-object-response-log';
 import type { RestrictedRedactionPolicy } from './redaction-policy';
 import { defineRedactor } from './redactor';
@@ -173,9 +177,17 @@ describe('stepRawData with "Sensitive fields only", for a log that holds a value
       });
     }
 
+    it('hides a key that was rendered to its value, in the logs stored before', () => {
+      expect(read({ error: "Dynamic delay key 'tok_4821' not found in payload" }, sensitiveOnly('unrelated'))).toEqual({
+        log: { error: `Dynamic delay key '${H}' not found in payload` },
+        hidden: ['raw.error'],
+      });
+    });
+
     it("shows the errors that quote no value, and another step's error", () => {
       for (const error of [
         "Dynamic delay key 'payload.wait' not found in payload",
+        describeDynamicDelayKeyNotFound('tok_4821'),
         'delay must be in the future',
         "Provider error: Invalid amount '12'",
       ]) {

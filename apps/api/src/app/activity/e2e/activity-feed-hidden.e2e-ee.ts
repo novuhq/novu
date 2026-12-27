@@ -269,6 +269,12 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
         hidden: ['raw.error'],
       },
       {
+        name: "a dynamic delay's key that was rendered to its value, in a log stored before",
+        log: { error: "Dynamic delay key '4821' not found in payload" },
+        hiddenLog: { error: `Dynamic delay key '${H}' not found in payload` },
+        hidden: ['raw.error'],
+      },
+      {
         name: "an older workflow's step condition",
         log: { filter: { conditions: [{ ...condition, actual: '4821' }], passed: false } },
         hiddenLog: { filter: { conditions: [{ ...condition, actual: H }], passed: false } },

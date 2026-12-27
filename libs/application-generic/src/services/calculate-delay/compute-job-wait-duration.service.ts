@@ -15,7 +15,11 @@ import { differenceInMilliseconds } from 'date-fns';
 import { getNestedValue } from '../../utils';
 import { isRegularDigest } from '../../utils/digest';
 import { DurationUtils } from '../../utils/duration-utils';
-import { type DynamicDelayError, describeDynamicDelayError } from './dynamic-delay-errors';
+import {
+  type DynamicDelayError,
+  describeDynamicDelayError,
+  describeDynamicDelayKeyNotFound,
+} from './dynamic-delay-errors';
 import { TimedDigestDelayService } from './timed-digest-delay.service';
 
 /** A trigger's own delay, set in its `overrides.delay`: used in place of the step's when it holds a valid duration. */
@@ -108,7 +112,7 @@ export class ComputeJobWaitDurationService {
     const value = getNestedValue<unknown>({ payload }, dynamicKey);
 
     if (!value) {
-      throw new BadRequestException(`Dynamic delay key '${dynamicKey}' not found in payload`);
+      throw new BadRequestException(describeDynamicDelayKeyNotFound(dynamicKey));
     }
 
     const failWith = (error: DynamicDelayError) =>

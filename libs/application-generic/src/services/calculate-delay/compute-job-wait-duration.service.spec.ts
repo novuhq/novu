@@ -277,6 +277,23 @@ describe('Compute Job Wait Duration Service', () => {
       );
     });
 
+    it('names a missing key, but quotes nothing when the key was rendered to its value', () => {
+      const failKey = (dynamicKey: string) => {
+        const calculate = () =>
+          computeJobWaitDurationService.calculateDelay({
+            stepMetadata: { type: DelayTypeEnum.DYNAMIC, dynamicKey },
+            payload: { tokenExpiry: SECRET },
+          });
+
+        return expect(calculate);
+      };
+
+      failKey('payload.missing').toThrow("Dynamic delay key 'payload.missing' not found in payload");
+      failKey(SECRET).toThrow('Dynamic delay key not found in payload. Expected a path such as payload.sendAt');
+      failKey(SECRET).not.toThrow(SECRET);
+      failKey('payloads').not.toThrow('payloads');
+    });
+
     it("doesn't take the payload itself for a field of the run", () => {
       expect(failDelay(SECRET, { sensitiveFields: ['payload'] }).message).toContain(SECRET);
     });
