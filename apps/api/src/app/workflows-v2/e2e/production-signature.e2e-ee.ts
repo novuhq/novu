@@ -76,7 +76,8 @@ describe('Who gets a Production signature for an HTTP request step #novu-v2', ()
     const forViewer = await preview();
 
     for (const response of [forAuthor, forViewer]) {
-      expect(response).to.have.property('result');
+      expect(response.result.preview).to.deep.include({ method: CONTROLS.method, url: CONTROLS.url });
+      expect(JSON.stringify(response.result.preview.body)).to.include('by the caller');
       expect(response).to.not.have.property('novuSignature');
     }
   });
