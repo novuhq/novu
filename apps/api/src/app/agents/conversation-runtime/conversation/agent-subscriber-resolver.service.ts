@@ -70,8 +70,8 @@ export interface ResolveSubscriberParams {
    */
   inboundWorkspaceId?: string;
   /**
-   * The agent admits anyone. Only then is a user with no link found by the subscriber provisioned for them in this
-   * workspace: a found subscriber counts as known, so elsewhere it would let an unlinked user back in.
+   * The agent admits anyone. Only then is a user with no link usable here found by the subscriber provisioned for them
+   * in this workspace: a found subscriber counts as known, so elsewhere it would let an unlinked user in.
    */
   isOpenAccess?: boolean;
 }
@@ -148,7 +148,9 @@ export class AgentSubscriberResolver {
    * propagate as rejections for the caller to classify. Safe for read-only
    * callers (reactions, actions, and platforms outside the auto-provision scope).
    */
-  async resolveSubscriber(params: ResolveSubscriberParams): Promise<SubscriberResolution> {
+  async resolveSubscriber(
+    params: ResolveSubscriberParams & { isProvisioning?: boolean }
+  ): Promise<SubscriberResolution> {
     const { environmentId, organizationId, platform, platformUserId, integrationIdentifier } = params;
 
     if (!platformUserId.trim()) {
@@ -214,17 +216,17 @@ export class AgentSubscriberResolver {
         ? await this.channelEndpointRepository.findByPlatformIdentity(identity)
         : await this.findEndpointInWorkspace(identity, params.platformWorkspaceId);
 
-    if (params.inboundWorkspaceId && (await this.isHeldByOtherWorkspace(endpoint, params.inboundWorkspaceId))) {
-      return this.resolveWorkspaceProvisionedSubscriber(params, params.inboundWorkspaceId);
-    }
+    const isHeldElsewhere = await this.isHeldByOtherWorkspace(endpoint, params.inboundWorkspaceId);
 
-    if (endpoint) {
+    if (endpoint && !isHeldElsewhere) {
       this.logger.debug(`Resolved platform user ${platform}:${platformUserId} → subscriber ${endpoint.subscriberId}`);
 
       return { outcome: 'resolved', subscriberId: endpoint.subscriberId };
     }
 
-    if (params.isOpenAccess && params.inboundWorkspaceId) {
+    // A user with no link at all is left to `resolveOrProvision`, which links them again.
+    const isRelinkable = params.isProvisioning && !isHeldElsewhere;
+    if (params.isOpenAccess && params.inboundWorkspaceId && !isRelinkable) {
       return this.resolveWorkspaceProvisionedSubscriber(params, params.inboundWorkspaceId);
     }
 
@@ -431,7 +433,8 @@ export class AgentSubscriberResolver {
       return this.resolveOrProvisionOpenAccessIdentity(params);
     }
 
-    const existing = await this.resolveSubscriber(params);
+    // Only open-access agents provision.
+    const existing = await this.resolveSubscriber({ ...params, isOpenAccess: true, isProvisioning: true });
     if (existing.outcome === 'resolved') {
       return existing;
     }

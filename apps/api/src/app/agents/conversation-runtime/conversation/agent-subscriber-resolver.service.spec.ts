@@ -1168,7 +1168,7 @@ describe('AgentSubscriberResolver', () => {
 
     it('provisions a separate subscriber when another workspace holds the link, and finds it again', async () => {
       const findBySubscriberId = sinon.stub().resolves(null);
-      const { resolver, createOrUpdateSubscriber } = makeResolver({
+      const { resolver, createOrUpdateSubscriber, createChannelEndpoint } = makeResolver({
         findByPlatformIdentity: sinon.stub().resolves(linkedInA),
         findConnection: connectionsStub([connA, connB]),
         createChannelEndpointExecute: sinon.stub().rejects(DUPLICATE_KEY_ERROR),
@@ -1181,9 +1181,10 @@ describe('AgentSubscriberResolver', () => {
       expect(subscriberId).to.not.equal('sub-a');
 
       findBySubscriberId.withArgs('env-1', subscriberId).resolves({ subscriberId, data });
-      expect(await resolver.resolveSubscriber(inboundLookup)).to.deep.equal(first);
+      expect(await resolver.resolveSubscriber({ ...inboundLookup, isOpenAccess: true })).to.deep.equal(first);
       expect(await resolver.resolveOrProvision(inboundLookup)).to.deep.equal(first);
       expect(createOrUpdateSubscriber.execute.calledOnce).to.equal(true);
+      expect(createChannelEndpoint.execute.calledOnce, 'no link is attempted while another holds it').to.equal(true);
     });
 
     it('finds the separate subscriber again when this workspace has no connection', async () => {
@@ -1202,7 +1203,7 @@ describe('AgentSubscriberResolver', () => {
       expect(inC).to.not.deep.equal(inB);
 
       findBySubscriberId.withArgs('env-1', subscriberId).resolves({ subscriberId, data });
-      expect(await resolver.resolveSubscriber(inboundLookup)).to.deep.equal(inB);
+      expect(await resolver.resolveSubscriber({ ...inboundLookup, isOpenAccess: true })).to.deep.equal(inB);
     });
 
     it('gives an id of its own when another workspace links the user while it is provisioned', async () => {
@@ -1263,16 +1264,22 @@ describe('AgentSubscriberResolver', () => {
       expect(subscriberDelete.called).to.equal(false);
     });
 
-    it('does not let an unlinked user back in to an agent that is not open to anyone', async () => {
-      const { resolver } = makeResolver({
-        findConnection: connectionsStub([connB]),
-        findBySubscriberId: sinon.stub().callsFake(async (_environmentId: string, subscriberId: string) => ({
-          subscriberId,
-          data: { __novu_source: 'agent-platform-provision' },
-        })),
-      });
+    for (const { name, endpoint } of [
+      { name: 'an unlinked user back in', endpoint: null },
+      { name: 'a user linked only in another workspace in', endpoint: linkedInA },
+    ]) {
+      it(`does not let ${name} to an agent that is not open to anyone`, async () => {
+        const { resolver } = makeResolver({
+          findByPlatformIdentity: sinon.stub().resolves(endpoint),
+          findConnection: connectionsStub([connA, connB]),
+          findBySubscriberId: sinon.stub().callsFake(async (_environmentId: string, subscriberId: string) => ({
+            subscriberId,
+            data: { __novu_source: 'agent-platform-provision' },
+          })),
+        });
 
-      expect(await resolver.resolveSubscriber(inboundLookup)).to.deep.equal({ outcome: 'not_found' });
-    });
+        expect(await resolver.resolveSubscriber(inboundLookup)).to.deep.equal({ outcome: 'not_found' });
+      });
+    }
   });
 });
