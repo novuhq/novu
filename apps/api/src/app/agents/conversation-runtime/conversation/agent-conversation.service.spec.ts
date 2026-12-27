@@ -394,9 +394,11 @@ describe('AgentConversationService', () => {
       conversationId: 'conv-1',
       environmentId: 'env-1',
       organizationId: 'org-1',
+      agentIdentifier: 'agent-a',
+      channel: { platform: 'slack', _integrationId: 'integration-a', platformThreadId: 'slack:C1:1.1' },
       currentMetadata: { score: 1, [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: true },
       ops: [{ action: 'clear' }],
-    } as Parameters<AgentConversationService['updateMetadata']>[0]);
+    });
 
     sinon.assert.calledOnceWithExactly(updateMetadata, 'env-1', 'org-1', 'conv-1', {
       [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: true,
