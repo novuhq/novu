@@ -134,8 +134,8 @@ The secrets you store per subscriber, as channel endpoints and channel connectio
 | Caller | What the API returns |
 | --- | --- |
 | Your server, with your Novu secret key | The secret in full, so you can read back what you stored. |
-| Dashboard members who can manage integrations (Owner, Admin, Author) | A mask, built like the integration credential masks above. |
-| Dashboard members who can only view integrations (Viewer), OAuth apps such as the Novu MCP server, and keyless environments | Dots only: `••••••••••••••••`. |
+| Dashboard members who can manage integrations (Owner and Admin, and Author on self-hosted Enterprise) | A mask, built like the integration credential masks above. |
+| Dashboard members who can only view integrations (Viewer, and Author on Novu Cloud), OAuth apps such as the Novu MCP server, and keyless environments | Dots only: `••••••••••••••••`. |
 
 A connection to Novu's demo Slack app holds Novu's own bot token, so every caller gets it as dots only.
 
