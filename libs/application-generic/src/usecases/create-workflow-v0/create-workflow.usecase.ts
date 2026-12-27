@@ -39,6 +39,7 @@ import {
   UpsertUserWorkflowPreferencesCommand,
   UpsertWorkflowPreferencesCommand,
 } from '../upsert-preferences';
+import { validateWorkflowReferences } from '../workflow/validate-workflow-references';
 import { workflowResource } from '../workflow/workflow-audit';
 import { CreateWorkflowCommandV0 } from './create-workflow.command';
 
@@ -73,6 +74,12 @@ export class CreateWorkflowV0 {
     const blueprintCommand = await this.processBlueprint(usecaseCommand);
     const command = blueprintCommand ?? usecaseCommand;
     await this.validatePayload(command);
+    await validateWorkflowReferences({
+      environmentId: command.environmentId,
+      notificationGroupId: command.notificationGroupId,
+      steps: command.steps,
+      session: command.session,
+    });
     await this.resourceValidatorService.validateWorkflowLimit(command.environmentId);
 
     let storedWorkflow!: WorkflowWithPreferencesResponseDto;
@@ -610,17 +617,15 @@ export class CreateWorkflowV0 {
   private normalizeSteps(commandSteps: NotificationStep[]): NotificationStep[] {
     const steps = JSON.parse(JSON.stringify(commandSteps)) as NotificationStep[];
 
-    return steps.map((step) => {
-      const { template } = step;
+    // The feeds and layouts of a blueprint belong to the organization that owns it.
+    for (const { template } of steps.flatMap((step) => [step, ...(step.variants ?? [])])) {
       if (template) {
         template.feedId = undefined;
+        template.layoutId = undefined;
       }
+    }
 
-      return {
-        ...step,
-        ...(template ? { template } : {}),
-      };
-    });
+    return steps;
   }
 
   private async handleGroup(command: CreateWorkflowCommandV0): Promise<NotificationGroupEntity> {

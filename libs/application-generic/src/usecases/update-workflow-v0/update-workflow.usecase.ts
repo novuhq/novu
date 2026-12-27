@@ -6,7 +6,6 @@ import {
   ControlValuesRepository,
   LocalizationResourceEnum,
   MessageTemplateRepository,
-  NotificationGroupRepository,
   NotificationStepData,
   NotificationStepEntity,
   NotificationTemplateEntity,
@@ -48,6 +47,7 @@ import {
   UpsertUserWorkflowPreferencesCommand,
   UpsertWorkflowPreferencesCommand,
 } from '../upsert-preferences';
+import { validateWorkflowReferences } from '../workflow/validate-workflow-references';
 import {
   workflowEntityAuditView,
   workflowResource,
@@ -71,7 +71,6 @@ export class UpdateWorkflowV0 {
     private notificationTemplateRepository: NotificationTemplateRepository,
     private messageTemplateRepository: MessageTemplateRepository,
     private changeRepository: ChangeRepository,
-    private notificationGroupRepository: NotificationGroupRepository,
     private createMessageTemplate: CreateMessageTemplate,
     private updateMessageTemplate: UpdateMessageTemplate,
     private deleteMessageTemplate: DeleteMessageTemplate,
@@ -119,6 +118,14 @@ export class UpdateWorkflowV0 {
         );
     if (!existingTemplate) throw new NotFoundException(`Notification template with id ${command.id} not found`);
 
+    await validateWorkflowReferences({
+      environmentId: command.environmentId,
+      notificationGroupId: command.notificationGroupId,
+      steps: command.steps,
+      existingWorkflow: existingTemplate,
+      session: command.session,
+    });
+
     let updatePayload: Partial<WorkflowWithPreferencesResponseDto> = {};
     if (command.name) {
       updatePayload.name = command.name;
@@ -158,16 +165,6 @@ export class UpdateWorkflowV0 {
     }
 
     if (command.notificationGroupId) {
-      const notificationGroup = this.notificationGroupRepository.findOne({
-        _id: command.notificationGroupId,
-        _environmentId: command.environmentId,
-      });
-
-      if (!notificationGroup)
-        throw new NotFoundException(
-          `Notification group with id ${command.notificationGroupId} not found, under environment ${command.environmentId}`
-        );
-
       updatePayload._notificationGroupId = command.notificationGroupId;
     }
 
