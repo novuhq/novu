@@ -24,6 +24,8 @@ import type {
   Tab,
 } from './types';
 
+const INBOX_COMPONENT_NAMES = new Set<NovuComponentName>(['Inbox', 'InboxContent', 'Notifications']);
+
 export type NovuUIOptions = NovuProviderProps;
 export type BaseNovuUIOptions = BaseNovuProviderProps;
 
@@ -142,7 +144,7 @@ export class NovuUI {
         container: this.#container,
         defaultCss: css,
       });
-      createThemeReportEffect({ novu, appearance: this.#appearance, container: this.#container });
+      createThemeReportEffect({ novu, appearance: this.#appearance, inboxMount: () => this.#findInboxMount() });
       const localization = createLocalizationStore(this.#localization);
       const inbox = createInboxStore({
         novu,
@@ -157,6 +159,15 @@ export class NovuUI {
 
       return { novu, appearance, localization, inbox, counts };
     });
+  }
+
+  /** Where this engine shows an Inbox, if it does: the theme report reads the page from there. */
+  #findInboxMount(): Element | undefined {
+    for (const [element, component] of this.#mountedElements()) {
+      if (INBOX_COMPONENT_NAMES.has(component.name) && element instanceof Element) return element;
+    }
+
+    return undefined;
   }
 
   #mountComponentRenderer(): void {
