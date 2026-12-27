@@ -1242,6 +1242,25 @@ describe('AgentSubscriberResolver', () => {
       expect(await resolver.resolveSubscriber({ ...inboundLookup, isOpenAccess: true })).to.deep.equal(linked);
       expect(await resolver.resolveOrProvision(inboundLookup)).to.deep.equal(linked);
       expect(createChannelEndpointExecute.lastCall.args[0].subscriberId).to.equal(subscriberId);
+      expect(createOrUpdateSubscriber.execute.calledOnce, 'its data is not written again').to.equal(true);
+    });
+
+    it('does not delete a subscriber it had before when linking it again fails', async () => {
+      const subscriberDelete = sinon.stub().resolves(undefined);
+      const { resolver } = makeResolver({
+        findConnection: connectionsStub([connB]),
+        findBySubscriberId: sinon.stub().callsFake(async (_environmentId: string, subscriberId: string) => ({
+          subscriberId,
+          data: { __novu_source: 'agent-platform-provision' },
+        })),
+        createChannelEndpointExecute: sinon.stub().rejects(new Error('database unavailable')),
+        subscriberDelete,
+      });
+
+      const error = await resolver.resolveOrProvision(inboundLookup).catch((err: Error) => err);
+
+      expect((error as Error).message).to.equal('database unavailable');
+      expect(subscriberDelete.called).to.equal(false);
     });
 
     it('does not let an unlinked user back in to an agent that is not open to anyone', async () => {

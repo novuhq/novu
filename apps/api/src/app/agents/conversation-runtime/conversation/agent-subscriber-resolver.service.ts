@@ -928,24 +928,7 @@ export class AgentSubscriberResolver {
       platformUserId: params.platformUserId,
       workspaceId: hasOwnId ? params.inboundWorkspaceId : undefined,
     });
-    const firstName = params.authorFullName?.trim() || params.authorUserName?.trim() || undefined;
-    const firstSeenAt = new Date().toISOString();
-
-    await this.createOrUpdateSubscriber.execute(
-      CreateOrUpdateSubscriberCommand.create({
-        environmentId: params.environmentId,
-        organizationId: params.organizationId,
-        subscriberId,
-        ...(firstName ? { firstName } : {}),
-        data: {
-          [AGENT_PROVISION_DATA_KEYS.source]: AGENT_PLATFORM_PROVISION_SOURCE,
-          [AGENT_PROVISION_DATA_KEYS.platform]: params.platform,
-          [AGENT_PROVISION_DATA_KEYS.platformUserId]: params.platformUserId,
-          [AGENT_PROVISION_DATA_KEYS.agentIdentifier]: params.agentIdentifier,
-          [AGENT_PROVISION_DATA_KEYS.firstSeenAt]: firstSeenAt,
-        },
-      })
-    );
+    const isNew = await this.createSubscriberIfMissing(params, subscriberId);
 
     /*
      * Only MS Teams endpoints carry a tenantId (the user's Azure AD tenant). Adding it to other
@@ -975,7 +958,9 @@ export class AgentSubscriberResolver {
       );
     } catch (err) {
       if (!isDuplicateKeyError(err)) {
-        await this.rollbackAutoProvisionedSubscriber(params.environmentId, subscriberId, err);
+        if (isNew) {
+          await this.rollbackAutoProvisionedSubscriber(params.environmentId, subscriberId, err);
+        }
 
         throw err;
       }
@@ -1013,6 +998,36 @@ export class AgentSubscriberResolver {
     );
 
     return subscriberId;
+  }
+
+  /**
+   * Creates the provisioned subscriber, and says whether it did. One provisioned before and unlinked since is kept as
+   * is: the upsert would replace all of its `data`.
+   */
+  private async createSubscriberIfMissing(params: ResolveOrProvisionParams, subscriberId: string): Promise<boolean> {
+    if (await this.subscriberRepository.findBySubscriberId(params.environmentId, subscriberId)) {
+      return false;
+    }
+
+    const firstName = params.authorFullName?.trim() || params.authorUserName?.trim() || undefined;
+
+    await this.createOrUpdateSubscriber.execute(
+      CreateOrUpdateSubscriberCommand.create({
+        environmentId: params.environmentId,
+        organizationId: params.organizationId,
+        subscriberId,
+        ...(firstName ? { firstName } : {}),
+        data: {
+          [AGENT_PROVISION_DATA_KEYS.source]: AGENT_PLATFORM_PROVISION_SOURCE,
+          [AGENT_PROVISION_DATA_KEYS.platform]: params.platform,
+          [AGENT_PROVISION_DATA_KEYS.platformUserId]: params.platformUserId,
+          [AGENT_PROVISION_DATA_KEYS.agentIdentifier]: params.agentIdentifier,
+          [AGENT_PROVISION_DATA_KEYS.firstSeenAt]: new Date().toISOString(),
+        },
+      })
+    );
+
+    return true;
   }
 
   /**
