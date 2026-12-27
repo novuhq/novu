@@ -261,8 +261,7 @@ export class AgentSubscriberResolver {
       { ...scope, identifier: endpoint.connectionIdentifier },
       ['workspace', 'contextKeys']
     );
-    const linkedWorkspaceId = linkedThrough?.workspace?.id;
-    if (!linkedWorkspaceId || isSameWorkspace(linkedWorkspaceId, workspaceId)) {
+    if (!linkedThrough?.workspace?.id || isSameWorkspace(linkedThrough.workspace.id, workspaceId)) {
       return false;
     }
 
