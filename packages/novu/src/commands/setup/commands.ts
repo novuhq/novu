@@ -6,10 +6,13 @@ import {
 } from '@novu/shared';
 import { type SetupApi, SetupApiError, type SetupEnvironment } from './api';
 import { fullGuideLines, guideLines, stepTitle } from './guide';
+import { inboxHostLines } from './inbox-hosts';
 import { SetupError } from './setup';
 
 export type SetupCommandDeps = {
   api: SetupApi;
+  /** Where the API is. `setup status` uses it to say what an app outside the US cloud must be told. */
+  apiUrl?: string;
   /** One line at a time, written for an agent to read. The secret key never goes through here. */
   print: (line: string) => void;
 };
@@ -31,6 +34,9 @@ export async function runStatus(deps: SetupCommandDeps): Promise<void> {
   deps.print(`Environment: ${environment.name} (${environment.id})`);
   deps.print(`Organization: ${environment.organizationId}`);
   deps.print(`Application identifier for <Inbox />: ${environment.applicationIdentifier}`);
+  for (const line of inboxHostLines(deps.apiUrl)) {
+    deps.print(line);
+  }
 
   if (workflows.length === 0) {
     deps.print('Workflows: none yet.');
