@@ -1,6 +1,6 @@
 import { SignIn as SignInForm, useAuth } from '@clerk/react';
-import { useEffect, useMemo, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthSideBanner } from '@/components/auth/auth-side-banner';
 import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { RegionPicker } from '@/components/auth/region-picker';
@@ -8,6 +8,7 @@ import { PageMeta } from '@/components/page-meta';
 import { IS_CLOUD } from '@/config';
 import { useSegment } from '@/context/segment';
 import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
+import { isPublicAuthPath } from '@/utils/auth-routes';
 import { clerkSignupAppearance, clerkSignupRedesignAppearance } from '@/utils/clerk-appearance';
 import {
   appendRedirectUrlParam,
@@ -21,11 +22,18 @@ import {
   resolvePendingConnectClaimReturnUrl,
   storePendingConnectClaimFromRedirectUrl,
 } from '@/utils/connect-claim-pending';
-import { readClerkRedirectUrlParam } from '@/utils/product-auth-urls';
+import { readClerkRedirectUrlParam, resolveSameOriginRedirectUrl } from '@/utils/product-auth-urls';
 import { capturePendingProductType } from '@/utils/product-type-pending';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
 import { getReferrer, getUtmParams } from '@/utils/tracking';
+
+/** A `redirect_url` that names an auth page would bring the user back here once signed in. */
+function returnsToAuthPage(redirectUrl: string | null): boolean {
+  const sameOriginUrl = resolveSameOriginRedirectUrl(redirectUrl);
+
+  return sameOriginUrl !== null && isPublicAuthPath(new URL(sameOriginUrl).pathname);
+}
 
 export const SignInPage = () => {
   const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
@@ -33,7 +41,7 @@ export const SignInPage = () => {
   const { isSignedIn, isLoaded } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const hasRedirectedRef = useRef(false);
+  const { key: locationKey } = useLocation();
 
   const cliAuthReturnUrl = useMemo(
     () => buildCliAuthReturnUrlFromSearchParams(searchParams) ?? resolvePendingCliAuthReturnUrl(),
@@ -68,12 +76,12 @@ export const SignInPage = () => {
   // Already-signed-in user landing on `/auth/sign-in` — bounce to the right home before the
   // <SignIn/> form mounts and starts its own redirect (which would race this effect).
   // CLI auth is the exception: the device session must resume on `/cli/auth` after sign-in.
+  // Runs again on every navigation (`locationKey`): Clerk's own redirect can override this one and
+  // return here without remounting the page, which would otherwise stay blank until a reload.
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || hasRedirectedRef.current) {
+    if (!isLoaded || !isSignedIn) {
       return;
     }
-
-    hasRedirectedRef.current = true;
 
     if (cliAuthReturnUrl) {
       window.location.assign(cliAuthReturnUrl);
@@ -88,7 +96,7 @@ export const SignInPage = () => {
     }
 
     void navigate(buildRoute(ROUTES.WORKFLOWS, { environmentSlug: 'default' }), { replace: true });
-  }, [isLoaded, isSignedIn, cliAuthReturnUrl, connectClaimReturnUrl, navigate]);
+  }, [isLoaded, isSignedIn, cliAuthReturnUrl, connectClaimReturnUrl, navigate, locationKey]);
 
   // The agents `product_type` choice rides on sessionStorage (captured above), not the Clerk link:
   // Clerk's <SignIn> renders its sign-up link with hash routing and mangles any query we inject here.
@@ -101,6 +109,11 @@ export const SignInPage = () => {
 
     return ROUTES.SIGN_UP;
   }, [searchParams]);
+
+  const forceRedirectUrl =
+    cliAuthReturnUrl ??
+    connectClaimReturnUrl ??
+    (returnsToAuthPage(readClerkRedirectUrlParam(searchParams)) ? ROUTES.ROOT : undefined);
 
   // Render nothing while redirecting an already-signed-in user; mounting <SignIn> would also try to
   // navigate via `forceRedirectUrl`, creating a race.
@@ -121,7 +134,7 @@ export const SignInPage = () => {
               path={ROUTES.SIGN_IN}
               signUpUrl={signUpUrlWithRedirect}
               appearance={clerkSignupAppearance}
-              forceRedirectUrl={cliAuthReturnUrl ?? connectClaimReturnUrl ?? undefined}
+              forceRedirectUrl={forceRedirectUrl}
             />
             {IS_CLOUD && <RegionPicker />}
           </div>
@@ -137,7 +150,7 @@ export const SignInPage = () => {
         path={ROUTES.SIGN_IN}
         signUpUrl={signUpUrlWithRedirect}
         appearance={clerkSignupRedesignAppearance}
-        forceRedirectUrl={cliAuthReturnUrl ?? connectClaimReturnUrl ?? undefined}
+        forceRedirectUrl={forceRedirectUrl}
       />
       {IS_CLOUD && <RegionPicker />}
     </AuthSplitLayout>
