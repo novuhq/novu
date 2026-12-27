@@ -42,6 +42,10 @@ export function getEERepository<T>(className: 'OrganizationRepository' | 'Member
 
 const clerkClientMock = new ClerkClientMock();
 
+export function addClerkOrganization(): string {
+  return clerkClientMock.addOrganization();
+}
+
 function getEEUserRepository() {
   // nx-ignore-next-line
   const { EEUserRepository } = require('@novu/ee-auth');
