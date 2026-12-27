@@ -380,7 +380,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
             onSelect={handleSelectEnvironment}
             // A missing row opens an empty form to add it there, only where it could be copied there too.
             onAddToEnvironment={handleAddToEnvironment}
-            canAddToEnvironment={duplicateTargets.length > 0}
+            canAddToEnvironment={({ _id }) => duplicateTargets.some(({ environment }) => environment._id === _id)}
           />
           <div className="scrollbar-custom flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
             <EnvironmentTitle

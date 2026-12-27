@@ -13,7 +13,6 @@ import {
   Put,
   Query,
   Res,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -97,7 +96,7 @@ import {
 import { WhatsAppEmbeddedSignupAvailabilityResponseDto } from './dtos/whatsapp-embedded-signup-availability.dto';
 import { IssueWhatsAppSignupLinkRequestDto, IssueWhatsAppSignupLinkResponseDto } from './dtos/whatsapp-signup-link.dto';
 import { WhatsAppValidateTokenRequestDto, WhatsAppValidateTokenResponseDto } from './dtos/whatsapp-validate-token.dto';
-import { IntegrationRoleGuard } from './integration-role.guard';
+import { RestrictProductionIntegrations } from './integration-role.guard';
 import { AutoConfigureIntegrationCommand } from './usecases/auto-configure-integration/auto-configure-integration.command';
 import { AutoConfigureIntegration } from './usecases/auto-configure-integration/auto-configure-integration.usecase';
 import { AzureSetupOauthCallbackCommand } from './usecases/azure-setup-oauth-callback/azure-setup-oauth-callback.command';
@@ -329,7 +328,7 @@ export class IntegrationsController {
   })
   @ExternalApiAccessible()
   @KeylessAccessible()
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations({ namesEnvironment: true })
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async createIntegration(
@@ -383,7 +382,7 @@ export class IntegrationsController {
     Each provider supports different credentials, check the provider documentation for more details. Only integration metadata is returned, credentials field is returned as an empty object.`,
   })
   @ExternalApiAccessible()
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations({ namesEnvironment: true })
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async updateIntegrationById(
@@ -436,7 +435,7 @@ export class IntegrationsController {
     This will automatically generate required webhook signing keys and configure webhook endpoints. Only integration metadata is returned, credentials field is returned as an empty object.`,
   })
   @ExternalApiAccessible()
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async autoConfigureIntegration(
@@ -483,7 +482,7 @@ export class IntegrationsController {
     Only integration metadata is returned, credentials field is returned as an empty object.`,
   })
   @ExternalApiAccessible()
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   @SdkMethodName('setAsPrimary')
@@ -516,7 +515,7 @@ export class IntegrationsController {
   })
   @ExternalApiAccessible()
   @KeylessAccessible()
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async removeIntegration(
@@ -651,7 +650,7 @@ export class IntegrationsController {
       'Returns an Azure AD OAuth URL that authorizes Novu to create an App Registration and client secret on your behalf via Microsoft Graph.',
   })
   @ApiExcludeEndpoint()
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async getAzureSetupOauthUrl(
@@ -673,12 +672,15 @@ export class IntegrationsController {
   /**
    * "Verify integration" from the integration store: checks the stored credentials against the provider
    * with a read-only call (retrying transient failures) and reports the outcome. It changes nothing itself.
-   * Credentials in the body, such as a replacement not saved yet, are checked in place of the stored ones.
+   * Credentials in the body, such as a replacement not saved yet, are checked in place of the stored ones. A mask
+   * there stands for the stored secret, which then goes to the host the caller names, so it takes the same role as a
+   * change.
    */
   @Post('/:integrationId/test-connection')
   @NoCustomerData('the integration’s connection status')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async testIntegrationConnection(
@@ -1076,7 +1078,7 @@ export class IntegrationsController {
       'Exchanges a Meta Embedded Signup authorization code for a business integration token, saves WhatsApp credentials on the integration, registers the phone number when possible, and configures the agent webhook with Meta.',
   })
   @ApiExcludeEndpoint()
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   @HttpCode(HttpStatus.OK)
@@ -1135,7 +1137,7 @@ export class IntegrationsController {
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   @HttpCode(HttpStatus.OK)
@@ -1230,7 +1232,7 @@ export class IntegrationsController {
       'Telegram is the only supported provider initially.',
   })
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   async configureIntegrationWebhook(
     @UserSession() user: UserSessionData,
@@ -1278,7 +1280,7 @@ export class IntegrationsController {
       'Returns an opaque, single-use, short-lived setup token plus a mobile URL. The visitor pastes the BotFather token on the linked landing page and the consume endpoint creates a brand-new Telegram integration in the current environment.',
   })
   @ApiExcludeEndpoint()
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   @HttpCode(HttpStatus.OK)
@@ -1308,7 +1310,7 @@ export class IntegrationsController {
       'Telegram is the only supported provider initially.',
   })
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   async createIntegrationMobileLink(
     @UserSession() user: UserSessionData,
@@ -1358,7 +1360,7 @@ export class IntegrationsController {
   })
   @ApiExcludeEndpoint()
   @KeylessAccessible()
-  @UseGuards(IntegrationRoleGuard)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async slackQuickSetup(

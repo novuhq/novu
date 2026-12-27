@@ -34,10 +34,10 @@ import { InlineToast } from '@/components/primitives/inline-toast';
 import { Label } from '@/components/primitives/label';
 import { EnvironmentDropdown } from '@/components/side-navigation/environment-dropdown';
 import { useEnvironment } from '@/context/environment/hooks';
-import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { Protect } from '@/utils/protect';
 import { ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
+import { useIntegrationFormEnvironments } from '../use-integration-form-environments';
 import { CredentialSection } from './credential-section';
 import { GeneralSettings } from './integration-general-settings';
 
@@ -95,15 +95,8 @@ export function IntegrationSettings({
 }: IntegrationConfigurationProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentEnvironment, environments: allEnvironments } = useEnvironment();
-  const canManage = useCanManageIntegrations();
-  // A new integration goes only where the member may add one.
-  const environments = mode === 'create' ? allEnvironments?.filter(({ _id }) => canManage(_id)) : allEnvironments;
-  // A Copilot setup link can name the environment to connect the provider in.
-  const linkedEnvironmentId = searchParams.get('environmentId');
-  const defaultEnvironmentId =
-    [linkedEnvironmentId, currentEnvironment?._id].find((id) => environments?.some((env) => env._id === id)) ??
-    environments?.[0]?._id;
+  const { currentEnvironment } = useEnvironment();
+  const { environments, defaultEnvironmentId } = useIntegrationFormEnvironments(mode);
 
   const form = useForm<IntegrationFormData>({
     mode: 'all',

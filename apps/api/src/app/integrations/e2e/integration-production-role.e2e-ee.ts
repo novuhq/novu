@@ -68,6 +68,19 @@ describe('Who can change Production integrations #novu-v2', () => {
           'move one in': update(inDevelopment, { _environmentId: productionId, check: false }),
           'set primary': session.testAgent.post(`/v1/integrations/${inProduction}/set-primary`),
           'auto-configure': session.testAgent.post(`/v1/integrations/${inProduction}/auto-configure`),
+          // It would send the stored secret to the host in the request.
+          verify: session.testAgent
+            .post(`/v1/integrations/${inProduction}/test-connection`)
+            .send({ credentials: { host: 'smtp.example.com' } }),
+          'update by its uppercase ID': update(inProduction.toUpperCase(), { name: 'Changed', check: false }),
+          'set primary by its uppercase ID': session.testAgent.post(
+            `/v1/integrations/${inProduction.toUpperCase()}/set-primary`
+          ),
+          'delete by its uppercase ID': session.testAgent.delete(`/v1/integrations/${inProduction.toUpperCase()}`),
+          'set primary, naming Development': session.testAgent
+            .post(`/v1/integrations/${inProduction}/set-primary`)
+            .send({ _environmentId: developmentId }),
+          'update, naming Development': update(inProduction, { _environmentId: developmentId, check: false }),
           delete: session.testAgent.delete(`/v1/integrations/${inProduction}`),
         };
 
@@ -84,6 +97,8 @@ describe('Who can change Production integrations #novu-v2', () => {
       await session.switchToProdEnvironment();
       await signInAsAuthor(session);
       const signup = { code: 'c', wabaId: 'w', phoneNumberId: 'p', integrationIdentifier: 'i', agentIdentifier: 'a' };
+      // These routes act where the caller works, so naming Development changes nothing.
+      const naming = { _environmentId: developmentId };
 
       const attempts = {
         'create without an environment': create(undefined),
@@ -92,6 +107,22 @@ describe('Who can change Production integrations #novu-v2', () => {
         'Telegram store link': session.testAgent.post('/v1/integrations/telegram/mobile-link'),
         'Telegram link': session.testAgent.post('/v1/integrations/any/mobile-link'),
         'Telegram webhook': session.testAgent.post('/v1/integrations/any/webhook/configure'),
+        'WhatsApp signup, naming Development': session.testAgent
+          .post('/v1/integrations/whatsapp/embedded-signup')
+          .send({ ...signup, ...naming }),
+        'WhatsApp link, naming Development': session.testAgent
+          .post('/v1/integrations/whatsapp/signup-link')
+          .send({ ...signup, ...naming }),
+        'Telegram store link, naming Development': session.testAgent
+          .post('/v1/integrations/telegram/mobile-link')
+          .send(naming),
+        'Telegram link, naming Development': session.testAgent.post('/v1/integrations/any/mobile-link').send(naming),
+        'Telegram webhook, naming Development': session.testAgent
+          .post('/v1/integrations/any/webhook/configure')
+          .send(naming),
+        'iMessage account, naming Development': session.testAgent
+          .post('/v1/agents/any/integrations/any/photon/device-auth/poll')
+          .send({ deviceCode: 'd', ...naming }),
         'Slack setup': session.testAgent
           .post(`/v1/integrations/${inProduction}/slack-quick-setup`)
           .send({ configToken: 't' }),

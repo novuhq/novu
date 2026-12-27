@@ -36,6 +36,7 @@ import { cn } from '../../../utils/ui';
 import { InlineToast } from '../../primitives/inline-toast';
 import { EnvironmentDropdown } from '../../side-navigation/environment-dropdown';
 import { IntegrationFormData } from '../types';
+import { useIntegrationFormEnvironments } from '../use-integration-form-environments';
 import { countIntegrationConditions, formatConditionsCount } from '../utils/integration-conditions';
 import { CredentialLinkProvider } from './credential-link-context';
 import { CredentialSection } from './credential-section';
@@ -352,12 +353,8 @@ export function IntegrationSettings({
 }: IntegrationConfigurationProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentEnvironment, environments } = useEnvironment();
-  // A Copilot setup link can name the environment to connect the provider in.
-  const linkedEnvironmentId = searchParams.get('environmentId');
-  const defaultEnvironmentId = environments?.some((env) => env._id === linkedEnvironmentId)
-    ? linkedEnvironmentId
-    : currentEnvironment?._id;
+  const { currentEnvironment } = useEnvironment();
+  const { environments, defaultEnvironmentId } = useIntegrationFormEnvironments(mode);
   // Adding an integration to another environment from its drawer keeps its name and identifier, so the two match up.
   const linkedName = searchParams.get('name');
   const linkedIdentifier = searchParams.get('identifier');
