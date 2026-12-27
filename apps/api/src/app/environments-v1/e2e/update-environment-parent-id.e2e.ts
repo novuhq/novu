@@ -63,6 +63,28 @@ describe('Update Environment parentId ownership - PUT /environments/:environment
     expect(await getStoredParentId()).to.equal(session.environment._id);
   });
 
+  it('should reject an environment as its own parent when the ID is sent in upper case', async () => {
+    const { status, body } = await session.testAgent
+      .put(`/v1/environments/${productionId}`)
+      .send({ parentId: productionId.toUpperCase() });
+
+    expect(status).to.equal(400);
+    expect(body.message).to.equal('An environment cannot be its own parent');
+    expect(await getStoredParentId()).to.equal(session.environment._id);
+  });
+
+  it('should check the parent environment when the name is empty', async () => {
+    const { status, body } = await session.testAgent
+      .put(`/v1/environments/${productionId}`)
+      .send({ name: '', parentId: EnvironmentRepository.createObjectId(), color: '#123456' });
+
+    expect(status).to.equal(400);
+    expect(body.message).to.equal('Parent environment not found');
+
+    const stored = await environmentRepository.findOne({ _id: productionId });
+    expect(stored?.color, 'the rest of the update must not be saved').to.not.equal('#123456');
+  });
+
   it('should accept a parent environment of the same organization', async () => {
     await environmentRepository.update(
       { _id: productionId, _organizationId: session.organization._id },
