@@ -940,6 +940,7 @@ export function OrganizationPicker({
   });
 
   const [hasRevalidated, setHasRevalidated] = useState(false);
+  const [hasRevalidationFailed, setHasRevalidationFailed] = useState(false);
 
   // Read through a ref so calling `revalidate()` (which flips Clerk's internal state and rotates
   // the resource reference) doesn't re-fire effects and cancel the in-flight refresh before
@@ -958,10 +959,13 @@ export function OrganizationPicker({
     let cancelled = false;
     const refresh = async () => {
       try {
-        await Promise.allSettled([
+        const results = await Promise.allSettled([
           userMembershipsRef.current?.revalidate?.(),
           userSuggestionsRef.current?.revalidate?.(),
         ]);
+        if (!cancelled && results.some((result) => result.status === 'rejected')) {
+          setHasRevalidationFailed(true);
+        }
       } catch {
         // Revalidation failures shouldn't strand the user — show whatever is cached.
       } finally {
@@ -1132,7 +1136,11 @@ export function OrganizationPicker({
   );
 
   const hasNoOrganizations = filteredMemberships.length === 0 && filteredSuggestions.length === 0;
-  const shouldAutoCreate = autoCreateFirstOrganization && isFullListLoaded && hasNoOrganizations && !!user;
+  // An empty list that could not be read is not a user without organizations: that user gets the form, never a
+  // new organization made for them.
+  const haveListsLoadedWithoutError =
+    isFullListLoaded && !hasRevalidationFailed && !userMemberships?.isError && !userSuggestions?.isError;
+  const shouldAutoCreate = autoCreateFirstOrganization && haveListsLoadedWithoutError && hasNoOrganizations && !!user;
 
   // Runs once: a failure shows the form, where the user creates the organization by hand.
   useEffect(() => {

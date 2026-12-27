@@ -1,11 +1,11 @@
 import { useOrganization } from '@clerk/react';
 import { CLI_DEVICE_SESSION_NAME_NOVU_SETUP, PermissionsEnum } from '@novu/shared';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RiLoader4Line, RiLockLine, RiPlayFill } from 'react-icons/ri';
+import { RiErrorWarningLine, RiLoader4Line, RiLockLine, RiPlayFill } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
+import { NovuApiError } from '@/api/api.client';
 import { approveCliDeviceSession } from '@/api/cli-auth';
 import { Button } from '@/components/primitives/button';
-import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useFetchApiKeys } from '@/hooks/use-fetch-api-keys';
 import { useHasPermission } from '@/hooks/use-has-permission';
@@ -38,6 +38,8 @@ export function CliSetupSignIn({ deviceCode, project, onboardingSessionId }: Cli
   const [isConnecting, setIsConnecting] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [hasAutoConnectFailed, setHasAutoConnectFailed] = useState(false);
+  // Shown inside the card: this page has no toasts.
+  const [connectError, setConnectError] = useState<string | null>(null);
   const hasAutoConnectStartedRef = useRef(false);
 
   const developmentEnvironment = useMemo(() => environments?.find((env) => env.name === 'Development'), [environments]);
@@ -84,6 +86,7 @@ export function CliSetupSignIn({ deviceCode, project, onboardingSessionId }: Cli
       if (!apiKey || !currentEnvironment) return false;
 
       setIsConnecting(true);
+      setConnectError(null);
       try {
         await approveCliDeviceSession(deviceCode, { apiKey, environmentId: currentEnvironment._id });
 
@@ -98,8 +101,7 @@ export function CliSetupSignIn({ deviceCode, project, onboardingSessionId }: Cli
 
         return true;
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unable to connect your coding agent';
-        showErrorToast(`${message}. Run the command again in your agent to get a new link.`, 'Connection failed');
+        setConnectError(describeConnectError(error));
 
         return false;
       } finally {
@@ -179,26 +181,37 @@ export function CliSetupSignIn({ deviceCode, project, onboardingSessionId }: Cli
             <span>{blockedReason}</span>
           </div>
         ) : (
-          <Button
-            variant="secondary"
-            mode="gradient"
-            size="xs"
-            className={DARK_BUTTON_CLASS}
-            onClick={() => void connect({ withoutConfirm: false })}
-            disabled={!canConnect}
-          >
-            {isConnecting ? (
-              <>
-                <RiLoader4Line aria-hidden className="size-4 animate-spin" />
-                Connecting…
-              </>
-            ) : (
-              <>
-                Connect
-                <RiPlayFill aria-hidden className="size-2.5 opacity-60" />
-              </>
-            )}
-          </Button>
+          <div className="flex w-full flex-col gap-3">
+            {connectError ? (
+              <div
+                role="alert"
+                className="text-error-base border-error-base/30 bg-error-base/5 text-label-xs flex w-full items-start gap-2 rounded-lg border p-3"
+              >
+                <RiErrorWarningLine aria-hidden className="mt-0.5 size-4 shrink-0" />
+                <span>{connectError}</span>
+              </div>
+            ) : null}
+            <Button
+              variant="secondary"
+              mode="gradient"
+              size="xs"
+              className={DARK_BUTTON_CLASS}
+              onClick={() => void connect({ withoutConfirm: false })}
+              disabled={!canConnect}
+            >
+              {isConnecting ? (
+                <>
+                  <RiLoader4Line aria-hidden className="size-4 animate-spin" />
+                  Connecting…
+                </>
+              ) : (
+                <>
+                  Connect
+                  <RiPlayFill aria-hidden className="size-2.5 opacity-60" />
+                </>
+              )}
+            </Button>
+          </div>
         )}
       </SignInCard>
       <p className="w-full text-center text-[13px] leading-5 text-[#525866]">
@@ -209,6 +222,24 @@ export function CliSetupSignIn({ deviceCode, project, onboardingSessionId }: Cli
       </p>
     </>
   );
+}
+
+/**
+ * Why the approval failed and what to do, as the card says it. A sign-in that is not found has expired, or it was
+ * started for another region: the link belongs to the region the command ran for, and choosing an organization of
+ * another region moves the browser to that region's dashboard, where the sign-in does not exist.
+ */
+function describeConnectError(error: unknown): string {
+  if (error instanceof NovuApiError && error.status === 404) {
+    return (
+      'This sign-in link has expired, or it was started for another region than this organization’s. ' +
+      'Run the setup command again in your agent to get a new link, with --region if the organization is not in the US.'
+    );
+  }
+
+  const reason = error instanceof Error && error.message ? error.message.replace(/\.$/, '') : 'Unable to connect';
+
+  return `${reason}. Run the setup command again in your agent to get a new link.`;
 }
 
 type SignInCardProps = {
