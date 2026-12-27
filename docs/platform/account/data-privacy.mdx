@@ -75,6 +75,8 @@ The first time you turn Hide on, all three options start checked, and payloads s
 
 **Sensitive fields only** applies to payloads and step results. Message content and subscriber details are always hidden whole. While either of them is checked, a step's raw provider data is hidden whole too, because it can hold the recipient or the message.
 
+Two step logs quote a value without its field name, so **Sensitive fields only** hides that value whatever the field is called: the error of a failed dynamic delay, and the excerpt of an HTTP request body that isn't valid JSON.
+
 Hidden values keep their keys, so you still see which fields a payload has. Each value shows `••••••`, and hovering it shows "Hidden from your role. Owners and Admins can see it." Custom data, and the credentials of chat apps such as Slack, show as one hidden block.
 
 What stays visible for everyone:
@@ -157,7 +159,7 @@ With the default words, this trigger payload is stored like this once the run fi
 
 - Trigger payloads, and control values sent with the trigger
 - API request and response bodies, paths, and query parameters
-- Step results, overrides, and step logs
+- Step results, overrides, and step logs, including the query parameters of an HTTP step's URL
 - HTTP and provider responses
 - Digest events
 - Agent tool inputs and results, and signal payloads, once the conversation is resolved
