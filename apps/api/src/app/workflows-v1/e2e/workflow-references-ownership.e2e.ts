@@ -141,6 +141,38 @@ describe('Workflow references ownership - /workflows (POST, PUT) #novu-v2', () =
     }
   });
 
+  it('should accept uppercase IDs', async () => {
+    const steps = [inAppStep(own.feedId.toUpperCase()), emailStep(own.layoutId.toUpperCase())];
+    const { status, body } = await session.testAgent
+      .post('/v1/workflows')
+      .send({ name: 'uppercase', notificationGroupId: own.groupId.toUpperCase(), steps });
+    expect(status, JSON.stringify(body)).to.equal(201);
+
+    const stored = await workflowRepository.findById(body.data._id, session.environment._id);
+    expect(stored?._notificationGroupId).to.equal(own.groupId);
+    expect(stored?.steps[0].template?._feedId).to.equal(own.feedId);
+    expect(stored?.steps[1].template?._layoutId).to.equal(own.layoutId);
+  });
+
+  for (const emptyId of ['null', 'undefined']) {
+    it(`should not change any step when a layout ID is the text "${emptyId}"`, async () => {
+      const workflow = await createWorkflow();
+      const [first, second] = workflow.steps;
+      const firstTemplateQuery = { _id: first._templateId, _environmentId: session.environment._id };
+      const templateBefore = await messageTemplateRepository.findOne(firstTemplateQuery);
+
+      const { status, body } = await session.testAgent.put(`/v1/workflows/${workflow._id}`).send({
+        steps: [
+          { _id: first._id, _templateId: first._templateId, ...inAppStep() },
+          { _id: second._id, _templateId: second._templateId, ...emailStep(emptyId) },
+        ],
+      });
+
+      expect(status, JSON.stringify(body)).to.equal(404);
+      expect(await messageTemplateRepository.findOne(firstTemplateQuery)).to.deep.equal(templateBefore);
+    });
+  }
+
   it('should still update a workflow whose saved feed was deleted', async () => {
     const workflow = await createWorkflow();
     const [step] = workflow.steps;

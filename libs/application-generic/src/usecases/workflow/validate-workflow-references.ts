@@ -66,10 +66,11 @@ export async function validateWorkflowReferences({
   ];
 
   for (const { name, repository, ids, existingIds } of references) {
-    const knownIds = new Set(existingIds.map(String));
-    const newIds = new Set(ids.filter((id): id is string => !!id && !knownIds.has(String(id))));
+    const knownIds = normalizeIds(existingIds);
 
-    for (const id of newIds) {
+    for (const id of normalizeIds(ids)) {
+      if (knownIds.has(id)) continue;
+
       const isFound =
         BaseRepository.isInternalId(id) &&
         (await repository.findOne({ _id: id, _environmentId: environmentId }, '_id', { session }));
@@ -79,6 +80,11 @@ export async function validateWorkflowReferences({
       }
     }
   }
+}
+
+/** Drops empty IDs, and lowercases the rest: ObjectIds are case-insensitive but saved in lowercase. */
+function normalizeIds(ids: (string | null | undefined)[]): Set<string> {
+  return new Set(ids.filter((id) => !!id).map((id) => String(id).toLowerCase()));
 }
 
 function withVariants<T extends { variants?: T[] }>(steps: T[] = []): T[] {
