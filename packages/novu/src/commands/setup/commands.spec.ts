@@ -74,6 +74,36 @@ describe('novu setup status', () => {
     expect(lines).toContain('- order-shipped (Order shipped): in_app, email');
   });
 
+  it('says nothing about hosts on the US cloud', async () => {
+    const { deps, lines } = makeDeps();
+
+    await runStatus({ ...deps, apiUrl: 'https://api.novu.co' });
+
+    expect(lines.join('\n')).not.toContain('Backend URL');
+  });
+
+  it('gives the backend and socket URLs of a region that is not the US', async () => {
+    const { deps, lines } = makeDeps();
+
+    await runStatus({ ...deps, apiUrl: 'https://eu.api.novu.co/' });
+
+    expect(lines).toContain(
+      '- Backend URL: https://eu.api.novu.co. Pass it to <Inbox /> as backendUrl and to the @novu/api client as serverURL.'
+    );
+    expect(lines).toContain('- Socket URL: wss://eu.socket.novu.co. Pass it to <Inbox /> as socketUrl.');
+  });
+
+  it('asks for the socket URL of an installation it does not know', async () => {
+    const { deps, lines } = makeDeps();
+
+    await runStatus({ ...deps, apiUrl: 'https://novu.internal.example' });
+
+    expect(lines).toContain(
+      '- Backend URL: https://novu.internal.example. Pass it to <Inbox /> as backendUrl and to the @novu/api client as serverURL.'
+    );
+    expect(lines.join('\n')).toContain('ask the user for the WebSocket address');
+  });
+
   it('says what to do next when there are no workflows', async () => {
     const { deps, lines } = makeDeps();
 
