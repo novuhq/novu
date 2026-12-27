@@ -8,7 +8,7 @@ import {
   isChannelDataOfType,
 } from '@novu/stateless';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
-import { resolveSafeChatWebhookUrl, safeChatWebhookJsonRequest } from '../../../utils/safe-chat-webhook-request';
+import { resolvePinnedChatWebhookUrl, safeChatWebhookJsonRequest } from '../../../utils/safe-chat-webhook-request';
 import { WithPassthrough } from '../../../utils/types';
 
 export class RocketChatProvider extends BaseProvider implements IChatProvider {
@@ -20,6 +20,7 @@ export class RocketChatProvider extends BaseProvider implements IChatProvider {
     private config: {
       token: string;
       user: string;
+      baseUrl?: string;
     }
   ) {
     super();
@@ -50,7 +51,7 @@ export class RocketChatProvider extends BaseProvider implements IChatProvider {
       'Content-Type': 'application/json',
       ...transformedData.headers,
     };
-    const baseUrl = resolveSafeChatWebhookUrl(channelData.endpoint.url);
+    const baseUrl = resolvePinnedChatWebhookUrl(channelData.endpoint.url, this.config.baseUrl);
     const targetUrl = new URL('/api/v1/chat.sendMessage', baseUrl).toString();
     const response = await safeChatWebhookJsonRequest<{
       message: { _id: string; ts: string };

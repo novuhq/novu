@@ -26,6 +26,30 @@ export function resolveSafeChatWebhookUrl(rawUrl: string, blockedPrefix = DEFAUL
   return url;
 }
 
+/**
+ * For providers that attach an integration credential to a webhook URL. That URL comes from the trigger or the
+ * subscriber, so the credential may only go to the server saved on the integration. Returns the URL to call.
+ * The messages leave both URLs out, as they reach logs and execution details.
+ */
+export function resolvePinnedChatWebhookUrl(
+  rawUrl: string,
+  serverUrl: string | undefined,
+  blockedPrefix = DEFAULT_BLOCKED_PREFIX
+): string {
+  if (!serverUrl?.trim()) {
+    throw new Error(`${blockedPrefix}: Set the Server URL on the integration to send messages.`);
+  }
+
+  const url = resolveSafeChatWebhookUrl(rawUrl, blockedPrefix);
+  const pinnedUrl = resolveSafeChatWebhookUrl(serverUrl, blockedPrefix);
+
+  if (new URL(url).origin !== new URL(pinnedUrl).origin) {
+    throw new Error(`${blockedPrefix}: The webhook URL is not on the integration's Server URL.`);
+  }
+
+  return url;
+}
+
 export async function safeChatWebhookJsonRequest<T = unknown>(options: {
   url: string;
   method?: 'POST';

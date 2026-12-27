@@ -9,6 +9,7 @@ test('should trigger rocket-chat library correctly', async () => {
   const mockConfig = {
     user: '<your-user>',
     token: '<your-auth-token>',
+    baseUrl: rootUrl,
   };
   const { mockSafeOutboundJsonRequest } = safeOutboundJsonSpy({
     body: {
@@ -53,6 +54,7 @@ test('should trigger rocket-chat library correctly with _passthrough', async () 
   const mockConfig = {
     user: '<your-user>',
     token: '<your-auth-token>',
+    baseUrl: rootUrl,
   };
   const { mockSafeOutboundJsonRequest } = safeOutboundJsonSpy({
     body: {
@@ -105,4 +107,27 @@ test('should trigger rocket-chat library correctly with _passthrough', async () 
       },
     },
   });
+});
+
+test.each([
+  ['another host', rootUrl, 'https://attacker.example.com'],
+  ['a lookalike host', rootUrl, 'https://rocketchat.example.com.attacker.example'],
+  ['the same host over http', rootUrl, 'http://rocketchat.example.com'],
+  ['an integration without a Server URL', undefined, rootUrl],
+])('should not send the token to %s', async (_case, baseUrl, url) => {
+  const { mockSafeOutboundJsonRequest } = safeOutboundJsonSpy();
+  const provider = new RocketChatProvider({ user: '<your-user>', token: '<your-auth-token>', baseUrl });
+
+  await expect(
+    provider.sendMessage({
+      channelData: {
+        endpoint: { url, channel: '<your-channel>' },
+        type: ENDPOINT_TYPES.WEBHOOK,
+        identifier: 'test-webhook-identifier',
+      },
+      content: '<your-chat-message>',
+    })
+  ).rejects.toThrow('Server URL');
+
+  expect(mockSafeOutboundJsonRequest).not.toHaveBeenCalled();
 });
