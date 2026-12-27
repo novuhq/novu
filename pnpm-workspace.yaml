@@ -117,6 +117,14 @@ overrides:
   # migrated.
   tar: ^8.0.5
   tar-fs: '>=3.1.1'
+  # apps/api hosts @novu/framework, so it declares the framework's peers `ai`, `langchain` and `@langchain/core`, at the
+  # versions of @novu/ee-ai. Without that, `pnpm deploy` makes two copies of @novu/application-generic and the
+  # Enterprise API fails to start. `chat` must not see `ai`: only its unused `chat/ai` entry point needs it, and
+  # apps/api and the chat adapters would load different copies of `chat`.
+  chat>ai: '-'
+  # @react-email/* doesn't declare @types/react, so it gets the version pnpm hoists. In the API image that was the
+  # React 18 copy from the generated libs/internal-sdk, and packages on React 19 types failed to build.
+  '@novu/api>@types/react': ^19.2.8
   tough-cookie@<4.1.3: ^4.1.3
   trim-newlines@<3.0.1: ^3.0.1
   xml2js@<0.5.0: ^0.5.0
@@ -909,4 +917,6 @@ allowBuilds:
 allowUnusedPatches: true
 
 patchedDependencies:
+  # pnpm 12 rejects the `--@scope:registry` option `nx release publish` passes. Remove with nx >= 23.2 (nrwl/nx#36867).
+  'nx@22.7.12': patches/nx@22.7.12.patch
   '@stoplight/spectral-core@1.20.0': patches/@stoplight__spectral-core@1.20.0.patch
