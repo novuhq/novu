@@ -71,6 +71,8 @@ import { PlatformApiController } from './conversation-runtime/platform-events/pl
 import { PlatformApiProxyService } from './conversation-runtime/platform-events/platform-api/platform-api-proxy.service';
 import { PlatformEventIngress } from './conversation-runtime/platform-events/platform-event.ingress';
 import { PlatformEventsAccess } from './conversation-runtime/platform-events/platform-events-access.service';
+import { ThreadSubscriptionsController } from './conversation-runtime/platform-events/thread-subscriptions/thread-subscriptions.controller';
+import { ThreadSubscriptionsService } from './conversation-runtime/platform-events/thread-subscriptions/thread-subscriptions.service';
 import { AgentReplyController } from './conversation-runtime/reply/agent-reply.controller';
 import { AgentTurnAbortStore } from './conversation-runtime/runtime/agent-turn-abort.store';
 import { BridgeRuntime } from './conversation-runtime/runtime/bridge.runtime';
@@ -150,6 +152,7 @@ import { WebChatSessionVerifier } from './web-chat/web-chat-session.verifier';
     AgentsController,
     AgentIntegrationsController,
     PlatformApiController,
+    ThreadSubscriptionsController,
     AgentRuntimeController,
     AgentsPublicController,
     AgentInboundController,
@@ -255,6 +258,7 @@ import { WebChatSessionVerifier } from './web-chat/web-chat-session.verifier';
     PlatformEventIngress,
     PlatformEventsAccess,
     PlatformApiProxyService,
+    ThreadSubscriptionsService,
     InboundConnectionContextResolver,
     FileMaterializer,
     AgentEmailSender,

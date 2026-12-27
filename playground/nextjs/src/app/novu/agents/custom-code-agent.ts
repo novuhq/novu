@@ -20,6 +20,8 @@ const HELP = [
   '- `custom-approve` / `custom-chrome-approve` — `ctx.approve({ render })` / `ctx.approve({ card })`',
   '- `ask` / `choose` / `tell` — `ctx.ask(...)` / `ctx.choose(...)` / `ctx.tell(...)`',
   '- `weather <city>` — a `get_weather` tool call gated by `ctx.toolApproval`',
+  '- `watch` — in a Slack channel, without a mention: I follow the thread (needs `message.channels` under Platform events)',
+  '- `unwatch` — I go back to answering only when mentioned in this thread',
 ].join('\n');
 
 const DEPLOY_QUESTION = 'Deploy v2.4.1 to production?';
@@ -146,6 +148,12 @@ export const customCodeAgent = agent('custom-code-agent', {
         return 'Posted a one-way notice. Nothing to wait on.';
       case 'weather':
         return ctx.toolApproval.request({ id: `weather-${Date.now()}`, name: 'get_weather', input: { city: arg || 'Berlin' } });
+      case 'watch':
+        return 'Watching this thread. No need to mention me. Say `unwatch` to stop.';
+      case 'unwatch':
+        ctx.unsubscribe();
+
+        return 'Stopped watching. Mention me when you need me.';
       default:
         return HELP;
     }
@@ -157,7 +165,16 @@ export const customCodeAgent = agent('custom-code-agent', {
   // Platform events Novu doesn't handle, when the integration forwards them (e.g. Slack `link_shared`).
   onPlatformEvent: async (platform, event, ctx) => {
     console.log(`[platform-event] ${platform} ${event.type} ${event.id}`);
-    if (platform !== 'slack' || !event.is('link_shared')) return;
+    if (platform !== 'slack') return;
+
+    // A channel message that doesn't mention the agent. After `subscribe()`, `onMessage` runs for this same message.
+    if (event.is('message')) {
+      if (/^watch\b/i.test(event.payload.text?.trim() ?? '')) await ctx.subscribe();
+
+      return;
+    }
+
+    if (!event.is('link_shared')) return;
 
     const { channel, message_ts, unfurl_id, source, links } = event.payload;
     const target = unfurl_id && source ? { unfurl_id, source } : { channel, ts: message_ts };

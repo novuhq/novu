@@ -40,6 +40,7 @@ describe('PlatformEventIngress', () => {
   let deliverPlatformEvent: sinon.SinonStub;
   let verifySlack: sinon.SinonStub;
   let resolveSubscriber: sinon.SinonStub;
+  let resolveSlackInstallation: sinon.SinonStub;
   let ingress: PlatformEventIngress;
 
   beforeEach(() => {
@@ -47,6 +48,7 @@ describe('PlatformEventIngress', () => {
     isEnabled = sinon.stub().resolves(true);
     deliverPlatformEvent = sinon.stub().resolves();
     resolveSubscriber = sinon.stub().resolves({ outcome: 'resolved', subscriberId: 'sub-1' });
+    resolveSlackInstallation = sinon.stub().resolves({ token: 'xoxb-1', botUserId: 'UBOT' });
     const logger = { setContext: sinon.stub(), info: sinon.stub(), debug: sinon.stub(), warn: sinon.stub() };
 
     ingress = new PlatformEventIngress(
@@ -54,7 +56,8 @@ describe('PlatformEventIngress', () => {
       { setIfNotExist, cacheEnabled: () => true } as never,
       { isEnabled } as never,
       { deliverPlatformEvent } as never,
-      { resolveSubscriber } as never
+      { resolveSubscriber } as never,
+      { resolveSlackInstallation } as never
     );
     verifySlack = sinon.stub(ingress as never, 'verifySlack').callsFake(async () => JSON.stringify(linkShared));
   });
@@ -142,5 +145,73 @@ describe('PlatformEventIngress', () => {
 
     expect(await handle(buildConfig())).to.equal(false);
     expect(deliverPlatformEvent.called).to.equal(false);
+  });
+
+  describe('forwardMessages', () => {
+    const slackMessage = (raw: Record<string, unknown> = {}, author: Record<string, unknown> = {}) =>
+      ({
+        author: { userId: 'U1', isBot: false, isMe: false, ...author },
+        raw: { type: 'message', channel: 'C1', channel_type: 'channel', user: 'U1', team: 'T_HOME', ts: '2.1', ...raw },
+      }) as never;
+    const envelope = { api_app_id: 'A1', team_id: 'T_HOME', authorizations: [{ team_id: 'T1' }] };
+    const forward = (config: ResolvedAgentConfig, ...messages: never[]) =>
+      ingress.runAsWebhookReceiver(AgentPlatformEnum.SLACK, envelope, () => ingress.forwardMessages(config, messages));
+    const listening = buildConfig({ platformEventsForward: ['message.channels'] });
+
+    it('delivers the message as a `message` event of the workspace the app is installed in', async () => {
+      await forward(listening, slackMessage());
+
+      const [, event] = deliverPlatformEvent.firstCall.args;
+      expect(event).to.include({ id: 'message:C1:2.1', type: 'message', workspaceId: 'T1', subscriberId: 'sub-1' });
+      expect(event.payload).to.include({ channel: 'C1', ts: '2.1' });
+      expect(resolveSubscriber.firstCall.args[0]).to.include({ platformUserId: 'U1', platformWorkspaceId: 'T1' });
+    });
+
+    it('delivers a burst one by one, oldest first', async () => {
+      await forward(listening, slackMessage({ ts: '2.1' }), slackMessage({ ts: '2.2' }));
+
+      expect(deliverPlatformEvent.getCalls().map((call) => call.args[1].payload.ts)).to.deep.equal(['2.1', '2.2']);
+    });
+
+    it('delivers only the channel types that are listed by name', async () => {
+      await forward(listening, slackMessage({ channel_type: 'group' }), slackMessage({ channel_type: 'im' }));
+      await forward(buildConfig({ platformEventsForward: ['*'] }), slackMessage());
+      await forward(buildConfig({ platformEventsForward: undefined }), slackMessage());
+      expect(deliverPlatformEvent.called).to.equal(false);
+
+      await forward(
+        buildConfig({ platformEventsForward: ['*', 'message.groups'] }),
+        slackMessage({ channel_type: 'group' })
+      );
+      expect(deliverPlatformEvent.calledOnce).to.equal(true);
+    });
+
+    it('does nothing when the flag is off or the app is not the customer’s', async () => {
+      await forward(buildConfig({ platformEventsForward: ['message.channels'], isManaged: true }), slackMessage());
+      isEnabled.resolves(false);
+      await forward(listening, slackMessage());
+
+      expect(deliverPlatformEvent.called).to.equal(false);
+    });
+
+    it('never delivers the agent’s own messages, so a handler that answers everything cannot loop', async () => {
+      const bot = { userId: 'B1', isBot: true };
+
+      await forward(listening, slackMessage({}, { isMe: true }));
+      await forward(listening, slackMessage({ app_id: 'A1', user: undefined }, bot));
+      await forward(listening, slackMessage({ bot_profile: { app_id: 'A1' } }, bot));
+      await forward(listening, slackMessage({}, { userId: 'UBOT', isBot: true }));
+      resolveSlackInstallation.resolves({ token: 'xoxb-1' });
+      await forward(listening, slackMessage({}, bot));
+
+      expect(deliverPlatformEvent.called).to.equal(false);
+    });
+
+    it('delivers messages from other bots', async () => {
+      await forward(listening, slackMessage({ app_id: 'A2' }, { userId: 'U2', isBot: true }));
+      await forward(listening, slackMessage({}, { userId: 'U2', isBot: true }));
+
+      expect(deliverPlatformEvent.callCount).to.equal(2);
+    });
   });
 });

@@ -99,6 +99,14 @@ export interface InboundCallbacks {
     message: Message,
     context?: MessageContext
   ) => Promise<void>;
+  /** A message in a shared room that neither mentions the agent nor sits in a thread it follows. */
+  onUnaddressedMessage: (
+    agentId: string,
+    config: ResolvedAgentConfig,
+    thread: Thread,
+    message: Message,
+    context?: MessageContext
+  ) => Promise<void>;
   onAction: (
     agentId: string,
     config: ResolvedAgentConfig,
@@ -689,6 +697,19 @@ export class ChatInstanceRegistry implements OnModuleDestroy {
           agentId,
           operation: 'on-subscribed-message',
           logMessage: `[agent:${agentId}] Error handling subscribed message`,
+        });
+      }
+    });
+
+    chat.onNewMessage(async (thread: Thread, message: Message, context?: MessageContext) => {
+      try {
+        this.rehydrateBurstAttachments(cached, message, context);
+        await callbacks.onUnaddressedMessage(agentId, cached.config, thread, message, context);
+      } catch (err) {
+        this.rethrowWebChatInboundError(cached, err, {
+          agentId,
+          operation: 'on-unaddressed-message',
+          logMessage: `[agent:${agentId}] Error handling unaddressed message`,
         });
       }
     });
