@@ -1,10 +1,13 @@
+import * as dns from 'node:dns';
 import { CheckIntegrationResponseEnum, IEmailOptions, ISendMessageSuccessResponse } from '@novu/stateless';
-import { expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { IEmailJsConfig } from './emailjs.config';
 import { EmailJsProvider } from './emailjs.provider';
 
 const mockConfig = {
   from: 'test',
+  host: '93.184.216.34',
+  port: 587,
 } as IEmailJsConfig;
 
 const mockNovuMessage = {
@@ -102,4 +105,61 @@ test('strips local file paths and streams from passthrough attachments', async (
   expect(header.attachment.some((attachment) => attachment.name === 'leak.txt')).toBe(true);
 
   vi.doUnmock('emailjs');
+});
+
+describe('outbound target', () => {
+  const SMTPClient = vi.fn(function () {
+    return { sendAsync: async () => ({ header: { 'message-id': 'id', date: 'now' } }) };
+  });
+
+  function send(config: Partial<IEmailJsConfig>) {
+    return new EmailJsProvider({ from: 'test', port: 587, ...config } as IEmailJsConfig).sendMessage(mockNovuMessage);
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('NOVU_SAFE_OUTBOUND_ALLOW', '');
+    vi.stubEnv('NOVU_SAFE_OUTBOUND_TEST_ALLOW_IPS', '');
+    SMTPClient.mockClear();
+    vi.doMock('emailjs', () => ({ SMTPClient, Message: vi.fn() }));
+    vi.spyOn(dns.promises, 'lookup').mockImplementation((async (hostname: string) => [
+      { address: hostname === 'private.example.test' ? '10.0.0.5' : '93.184.216.34', family: 4 },
+    ]) as never);
+  });
+
+  afterEach(() => {
+    vi.doUnmock('emailjs');
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  test.each(['127.0.0.1', '10.0.0.1', '169.254.169.254', 'localhost', 'private.example.test', undefined])(
+    'does not connect to %s',
+    async (host) => {
+      await expect(send({ host })).rejects.toThrow();
+      expect(SMTPClient).not.toHaveBeenCalled();
+    }
+  );
+
+  test('connects to the checked address and keeps the hostname for TLS', async () => {
+    await send({ host: 'smtp.example.com', port: 465, secure: true });
+
+    expect(SMTPClient).toHaveBeenCalledWith(
+      expect.objectContaining({ host: '93.184.216.34', port: 465, ssl: { servername: 'smtp.example.com' } })
+    );
+  });
+
+  test('does not send an IP address as the TLS server name', async () => {
+    await send({ host: '93.184.216.34', port: 465, secure: true });
+
+    expect(SMTPClient).toHaveBeenCalledWith(expect.objectContaining({ host: '93.184.216.34', ssl: true }));
+  });
+
+  test.each([
+    [false, 25],
+    [true, 465],
+  ])('uses the default port when none is configured (secure: %s)', async (secure, port) => {
+    await send({ host: 'smtp.example.com', port: Number.NaN, secure });
+
+    expect(SMTPClient).toHaveBeenCalledWith(expect.objectContaining({ port }));
+  });
 });

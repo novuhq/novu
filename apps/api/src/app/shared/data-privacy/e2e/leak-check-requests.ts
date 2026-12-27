@@ -128,6 +128,8 @@ export const LEAK_CHECK_SKIPS: Record<string, string> = {
     'sends an iMessage through Photon',
   'POST /v1/agents/:identifier/integrations/:integrationIdentifier/platform-api':
     'calls Slack’s own API; agent-integrations-hidden.e2e-ee.ts checks that an Author is refused before that',
+  'POST /v1/agents/:identifier/integrations/:integrationIdentifier/thread-subscriptions':
+    'reads the message from Slack’s own API',
   'POST /v1/human/listen/typing': 'shows a typing indicator through the chat platform’s API',
 
   // Stream or wait, so no answer comes back in time.

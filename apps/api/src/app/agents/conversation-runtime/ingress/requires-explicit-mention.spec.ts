@@ -54,6 +54,22 @@ describe('requiresExplicitMention', () => {
     ).to.equal(true);
   });
 
+  it('lets the agent’s own subscription win over the reply policy, in both directions', () => {
+    const message = { isMention: false } as any;
+
+    for (const replyPolicy of [AgentReplyPolicyEnum.MENTION_ONLY, AgentReplyPolicyEnum.SMART]) {
+      const busy = { ...follow, replyPolicy, humanParticipantCount: 3, smartMentionRequired: true };
+      expect(requiresExplicitMention(nestedThread, message, busy)).to.equal(true);
+      expect(requiresExplicitMention(nestedThread, message, { ...busy, threadSubscribed: true })).to.equal(false);
+    }
+
+    expect(requiresExplicitMention(nestedThread, message, follow)).to.equal(false);
+    expect(requiresExplicitMention(nestedThread, message, { ...follow, threadSubscribed: false })).to.equal(true);
+    expect(
+      requiresExplicitMention(nestedThread, { isMention: true } as any, { ...follow, threadSubscribed: false })
+    ).to.equal(false);
+  });
+
   it('requires a mention in nested threads the agent has not joined', () => {
     expect(
       requiresExplicitMention(nestedThread, { isMention: false } as any, {

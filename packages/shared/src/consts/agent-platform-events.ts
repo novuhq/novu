@@ -1,6 +1,9 @@
 import { AgentPlatformEnum } from '../types/agent';
 
-/** Forwards every platform event Novu does not handle. Must be the only entry when used. */
+/**
+ * Forwards every platform event Novu does not handle. Only the message subscriptions in
+ * `AGENT_PLATFORM_MESSAGE_EVENTS` can be listed next to it: they are never part of the wildcard.
+ */
 export const AGENT_PLATFORM_EVENTS_WILDCARD = '*';
 
 export const AGENT_PLATFORM_EVENTS_MAX_ENTRIES = 50;
@@ -19,6 +22,9 @@ export const AGENT_PLATFORM_EVENTS_SUPPORTED_PLATFORMS: ReadonlySet<AgentPlatfor
 export const AGENT_PLATFORM_EVENTS_NOVU_HANDLED: Readonly<Partial<Record<AgentPlatformEnum, readonly string[]>>> = {
   [AgentPlatformEnum.SLACK]: [
     'message',
+    'message.im',
+    'message.mpim',
+    'message.app_home',
     'app_mention',
     'reaction_added',
     'reaction_removed',
@@ -33,10 +39,26 @@ export const AGENT_PLATFORM_EVENTS_NOVU_HANDLED: Readonly<Partial<Record<AgentPl
   ],
 };
 
+/**
+ * Subscriptions that forward the channel messages `onMessage` does not get (no @mention, and not in a thread the
+ * agent follows), keyed by the platform's own channel type. Named after the Slack subscription, because the payload's
+ * type is only `message`. They must be listed by name: under the wildcard a busy workspace would flood the bridge.
+ */
+export const AGENT_PLATFORM_MESSAGE_EVENTS: Readonly<
+  Partial<Record<AgentPlatformEnum, Readonly<Record<string, string>>>>
+> = {
+  [AgentPlatformEnum.SLACK]: {
+    channel: 'message.channels',
+    group: 'message.groups',
+  },
+};
+
 /** Suggestions shown in the dashboard. Any other event type the platform sends is accepted too. */
 export const AGENT_PLATFORM_EVENTS_SUGGESTIONS: Readonly<Partial<Record<AgentPlatformEnum, readonly string[]>>> = {
   [AgentPlatformEnum.SLACK]: [
     'link_shared',
+    'message.channels',
+    'message.groups',
     'block_actions',
     'shortcut',
     'message_action',
@@ -61,6 +83,21 @@ export function isAgentPlatformEventNovuHandled(platform: string, type: string):
   return AGENT_PLATFORM_EVENTS_NOVU_HANDLED[platform as AgentPlatformEnum]?.includes(type) ?? false;
 }
 
+function isAgentPlatformMessageEvent(platform: string, type: string): boolean {
+  return Object.values(AGENT_PLATFORM_MESSAGE_EVENTS[platform as AgentPlatformEnum] ?? {}).includes(type);
+}
+
+/** Whether messages in a channel of this type (Slack `channel_type`) are forwarded when `onMessage` skips them. */
+export function isAgentPlatformMessageForwarded(
+  platform: string,
+  forward: readonly string[] | undefined,
+  channelType: string
+): boolean {
+  const subscription = AGENT_PLATFORM_MESSAGE_EVENTS[platform as AgentPlatformEnum]?.[channelType];
+
+  return !!subscription && !!forward?.includes(subscription);
+}
+
 /** Whether an event of `type` is on the allowlist, honoring the wildcard and Novu's own events. */
 export function isAgentPlatformEventForwarded(
   platform: string,
@@ -82,13 +119,19 @@ export function validateAgentPlatformEventsForward(platform: string, forward: re
     problems.push(`At most ${AGENT_PLATFORM_EVENTS_MAX_ENTRIES} event types can be forwarded.`);
   }
 
-  if (forward.includes(AGENT_PLATFORM_EVENTS_WILDCARD) && forward.length > 1) {
-    problems.push(`"${AGENT_PLATFORM_EVENTS_WILDCARD}" must be the only entry.`);
+  const coveredByWildcard = forward.filter(
+    (type) => type !== AGENT_PLATFORM_EVENTS_WILDCARD && !isAgentPlatformMessageEvent(platform, type)
+  );
+  if (forward.includes(AGENT_PLATFORM_EVENTS_WILDCARD) && coveredByWildcard.length > 0) {
+    problems.push(`"${AGENT_PLATFORM_EVENTS_WILDCARD}" already covers "${coveredByWildcard[0]}".`);
   }
 
   for (const type of forward) {
     if (!type.trim() || type.length > AGENT_PLATFORM_EVENT_TYPE_MAX_LENGTH || /\s/.test(type)) {
       problems.push(`"${type}" is not a valid event type.`);
+    } else if (type === 'message' && AGENT_PLATFORM_MESSAGE_EVENTS[platform as AgentPlatformEnum]) {
+      const names = Object.values(AGENT_PLATFORM_MESSAGE_EVENTS[platform as AgentPlatformEnum] ?? {});
+      problems.push(`"message" cannot be forwarded as a whole. Use ${names.map((name) => `"${name}"`).join(' or ')}.`);
     } else if (isAgentPlatformEventNovuHandled(platform, type)) {
       problems.push(`"${type}" is handled by Novu and cannot be forwarded.`);
     }

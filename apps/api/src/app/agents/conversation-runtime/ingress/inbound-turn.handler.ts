@@ -65,6 +65,7 @@ import {
   isAgentProvisionedSubscriber,
 } from '../conversation/agent-subscriber-resolver.service';
 import { OutboundGateway } from '../egress/outbound.gateway';
+import { PlatformEventIngress } from '../platform-events/platform-event.ingress';
 import type { AgentRuntime } from '../runtime/agent-runtime.port';
 import type { BridgeReaction } from '../runtime/bridge-executor.service';
 import type { ConversationTurn } from '../runtime/conversation-turn';
@@ -80,6 +81,7 @@ import { ReplyApprovalInterceptor } from './reply-approval-interceptor.service';
 import {
   checkAgentMention,
   conversationHasSmartMentionRequired,
+  conversationThreadSubscribed,
   countHumanParticipants,
   countOtherAgentParticipants,
   detectSmartExclusiveThreadEnded,
@@ -363,7 +365,8 @@ export class AgentInboundHandler implements OnModuleInit {
     private readonly contactHandles: ContactHandleService,
     private readonly whatsAppBindInbound: WhatsAppBindInbound,
     private readonly whatsAppHeldRelease: WhatsAppHeldRelease,
-    private readonly featureFlagsService: FeatureFlagsService
+    private readonly featureFlagsService: FeatureFlagsService,
+    private readonly platformEventIngress: PlatformEventIngress
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -372,6 +375,8 @@ export class AgentInboundHandler implements OnModuleInit {
     this.inboundDispatcher.registerInboundCallbacks({
       onMessage: (agentId, config, thread, message, messageContext) =>
         this.handle(agentId, config, thread, message, AgentEventEnum.ON_MESSAGE, messageContext),
+      onUnaddressedMessage: (agentId, config, thread, message, messageContext) =>
+        this.handleUnaddressedMessage(agentId, config, thread, message, messageContext),
       onAction: (agentId, config, thread, action, userId, rawEvent) =>
         this.handleAction(agentId, config, thread, action, userId, rawEvent),
       onReaction: (agentId, config, event) => this.handleReaction(agentId, config, event),
@@ -381,13 +386,43 @@ export class AgentInboundHandler implements OnModuleInit {
     });
   }
 
+  /**
+   * A shared-room message that is not for the agent. It is only forwarded to `onPlatformEvent`, when the integration
+   * asks for that: nothing is stored, shown or billed unless the agent's code then calls `ctx.subscribe()`.
+   */
+  private async handleUnaddressedMessage(
+    agentId: string,
+    config: ResolvedAgentConfig,
+    thread: Thread,
+    message: Message,
+    messageContext?: MessageContext
+  ): Promise<void> {
+    if (!this.platformEventIngress.forwardsMessages(config)) {
+      return;
+    }
+
+    // The SDK can miss a mention when it does not know the bot's user id; that message is for `onMessage`.
+    if (messageContainsUserMention(message, config.platform)) {
+      const botUserId = await this.resolveMentionBotUserId(config, message);
+      if ((await checkAgentMention(message, config.platform, botUserId)).mentioned) {
+        message.isMention = true;
+
+        return this.handle(agentId, config, thread, message, AgentEventEnum.ON_MESSAGE, messageContext);
+      }
+    }
+
+    await this.platformEventIngress.forwardMessages(config, [...(messageContext?.skipped ?? []), message]);
+  }
+
+  /** `joinThread`: the agent's code called `ctx.subscribe()`, so it follows this thread from this message on. */
   async handle(
     agentId: string,
     config: ResolvedAgentConfig,
     thread: Thread,
     received: Message,
     event: AgentEventEnum,
-    messageContext?: MessageContext
+    messageContext?: MessageContext,
+    { joinThread = false }: { joinThread?: boolean } = {}
   ): Promise<void> {
     if (await this.consumeTelegramStartLink(agentId, config, thread, received, messageContext)) {
       return;
@@ -400,7 +435,11 @@ export class AgentInboundHandler implements OnModuleInit {
       return;
     }
 
+    const burst = [...(messageContext?.skipped ?? []), message];
+
     if (this.skipBotAuthor(agentId, config, message.author)) {
+      await this.platformEventIngress.forwardMessages(config, burst);
+
       return;
     }
 
@@ -428,7 +467,8 @@ export class AgentInboundHandler implements OnModuleInit {
       config,
       thread,
       platformThreadId,
-      existingConversation
+      existingConversation,
+      joinThread
     );
     if (
       await this.applyPrePersistenceMentionGate({
@@ -441,6 +481,8 @@ export class AgentInboundHandler implements OnModuleInit {
         mentionContext,
       })
     ) {
+      await this.platformEventIngress.forwardMessages(config, burst);
+
       return;
     }
 
@@ -533,11 +575,15 @@ export class AgentInboundHandler implements OnModuleInit {
       return;
     }
 
+    await this.persistThreadSubscription(config, conversation, mentionContext);
+
     await this.dispatchThenReleaseHeld({
       agentId,
       config,
       thread,
       message,
+      burst,
+      joinThread,
       event,
       conversation,
       platformThreadId,
@@ -551,12 +597,35 @@ export class AgentInboundHandler implements OnModuleInit {
     });
   }
 
+  /** Saves a subscription this turn made, so the thread's next messages are followed too. */
+  private async persistThreadSubscription(
+    config: ResolvedAgentConfig,
+    conversation: ConversationEntity,
+    mentionContext: ExplicitMentionContext
+  ): Promise<void> {
+    if (mentionContext.threadSubscribed !== true || conversationThreadSubscribed(conversation) === true) {
+      return;
+    }
+
+    await this.conversationService.updateMetadata({
+      conversationId: conversation._id,
+      channel: this.conversationService.getPrimaryChannel(conversation),
+      agentIdentifier: config.agentIdentifier,
+      environmentId: config.environmentId,
+      organizationId: config.organizationId,
+      currentMetadata: conversation.metadata ?? {},
+      ops: [{ action: 'set', key: AGENT_REPLY_METADATA_KEYS.threadSubscribed, value: true }],
+    });
+    conversation.metadata = { ...conversation.metadata, [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: true };
+  }
+
   private async buildMentionContext(
     agentId: string,
     config: ResolvedAgentConfig,
     thread: Thread,
     platformThreadId: string,
-    conversation: ConversationEntity | null
+    conversation: ConversationEntity | null,
+    joinThread = false
   ): Promise<ExplicitMentionContext> {
     const replyPolicy = config.replyPolicy ?? AgentReplyPolicyEnum.AUTO_REPLY;
     const otherAgentsOnThread =
@@ -577,6 +646,7 @@ export class AgentInboundHandler implements OnModuleInit {
       humanParticipantCount: countHumanParticipants(conversation),
       otherAgentCount: countOtherAgentParticipants(conversation, agentId) + otherAgentsOnThread,
       smartMentionRequired: conversationHasSmartMentionRequired(conversation),
+      threadSubscribed: joinThread || conversationThreadSubscribed(conversation),
     };
   }
 
@@ -606,6 +676,7 @@ export class AgentInboundHandler implements OnModuleInit {
 
     if (requiresMention && !pendingAsk) {
       if (
+        mentionContext.threadSubscribed === undefined &&
         mentionContext.replyPolicy === AgentReplyPolicyEnum.SMART &&
         (mentionContext.humanParticipantCount >= 2 || (mentionContext.otherAgentCount ?? 0) > 0) &&
         isNestedSharedThread(config.platform, thread, platformThreadId)
@@ -852,6 +923,9 @@ export class AgentInboundHandler implements OnModuleInit {
     config: ResolvedAgentConfig;
     thread: Thread;
     message: Message;
+    /** The messages folded into this turn, oldest first, as they arrived. */
+    burst: Message[];
+    joinThread: boolean;
     event: AgentEventEnum;
     conversation: ConversationEntity;
     platformThreadId: string;
@@ -874,6 +948,8 @@ export class AgentInboundHandler implements OnModuleInit {
       config,
       thread,
       message,
+      burst,
+      joinThread,
       event,
       conversation,
       platformThreadId,
@@ -896,6 +972,7 @@ export class AgentInboundHandler implements OnModuleInit {
       message,
       platformThreadId,
       workflowOrigin,
+      isJoining: joinThread,
       conversationService: this.conversationService,
       logger: this.logger,
       isRefused: async (platformUserId) => {
@@ -972,20 +1049,29 @@ export class AgentInboundHandler implements OnModuleInit {
       sender,
       emailSenderUnverified: !isVerifiedEmailSender,
     });
-    await this.recordInboundMessage(agentId, config, conversation, message, {
-      subscriberId,
-      platformThreadId,
-      storedAttachments,
-      event,
-      isFirstMessage,
-      accessRefused: access.verdict === 'refuse',
-    });
+    // The agent can join on a message this thread already recorded, e.g. one the mention gate stopped below.
+    const alreadyRecorded =
+      joinThread &&
+      (await this.conversationService.resolveCurrentMessage(config.environmentId, conversation._id, message.id)) !==
+        null;
+    if (!alreadyRecorded) {
+      await this.recordInboundMessage(agentId, config, conversation, message, {
+        subscriberId,
+        platformThreadId,
+        storedAttachments,
+        event,
+        isFirstMessage,
+        accessRefused: access.verdict === 'refuse',
+      });
+    }
 
     // An unmentioned message in a shared thread stays silent, so a refused sender learns nothing there.
     if (
       await this.stopUnlessAdmitted(turn, access, {
         emailSenderUnverified: !isVerifiedEmailSender,
-        silent: requiresExplicitMention(thread, message, mentionContext),
+        silent:
+          requiresExplicitMention(thread, message, mentionContext) ||
+          (mentionContext.threadSubscribed === true && message.isMention !== true),
       })
     ) {
       return;
@@ -1018,6 +1104,8 @@ export class AgentInboundHandler implements OnModuleInit {
         participantsSnapshot,
       })
     ) {
+      await this.platformEventIngress.forwardMessages(config, burst);
+
       return;
     }
 
@@ -1126,6 +1214,11 @@ export class AgentInboundHandler implements OnModuleInit {
 
     if (requiresExplicitMention(thread, message, mentionContext)) {
       return true;
+    }
+
+    // The agent's code chose for this thread, so Smart does not step in or out of it.
+    if (mentionContext.threadSubscribed !== undefined) {
+      return false;
     }
 
     const botUserId =

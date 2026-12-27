@@ -20,6 +20,7 @@ export class RocketChatProvider extends BaseProvider implements IChatProvider {
     private config: {
       token: string;
       user: string;
+      baseUrl?: string;
     }
   ) {
     super();
@@ -56,6 +57,7 @@ export class RocketChatProvider extends BaseProvider implements IChatProvider {
       message: { _id: string; ts: string };
     }>({
       url: targetUrl,
+      serverUrl: this.config.baseUrl,
       body: transformedData.body,
       headers,
     });

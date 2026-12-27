@@ -1,15 +1,30 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { CacheService, PinoLogger } from '@novu/application-generic';
-import { isAgentPlatformEventForwarded } from '@novu/shared';
+import {
+  AGENT_PLATFORM_MESSAGE_EVENTS,
+  isAgentPlatformEventForwarded,
+  isAgentPlatformMessageForwarded,
+} from '@novu/shared';
+import type { Message } from 'chat';
 import { Request as ExpressRequest } from 'express';
-import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
+import { AgentConfigResolver, ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { esmImport } from '../../shared/util/esm-import';
 import { toWebRequest } from '../../shared/util/express-to-web-request';
+import { extractWorkspaceId } from '../../shared/util/workspace-id';
 import { AgentSubscriberResolver } from '../conversation/agent-subscriber-resolver.service';
 import { BridgeExecutorService } from '../runtime/bridge-executor.service';
 import { PlatformEventsAccess, platformEventsIneligibleReason } from './platform-events-access.service';
-import { type ExtractedPlatformEvent, extractSlackPlatformEvent, parseSlackBody } from './slack-platform-events';
+import {
+  type ExtractedPlatformEvent,
+  extractSlackChannelMessage,
+  extractSlackPlatformEvent,
+  parseSlackBody,
+  type SlackWebhookReceiver,
+  slackPostingAppId,
+  slackWebhookReceiver,
+} from './slack-platform-events';
 
 /** The part of `@chat-adapter/slack/webhook` used here (ESM-only, so loaded through `esmImport`). */
 interface SlackWebhookModule {
@@ -26,12 +41,15 @@ const DEDUPE_TTL_SECONDS = 10 * 60;
  */
 @Injectable()
 export class PlatformEventIngress {
+  private readonly webhookReceiver = new AsyncLocalStorage<SlackWebhookReceiver | undefined>();
+
   constructor(
     private readonly logger: PinoLogger,
     private readonly cacheService: CacheService,
     private readonly platformEventsAccess: PlatformEventsAccess,
     private readonly bridgeExecutor: BridgeExecutorService,
-    private readonly subscriberResolver: AgentSubscriberResolver
+    private readonly subscriberResolver: AgentSubscriberResolver,
+    private readonly agentConfigResolver: AgentConfigResolver
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -77,6 +95,92 @@ export class PlatformEventIngress {
     void this.deliver(config, verified, new Date().toISOString());
 
     return true;
+  }
+
+  /**
+   * Runs the Chat SDK's webhook handler with the receiving app and workspace at hand for `forwardMessages`. The SDK
+   * passes on only the message, whose `team` is the author's: for a Slack Connect guest that is not where the app is
+   * installed.
+   */
+  runAsWebhookReceiver<T>(platform: AgentPlatformEnum, body: unknown, fn: () => T): T {
+    return this.webhookReceiver.run(platform === AgentPlatformEnum.SLACK ? slackWebhookReceiver(body) : undefined, fn);
+  }
+
+  /** Whether the integration lists a message subscription (`message.channels`). Reads nothing. */
+  forwardsMessages(config: ResolvedAgentConfig): boolean {
+    const names = Object.values(AGENT_PLATFORM_MESSAGE_EVENTS[config.platform] ?? {});
+
+    return (
+      names.some((name) => config.platformEventsForward?.includes(name)) && !platformEventsIneligibleReason(config)
+    );
+  }
+
+  /**
+   * Forwards channel messages that `onMessage` does not get, oldest first. The caller decides that, after the Chat SDK
+   * verified, deduplicated and routed them, so one message never reaches both handlers.
+   */
+  async forwardMessages(config: ResolvedAgentConfig, messages: Message[]): Promise<void> {
+    if (
+      !this.forwardsMessages(config) ||
+      !(await this.platformEventsAccess.isEnabled(config.organizationId, config.environmentId))
+    ) {
+      return;
+    }
+
+    const receiver = this.webhookReceiver.getStore();
+    for (const message of messages) {
+      const extracted = extractSlackChannelMessage(message.raw);
+      if (
+        !extracted ||
+        !isAgentPlatformMessageForwarded(config.platform, config.platformEventsForward, extracted.channelType)
+      ) {
+        continue;
+      }
+
+      const workspaceId = receiver?.workspaceId ?? extractWorkspaceId(config.platform, message.raw) ?? undefined;
+      if (await this.isOwnMessage(config, message, { appId: receiver?.appId, workspaceId })) {
+        continue;
+      }
+
+      await this.deliver(
+        config,
+        { ...extracted.event, ...(workspaceId ? { workspaceId } : {}) },
+        new Date().toISOString()
+      );
+    }
+  }
+
+  /**
+   * The SDK drops the agent's own messages only when it knows the bot's user id. A handler that answers every message
+   * would loop on its own replies, so a bot message whose author can't be told apart from the agent counts as its own.
+   */
+  private async isOwnMessage(
+    config: ResolvedAgentConfig,
+    message: Message,
+    receiver: SlackWebhookReceiver
+  ): Promise<boolean> {
+    if (message.author.isMe) {
+      return true;
+    }
+
+    if (message.author.isBot !== true) {
+      return false;
+    }
+
+    // Slack leaves `user` out of posts made under a custom name, so the posting app tells more than the author does.
+    const postingAppId = slackPostingAppId(message.raw);
+    if (receiver.appId && postingAppId) {
+      return receiver.appId === postingAppId;
+    }
+
+    const installation = await this.agentConfigResolver.resolveSlackInstallation(
+      config.environmentId,
+      config.organizationId,
+      config.integrationIdentifier,
+      receiver.workspaceId
+    );
+
+    return !installation?.botUserId || installation.botUserId === message.author.userId;
   }
 
   /** After the ack: resolves who caused the event, then hands it to the bridge. */

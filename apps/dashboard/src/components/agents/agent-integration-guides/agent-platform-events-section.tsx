@@ -30,7 +30,8 @@ const PLATFORM_BY_PROVIDER: Partial<Record<string, AgentPlatformEnum>> = {
 const SETUP_HINT: Partial<Record<AgentPlatformEnum, string>> = {
   [AgentPlatformEnum.SLACK]:
     'Also subscribe to these events in your Slack app (Event Subscriptions → Subscribe to bot events). For ' +
-    'link_shared, add your domains under App unfurl domains and the links:read and links:write scopes.',
+    'link_shared, add your domains under App unfurl domains and the links:read and links:write scopes. ' +
+    'message.channels and message.groups forward the channel messages that do not mention the agent.',
 };
 
 function sameList(a: string[], b: string[]) {
@@ -111,7 +112,7 @@ export function AgentPlatformEventsSection({ agent, integrationLink, providerId 
             Forward events Novu doesn&apos;t handle to your bridge&apos;s <code>onPlatformEvent</code> handler, and call
             the platform&apos;s API from it with <code>ctx.platformApi</code>. Use{' '}
             <code>{AGENT_PLATFORM_EVENTS_WILDCARD}</code> to forward every unhandled event (this can be a lot of
-            traffic).
+            traffic). It leaves out channel messages, which you add by name.
           </p>
           <TagInput
             value={forward}

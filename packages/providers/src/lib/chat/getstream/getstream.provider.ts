@@ -19,6 +19,7 @@ export class GetstreamChatProvider extends BaseProvider implements IChatProvider
   constructor(
     private config: {
       apiKey: string;
+      baseUrl?: string;
     }
   ) {
     super();
@@ -41,6 +42,7 @@ export class GetstreamChatProvider extends BaseProvider implements IChatProvider
     // GetStream expects auth metadata inside the JSON payload, not as HTTP headers.
     const response = await safeChatWebhookJsonRequest({
       url: endpoint.url,
+      serverUrl: this.config.baseUrl,
       body: {
         ...transformedData.body,
         headers: {

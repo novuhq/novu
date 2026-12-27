@@ -1,5 +1,44 @@
 import { BadRequestException } from '@nestjs/common';
-import { restoreMaskedConfigurations, restoreMaskedCredentials } from '@novu/shared';
+import {
+  ChatProviderIdEnum,
+  type ICredentials,
+  isMaskedSecret,
+  restoreMaskedConfigurations,
+  restoreMaskedCredentials,
+} from '@novu/shared';
+import { normalizeOutboundHttpUrl } from '@novu/shared/utils/ssrf-url-validation';
+import { assertNoMasksForNewUrl } from '../../shared/services/credentials-view.service';
+
+/** Chat providers that send their stored secret to the server saved as `baseUrl`, and nowhere else. */
+const PINNED_SERVER_PROVIDERS: readonly string[] = [ChatProviderIdEnum.RocketChat, ChatProviderIdEnum.GetStream];
+
+function serverOrigin(credentials: object | undefined): string | undefined {
+  const url = normalizeOutboundHttpUrl((credentials as ICredentials | undefined)?.baseUrl ?? '');
+
+  return url ? new URL(url).origin : undefined;
+}
+
+/**
+ * Whoever only sees a secret's mask must not be able to have the secret sent to a server they choose, by changing the
+ * saved server or by removing it. An integration without one isn't pinned yet, so adding the first server is fine.
+ */
+function assertServerKeptForMasks(providerId: string, credentials: object, storedCredentials?: object): void {
+  if (!PINNED_SERVER_PROVIDERS.includes(providerId)) {
+    return;
+  }
+
+  const isPinned = Boolean((storedCredentials as ICredentials | undefined)?.baseUrl?.trim());
+  const origin = serverOrigin(credentials);
+  if (!isPinned || (origin && origin === serverOrigin(storedCredentials))) {
+    return;
+  }
+
+  assertNoMasksForNewUrl(
+    Object.entries(credentials)
+      .filter(([, value]) => isMaskedSecret(value))
+      .map(([key]) => key)
+  );
+}
 
 function assertAllRestored(kind: 'credentials' | 'configurations', unresolvedKeys: string[]): void {
   if (unresolvedKeys.length > 0) {
@@ -20,6 +59,7 @@ export function restoreMaskedIntegrationCredentials<T extends object>(
 ): T {
   const restored = restoreMaskedCredentials(providerId, credentials, storedCredentials);
   assertAllRestored('credentials', restored.unresolvedKeys);
+  assertServerKeptForMasks(providerId, credentials, storedCredentials);
 
   return restored.credentials;
 }

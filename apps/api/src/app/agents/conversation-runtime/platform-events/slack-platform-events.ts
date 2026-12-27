@@ -47,6 +47,50 @@ function withUser(event: ExtractedPlatformEvent, platformUserId: string | undefi
   return platformUserId ? { ...event, platformUserId } : event;
 }
 
+/** The workspace whose installation an Events API request was sent for. */
+function installedWorkspaceOf(body: unknown): string | undefined {
+  const record = asRecord(body);
+  const authorizations = Array.isArray(record?.authorizations) ? record.authorizations : [];
+
+  return asString(asRecord(authorizations[0])?.team_id) ?? asString(record?.team_id);
+}
+
+/** The app and workspace installation a Slack webhook was sent to. */
+export interface SlackWebhookReceiver {
+  appId?: string;
+  workspaceId?: string;
+}
+
+export function slackWebhookReceiver(body: unknown): SlackWebhookReceiver {
+  return { appId: asString(asRecord(body)?.api_app_id), workspaceId: installedWorkspaceOf(body) };
+}
+
+/** The app that posted a Slack bot message, when Slack says. */
+export function slackPostingAppId(raw: unknown): string | undefined {
+  const message = asRecord(raw);
+
+  return asString(message?.app_id) ?? asString(asRecord(message?.bot_profile)?.app_id);
+}
+
+/** Reads a Slack `message` event out of the Chat SDK's raw message, or `null` when it is not one. */
+export function extractSlackChannelMessage(
+  raw: unknown
+): { channelType: string; event: ExtractedPlatformEvent } | null {
+  const message = asRecord(raw);
+  const channelType = asString(message?.channel_type);
+  const channel = asString(message?.channel);
+  const ts = asString(message?.ts);
+  if (!message || message.type !== 'message' || !channelType || !channel || !ts) {
+    return null;
+  }
+
+  // The SDK drops the request's `event_id`; channel and timestamp identify a Slack message just as well.
+  return {
+    channelType,
+    event: withUser({ id: `message:${channel}:${ts}`, type: 'message', payload: message }, userOf(message)),
+  };
+}
+
 function fromEventCallback(body: SlackBody): ExtractedPlatformEvent | null {
   const event = asRecord(body.event);
   const type = asString(event?.type);
@@ -55,8 +99,7 @@ function fromEventCallback(body: SlackBody): ExtractedPlatformEvent | null {
     return null;
   }
 
-  const authorizations = Array.isArray(body.authorizations) ? body.authorizations : [];
-  const workspaceId = asString(asRecord(authorizations[0])?.team_id) ?? asString(body.team_id);
+  const workspaceId = installedWorkspaceOf(body);
 
   return withUser({ id, type, payload: event, ...(workspaceId ? { workspaceId } : {}) }, userOf(event));
 }

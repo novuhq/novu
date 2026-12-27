@@ -157,8 +157,8 @@ export class InboundDispatcher {
     const webhookOptions: WebChatWebhookOptions | undefined = options.verifiedSession
       ? { verifiedSession: options.verifiedSession }
       : undefined;
-    const webResponse = await runWithSlackEventWorkspace(platform, req.body, () =>
-      handler(toWebRequest(req), webhookOptions)
+    const webResponse = await this.platformEventIngress.runAsWebhookReceiver(platform, req.body, () =>
+      runWithSlackEventWorkspace(platform, req.body, () => handler(toWebRequest(req), webhookOptions))
     );
 
     // The adapter answers ok only for an authenticated request (a platform signature, or the session the Web Chat
