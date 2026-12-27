@@ -40,11 +40,11 @@ Compare access across roles at a glance.
 | Environment variables | <AccessRead /> | <AccessWrite /> | <AccessWrite /> | <AccessWrite /> |
 | **Agents** | | | | |
 | View agents | <AccessRead /> | <AccessRead /> | <AccessRead /> | <AccessRead /> |
-| Create and manage agents | <AccessNone /> | <AccessWrite /> | <AccessWrite /> | <AccessWrite /> |
+| Create and manage agents | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
 | **Integrations and webhooks** | | | | |
-| Manage integrations | <AccessRead /> | <AccessWrite /> Development only | <AccessWrite /> | <AccessWrite /> |
+| Manage integrations | <AccessRead /> | <AccessRead /> | <AccessWrite /> | <AccessWrite /> |
 | Create and manage webhooks | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
-| Manage bridges | <AccessNone /> | <AccessWrite /> Development only | <AccessWrite /> | <AccessWrite /> |
+| Manage bridges | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
 | Manage partner integrations | <AccessNone /> | <AccessNone /> | <AccessWrite /> | <AccessWrite /> |
 | **Subscribers and agents** | | | | |
 | Manage subscribers | <AccessRead /> | <AccessWrite /> | <AccessWrite /> | <AccessWrite /> |
@@ -65,7 +65,7 @@ The same roles are needed to test an HTTP request step in Production, because No
 
 ## Integrations in Production
 
-An integration decides which provider account your Production messages go through. In Production, only **Owners** and **Admins** can add, change, or delete integrations, choose the primary one, and see saved credentials. Authors can view Production integrations, and manage the ones in Development. Requests that use a [Secret Key](https://dashboard.novu.co/api-keys) are not limited by role.
+An integration decides which provider account your Production messages go through. In Production, only **Owners** and **Admins** can add, change, or delete integrations, choose the primary one, and see saved credentials. Authors can view integrations. Requests that use a [Secret Key](https://dashboard.novu.co/api-keys) are not limited by role.
 
 ## Billing access
 
