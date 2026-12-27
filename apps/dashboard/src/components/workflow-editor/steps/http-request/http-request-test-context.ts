@@ -5,6 +5,8 @@ import type { TestHttpEndpointResponse } from '@/api/steps';
 export type HttpRequestTestContextType = {
   testResult: TestHttpEndpointResponse | null;
   isTestPending: boolean;
+  /** False for a member who can't have Novu sign a test request in Production. */
+  canTest: boolean;
   testError: Error | null;
   triggerTest: (params: {
     controlValues?: Record<string, unknown>;

@@ -61,6 +61,8 @@ Compare access across roles at a glance.
 
 Novu sends subscriber details to your bridge URL, so in Production only **Owners** and **Admins** can set, change, or clear one. This applies to syncs, agents, contexts, and the `bridgeUrl` of a trigger. Requests that use a [Secret Key](https://dashboard.novu.co/api-keys), such as a sync from CI, are not limited by role.
 
+The same roles are needed to test an HTTP request step in Production, because Novu signs the test request with the environment's Secret Key.
+
 ## Billing access
 
 On Novu Cloud, every member can open **Settings → Billing**, but only **Owners** can view plans, change subscriptions, and manage payment methods. Other roles see a restricted-state message with links to team settings and this permissions matrix.

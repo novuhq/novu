@@ -238,6 +238,7 @@ export class BridgeController {
   @NoCustomerData('whether the bridge url is valid')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.BRIDGE_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   async validateBridgeUrl(
     @UserSession() user: UserSessionData,
     @Body() body: ValidateBridgeUrlRequestDto
@@ -289,12 +290,15 @@ export class BridgeController {
    * Gated by BRIDGE_WRITE (matching POST /bridge/validate): these endpoints
    * make Novu sign a request to a caller-supplied bridgeUrl with the
    * environment's secret key, so a lower permission would hand read-only
-   * members a signing oracle for any URL they control.
+   * members a signing oracle for any URL they control. In Production even
+   * BRIDGE_WRITE isn't enough: `BridgeUrlRoleGuard` lets only Owners and
+   * Admins through. Local mode only uses Development.
    */
 
   @Post('/stateless/status')
   @NoCustomerData('the local bridge health status')
   @RequirePermissions(PermissionsEnum.BRIDGE_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   async statelessStatus(
     @UserSession() user: UserSessionData,
     @Body() body: StatelessBridgeRequestDto
@@ -313,6 +317,7 @@ export class BridgeController {
   @Post('/stateless/discover')
   @NoCustomerData('workflow definitions discovered on the local bridge')
   @RequirePermissions(PermissionsEnum.BRIDGE_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   async statelessDiscover(
     @UserSession() user: UserSessionData,
     @Body() body: StatelessBridgeRequestDto
@@ -332,6 +337,7 @@ export class BridgeController {
   @Post('/stateless/preview/:workflowId/:stepId')
   @NoCustomerData('a step preview rendered from the payload the caller sent')
   @RequirePermissions(PermissionsEnum.BRIDGE_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   async statelessPreview(
     @Param('workflowId') workflowId: string,
     @Param('stepId') stepId: string,

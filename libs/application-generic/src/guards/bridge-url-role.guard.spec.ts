@@ -3,6 +3,7 @@ import type { CommunityOrganizationRepository, EnvironmentRepository } from '@no
 import { ApiAuthSchemeEnum, ApiServiceLevelEnum, EnvironmentTypeEnum, MemberRoleEnum } from '@novu/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FeatureFlagsService } from '../services/feature-flags';
+import { ProductionRoleService } from '../services/production-role.service';
 import { encodeBase62 } from '../utils/base62';
 import { BridgeUrlRoleGuard } from './bridge-url-role.guard';
 
@@ -17,9 +18,11 @@ describe('BridgeUrlRoleGuard', () => {
   const findOrganization = vi.fn();
   const getFlag = vi.fn();
   const guard = new BridgeUrlRoleGuard(
-    { findOne: findEnvironment } as unknown as EnvironmentRepository,
-    { findById: findOrganization } as unknown as CommunityOrganizationRepository,
-    { getFlag } as unknown as FeatureFlagsService
+    new ProductionRoleService(
+      { findOne: findEnvironment } as unknown as EnvironmentRepository,
+      { findById: findOrganization } as unknown as CommunityOrganizationRepository,
+      { getFlag } as unknown as FeatureFlagsService
+    )
   );
 
   /** An Author signed in to the dashboard, unless the test says otherwise. */
