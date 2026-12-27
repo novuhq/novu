@@ -54,6 +54,7 @@ export type {
   ReplyStream,
   SlackBlockActionsPayload,
   SlackLinkSharedPayload,
+  SlackMessagePayload,
   SlackSlashCommandPayload,
   TableElement,
   ToolApprovalCard,

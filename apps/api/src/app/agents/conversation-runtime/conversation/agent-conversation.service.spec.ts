@@ -1,6 +1,11 @@
 import { InMemoryLRUCacheService, SensitiveFieldsReader } from '@novu/application-generic';
 import { ConversationParticipantTypeEnum, ConversationRepository, ConversationStatusEnum } from '@novu/dal';
-import { ApiServiceLevelEnum, EnvironmentTypeEnum, FeatureFlagsKeysEnum } from '@novu/shared';
+import {
+  AGENT_REPLY_METADATA_KEYS,
+  ApiServiceLevelEnum,
+  EnvironmentTypeEnum,
+  FeatureFlagsKeysEnum,
+} from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import {
@@ -376,6 +381,25 @@ describe('AgentConversationService', () => {
     expect(persistResolveSignal.firstCall.args[0]).to.include({
       content: 'done',
       summary: 'done',
+    });
+  });
+
+  it("keeps the agent's thread subscription when customer code clears the metadata", async () => {
+    const updateMetadata = sinon.stub().resolves();
+    const service = makeService({ updateMetadata }, {
+      persistMetadataSignal: sinon.stub().resolves(),
+    } as Partial<ConversationActivityLedger>);
+
+    await service.updateMetadata({
+      conversationId: 'conv-1',
+      environmentId: 'env-1',
+      organizationId: 'org-1',
+      currentMetadata: { score: 1, [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: true },
+      ops: [{ action: 'clear' }],
+    } as Parameters<AgentConversationService['updateMetadata']>[0]);
+
+    sinon.assert.calledOnceWithExactly(updateMetadata, 'env-1', 'org-1', 'conv-1', {
+      [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: true,
     });
   });
 

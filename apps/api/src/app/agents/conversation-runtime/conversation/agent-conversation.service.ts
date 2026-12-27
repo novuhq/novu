@@ -15,6 +15,7 @@ import {
   ConversationRepository,
   ConversationStatusEnum,
 } from '@novu/dal';
+import { AGENT_REPLY_METADATA_KEYS } from '@novu/shared';
 import { getConversationTitle } from './agent-conversation.helpers';
 import type {
   ConversationActivityContext,
@@ -307,10 +308,14 @@ export class AgentConversationService {
           delete merged[op.key];
           descriptions.push(`-${op.key}`);
           break;
-        case 'clear':
-          merged = {};
+        case 'clear': {
+          // Whether the agent follows the thread is not the customer's data, so clearing theirs keeps it.
+          const threadSubscribed = merged[AGENT_REPLY_METADATA_KEYS.threadSubscribed];
+          merged =
+            threadSubscribed === undefined ? {} : { [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: threadSubscribed };
           descriptions.push('(cleared)');
           break;
+        }
       }
     }
 

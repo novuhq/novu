@@ -67,12 +67,14 @@ export async function seedSlackThreadHistory(params: {
   workflowOrigin?: WorkflowOriginSnapshot | null;
   conversationService: Pick<AgentConversationService, 'importInboundMessages'>;
   logger: Pick<PinoLogger, 'warn'>;
+  /** The agent is joining this thread with `ctx.subscribe()`, without an @mention. */
+  isJoining?: boolean;
   /** Whether the agent's access setting refuses this Slack user. */
   isRefused: (authorUserId: string) => Promise<boolean>;
 }): Promise<UnseenThreadMessage[]> {
   const { agentId, config, conversation, thread, message, platformThreadId, workflowOrigin } = params;
 
-  if (config.platform !== AgentPlatformEnum.SLACK || thread.isDM || message.isMention !== true) {
+  if (config.platform !== AgentPlatformEnum.SLACK || thread.isDM || (message.isMention !== true && !params.isJoining)) {
     return [];
   }
 

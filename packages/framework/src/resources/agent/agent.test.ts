@@ -1789,6 +1789,42 @@ describe('agent dispatch via NovuRequestHandler', () => {
     expect(replyBody.signals[0]).toEqual({ type: 'metadata', action: 'clear' });
   });
 
+  it('should stop following the thread with ctx.unsubscribe()', async () => {
+    const testBot = agent('test-bot', {
+      onMessage: async (_message, ctx) => {
+        ctx.unsubscribe();
+        await ctx.reply('Bye');
+      },
+    });
+
+    const handler = new NovuRequestHandler({
+      frameworkName: 'test',
+      agents: [testBot],
+      client,
+      handler: () => ({
+        body: () => createMockBridgeRequest(),
+        headers: () => null,
+        method: () => 'POST',
+        url: () => new URL(`http://localhost?action=${PostActionEnum.AGENT_EVENT}&agentId=test-bot&event=onMessage`),
+        transformResponse: (res: any) => res,
+      }),
+    });
+
+    const result = await handler.createHandler()();
+    expect(result.status).toBe(200);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    const replyBody = asReplyBodiesFromFetch(fetchMock)[0];
+
+    expect(replyBody.signals).toHaveLength(1);
+    expect(replyBody.signals[0]).toEqual({
+      type: 'metadata',
+      action: 'set',
+      key: '__novu:threadSubscribed',
+      value: false,
+    });
+  });
+
   it('should preserve signal ordering for mixed clear, set, and delete', async () => {
     const testBot = agent('test-bot', {
       onMessage: async (_message, ctx) => {

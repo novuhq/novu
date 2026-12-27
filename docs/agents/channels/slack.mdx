@@ -44,7 +44,7 @@ When a tool is gated, Slack shows a native approval block (**Deny**, **Approve o
 The agent treats a 1:1 DM differently from a conversation with several people in it.
 
 - **1:1 DM:** the agent replies to every message.
-- **Channel or group DM:** the agent replies only to messages that @mention it, and it answers in a thread under that message. It ignores everything else. A group DM follows the channel rules because it has more than one person in it.
+- **Channel or group DM:** the agent replies only to messages that @mention it, and it answers in a thread under that message. It ignores everything else, unless you [forward channel messages](#channel-messages) to your code. A group DM follows the channel rules because it has more than one person in it.
 
 The Slack app must be a member of the channel or group DM. Until you add it, the agent does not receive messages from that conversation.
 
@@ -226,7 +226,7 @@ Platform events need an agent connected with your own Slack app.
     | `pin_added`, `pin_removed` | `pins:read` |
     | `star_added`, `star_removed` | `stars:read` |
 
-    Other events, such as `team_join`, `channel_created` and `member_joined_channel`, are covered by the agent's default scopes.
+    Other events, such as `message.channels`, `team_join`, `channel_created` and `member_joined_channel`, are covered by the agent's default scopes.
 
     If you pass your own `scope` to `SlackConnectButton` or to the OAuth URL, Novu requests exactly that list and adds nothing. Include the scopes from the table in it.
   </Step>
@@ -364,6 +364,22 @@ Slack renders Work Objects only for entity types your app has enabled. In your S
 | The event arrives with `subscriberId: null` | The person who shared the link has not connected Slack through the agent's integration. See [Connect component](#connect-component). |
 | `chat.unfurl` returns `cannot_unfurl_url` | Slack returns this error when the event was not acknowledged or when the domain is on the workspace's administrative blocklist. Novu acknowledges every event, so ask a workspace admin to remove the domain from the blocklist. |
 | `chat.unfurl` returns `missing_scope` | The workspace connected without `links:write`. Add the scope and have the workspace connect again through Novu. |
+
+### Channel messages
+
+Forward `message.channels` (public channels) or `message.groups` (private channels) to get the messages that don't @mention the agent, for example to answer every question in a support channel. The app Novu creates already subscribes to both and has the scopes they need. Check that your own app does under **Event Subscriptions**, and add the app to the channel.
+
+Call `ctx.subscribe()` to start a conversation from a message:
+
+```typescript
+onPlatformEvent: async (platform, event, ctx) => {
+  if (platform === 'slack' && event.is('message') && event.payload.channel === 'C0123ABCD') {
+    await ctx.subscribe();
+  }
+},
+```
+
+`onMessage` then runs for that message and for every later message in its thread, whatever the [reply policy](#reply-policy). See [Start a conversation from a channel message](/agents/custom-code-agent/building-blocks/platform-events#start-a-conversation-from-a-channel-message).
 
 ### Slash commands
 

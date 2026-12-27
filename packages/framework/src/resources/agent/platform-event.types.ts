@@ -37,6 +37,30 @@ export interface SlackBlockActionsPayload {
   [key: string]: unknown;
 }
 
+/**
+ * Slack `message` in a channel: one `onMessage` does not get, because it neither mentions the agent nor is in a thread
+ * the agent follows. Forwarded when the integration lists `message.channels` (public) or `message.groups` (private).
+ */
+export interface SlackMessagePayload {
+  type: 'message';
+  channel: string;
+  /** `channel` is a public channel, `group` a private one. */
+  channel_type: 'channel' | 'group';
+  /** The message's id in its channel. */
+  ts: string;
+  /** Set when the message is in a thread. Equal to `ts` on the message that started it. */
+  thread_ts?: string;
+  /** Not set on some bot messages. */
+  user?: string;
+  text?: string;
+  /** Set when a bot or an integration posted the message. */
+  bot_id?: string;
+  subtype?: string;
+  blocks?: Array<Record<string, unknown>>;
+  files?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
 /** Slack slash command form fields. */
 export interface SlackSlashCommandPayload {
   command: string;
@@ -56,6 +80,7 @@ type NoTypedPayloads = Record<never, never>;
 export interface PlatformEventPayloads {
   slack: {
     link_shared: SlackLinkSharedPayload;
+    message: SlackMessagePayload;
     block_actions: SlackBlockActionsPayload;
     slash_command: SlackSlashCommandPayload;
   };
@@ -72,7 +97,10 @@ export interface PlatformEventPayloads {
 export interface PlatformEventData {
   /** The platform's own event id (Slack `event_id`, or the interaction's `trigger_id`). */
   id: string;
-  /** The platform-native event type, matching the allowlist on the integration (`link_shared`). */
+  /**
+   * The platform-native event type, matching the allowlist on the integration (`link_shared`). Channel messages are
+   * `message` for both `message.channels` and `message.groups`, as Slack sends them.
+   */
   type: string;
   /** The event itself, as the platform sent it. */
   payload: Record<string, unknown>;
@@ -147,6 +175,19 @@ export interface PlatformEventContext {
   readonly integrationIdentifier: string;
   /** Bound to this event's integration and workspace. */
   readonly platformApi: PlatformApi;
+  /**
+   * Starts a conversation from this message (Slack `message` events). Novu calls `onMessage` with it right away, with
+   * the same context as a message that mentioned the agent, and then with every later message in its thread, whatever
+   * the reply policy, until `ctx.unsubscribe()`. Calling it again for the same message does nothing.
+   *
+   * Throws on any other event, on a message a bot wrote, and when Novu refuses.
+   *
+   * @example
+   *   if (platform === 'slack' && event.is('message') && event.payload.channel === SUPPORT_CHANNEL) {
+   *     await ctx.subscribe();
+   *   }
+   */
+  subscribe(): Promise<void>;
 }
 
 /** The arguments of `onPlatformEvent`: checking `platform` narrows `event`. */
