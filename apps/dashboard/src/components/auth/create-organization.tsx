@@ -93,6 +93,7 @@ function OrganizationForm() {
       afterCreateOrganizationUrl={afterCreateUrl}
       afterSelectOrganizationUrl={afterSelectUrl}
       autoCreateFirstOrganization={!!cliSetupDeviceCode}
+      restrictToCurrentRegion={!!pendingCliSetupSignIn && !pendingConnectClaimReturnUrl}
       onOrganizationAutoCreated={handleOrganizationAutoCreated}
       onSignOut={handleSignOut}
     />

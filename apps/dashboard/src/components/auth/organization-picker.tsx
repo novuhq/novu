@@ -10,7 +10,12 @@ import { Input } from '@/components/primitives/input';
 import { ScrollArea } from '@/components/primitives/scroll-area';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { SUPPORT_EMAIL } from '@/config';
-import { RegionSelector, useShouldShowRegionSelector } from '@/context/region';
+import {
+  detectRegionFromOrganization,
+  detectRegionFromURL,
+  RegionSelector,
+  useShouldShowRegionSelector,
+} from '@/context/region';
 import { useLaunchDarklyIdentified, useLaunchDarklyUserIdentified } from '@/hooks/use-feature-flag';
 import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { useTelemetry } from '@/hooks/use-telemetry';
@@ -92,6 +97,12 @@ type OrganizationPickerProps = {
    * without showing the form. The form shows only if that fails. A user with an organization still gets the list.
    */
   autoCreateFirstOrganization?: boolean;
+  /**
+   * Lists only the organizations of this dashboard's region, with a note that counts the hidden ones and a way to
+   * show them. For a CLI sign-in in progress: it exists in this region only, and choosing an organization of
+   * another region moves the browser to that region's dashboard, where the sign-in can't be approved.
+   */
+  restrictToCurrentRegion?: boolean;
   /** Called with the new organization's id once it is created by `autoCreateFirstOrganization` and active. */
   onOrganizationAutoCreated?: (externalOrganizationId: string) => void;
   afterSelectOrganizationUrl: string;
@@ -920,6 +931,7 @@ export function OrganizationPicker({
   afterCreateOrganizationUrl,
   afterSelectOrganizationUrl,
   autoCreateFirstOrganization = false,
+  restrictToCurrentRegion = false,
   onOrganizationAutoCreated,
   onSignOut,
 }: OrganizationPickerProps) {
@@ -1016,10 +1028,21 @@ export function OrganizationPicker({
     !userSuggestions?.isFetching &&
     userSuggestions?.hasNextPage !== true;
 
-  const filteredMemberships = useMemo<OrganizationMembershipLike[]>(
+  const allMemberships = useMemo<OrganizationMembershipLike[]>(
     () => (userMemberships?.data ?? []) as OrganizationMembershipLike[],
     [userMemberships?.data]
   );
+  const [isShowingOtherRegions, setIsShowingOtherRegions] = useState(false);
+  const filteredMemberships = useMemo<OrganizationMembershipLike[]>(() => {
+    if (!restrictToCurrentRegion || isShowingOtherRegions) return allMemberships;
+
+    const currentRegion = detectRegionFromURL();
+
+    return allMemberships.filter(
+      (membership) => detectRegionFromOrganization(membership.organization) === currentRegion
+    );
+  }, [allMemberships, restrictToCurrentRegion, isShowingOtherRegions]);
+  const hiddenOtherRegionCount = allMemberships.length - filteredMemberships.length;
   const filteredSuggestions = useMemo<OrganizationSuggestionLike[]>(
     () => (userSuggestions?.data ?? []).filter(Boolean) as OrganizationSuggestionLike[],
     [userSuggestions?.data]
@@ -1135,7 +1158,8 @@ export function OrganizationPicker({
     [createOrganization, setActive, afterCreateOrganizationUrl, track, navigate, onOrganizationAutoCreated]
   );
 
-  const hasNoOrganizations = filteredMemberships.length === 0 && filteredSuggestions.length === 0;
+  // Counted over every region: a user whose organizations are all in another region is not a new user.
+  const hasNoOrganizations = allMemberships.length === 0 && filteredSuggestions.length === 0;
   // An empty list that could not be read is not a user without organizations: that user gets the form, never a
   // new organization made for them.
   const haveListsLoadedWithoutError =
@@ -1204,51 +1228,88 @@ export function OrganizationPicker({
     );
   }
 
+  const otherRegionsNote =
+    hiddenOtherRegionCount > 0 ? (
+      <OtherRegionsNote count={hiddenOtherRegionCount} onShowAll={() => setIsShowingOtherRegions(true)} />
+    ) : null;
+
   if (view === 'create') {
     const CreateView = isAgentSetupOnboardingEnabled ? CreateOrganizationWithDomainView : CreateOrganizationView;
 
     return (
-      <CreateView
-        hasExistingOrgs={filteredMemberships.length > 0 || filteredSuggestions.length > 0}
-        onCancel={handleCancel}
-        onSubmit={async (organization) => {
-          await handleCreate(organization);
-        }}
-        isSubmitting={isCreating}
-      />
+      <>
+        {otherRegionsNote}
+        <CreateView
+          hasExistingOrgs={filteredMemberships.length > 0 || filteredSuggestions.length > 0}
+          onCancel={handleCancel}
+          onSubmit={async (organization) => {
+            await handleCreate(organization);
+          }}
+          isSubmitting={isCreating}
+        />
+      </>
     );
   }
 
   if (!isAgentSetupOnboardingEnabled) {
     return (
-      <LegacyOrganizationListView
+      <>
+        {otherRegionsNote}
+        <LegacyOrganizationListView
+          memberships={filteredMemberships}
+          suggestions={filteredSuggestions}
+          onSelect={handleSelect}
+          onRequestJoin={handleRequestJoin}
+          onCreateClick={() => setView('create')}
+          isBusy={isSelecting || isCreating || requestingSuggestionId !== null}
+          busyId={selectingId}
+          requestingSuggestionId={requestingSuggestionId}
+          acceptedSuggestionIds={acceptedSuggestionIds}
+          isLoadingMore={isStreamingMorePages}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {otherRegionsNote}
+      <OrganizationListView
         memberships={filteredMemberships}
         suggestions={filteredSuggestions}
         onSelect={handleSelect}
         onRequestJoin={handleRequestJoin}
         onCreateClick={() => setView('create')}
+        onSignOut={onSignOut}
         isBusy={isSelecting || isCreating || requestingSuggestionId !== null}
         busyId={selectingId}
         requestingSuggestionId={requestingSuggestionId}
         acceptedSuggestionIds={acceptedSuggestionIds}
         isLoadingMore={isStreamingMorePages}
       />
-    );
-  }
+    </>
+  );
+}
 
+type OtherRegionsNoteProps = {
+  count: number;
+  onShowAll: () => void;
+};
+
+/** Says that organizations of other regions are left out while a CLI sign-in waits, and why. */
+function OtherRegionsNote({ count, onShowAll }: OtherRegionsNoteProps) {
   return (
-    <OrganizationListView
-      memberships={filteredMemberships}
-      suggestions={filteredSuggestions}
-      onSelect={handleSelect}
-      onRequestJoin={handleRequestJoin}
-      onCreateClick={() => setView('create')}
-      onSignOut={onSignOut}
-      isBusy={isSelecting || isCreating || requestingSuggestionId !== null}
-      busyId={selectingId}
-      requestingSuggestionId={requestingSuggestionId}
-      acceptedSuggestionIds={acceptedSuggestionIds}
-      isLoadingMore={isStreamingMorePages}
-    />
+    <div className="border-stroke-soft text-text-sub text-label-xs mb-4 flex w-full flex-col gap-1 rounded-lg border border-dashed p-3">
+      <span>
+        {count === 1
+          ? '1 organization in another region is hidden.'
+          : `${count} organizations in other regions are hidden.`}{' '}
+        Your coding agent’s sign-in was started for this region. To connect one of them, run the setup command again
+        with --region.
+      </span>
+      <button type="button" onClick={onShowAll} className="text-text-strong w-fit font-medium hover:underline">
+        Show all organizations
+      </button>
+    </div>
   );
 }
