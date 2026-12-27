@@ -10,7 +10,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { EnvironmentRepository } from '@novu/dal';
 import type { UserSessionData } from '@novu/shared';
-import { actsAsEnvironment, isInDevelopment } from './environment-access';
+import { actsAsEnvironment, isDevelopment } from './environment-access';
 
 const EXCEPT_FIELDS_METADATA_KEY = 'api_key_outside_development_except_fields';
 
@@ -47,7 +47,7 @@ export class ApiKeyOutsideDevelopmentGuard implements CanActivate {
       return true;
     }
 
-    if (await isInDevelopment(this.environmentRepository, user)) {
+    if (await isDevelopment(this.environmentRepository, user)) {
       return true;
     }
 

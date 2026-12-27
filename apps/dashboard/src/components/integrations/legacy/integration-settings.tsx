@@ -34,6 +34,7 @@ import { InlineToast } from '@/components/primitives/inline-toast';
 import { Label } from '@/components/primitives/label';
 import { EnvironmentDropdown } from '@/components/side-navigation/environment-dropdown';
 import { useEnvironment } from '@/context/environment/hooks';
+import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { Protect } from '@/utils/protect';
 import { ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
@@ -94,12 +95,15 @@ export function IntegrationSettings({
 }: IntegrationConfigurationProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentEnvironment, environments } = useEnvironment();
+  const { currentEnvironment, environments: allEnvironments } = useEnvironment();
+  const canManage = useCanManageIntegrations();
+  // A new integration goes only where the member may add one.
+  const environments = mode === 'create' ? allEnvironments?.filter(({ _id }) => canManage(_id)) : allEnvironments;
   // A Copilot setup link can name the environment to connect the provider in.
   const linkedEnvironmentId = searchParams.get('environmentId');
-  const defaultEnvironmentId = environments?.some((env) => env._id === linkedEnvironmentId)
-    ? linkedEnvironmentId
-    : currentEnvironment?._id;
+  const defaultEnvironmentId =
+    [linkedEnvironmentId, currentEnvironment?._id].find((id) => environments?.some((env) => env._id === id)) ??
+    environments?.[0]?._id;
 
   const form = useForm<IntegrationFormData>({
     mode: 'all',
@@ -326,7 +330,7 @@ export function IntegrationSettings({
 
         {!isDemo && (isToolWebhookProvider || providerCredentials.length > 0) && (
           <div className="p-3">
-            <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+            <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
               <Accordion type="single" collapsible defaultValue="credentials">
                 <AccordionItem value="credentials">
                   <AccordionTrigger>

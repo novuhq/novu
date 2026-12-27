@@ -11,6 +11,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -26,6 +27,7 @@ import {
 } from '@novu/shared';
 import { RequireAuthentication } from '../../../auth/framework/auth.decorator';
 import { ExternalApiAccessible, OAuthAccessible } from '../../../auth/framework/external-api.decorator';
+import { IntegrationRoleGuard } from '../../../integrations/integration-role.guard';
 import { ThrottlerCategory } from '../../../rate-limiting/guards';
 import {
   ApiCommonResponses,
@@ -461,6 +463,7 @@ export class AgentIntegrationsController {
   })
   @ApiNotFoundResponse({ description: 'The agent or integration was not found.' })
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
+  @UseGuards(IntegrationRoleGuard)
   startAgentPhotonDeviceAuth(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,
@@ -492,6 +495,7 @@ export class AgentIntegrationsController {
   })
   @ApiNotFoundResponse({ description: 'The agent or integration was not found.' })
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
+  @UseGuards(IntegrationRoleGuard)
   pollAgentPhotonDeviceAuth(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,
