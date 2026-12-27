@@ -1,3 +1,4 @@
+import { repairJsonString } from '@novu/framework/internal';
 import { SECRET_MASK } from '@novu/shared';
 import { expect } from 'chai';
 import {
@@ -122,6 +123,33 @@ describe('http-request.utils', () => {
       const detail = buildInvalidJsonBodyDetail(thrown, body);
 
       expect(detail.bodyExcerpt).to.contain('"order":{"sku" }');
+    });
+
+    /** The failure of a body, parsed the way the HTTP step and its test in the dashboard do. */
+    function failBody(body: string): unknown {
+      try {
+        resolveHttpRequestBody(repairJsonString(body));
+      } catch (error) {
+        return error;
+      }
+
+      throw new Error('The body is valid JSON');
+    }
+
+    it('should not quote a body that is still invalid after the repair, and mask its secret in the excerpt', () => {
+      const secret = 'e4224120';
+      const body = `{"apiKey":${secret}}`;
+      const detail = buildInvalidJsonBodyDetail(failBody(body), body, [secret]);
+
+      expect(detail.error).to.equal("Invalid raw JSON body: it still isn't valid JSON after Novu tried to repair it");
+      expect(JSON.stringify(detail)).to.not.contain(secret);
+    });
+
+    it('should keep the reasons the repair gives, without the characters of a bad unicode escape', () => {
+      const errorOf = (body: string) => buildInvalidJsonBodyDetail(failBody(body), body).error;
+
+      expect(errorOf('{"sku" }')).to.equal('Invalid raw JSON body: Colon expected at position 7');
+      expect(errorOf('{"otp":"\\u48"}')).to.equal('Invalid raw JSON body: Invalid unicode character at position 8');
     });
 
     it('should omit the excerpt when the position cannot be determined', () => {

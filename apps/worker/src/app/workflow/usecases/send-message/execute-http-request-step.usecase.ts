@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   buildInvalidJsonBodyDetail,
+  buildNonObjectResponseLog,
   buildNovuSignatureHeader,
   buildWorkflowVariables,
   CreateExecutionDetails,
@@ -36,6 +37,7 @@ import {
   EnvironmentSystemVariables,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
+  filterQueryAndRouteParams,
   filterSensitiveFields,
   isOutboundSsrfProtectionEnabled,
   ResourceOriginEnum,
@@ -272,11 +274,12 @@ export class ExecuteHttpRequestStep extends SendMessageType {
             status: ExecutionDetailsStatusEnum.WARNING,
             isTest: false,
             isRetry: false,
-            raw: JSON.stringify({
-              message: `The endpoint at "${url}" returned a non-object response (type: ${Array.isArray(parsedBody) ? 'array' : typeof parsedBody}). Subsequent steps that reference this step's output may fail because the framework expects a JSON object. Configure the endpoint to return a JSON object to avoid this issue.`,
-              url,
-              receivedType: Array.isArray(parsedBody) ? 'array' : typeof parsedBody,
-            }),
+            raw: JSON.stringify(
+              buildNonObjectResponseLog(
+                filterUrlQuery(url, command.job.sensitiveFields),
+                Array.isArray(parsedBody) ? 'array' : typeof parsedBody
+              )
+            ),
           })
         );
       }
@@ -502,6 +505,13 @@ function tryParseJson(text: string): HttpResponseBody {
   } catch {
     return text;
   }
+}
+
+/** The URL for a log, with `[filtered]` as the value of each query parameter whose name the run's words match. */
+function filterUrlQuery(url: string, sensitiveFields: string[] | undefined): string {
+  return sensitiveFields?.length
+    ? filterQueryAndRouteParams(url, '', undefined, createSensitiveFieldMatcher(sensitiveFields)).url
+    : url;
 }
 
 /**
