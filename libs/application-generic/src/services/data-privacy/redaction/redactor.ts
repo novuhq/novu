@@ -7,6 +7,7 @@ import {
   type HideMode,
   type RedactionNote,
   type SensitiveFieldMatch,
+  type SensitiveFieldMatcher,
   type SensitiveFieldPathSegment,
 } from '@novu/shared';
 import type { RedactionPolicy, RestrictedRedactionPolicy } from './redaction-policy';
@@ -28,7 +29,18 @@ type Primitive = string | number | boolean | bigint | symbol;
 export type ObjectBlockRule = { block: DataClassEnum; json?: never };
 
 /** A string holding JSON, treated as a block: parsed, redacted and serialized back; hidden whole when it doesn't parse. */
-export type JsonBlockRule = { block: DataClassEnum; json: true };
+export type JsonBlockRule = {
+  block: DataClassEnum;
+  json: true;
+  /**
+   * With "Sensitive fields only", the values to hide besides the keys that match the word list, for JSON that holds
+   * some away from their name. A key that matches at or above such a value hides whole as usual.
+   */
+  findQuotedValues?(parsed: RedactableValue, matcher: SensitiveFieldMatcher): QuotedValue[];
+};
+
+/** A value its key doesn't describe, such as a sentence that quotes one: where it is, and what the caller sees there. */
+export type QuotedValue = { path: SensitiveFieldPathSegment[]; hidden: string };
 
 export type BlockRule = ObjectBlockRule | JsonBlockRule;
 
@@ -489,13 +501,18 @@ function applyBlockRule(rule: BlockRule, value: RedactableValue, visit: Visit): 
   }
 
   if (rule.json) {
-    return applyJsonBlockRule(mode, value, visit);
+    return applyJsonBlockRule(rule, mode, value, visit);
   }
 
   return isNarrowedToSensitiveFields(mode, visit) ? hideSensitiveFields(value, visit) : hideBlock(value, visit);
 }
 
-function applyJsonBlockRule(mode: HideMode, value: RedactableValue, visit: Visit): RedactableValue {
+function applyJsonBlockRule(
+  rule: JsonBlockRule,
+  mode: HideMode,
+  value: RedactableValue,
+  visit: Visit
+): RedactableValue {
   // An empty string holds no JSON and nothing to hide.
   if (value === '') {
     return value;
@@ -511,25 +528,38 @@ function applyJsonBlockRule(mode: HideMode, value: RedactableValue, visit: Visit
     return JSON.stringify(hideBlock(parsed, visit));
   }
 
-  const redacted = hideSensitiveFields(parsed, { ...visit, path: [...visit.path, { json: true }] });
+  const redacted = hideSensitiveFields(
+    parsed,
+    { ...visit, path: [...visit.path, { json: true }] },
+    rule.findQuotedValues?.(parsed, visit.policy.matcher)
+  );
 
   return redacted === parsed ? value : JSON.stringify(redacted);
 }
 
 /**
- * Hides every key under the value that matches the word list, and everything under those keys. A value nested deeper
- * than the walk can go, such as a string of a few thousand nested JSON arrays, is hidden whole instead of failing the
- * response.
+ * Hides every key under the value that matches the word list, and everything under those keys, then the `quoted` values
+ * no matching key covers. A value nested deeper than the walk can go, such as a string of a few thousand nested JSON
+ * arrays, is hidden whole instead of failing the response.
  */
-function hideSensitiveFields(value: RedactableValue, visit: Visit): RedactableValue {
+function hideSensitiveFields(value: RedactableValue, visit: Visit, quoted: QuotedValue[] = []): RedactableValue {
   try {
-    const matches = findSensitiveFields(value, visit.policy.matcher);
+    // The last match given for a path wins, so a matching key comes after a value quoted under it.
+    const matches = [...quoted, ...findSensitiveFields(value, visit.policy.matcher)];
 
     return matches.length === 0
       ? value
-      : replaceMatches(value, matches, (matched, match) =>
-          hideWhole(matched, { ...visit, path: [...visit.path, ...match.path] })
-        );
+      : replaceMatches(value, matches, (matched, match) => {
+          const path = [...visit.path, ...match.path];
+
+          if (!('hidden' in match)) {
+            return hideWhole(matched, { ...visit, path });
+          }
+
+          record(visit.note.hidden, path);
+
+          return match.hidden;
+        });
   } catch (error) {
     if (error instanceof RangeError) {
       return hideWhole(value, visit);
@@ -621,9 +651,12 @@ function maskAll(value: RedactableValue, depth = 0): RedactableValue {
 
 const JSON_KEY = Symbol('JSON string');
 
+/** What the caller doesn't see: the value of a matching key, or a quoted one. */
+type HiddenMatch = SensitiveFieldMatch | QuotedValue;
+
 /** The matches under one point of a value: the match ending there, or the keys (or JSON string) leading to deeper ones. */
 type MatchTree = {
-  match?: SensitiveFieldMatch;
+  match?: HiddenMatch;
   children: Map<string | number | typeof JSON_KEY, MatchTree>;
 };
 
@@ -633,8 +666,8 @@ type MatchTree = {
  */
 function replaceMatches(
   value: RedactableValue,
-  matches: readonly SensitiveFieldMatch[],
-  replace: (found: RedactableValue, match: SensitiveFieldMatch) => RedactableValue
+  matches: readonly HiddenMatch[],
+  replace: (found: RedactableValue, match: HiddenMatch) => RedactableValue
 ): RedactableValue {
   const root: MatchTree = { children: new Map() };
   for (const match of matches) {
@@ -657,7 +690,7 @@ function replaceMatches(
 function rebuild(
   value: RedactableValue,
   node: MatchTree,
-  replace: (found: RedactableValue, match: SensitiveFieldMatch) => RedactableValue
+  replace: (found: RedactableValue, match: HiddenMatch) => RedactableValue
 ): RedactableValue {
   if (node.match) {
     return replace(value, node.match);

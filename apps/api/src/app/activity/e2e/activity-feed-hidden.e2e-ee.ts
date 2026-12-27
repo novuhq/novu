@@ -1,5 +1,7 @@
+import { buildNonObjectResponseLog } from '@novu/application-generic';
 import {
   ExecutionDetailsRepository,
+  JobEntity,
   JobRepository,
   JobStatusEnum,
   MessageRepository,
@@ -7,6 +9,7 @@ import {
 } from '@novu/dal';
 import {
   ChannelTypeEnum,
+  DelayTypeEnum,
   DigestTypeEnum,
   DigestUnitEnum,
   ExecutionDetailsSourceEnum,
@@ -50,7 +53,7 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
     session = await createSessionWithHide();
   });
 
-  async function seedRun() {
+  async function seedRun(raw: string = RAW, stepSettings?: JobEntity['step']['metadata']) {
     const owner = { _environmentId: session.environment._id, _organizationId: session.organization._id };
     // Production has no feeds or layouts of its own.
     const template = await session.createTemplate({
@@ -82,7 +85,7 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
       transactionId: notification.transactionId,
       type: StepTypeEnum.IN_APP,
       status: JobStatusEnum.COMPLETED,
-      step: template.steps[0],
+      step: stepSettings ? { ...template.steps[0], metadata: stepSettings } : template.steps[0],
       providerId: 'novu',
       payload: PAYLOAD,
       overrides: OVERRIDES,
@@ -102,7 +105,7 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
       status: ExecutionDetailsStatusEnum.SUCCESS,
       isTest: false,
       isRetry: false,
-      raw: RAW,
+      raw,
     });
     await messageRepository.create({
       ...owner,
@@ -243,6 +246,108 @@ describe('Activity feed under Hide - /notifications, /execution-details, /messag
       'payload.otp',
     ]);
     expect(body.data.redaction.wholeBlocks).to.deep.equal([]);
+  });
+
+  describe('with "Sensitive fields only", for a step log that holds a value away from its name', () => {
+    const condition = { filter: 'Payload', field: 'otp', expected: '1', operator: 'EQUAL', passed: false };
+    const nonObjectResponse = (url: string) => buildNonObjectResponseLog(url, 'array');
+    const logs = [
+      {
+        name: "an HTTP step's URL",
+        log: nonObjectResponse('https://acme.test/orders?token=4821&page=2'),
+        hiddenLog: nonObjectResponse(`https://acme.test/orders?token=${H}&page=2`),
+        hidden: ['raw.message', 'raw.url'],
+      },
+      {
+        name: 'the excerpt of an invalid body',
+        log: { error: 'Invalid raw JSON body: Colon expected', hint: 'A hint', bodyExcerpt: '{"otp":"4821","a" }' },
+        hiddenLog: { error: 'Invalid raw JSON body: Colon expected', hint: 'A hint', bodyExcerpt: H },
+        hidden: ['raw.bodyExcerpt'],
+      },
+      {
+        name: "a dynamic delay's error",
+        log: { error: "Invalid amount '4821' in dynamic delay" },
+        hiddenLog: { error: `Invalid amount '${H}' in dynamic delay` },
+        hidden: ['raw.error'],
+      },
+      {
+        name: "a dynamic delay's key that was rendered to its value, in a log stored before",
+        log: { error: "Dynamic delay key '4821' not found in payload" },
+        hiddenLog: { error: `Dynamic delay key '${H}' not found in payload` },
+        hidden: ['raw.error'],
+      },
+      {
+        name: "an older workflow's step condition",
+        log: { filter: { conditions: [{ ...condition, actual: '4821' }], passed: false } },
+        hiddenLog: { filter: { conditions: [{ ...condition, actual: H }], passed: false } },
+        hidden: ['raw.filter.conditions.0.actual'],
+      },
+    ];
+
+    for (const { name, log, hiddenLog, hidden } of logs) {
+      it(`hides ${name} from an Author, shows it to the Owner and sends an API key no raw data`, async () => {
+        await setHide(session, { payload: 'sensitive', messageContent: false, subscriber: false });
+        const { notificationId, subscriberId } = await seedRun(JSON.stringify(log));
+
+        /** The step log as each of the three routes returns it, with the hidden paths its note lists. */
+        async function readLog(authorization?: string) {
+          const get = (url: string) => {
+            const call = session.testAgent.get(url);
+
+            return (authorization ? call.set('Authorization', authorization) : call).expect(200);
+          };
+          const run = (await get(`/v1/notifications/${notificationId}`)).body.data;
+          const [listedRun] = (await get('/v1/notifications')).body.data;
+          const [detail] = (
+            await get(`/v1/execution-details?notificationId=${notificationId}&subscriberId=${subscriberId}`)
+          ).body.data;
+
+          return {
+            raws: [run.jobs[0].executionDetails[0], listedRun.jobs[0].executionDetails[0], detail].map(
+              ({ raw }) => raw
+            ),
+            runNote: run.redaction,
+            detailNote: detail.redaction,
+          };
+        }
+
+        const owner = await readLog();
+        expect(owner.raws.map((raw) => JSON.parse(raw))).to.deep.equal([log, log, log]);
+        expect(owner.runNote).to.equal(undefined);
+
+        const apiKey = await readLog(apiKeyHeader(session));
+        expect(apiKey.raws).to.deep.equal([undefined, undefined, undefined]);
+
+        await signInAsAuthor(session);
+        const author = await readLog();
+        expect(author.raws.map((raw) => JSON.parse(raw))).to.deep.equal([hiddenLog, hiddenLog, hiddenLog]);
+        expect(author.runNote.hidden).to.include.members(hidden.map((path) => `jobs.0.executionDetails.0.${path}`));
+        expect(author.detailNote).to.deep.equal({ hidden, wholeBlocks: [], filtered: [] });
+      });
+    }
+  });
+
+  it("hides a dynamic delay's key that was stored as its value from an Author, and shows it to the Owner", async () => {
+    await setHide(session, { payload: 'sensitive', messageContent: false, subscriber: false });
+    const { notificationId } = await seedRun(RAW, { type: DelayTypeEnum.DYNAMIC, dynamicKey: '4821' });
+
+    /** The run on each of the two routes that return a step's settings. */
+    async function readRuns() {
+      const { body } = await session.testAgent.get(`/v1/notifications/${notificationId}`).expect(200);
+      const { body: list } = await session.testAgent.get('/v1/notifications').expect(200);
+
+      return [body.data, list.data[0]];
+    }
+
+    for (const run of await readRuns()) {
+      expect(run.jobs[0].step.metadata).to.deep.equal({ type: DelayTypeEnum.DYNAMIC, dynamicKey: '4821' });
+    }
+
+    await signInAsAuthor(session);
+    for (const run of await readRuns()) {
+      expect(run.jobs[0].step.metadata).to.deep.equal({ type: DelayTypeEnum.DYNAMIC, dynamicKey: H });
+      expect(run.redaction.hidden).to.include('jobs.0.step.metadata');
+    }
   });
 
   it("refuses an Author's search by email or search term, and lets them search by subscriber ID", async () => {
