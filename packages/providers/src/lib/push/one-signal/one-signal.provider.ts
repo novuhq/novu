@@ -19,7 +19,7 @@ export class OneSignalPushProvider extends PushBaseProvider implements IPushProv
   private axiosInstance: AxiosInstance;
   private apiVersion: string | null = null;
   protected casing: CasingEnum = CasingEnum.SNAKE_CASE;
-  public readonly BASE_URL_PLAYER_MODEL = 'https://onesignal.com/api/v1';
+  public readonly BASE_URL_PLAYER_MODEL = 'https://api.onesignal.com';
   public readonly BASE_URL_USER_MODEL = 'https://api.onesignal.com';
 
   constructor(
