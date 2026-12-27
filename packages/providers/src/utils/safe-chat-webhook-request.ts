@@ -4,6 +4,7 @@ import {
   normalizeOutboundHttpUrl,
   SsrfBlockedError,
 } from '@novu/shared/utils/ssrf-url-validation';
+import { withoutHostHeader } from './without-host-header';
 
 const DEFAULT_BLOCKED_PREFIX = 'Chat webhook URL blocked';
 
@@ -33,10 +34,6 @@ function assertOnServer(url: string, serverUrl: string, blockedPrefix: string): 
     // Leaves both URLs out, as the message reaches logs and execution details.
     throw new Error(`${blockedPrefix}: The webhook URL is not on the integration's Server URL.`);
   }
-}
-
-function withoutHostHeader(headers: Record<string, string> | undefined): Record<string, string> | undefined {
-  return headers && Object.fromEntries(Object.entries(headers).filter(([name]) => name.toLowerCase() !== 'host'));
 }
 
 export async function safeChatWebhookJsonRequest<T = unknown>(options: {

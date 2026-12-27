@@ -17,6 +17,7 @@ import {
 } from '@novu/stateless';
 import { deepMerge } from '../../../utils/deepmerge.utils';
 import { WithPassthrough } from '../../../utils/types';
+import { withoutHostHeader } from '../../../utils/without-host-header';
 
 type ToolWebhookMethod = 'POST' | 'PUT' | 'PATCH';
 
@@ -80,7 +81,7 @@ export class ToolWebhookProvider implements IToolProvider {
     const headers: Record<string, string> = {
       'content-type': 'application/json',
       ...routing.headers,
-      ..._passthrough.headers,
+      ...withoutHostHeader(_passthrough.headers),
     };
 
     const hmacValue = this.computeHmac(requestBody, this.config.hmacSecretKey);
@@ -129,7 +130,7 @@ export class ToolWebhookProvider implements IToolProvider {
     };
   }
 
-  /** Endpoint values override the integration config per key; endpoints never carry a body. */
+  /** Endpoint values override the integration config per key, except `Host`; endpoints never carry a body. */
   private resolveDynamicRouting(channelData: ToolWebhookData): ResolvedRouting {
     const { endpoint } = channelData;
 
@@ -142,7 +143,7 @@ export class ToolWebhookProvider implements IToolProvider {
       method: endpoint.method || this.config.method,
       headers: {
         ...this.config.headers,
-        ...endpoint.headers,
+        ...withoutHostHeader(endpoint.headers),
       },
     };
   }

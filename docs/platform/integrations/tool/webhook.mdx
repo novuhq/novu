@@ -97,6 +97,8 @@ Headers are merged in this order (later keys override earlier ones):
 
 Use endpoint or step headers to override integration defaults — for example, swap an `Authorization` token per subscriber without changing the integration.
 
+You can set a `Host` header only in the integration **Headers**. Novu ignores a `Host` header from an endpoint or a step, because it could send the other headers to a different site on the same server.
+
 ### HTTP method
 
 Resolution order: endpoint `method` (dynamic) → step override → integration **HTTP Method** → `POST`.

@@ -304,6 +304,54 @@ test('dynamic: merges integration headers with endpoint headers, endpoint winnin
   expect(lastRequest!.headers['x-custom']).toBe('endpoint');
 });
 
+test('dynamic: drops a Host header set on the endpoint and keeps its other headers', async () => {
+  const provider = new ToolWebhookProvider({});
+
+  await provider.sendMessage({
+    content: 'x',
+    channelData: toolWebhookChannelData({
+      url: urlFor('/dynamic'),
+      headers: { Authorization: 'Bearer subscriber-token', hOsT: 'another-site.example.com' },
+    }),
+  });
+
+  expect(lastRequest!.headers.host).toBe(`test-tool-webhook.invalid:${serverPort}`);
+  expect(lastRequest!.headers.authorization).toBe('Bearer subscriber-token');
+});
+
+test('drops a Host header set by a passthrough override and keeps its other headers', async () => {
+  const provider = new ToolWebhookProvider({
+    webhookUrl: urlFor('/static'),
+    headers: { Authorization: 'Bearer integration-token' },
+  });
+
+  await provider.sendMessage(
+    { content: 'x' },
+    { _passthrough: { headers: { Host: 'another-site.example.com', 'x-step': 'step' } } }
+  );
+
+  expect(lastRequest!.headers.host).toBe(`test-tool-webhook.invalid:${serverPort}`);
+  expect(lastRequest!.headers.authorization).toBe('Bearer integration-token');
+  expect(lastRequest!.headers['x-step']).toBe('step');
+});
+
+test('keeps the Host header set on the integration over one from the endpoint or a passthrough override', async () => {
+  const provider = new ToolWebhookProvider({ headers: { Host: 'internal-app.example.com' } });
+
+  await provider.sendMessage(
+    {
+      content: 'x',
+      channelData: toolWebhookChannelData({
+        url: urlFor('/dynamic'),
+        headers: { Host: 'another-site.example.com' },
+      }),
+    },
+    { _passthrough: { headers: { host: 'another-site.example.com' } } }
+  );
+
+  expect(lastRequest!.headers.host).toBe('internal-app.example.com');
+});
+
 test('sets the X-Novu-Signature header when a secret key is configured', async () => {
   const hmacSecretKey = 'super-secret-key';
   const provider = new ToolWebhookProvider({
