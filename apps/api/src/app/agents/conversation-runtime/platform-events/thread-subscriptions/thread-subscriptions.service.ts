@@ -16,7 +16,15 @@ const CLAIM_TTL_SECONDS = 24 * 60 * 60;
 
 interface SlackMessageReader {
   fetchMessage(threadId: string, messageId: string): Promise<Message | null>;
-  fetchMessages(threadId: string, options: { limit: number }): Promise<{ messages: Message[] }>;
+  fetchMessages(threadId: string, options: { limit: number; cursor: string }): Promise<{ messages: Message[] }>;
+}
+
+/** The smallest Slack timestamp after `ts`, e.g. `1700000000.000200` → `1700000000.000201`. */
+function nextSlackTimestamp(ts: string): string {
+  const [seconds, fraction = ''] = ts.split('.');
+  const next = (BigInt(`${seconds}${fraction}`) + 1n).toString();
+
+  return fraction ? `${next.slice(0, -fraction.length)}.${next.slice(-fraction.length)}` : next;
 }
 
 /**
@@ -121,10 +129,11 @@ export class ThreadSubscriptionsService {
     try {
       message =
         (await adapter.fetchMessage(platformThreadId, request.messageId)) ??
-        // Slack can answer a one-message read of a thread with only the thread's first message.
-        (await adapter.fetchMessages(platformThreadId, { limit: 100 })).messages.find(
-          ({ id }) => id === request.messageId
-        );
+        // Slack can answer a one-message read of a thread with only the thread's first message. The cursor is exclusive,
+        // so this page ends with the message, however many replies came after it.
+        (
+          await adapter.fetchMessages(platformThreadId, { limit: 1, cursor: nextSlackTimestamp(request.messageId) })
+        ).messages.find(({ id }) => id === request.messageId);
     } catch (err) {
       this.logger.warn({ err, agentId }, 'Slack refused to return the message to subscribe to');
       throw new UnprocessableEntityException(

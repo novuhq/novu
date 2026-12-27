@@ -230,6 +230,30 @@ describe('Agent Slack channel messages - emulate.dev #novu-v2', () => {
     expect(messages).to.have.length(0);
   });
 
+  it('keeps one conversation when two messages of a new thread are subscribed to at once', async () => {
+    await listenTo('message.channels');
+    const threadTs = await postInChannel('the deploy is failing');
+    const replyTs = await postInChannel('since this morning', threadTs);
+    await waitFor('both events', () => platformEvents.length === 2);
+
+    const responses = await Promise.all(
+      [threadTs, replyTs].map((messageId) =>
+        ctx.session.testAgent
+          .post(`/v1/agents/${ctx.agentIdentifier}/integrations/${ctx.integrationIdentifier}/thread-subscriptions`)
+          .send({ channelId, messageId, threadId: threadTs, workspaceId: 'W_TEAM' })
+      )
+    );
+    expect(responses.map(({ status }) => status)).to.deep.equal([200, 200]);
+    await waitFor('both turns', () => messages.length === 2);
+
+    const conversations = await conversationRepository.find({
+      _environmentId: ctx.session.environment._id,
+      _organizationId: ctx.session.organization._id,
+      'channels.platformThreadId': `slack:${channelId}:${threadTs}`,
+    });
+    expect(conversations).to.have.length(1);
+  });
+
   it('refuses a message that is not in the channel', async () => {
     const res = await ctx.session.testAgent
       .post(`/v1/agents/${ctx.agentIdentifier}/integrations/${ctx.integrationIdentifier}/thread-subscriptions`)

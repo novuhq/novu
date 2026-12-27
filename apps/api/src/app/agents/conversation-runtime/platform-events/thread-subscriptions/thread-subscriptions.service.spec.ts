@@ -94,6 +94,25 @@ describe('ThreadSubscriptionsService', () => {
     expect(handle.firstCall.args[3].id).to.equal('2.1');
   });
 
+  it('finds a thread reply that more than a hundred replies came after', async () => {
+    const { service, adapter, handle, message } = setup();
+    const replies = Array.from({ length: 150 }, (_, i) => ({
+      ...message(),
+      id: `1700000000.${String(i).padStart(6, '0')}`,
+    }));
+    adapter.fetchMessage.resolves(null);
+    // Like the Slack adapter: the newest `limit` messages before the cursor.
+    adapter.fetchMessages.callsFake(
+      async (_threadId: string, { limit, cursor }: { limit: number; cursor?: string }) => ({
+        messages: replies.filter(({ id }) => !cursor || id < cursor).slice(-limit),
+      })
+    );
+
+    await service.subscribe(scope, { ...request, threadId: replies[0].id, messageId: replies[9].id });
+
+    expect(handle.firstCall.args[3].id).to.equal('1700000000.000009');
+  });
+
   it('refuses what cannot start a conversation, and can be tried again afterwards', async () => {
     const { service, adapter, handle, message, configResolver, claims } = setup();
 

@@ -157,7 +157,7 @@ export const supportAgent = agent('support-agent', {
 `ctx.subscribe()` starts a conversation in the message's thread and calls `onMessage` with that message right away, with the same subscriber, history and `ctx.reply()` as a message that @mentioned the agent. When the message is already in a thread, the earlier messages are in the history.
 
 - **Later messages** in the thread go to `onMessage` without an @mention, whatever the agent's [reply policy](/agents/channels/slack#reply-policy). Call `ctx.unsubscribe()` in `onMessage` to stop: from the next message on, the agent answers in that thread only when it is @mentioned. Its other messages go to `onPlatformEvent` again, so don't subscribe to thread replies if you want it to stay out.
-- **Messages you don't subscribe to** cost nothing: Novu starts no conversation, shows no typing indicator and stores no message.
+- **Messages you don't subscribe to** cost nothing: Novu starts no conversation, shows no typing indicator and stores no message. The one exception is in a thread the agent was already following: when a second person makes the **Smart** reply policy step back, their message stays in that conversation's history.
 - **Access and plan limits** apply as they do to an @mention. If the sender isn't allowed by the agent's [access mode](/agents/channels/access), `onMessage` doesn't run and nothing is posted. New custom code agents start as `restricted`, which allows only people who are already subscribers.
 - **Bots:** messages from other bots, such as alerts, reach `onPlatformEvent`, but only a message from a person can start a conversation. Answer the others with `ctx.platformApi`. The agent's own messages are never forwarded.
 - **Repeated calls** for the same message do nothing.
