@@ -4,10 +4,10 @@ import {
   createSensitiveFieldMatcher,
   FILTERED_VALUE,
   filterWithSensitiveFields,
-  findSensitiveFieldInPath,
   MAX_SENSITIVE_FIELD_DEPTH,
 } from '@novu/shared';
 
+import { isSensitiveCondition } from '../../../services/data-privacy/sensitive-condition';
 import { CreateExecutionDetailsCommand } from '../create-execution-details.command';
 
 export class CreateExecutionDetailsResponseDto {
@@ -79,12 +79,7 @@ function filterConditionValues<T extends string | null | undefined>(raw: T, word
       return value.map((item) => visit(item, depth + 1));
     }
 
-    const { field } = value;
-    const isMatchingCondition =
-      typeof field === 'string' &&
-      'actual' in value &&
-      value.actual !== FILTERED_VALUE &&
-      !!findSensitiveFieldInPath(field.split('.'), matcher);
+    const isMatchingCondition = value.actual !== FILTERED_VALUE && isSensitiveCondition(value, matcher);
     changed ||= isMatchingCondition;
 
     return Object.fromEntries(

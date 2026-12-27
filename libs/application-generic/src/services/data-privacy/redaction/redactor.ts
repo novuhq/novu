@@ -6,7 +6,7 @@ import {
   HIDDEN_VALUE,
   type HideMode,
   type RedactionNote,
-  type SensitiveFieldMatch,
+  type SensitiveFieldMatcher,
   type SensitiveFieldPathSegment,
 } from '@novu/shared';
 import type { RedactionPolicy, RestrictedRedactionPolicy } from './redaction-policy';
@@ -28,7 +28,18 @@ type Primitive = string | number | boolean | bigint | symbol;
 export type ObjectBlockRule = { block: DataClassEnum; json?: never };
 
 /** A string holding JSON, treated as a block: parsed, redacted and serialized back; hidden whole when it doesn't parse. */
-export type JsonBlockRule = { block: DataClassEnum; json: true };
+export type JsonBlockRule = {
+  block: DataClassEnum;
+  json: true;
+  /**
+   * With "Sensitive fields only", the values to hide besides the keys that match the word list, for JSON that holds
+   * some away from their name. A key that matches at or above such a value hides whole as usual.
+   */
+  findQuotedValues?(parsed: RedactableValue, matcher: SensitiveFieldMatcher): QuotedValue[];
+};
+
+/** A value its key doesn't describe, such as a sentence that quotes one: where it is, and what the caller sees there. */
+export type QuotedValue = { path: SensitiveFieldPathSegment[]; hidden: string };
 
 export type BlockRule = ObjectBlockRule | JsonBlockRule;
 
@@ -489,13 +500,13 @@ function applyBlockRule(rule: BlockRule, value: RedactableValue, visit: Visit): 
   }
 
   if (rule.json) {
-    return applyJsonBlockRule(mode, value, visit);
+    return applyJsonBlockRule(rule, value, visit);
   }
 
   return isNarrowedToSensitiveFields(mode, visit) ? hideSensitiveFields(value, visit) : hideBlock(value, visit);
 }
 
-function applyJsonBlockRule(mode: HideMode, value: RedactableValue, visit: Visit): RedactableValue {
+function applyJsonBlockRule(rule: JsonBlockRule, value: RedactableValue, visit: Visit): RedactableValue {
   // An empty string holds no JSON and nothing to hide.
   if (value === '') {
     return value;
@@ -507,29 +518,42 @@ function applyJsonBlockRule(mode: HideMode, value: RedactableValue, visit: Visit
     return hideBlock(value, visit);
   }
 
-  if (!isNarrowedToSensitiveFields(mode, visit)) {
+  if (!isNarrowedToSensitiveFields(visit.policy.modes[rule.block], visit)) {
     return JSON.stringify(hideBlock(parsed, visit));
   }
 
-  const redacted = hideSensitiveFields(parsed, { ...visit, path: [...visit.path, { json: true }] });
+  const redacted = hideSensitiveFields(
+    parsed,
+    { ...visit, path: [...visit.path, { json: true }] },
+    rule.findQuotedValues?.(parsed, visit.policy.matcher)
+  );
 
   return redacted === parsed ? value : JSON.stringify(redacted);
 }
 
 /**
- * Hides every key under the value that matches the word list, and everything under those keys. A value nested deeper
- * than the walk can go, such as a string of a few thousand nested JSON arrays, is hidden whole instead of failing the
- * response.
+ * Hides every key under the value that matches the word list, and everything under those keys, then the `quoted` values
+ * no matching key covers. A value nested deeper than the walk can go, such as a string of a few thousand nested JSON
+ * arrays, is hidden whole instead of failing the response.
  */
-function hideSensitiveFields(value: RedactableValue, visit: Visit): RedactableValue {
+function hideSensitiveFields(value: RedactableValue, visit: Visit, quoted: QuotedValue[] = []): RedactableValue {
   try {
-    const matches = findSensitiveFields(value, visit.policy.matcher);
+    const quotes = quoted.map(({ path, hidden }) => ({
+      path,
+      replace: () => {
+        record(visit.note.hidden, [...visit.path, ...path]);
 
-    return matches.length === 0
-      ? value
-      : replaceMatches(value, matches, (matched, match) =>
-          hideWhole(matched, { ...visit, path: [...visit.path, ...match.path] })
-        );
+        return hidden;
+      },
+    }));
+    const matches = findSensitiveFields(value, visit.policy.matcher).map(({ path }) => ({
+      path,
+      replace: (matched: RedactableValue) => hideWhole(matched, { ...visit, path: [...visit.path, ...path] }),
+    }));
+    // The last replacement given for a path wins, and one higher up covers everything below it.
+    const replacements = [...quotes, ...matches];
+
+    return replacements.length === 0 ? value : applyReplacements(value, replacements);
   } catch (error) {
     if (error instanceof RangeError) {
       return hideWhole(value, visit);
@@ -621,25 +645,27 @@ function maskAll(value: RedactableValue, depth = 0): RedactableValue {
 
 const JSON_KEY = Symbol('JSON string');
 
-/** The matches under one point of a value: the match ending there, or the keys (or JSON string) leading to deeper ones. */
-type MatchTree = {
-  match?: SensitiveFieldMatch;
-  children: Map<string | number | typeof JSON_KEY, MatchTree>;
+/** What the caller sees in place of the value at a path. */
+type Replacement = {
+  path: readonly SensitiveFieldPathSegment[];
+  replace(found: RedactableValue): RedactableValue;
+};
+
+/** The replacements under one point of a value: the one for it, or the keys (or JSON string) leading to deeper ones. */
+type ReplacementTree = {
+  replace?: Replacement['replace'];
+  children: Map<string | number | typeof JSON_KEY, ReplacementTree>;
 };
 
 /**
- * The value with every match replaced in one rebuild: each object on the way to a match copied once, and each string
- * holding JSON parsed and serialized once, however many matches it holds.
+ * The value with every replacement made in one rebuild: each object on the way to one copied once, and each string
+ * holding JSON parsed and serialized once, however many it holds.
  */
-function replaceMatches(
-  value: RedactableValue,
-  matches: readonly SensitiveFieldMatch[],
-  replace: (found: RedactableValue, match: SensitiveFieldMatch) => RedactableValue
-): RedactableValue {
-  const root: MatchTree = { children: new Map() };
-  for (const match of matches) {
+function applyReplacements(value: RedactableValue, replacements: readonly Replacement[]): RedactableValue {
+  const root: ReplacementTree = { children: new Map() };
+  for (const { path, replace } of replacements) {
     let node = root;
-    for (const segment of match.path) {
+    for (const segment of path) {
       const key = typeof segment === 'object' ? JSON_KEY : segment;
       let child = node.children.get(key);
       if (!child) {
@@ -648,25 +674,21 @@ function replaceMatches(
       }
       node = child;
     }
-    node.match = match;
+    node.replace = replace;
   }
 
-  return rebuild(value, root, replace);
+  return rebuild(value, root);
 }
 
-function rebuild(
-  value: RedactableValue,
-  node: MatchTree,
-  replace: (found: RedactableValue, match: SensitiveFieldMatch) => RedactableValue
-): RedactableValue {
-  if (node.match) {
-    return replace(value, node.match);
+function rebuild(value: RedactableValue, node: ReplacementTree): RedactableValue {
+  if (node.replace) {
+    return node.replace(value);
   }
 
   const json = node.children.get(JSON_KEY);
   if (json) {
     // Parsed the way the matcher found the keys in it: trimmed, so a leading byte order mark or space parses too.
-    return JSON.stringify(rebuild(JSON.parse(String(value).trim()), json, replace));
+    return JSON.stringify(rebuild(JSON.parse(String(value).trim()), json));
   }
 
   const container = value as Record<string | number, RedactableValue>;
@@ -678,7 +700,7 @@ function rebuild(
   }
   for (const [key, child] of node.children) {
     if (key !== JSON_KEY) {
-      setOwn(copy, key, rebuild(container[key], child, replace));
+      setOwn(copy, key, rebuild(container[key], child));
     }
   }
 
