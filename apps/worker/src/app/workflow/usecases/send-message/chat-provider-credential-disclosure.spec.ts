@@ -32,7 +32,7 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
   const captured: CapturedRequest[] = [];
   let server: http.Server;
   let serverPort = 0;
-  let originalNodeEnv: string | undefined;
+  let originalNodeEnv: typeof process.env.NODE_ENV;
   let originalAllow: string | undefined;
 
   const rocketIntegration = {
@@ -183,7 +183,7 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
     options: {
       providerId?: ChatProviderIdEnum;
       payload?: Record<string, unknown>;
-      overrides?: TriggerOverrides;
+      overrides?: Record<string, unknown>;
       providerOverrides?: Record<string, unknown>;
       subscriberChannels?: Array<Record<string, unknown>>;
     } = {}
@@ -202,7 +202,7 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
       userId: 'user_1',
       identifier: 'wf-identifier',
       payload,
-      overrides,
+      overrides: overrides as unknown as TriggerOverrides,
       transactionId: 'txn_1',
       notificationId: 'notif_1',
       _templateId: 'tpl_1',
