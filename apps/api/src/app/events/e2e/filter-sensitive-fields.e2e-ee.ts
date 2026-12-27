@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ClickHouseService } from '@novu/application-generic';
 import {
@@ -22,6 +24,7 @@ import {
   DigestUnitEnum,
   EmailBlockTypeEnum,
   StepTypeEnum,
+  WorkflowCreationSourceEnum,
 } from '@novu/shared';
 import { type CreateTemplatePayload, SubscribersService, UserSession } from '@novu/testing';
 import { expect } from 'chai';
@@ -37,6 +40,8 @@ import request from 'supertest';
 const FILTERED = '[filtered]';
 const LOGIN_LINK = 'https://secret.example/abc';
 const QUERY_TOKEN = 'abc123';
+const STEP_TOKEN = 'tok_4821';
+const TOKEN_EXPIRY = '2020-01-01T00:00:00.000Z';
 const SENSITIVE_FIELDS = ['loginLink', 'token'];
 const RESEND_REFUSED = 'Can’t resend. Sensitive values were filtered.';
 const ACTIVE_JOB_STATUSES: JobStatusEnum[] = [
@@ -247,6 +252,70 @@ describe('Filter sensitive fields after delivery #novu-v2', function () {
     });
   });
 
+  describe('a step log that quotes a value, in Production with Filter on', () => {
+    let organization: Organization;
+
+    before(async () => {
+      organization = await setUpOrganization({ production: true, filter: true });
+    });
+
+    it("calls an HTTP step's real URL, and stores its token as [filtered] when the response isn't an object", async () => {
+      const requestedUrls: string[] = [];
+      const listEndpoint = createServer((req, res) => {
+        requestedUrls.push(req.url ?? '');
+        res.setHeader('content-type', 'application/json').end('[1,2]');
+      });
+      await new Promise<void>((resolve) => {
+        listEndpoint.listen(0, '127.0.0.1', resolve);
+      });
+      const { port } = listEndpoint.address() as AddressInfo;
+
+      try {
+        const filteredUrl = `http://127.0.0.1:${port}/orders?token=${FILTERED}&page=2`;
+        const { logs, stored } = await runStep(
+          organization,
+          {
+            name: 'Get orders',
+            type: StepTypeEnum.HTTP_REQUEST,
+            controlValues: { method: 'GET', url: `http://127.0.0.1:${port}/orders?token={{payload.token}}&page=2` },
+          },
+          { token: STEP_TOKEN },
+          filteredUrl
+        );
+
+        expect(requestedUrls).to.deep.equal([`/orders?token=${STEP_TOKEN}&page=2`]);
+        const urlLog = logs.find((log) => log?.receivedType);
+        expect(urlLog).to.deep.include({ url: filteredUrl, receivedType: 'array' });
+        expect(urlLog.message).to.include(`"${filteredUrl}"`);
+        expect(stored).to.not.include(STEP_TOKEN);
+      } finally {
+        await new Promise((resolve) => {
+          listEndpoint.close(resolve);
+        });
+      }
+    });
+
+    it('stores [filtered] in the error of a dynamic delay that fails, in its log and on its job', async () => {
+      const delayError = `Dynamic delay timestamp '${FILTERED}' must be a future date`;
+      const { run, logs, stored } = await runStep(
+        organization,
+        {
+          name: 'Wait',
+          type: StepTypeEnum.DELAY,
+          controlValues: { type: DelayTypeEnum.DYNAMIC, dynamicKey: 'payload.tokenExpiry' },
+        },
+        { tokenExpiry: TOKEN_EXPIRY },
+        delayError
+      );
+
+      expect(logs).to.deep.include({ error: delayError });
+      const delayJob = run.jobs.find((job) => job.type === StepTypeEnum.DELAY);
+      expect(delayJob?.status).to.equal(JobStatusEnum.FAILED);
+      expect(delayJob?.error).to.deep.include({ message: delayError });
+      expect(stored).to.not.include(TOKEN_EXPIRY);
+    });
+  });
+
   describe('a digest of two runs, in Production with Filter on', () => {
     it('delivers both real values in the digest, then filters both runs', async () => {
       const organization = await setUpOrganization({ production: true, filter: true });
@@ -374,17 +443,66 @@ function deliverySteps({ delay }: { delay: boolean }): CreateTemplatePayload['st
   ];
 }
 
+/**
+ * Runs a one-step workflow in Production until its log reaches ClickHouse, and returns the run, its step logs, and all
+ * the step logs, traces and job errors stored for the organization as one text.
+ */
+async function runStep(
+  organization: Organization,
+  step: { name: string; type: StepTypeEnum; controlValues: Record<string, unknown> },
+  payload: Record<string, unknown>,
+  loggedText: string
+) {
+  const { session } = organization;
+  const workflowId = `step-log-${step.type.replace('_', '-')}`;
+  await publishToProduction(organization, workflowId, [step]);
+  const transactionId = await trigger(organization, workflowId, { ...payload, loginLink: LOGIN_LINK });
+  const run = await waitForFilteredRun(organization, transactionId);
+  const traces = await waitUntil(
+    () => findTraces(session),
+    (rows) => rows.some((row) => row.raw_data.includes(loggedText)),
+    'the trace of the step log'
+  );
+
+  return {
+    run,
+    logs: run.executionDetails.map((detail) => JSON.parse(detail.raw || 'null')),
+    stored: JSON.stringify([
+      run.executionDetails.map((detail) => detail.raw),
+      traces.map((trace) => [trace.payload, trace.raw_data]),
+      run.jobs.map((job) => job.error),
+    ]),
+  };
+}
+
+/** Creates a workflow in Development and publishes it to Production, where the session stays. */
+async function publishToProduction(
+  { session }: Organization,
+  workflowId: string,
+  steps: Array<Record<string, unknown>>
+): Promise<void> {
+  const targetEnvironmentId = session.environment._id;
+  await session.switchToDevEnvironment();
+  const { body } = await session.testAgent
+    .post('/v2/workflows')
+    .send({ name: workflowId, workflowId, __source: WorkflowCreationSourceEnum.DASHBOARD, steps })
+    .expect(201);
+  await session.testAgent.put(`/v2/workflows/${body.data._id}/sync`).send({ targetEnvironmentId }).expect(200);
+  await session.switchToProdEnvironment();
+}
+
 /** Triggers the workflow with the environment's secret key, as a customer would, and returns the transaction ID. */
 async function trigger(
   { session, subscriber, apiKey }: Organization,
-  template: NotificationTemplateEntity,
+  workflow: NotificationTemplateEntity | string,
   payload: Record<string, unknown>,
   query = ''
 ): Promise<string> {
+  const name = typeof workflow === 'string' ? workflow : workflow.triggers[0].identifier;
   const { body } = await request(session.serverUrl)
     .post(`/v1/events/trigger${query}`)
     .set('Authorization', `ApiKey ${apiKey}`)
-    .send({ name: template.triggers[0].identifier, to: [{ subscriberId: subscriber.subscriberId }], payload })
+    .send({ name, to: [{ subscriberId: subscriber.subscriberId }], payload })
     .expect(201);
 
   expect(body.data.status, JSON.stringify(body.data)).to.equal('processed');
