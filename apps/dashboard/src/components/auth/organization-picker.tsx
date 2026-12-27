@@ -10,7 +10,12 @@ import { Input } from '@/components/primitives/input';
 import { ScrollArea } from '@/components/primitives/scroll-area';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { SUPPORT_EMAIL } from '@/config';
-import { RegionSelector, useShouldShowRegionSelector } from '@/context/region';
+import {
+  detectRegionFromOrganization,
+  detectRegionFromURL,
+  RegionSelector,
+  useShouldShowRegionSelector,
+} from '@/context/region';
 import { useLaunchDarklyIdentified, useLaunchDarklyUserIdentified } from '@/hooks/use-feature-flag';
 import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { useTelemetry } from '@/hooks/use-telemetry';
@@ -87,6 +92,19 @@ type OrganizationSuggestionLike = {
 
 type OrganizationPickerProps = {
   afterCreateOrganizationUrl: string;
+  /**
+   * Creates the first organization of a user who has none and no invitation, named from their email address,
+   * without showing the form. The form shows only if that fails. A user with an organization still gets the list.
+   */
+  autoCreateFirstOrganization?: boolean;
+  /**
+   * Lists only the organizations of this dashboard's region, with a note that counts the hidden ones and a way to
+   * show them. For a CLI sign-in in progress: it exists in this region only, and choosing an organization of
+   * another region moves the browser to that region's dashboard, where the sign-in can't be approved.
+   */
+  restrictToCurrentRegion?: boolean;
+  /** Called with the new organization's id once it is created by `autoCreateFirstOrganization` and active. */
+  onOrganizationAutoCreated?: (externalOrganizationId: string) => void;
   afterSelectOrganizationUrl: string;
   // Invoked when the user cancels the create form with no orgs to fall back to.
   onSignOut: () => void | Promise<void>;
@@ -120,6 +138,18 @@ function slugify(input: string): string {
 // cannot ask for one, so it gets a generated slug.
 function slugifyOrGenerate(input: string): string {
   return slugify(input) || `org-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * The name of an organization created without the form: the company name the email address suggests, or one from
+ * the user's first name when the address is a personal mailbox.
+ */
+function getAutoCreatedOrganizationName(email: string | null | undefined, firstName: string | null | undefined) {
+  const trimmedFirstName = firstName?.trim();
+
+  return (
+    getOrganizationNameFromEmail(email) || (trimmedFirstName ? `${trimmedFirstName}'s organization` : 'My organization')
+  );
 }
 
 function isSlugTakenError(error: unknown): boolean {
@@ -614,6 +644,10 @@ type CreateOrganizationActionsProps = {
   onCancel: () => void;
 };
 
+// The design's dark button: #0E121B with a 16% white sheen, a hairline border and white text.
+export const DARK_BUTTON_CLASS =
+  'text-static-white h-[34px] w-full gap-2 border border-white/[0.12] bg-linear-to-b [background-color:#0e121b] from-white/16 to-white/0 shadow-[0px_1px_2px_0px_#1b1c1d7a,0px_0px_0px_1px_#242628]';
+
 function CreateOrganizationActions({ isSubmitting, cancelLabel, onCancel }: CreateOrganizationActionsProps) {
   return (
     <div className="flex flex-col gap-3">
@@ -622,8 +656,7 @@ function CreateOrganizationActions({ isSubmitting, cancelLabel, onCancel }: Crea
         variant="secondary"
         mode="gradient"
         size="xs"
-        // The design's dark button: #0E121B with a 16% white sheen, a hairline border and white text.
-        className="text-static-white h-[34px] w-full gap-2 border border-white/[0.12] bg-linear-to-b [background-color:#0e121b] from-white/16 to-white/0 shadow-[0px_1px_2px_0px_#1b1c1d7a,0px_0px_0px_1px_#242628]"
+        className={DARK_BUTTON_CLASS}
         disabled={isSubmitting}
       >
         {isSubmitting ? (
@@ -897,9 +930,13 @@ function CreateOrganizationWithDomainView({
 export function OrganizationPicker({
   afterCreateOrganizationUrl,
   afterSelectOrganizationUrl,
+  autoCreateFirstOrganization = false,
+  restrictToCurrentRegion = false,
+  onOrganizationAutoCreated,
   onSignOut,
 }: OrganizationPickerProps) {
   const track = useTelemetry();
+  const { user } = useUser();
   const navigate = useNavigate();
   const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
   // The flag picks the create form, so wait until it is evaluated for this user rather than the anonymous context.
@@ -915,6 +952,7 @@ export function OrganizationPicker({
   });
 
   const [hasRevalidated, setHasRevalidated] = useState(false);
+  const [hasRevalidationFailed, setHasRevalidationFailed] = useState(false);
 
   // Read through a ref so calling `revalidate()` (which flips Clerk's internal state and rotates
   // the resource reference) doesn't re-fire effects and cancel the in-flight refresh before
@@ -933,10 +971,13 @@ export function OrganizationPicker({
     let cancelled = false;
     const refresh = async () => {
       try {
-        await Promise.allSettled([
+        const results = await Promise.allSettled([
           userMembershipsRef.current?.revalidate?.(),
           userSuggestionsRef.current?.revalidate?.(),
         ]);
+        if (!cancelled && results.some((result) => result.status === 'rejected')) {
+          setHasRevalidationFailed(true);
+        }
       } catch {
         // Revalidation failures shouldn't strand the user — show whatever is cached.
       } finally {
@@ -987,10 +1028,21 @@ export function OrganizationPicker({
     !userSuggestions?.isFetching &&
     userSuggestions?.hasNextPage !== true;
 
-  const filteredMemberships = useMemo<OrganizationMembershipLike[]>(
+  const allMemberships = useMemo<OrganizationMembershipLike[]>(
     () => (userMemberships?.data ?? []) as OrganizationMembershipLike[],
     [userMemberships?.data]
   );
+  const [isShowingOtherRegions, setIsShowingOtherRegions] = useState(false);
+  const filteredMemberships = useMemo<OrganizationMembershipLike[]>(() => {
+    if (!restrictToCurrentRegion || isShowingOtherRegions) return allMemberships;
+
+    const currentRegion = detectRegionFromURL();
+
+    return allMemberships.filter(
+      (membership) => detectRegionFromOrganization(membership.organization) === currentRegion
+    );
+  }, [allMemberships, restrictToCurrentRegion, isShowingOtherRegions]);
+  const hiddenOtherRegionCount = allMemberships.length - filteredMemberships.length;
   const filteredSuggestions = useMemo<OrganizationSuggestionLike[]>(
     () => (userSuggestions?.data ?? []).filter(Boolean) as OrganizationSuggestionLike[],
     [userSuggestions?.data]
@@ -1004,6 +1056,8 @@ export function OrganizationPicker({
   const [isCreating, setIsCreating] = useState(false);
   const hasTrackedRef = useRef(false);
   const hasInitializedViewRef = useRef(false);
+  const hasAutoCreateStartedRef = useRef(false);
+  const [hasAutoCreateFailed, setHasAutoCreateFailed] = useState(false);
 
   // Initial routing decision once the full membership list is in. If there are zero workspaces
   // (post-delete, post-leave, or a fresh sign-up), drop into the create form.
@@ -1038,8 +1092,11 @@ export function OrganizationPicker({
   );
 
   const handleCreate = useCallback(
-    async ({ name, slug, domain }: { name: string; slug: string; domain?: string }) => {
-      if (!createOrganization || !setActive) return;
+    async (
+      { name, slug, domain }: { name: string; slug: string; domain?: string },
+      { autoCreated = false }: { autoCreated?: boolean } = {}
+    ): Promise<boolean> => {
+      if (!createOrganization || !setActive) return false;
 
       setIsCreating(true);
       clearOnboardingProvisioning();
@@ -1055,7 +1112,7 @@ export function OrganizationPicker({
         showErrorToast(message, 'Create organization failed');
         setIsCreating(false);
 
-        return;
+        return false;
       }
 
       try {
@@ -1066,7 +1123,7 @@ export function OrganizationPicker({
         showErrorToast(message, 'Activation failed');
         setIsCreating(false);
 
-        return;
+        return false;
       }
 
       // Saved by `useSavePendingOrganizationDomain` once the organization is provisioned, wherever the user lands.
@@ -1080,20 +1137,48 @@ export function OrganizationPicker({
         location: 'web',
         organizationId: createdOrg.id,
         organizationName: createdOrg.name,
-        autoCreated: false,
+        autoCreated,
       });
       hasTrackedRef.current = true;
+
+      if (autoCreated) {
+        onOrganizationAutoCreated?.(createdOrg.id);
+      }
 
       if (isAbsoluteUrl(afterCreateOrganizationUrl)) {
         window.location.assign(afterCreateOrganizationUrl);
 
-        return;
+        return true;
       }
 
       void navigate(afterCreateOrganizationUrl);
+
+      return true;
     },
-    [createOrganization, setActive, afterCreateOrganizationUrl, track, navigate]
+    [createOrganization, setActive, afterCreateOrganizationUrl, track, navigate, onOrganizationAutoCreated]
   );
+
+  // Counted over every region: a user whose organizations are all in another region is not a new user.
+  const hasNoOrganizations = allMemberships.length === 0 && filteredSuggestions.length === 0;
+  // An empty list that could not be read is not a user without organizations: that user gets the form, never a
+  // new organization made for them.
+  const haveListsLoadedWithoutError =
+    isFullListLoaded && !hasRevalidationFailed && !userMemberships?.isError && !userSuggestions?.isError;
+  const shouldAutoCreate = autoCreateFirstOrganization && haveListsLoadedWithoutError && hasNoOrganizations && !!user;
+
+  // Runs once: a failure shows the form, where the user creates the organization by hand.
+  useEffect(() => {
+    if (!shouldAutoCreate || !createOrganization || !setActive || hasAutoCreateStartedRef.current) return;
+
+    hasAutoCreateStartedRef.current = true;
+    const name = getAutoCreatedOrganizationName(user.primaryEmailAddress?.emailAddress, user.firstName);
+
+    void handleCreate({ name, slug: slugifyOrGenerate(name) }, { autoCreated: true }).then((created) => {
+      if (!created) {
+        setHasAutoCreateFailed(true);
+      }
+    });
+  }, [shouldAutoCreate, createOrganization, setActive, user, handleCreate]);
 
   const handleRequestJoin = useCallback(
     async (suggestion: OrganizationSuggestionLike) => {
@@ -1133,7 +1218,9 @@ export function OrganizationPicker({
   const shouldWaitForMorePages =
     isStreamingMorePages && filteredMemberships.length === 0 && filteredSuggestions.length === 0;
 
-  if (!isFirstPageReady || shouldWaitForMorePages || !isFlagContextReady) {
+  const isAutoCreating = shouldAutoCreate && !hasAutoCreateFailed;
+
+  if (!isFirstPageReady || shouldWaitForMorePages || !isFlagContextReady || isAutoCreating) {
     return (
       <div className="flex min-h-[280px] w-full items-center justify-center">
         <RiLoader4Line className="text-text-sub size-5 animate-spin" />
@@ -1141,49 +1228,95 @@ export function OrganizationPicker({
     );
   }
 
+  const otherRegionsNote =
+    hiddenOtherRegionCount > 0 ? (
+      <OtherRegionsNote
+        count={hiddenOtherRegionCount}
+        // Back to the list: with every organization hidden the create form is open, and the list is what they asked for.
+        onShowAll={() => {
+          setIsShowingOtherRegions(true);
+          setView('picker');
+        }}
+      />
+    ) : null;
+
   if (view === 'create') {
     const CreateView = isAgentSetupOnboardingEnabled ? CreateOrganizationWithDomainView : CreateOrganizationView;
 
     return (
-      <CreateView
-        hasExistingOrgs={filteredMemberships.length > 0 || filteredSuggestions.length > 0}
-        onCancel={handleCancel}
-        onSubmit={handleCreate}
-        isSubmitting={isCreating}
-      />
+      <>
+        {otherRegionsNote}
+        <CreateView
+          hasExistingOrgs={filteredMemberships.length > 0 || filteredSuggestions.length > 0}
+          onCancel={handleCancel}
+          onSubmit={async (organization) => {
+            await handleCreate(organization);
+          }}
+          isSubmitting={isCreating}
+        />
+      </>
     );
   }
 
   if (!isAgentSetupOnboardingEnabled) {
     return (
-      <LegacyOrganizationListView
+      <>
+        {otherRegionsNote}
+        <LegacyOrganizationListView
+          memberships={filteredMemberships}
+          suggestions={filteredSuggestions}
+          onSelect={handleSelect}
+          onRequestJoin={handleRequestJoin}
+          onCreateClick={() => setView('create')}
+          isBusy={isSelecting || isCreating || requestingSuggestionId !== null}
+          busyId={selectingId}
+          requestingSuggestionId={requestingSuggestionId}
+          acceptedSuggestionIds={acceptedSuggestionIds}
+          isLoadingMore={isStreamingMorePages}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {otherRegionsNote}
+      <OrganizationListView
         memberships={filteredMemberships}
         suggestions={filteredSuggestions}
         onSelect={handleSelect}
         onRequestJoin={handleRequestJoin}
         onCreateClick={() => setView('create')}
+        onSignOut={onSignOut}
         isBusy={isSelecting || isCreating || requestingSuggestionId !== null}
         busyId={selectingId}
         requestingSuggestionId={requestingSuggestionId}
         acceptedSuggestionIds={acceptedSuggestionIds}
         isLoadingMore={isStreamingMorePages}
       />
-    );
-  }
+    </>
+  );
+}
 
+type OtherRegionsNoteProps = {
+  count: number;
+  onShowAll: () => void;
+};
+
+/** Says that organizations of other regions are left out while a CLI sign-in waits, and why. */
+function OtherRegionsNote({ count, onShowAll }: OtherRegionsNoteProps) {
   return (
-    <OrganizationListView
-      memberships={filteredMemberships}
-      suggestions={filteredSuggestions}
-      onSelect={handleSelect}
-      onRequestJoin={handleRequestJoin}
-      onCreateClick={() => setView('create')}
-      onSignOut={onSignOut}
-      isBusy={isSelecting || isCreating || requestingSuggestionId !== null}
-      busyId={selectingId}
-      requestingSuggestionId={requestingSuggestionId}
-      acceptedSuggestionIds={acceptedSuggestionIds}
-      isLoadingMore={isStreamingMorePages}
-    />
+    <div className="border-stroke-soft text-text-sub text-label-xs mb-4 flex w-full flex-col gap-1 rounded-lg border border-dashed p-3">
+      <span>
+        {count === 1
+          ? '1 organization in another region is hidden.'
+          : `${count} organizations in other regions are hidden.`}{' '}
+        Your coding agent’s sign-in was started for this region. To connect one of them, run the setup command again
+        with --region.
+      </span>
+      <button type="button" onClick={onShowAll} className="text-text-strong w-fit font-medium hover:underline">
+        Show all organizations
+      </button>
+    </div>
   );
 }
