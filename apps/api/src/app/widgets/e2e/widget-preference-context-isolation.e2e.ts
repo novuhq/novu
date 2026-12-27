@@ -127,9 +127,15 @@ describe('Legacy widget preference context isolation #novu-v2', () => {
     await setInboxGlobal(tenantToken, { email: true, sms: true });
     await setInboxWorkflow(tenantToken, { email: true, sms: true, in_app: true });
 
-    await expectWidgetReadKeepsTenantEmail('/v1/widgets/preferences', workflowEmail);
-    await expectWidgetReadKeepsTenantEmail('/v1/widgets/preferences/template', workflowEmail);
-    await expectWidgetReadKeepsTenantEmail('/v1/widgets/preferences/global', globalEmail);
+    expect({
+      all: await widgetReadEmail('/v1/widgets/preferences', workflowEmail),
+      template: await widgetReadEmail('/v1/widgets/preferences/template', workflowEmail),
+      global: await widgetReadEmail('/v1/widgets/preferences/global', globalEmail),
+    }).to.deep.equal({
+      all: true,
+      template: true,
+      global: true,
+    });
 
     const listed = await listNoTenantPreferences();
     expect(listed.global.channels.email).to.equal(false);
@@ -180,18 +186,18 @@ describe('Legacy widget preference context isolation #novu-v2', () => {
       .send({ channel: { type, enabled } });
   }
 
-  async function expectWidgetReadKeepsTenantEmail(
+  async function widgetReadEmail(
     path: string,
     readEmail: (response: Response) => boolean | undefined
-  ) {
+  ): Promise<boolean | undefined> {
     const response = await session.testAgent.get(path).set('Authorization', `Bearer ${tenantToken}`);
     if (response.status >= 400) {
       expect(response.status).to.be.oneOf([400, 401, 403, 404]);
 
-      return;
+      return true;
     }
 
-    expect(readEmail(response)).to.equal(true);
+    return readEmail(response);
   }
 
   async function listNoTenantPreferences(): Promise<{
