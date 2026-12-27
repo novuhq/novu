@@ -9,6 +9,7 @@ import {
 import {
   AgentRepository,
   ChannelConnectionRepository,
+  type ChannelEndpointEntity,
   ChannelEndpointRepository,
   HumanContactRepository,
   isDuplicateKeyError,
@@ -62,6 +63,12 @@ export interface ResolveSubscriberParams {
    * linked under another workspace's connection never does. Omit for the integration-wide lookup.
    */
   platformWorkspaceId?: string | null;
+  /**
+   * Slack and Teams inbound turns: the workspace or tenant the turn happened in. A link made under another workspace's
+   * connection is not used, as that workspace can belong to another customer. A link that names no workspace (no
+   * connection, or one since deleted) is still used. Omit when unknown.
+   */
+  inboundWorkspaceId?: string;
 }
 
 export interface ResolveOrProvisionParams extends ResolveSubscriberParams {
@@ -202,6 +209,14 @@ export class AgentSubscriberResolver {
         ? await this.channelEndpointRepository.findByPlatformIdentity(identity)
         : await this.findEndpointInWorkspace(identity, params.platformWorkspaceId);
 
+    if (
+      endpoint &&
+      params.inboundWorkspaceId &&
+      (await this.isLinkedInOtherWorkspace(endpoint, params.inboundWorkspaceId))
+    ) {
+      return this.resolveWorkspaceProvisionedSubscriber(params, params.inboundWorkspaceId);
+    }
+
     if (endpoint) {
       this.logger.debug(`Resolved platform user ${platform}:${platformUserId} → subscriber ${endpoint.subscriberId}`);
 
@@ -213,6 +228,73 @@ export class AgentSubscriberResolver {
     );
 
     return { outcome: 'not_found' };
+  }
+
+  /** Whether the link was made under a connection of a workspace that belongs to someone else than `workspaceId` does. */
+  private async isLinkedInOtherWorkspace(endpoint: ChannelEndpointEntity, workspaceId: string): Promise<boolean> {
+    if (!endpoint.connectionIdentifier) {
+      return false;
+    }
+
+    // Teams: a user can be linked through a connection of the bot's home tenant while they belong to another one.
+    const { tenantId } = (endpoint.endpoint ?? {}) as { tenantId?: string };
+    if (tenantId && isSameWorkspace(tenantId, workspaceId)) {
+      return false;
+    }
+
+    const scope = {
+      _environmentId: endpoint._environmentId,
+      _organizationId: endpoint._organizationId,
+      integrationIdentifier: endpoint.integrationIdentifier,
+    };
+    const linkedThrough = await this.channelConnectionRepository.findOne(
+      { ...scope, identifier: endpoint.connectionIdentifier },
+      ['workspace', 'contextKeys']
+    );
+    const linkedWorkspaceId = linkedThrough?.workspace?.id;
+    if (!linkedWorkspaceId || isSameWorkspace(linkedWorkspaceId, workspaceId)) {
+      return false;
+    }
+
+    // Connections with the same context belong to one tenant: its people stay linked across its workspaces.
+    if (linkedThrough.contextKeys?.length) {
+      const sameTenant = await this.channelConnectionRepository.findOne(
+        {
+          ...scope,
+          'workspace.id': workspaceId,
+          ...this.channelConnectionRepository.buildContextExactMatchQuery(linkedThrough.contextKeys),
+        },
+        ['_id']
+      );
+      if (sameTenant) {
+        return false;
+      }
+    }
+
+    this.logger.info(
+      { environmentId: endpoint._environmentId, integrationIdentifier: endpoint.integrationIdentifier, workspaceId },
+      'Platform user is linked in another workspace; not using that link here'
+    );
+
+    return true;
+  }
+
+  /**
+   * The subscriber provisioned for this user in this workspace. An integration holds one endpoint per platform user, so
+   * when another workspace has it, the subscriber made here has none and is found by its deterministic id.
+   */
+  private async resolveWorkspaceProvisionedSubscriber(
+    params: ResolveSubscriberParams,
+    workspaceId: string
+  ): Promise<SubscriberResolution> {
+    const subscriber = await this.subscriberRepository.findBySubscriberId(
+      params.environmentId,
+      buildPlatformSubscriberId({ ...params, workspaceId })
+    );
+
+    return subscriber && isAgentProvisionedSubscriber(subscriber)
+      ? { outcome: 'resolved', subscriberId: subscriber.subscriberId }
+      : { outcome: 'not_found' };
   }
 
   /**
@@ -307,7 +389,7 @@ export class AgentSubscriberResolver {
    *   - Hit on lookup → return existing subscriberId.
    *   - Miss → provision and return the new subscriberId. The subscriberId is
    *     deterministic from `(orgId, integrationIdentifier, platform,
-   *     platformUserId)`, so any retry — race-loss, transient error,
+   *     platformUserId)`, plus the workspace when it has a connection, so any retry — race-loss, transient error,
    *     redelivery — lands on the same `Subscriber` row instead of
    *     accumulating phantoms. Slack/Teams/Telegram also create the
    *     ChannelEndpoint binding; email/WhatsApp/Sendblue identity lives on
@@ -817,14 +899,16 @@ export class AgentSubscriberResolver {
      * race-loser, transient error, or redelivered webhook lands on the
      * same `Subscriber` row instead of leaving orphan rows. The Subscriber
      * upsert runs first; the ChannelEndpoint write is gated by the partial
-     * unique index, and on E11000 we read back the winner row (whose
-     * `subscriberId` is necessarily the same deterministic value).
+     * unique index, and on E11000 we read back the winner row, unless that
+     * row links the user in another customer's workspace.
      */
+    const connection = await this.findWorkspaceConnection(params);
     const subscriberId = buildPlatformSubscriberId({
       organizationId: params.organizationId,
       integrationIdentifier: params.integrationIdentifier,
       platform: params.platform,
       platformUserId: params.platformUserId,
+      workspaceId: connection ? params.inboundWorkspaceId : undefined,
     });
     const firstName = params.authorFullName?.trim() || params.authorUserName?.trim() || undefined;
     const firstSeenAt = new Date().toISOString();
@@ -863,6 +947,7 @@ export class AgentSubscriberResolver {
           environmentId: params.environmentId,
           organizationId: params.organizationId,
           integrationIdentifier: params.integrationIdentifier,
+          connectionIdentifier: connection?.identifier,
           subscriberId,
           type: endpointType,
           endpoint,
@@ -892,6 +977,10 @@ export class AgentSubscriberResolver {
         throw err;
       }
 
+      if (params.inboundWorkspaceId && (await this.isLinkedInOtherWorkspace(winner, params.inboundWorkspaceId))) {
+        return subscriberId;
+      }
+
       this.logger.debug(
         `Auto-provision race loser converged on existing ChannelEndpoint for ${params.platform}:${params.platformUserId} (subscriberId=${winner.subscriberId})`
       );
@@ -912,6 +1001,23 @@ export class AgentSubscriberResolver {
     );
 
     return subscriberId;
+  }
+
+  /** A connection of the workspace the turn happened in, so the new link is tied to that workspace. */
+  private async findWorkspaceConnection(params: ResolveOrProvisionParams) {
+    if (!params.inboundWorkspaceId) {
+      return null;
+    }
+
+    return this.channelConnectionRepository.findOne(
+      {
+        _environmentId: params.environmentId,
+        _organizationId: params.organizationId,
+        integrationIdentifier: params.integrationIdentifier,
+        'workspace.id': params.inboundWorkspaceId,
+      },
+      ['identifier']
+    );
   }
 
   /**
@@ -947,6 +1053,11 @@ export class AgentSubscriberResolver {
 
 /** Prefix for auto-provisioned subscriberIds. Informational only — branch on `__novu_source`, not this prefix. */
 const AUTO_PROVISIONED_SUBSCRIBER_ID_PREFIX = 'sub_ap_';
+
+/** Teams tenant ids are GUIDs, which compare without case. */
+function isSameWorkspace(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -997,9 +1108,12 @@ function buildPlatformSubscriberId(params: {
   integrationIdentifier: string;
   platform: AgentPlatformEnum;
   platformUserId: string;
+  /** Set for a user provisioned under a workspace's connection. Ids made without it must not change. */
+  workspaceId?: string;
 }): string {
+  const identity = `${params.organizationId}:${params.integrationIdentifier}:${params.platform}:${params.platformUserId}`;
   const fingerprint = createHash('sha256')
-    .update(`${params.organizationId}:${params.integrationIdentifier}:${params.platform}:${params.platformUserId}`)
+    .update(params.workspaceId ? `${identity}:${params.workspaceId}` : identity)
     .digest('base64url');
 
   return `${AUTO_PROVISIONED_SUBSCRIBER_ID_PREFIX}${fingerprint.slice(0, 12)}`;
