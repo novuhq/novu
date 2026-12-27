@@ -1,19 +1,30 @@
 import { ClerkProvider as _ClerkProvider } from '@clerk/react';
-import { PropsWithChildren } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { PropsWithChildren, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { buttonVariants } from '@/components/primitives/button';
 import { CLERK_PUBLISHABLE_KEY, EE_AUTH_PROVIDER, IS_SELF_HOSTED_CE } from '@/config';
 import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { isAbsoluteUrl } from '@/utils/apps';
+import { describeCliSetupProject, parseCliSetupSignInFromSearch } from '@/utils/cli-auth-pending';
 import { buildClerkAllowedRedirectOrigins } from '@/utils/product-auth-urls';
 import { ROUTES } from '@/utils/routes';
 
 type EEAuthProviderProps = PropsWithChildren;
 
+const CLI_SETUP_SIGN_IN_TITLE = 'Connect your coding agent';
+
 export const EEAuthProvider = (props: EEAuthProviderProps) => {
   const navigate = useNavigate();
   const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
+  const { search } = useLocation();
   const { children } = props;
+
+  // A sign-in or sign-up page opened from a coding agent's setup says so in its heading. Read from the address
+  // only, so a setup the user left does not rename these pages on a later visit.
+  const cliSetupSignIn = useMemo(
+    () => (isAgentSetupOnboardingEnabled ? parseCliSetupSignInFromSearch(search) : null),
+    [isAgentSetupOnboardingEnabled, search]
+  );
 
   if (IS_SELF_HOSTED_CE) {
     // @ts-expect-error - Self-hosted ClerkProvider has simpler props
@@ -115,6 +126,22 @@ export const EEAuthProvider = (props: EEAuthProviderProps) => {
         },
         ...(isAgentSetupOnboardingEnabled
           ? { signUp: { start: { subtitle: 'Takes 30 seconds. No credit card required.' } } }
+          : {}),
+        ...(cliSetupSignIn
+          ? {
+              signUp: {
+                start: {
+                  title: CLI_SETUP_SIGN_IN_TITLE,
+                  subtitle: `${describeCliSetupProject(cliSetupSignIn.project)} No credit card required.`,
+                },
+              },
+              signIn: {
+                start: {
+                  title: CLI_SETUP_SIGN_IN_TITLE,
+                  subtitle: describeCliSetupProject(cliSetupSignIn.project),
+                },
+              },
+            }
           : {}),
         formFieldLabel__organizationSlug: 'URL friendly identifier',
         unstable__errors: {

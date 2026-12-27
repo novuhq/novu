@@ -87,6 +87,13 @@ type OrganizationSuggestionLike = {
 
 type OrganizationPickerProps = {
   afterCreateOrganizationUrl: string;
+  /**
+   * Creates the first organization of a user who has none and no invitation, named from their email address,
+   * without showing the form. The form shows only if that fails. A user with an organization still gets the list.
+   */
+  autoCreateFirstOrganization?: boolean;
+  /** Called with the new organization's id once it is created by `autoCreateFirstOrganization` and active. */
+  onOrganizationAutoCreated?: (externalOrganizationId: string) => void;
   afterSelectOrganizationUrl: string;
   // Invoked when the user cancels the create form with no orgs to fall back to.
   onSignOut: () => void | Promise<void>;
@@ -120,6 +127,18 @@ function slugify(input: string): string {
 // cannot ask for one, so it gets a generated slug.
 function slugifyOrGenerate(input: string): string {
   return slugify(input) || `org-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * The name of an organization created without the form: the company name the email address suggests, or one from
+ * the user's first name when the address is a personal mailbox.
+ */
+function getAutoCreatedOrganizationName(email: string | null | undefined, firstName: string | null | undefined) {
+  const trimmedFirstName = firstName?.trim();
+
+  return (
+    getOrganizationNameFromEmail(email) || (trimmedFirstName ? `${trimmedFirstName}'s organization` : 'My organization')
+  );
 }
 
 function isSlugTakenError(error: unknown): boolean {
@@ -614,6 +633,10 @@ type CreateOrganizationActionsProps = {
   onCancel: () => void;
 };
 
+// The design's dark button: #0E121B with a 16% white sheen, a hairline border and white text.
+export const DARK_BUTTON_CLASS =
+  'text-static-white h-[34px] w-full gap-2 border border-white/[0.12] bg-linear-to-b [background-color:#0e121b] from-white/16 to-white/0 shadow-[0px_1px_2px_0px_#1b1c1d7a,0px_0px_0px_1px_#242628]';
+
 function CreateOrganizationActions({ isSubmitting, cancelLabel, onCancel }: CreateOrganizationActionsProps) {
   return (
     <div className="flex flex-col gap-3">
@@ -622,8 +645,7 @@ function CreateOrganizationActions({ isSubmitting, cancelLabel, onCancel }: Crea
         variant="secondary"
         mode="gradient"
         size="xs"
-        // The design's dark button: #0E121B with a 16% white sheen, a hairline border and white text.
-        className="text-static-white h-[34px] w-full gap-2 border border-white/[0.12] bg-linear-to-b [background-color:#0e121b] from-white/16 to-white/0 shadow-[0px_1px_2px_0px_#1b1c1d7a,0px_0px_0px_1px_#242628]"
+        className={DARK_BUTTON_CLASS}
         disabled={isSubmitting}
       >
         {isSubmitting ? (
@@ -897,9 +919,12 @@ function CreateOrganizationWithDomainView({
 export function OrganizationPicker({
   afterCreateOrganizationUrl,
   afterSelectOrganizationUrl,
+  autoCreateFirstOrganization = false,
+  onOrganizationAutoCreated,
   onSignOut,
 }: OrganizationPickerProps) {
   const track = useTelemetry();
+  const { user } = useUser();
   const navigate = useNavigate();
   const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
   // The flag picks the create form, so wait until it is evaluated for this user rather than the anonymous context.
@@ -1004,6 +1029,8 @@ export function OrganizationPicker({
   const [isCreating, setIsCreating] = useState(false);
   const hasTrackedRef = useRef(false);
   const hasInitializedViewRef = useRef(false);
+  const hasAutoCreateStartedRef = useRef(false);
+  const [hasAutoCreateFailed, setHasAutoCreateFailed] = useState(false);
 
   // Initial routing decision once the full membership list is in. If there are zero workspaces
   // (post-delete, post-leave, or a fresh sign-up), drop into the create form.
@@ -1038,8 +1065,11 @@ export function OrganizationPicker({
   );
 
   const handleCreate = useCallback(
-    async ({ name, slug, domain }: { name: string; slug: string; domain?: string }) => {
-      if (!createOrganization || !setActive) return;
+    async (
+      { name, slug, domain }: { name: string; slug: string; domain?: string },
+      { autoCreated = false }: { autoCreated?: boolean } = {}
+    ): Promise<boolean> => {
+      if (!createOrganization || !setActive) return false;
 
       setIsCreating(true);
       clearOnboardingProvisioning();
@@ -1055,7 +1085,7 @@ export function OrganizationPicker({
         showErrorToast(message, 'Create organization failed');
         setIsCreating(false);
 
-        return;
+        return false;
       }
 
       try {
@@ -1066,7 +1096,7 @@ export function OrganizationPicker({
         showErrorToast(message, 'Activation failed');
         setIsCreating(false);
 
-        return;
+        return false;
       }
 
       // Saved by `useSavePendingOrganizationDomain` once the organization is provisioned, wherever the user lands.
@@ -1080,20 +1110,43 @@ export function OrganizationPicker({
         location: 'web',
         organizationId: createdOrg.id,
         organizationName: createdOrg.name,
-        autoCreated: false,
+        autoCreated,
       });
       hasTrackedRef.current = true;
+
+      if (autoCreated) {
+        onOrganizationAutoCreated?.(createdOrg.id);
+      }
 
       if (isAbsoluteUrl(afterCreateOrganizationUrl)) {
         window.location.assign(afterCreateOrganizationUrl);
 
-        return;
+        return true;
       }
 
       void navigate(afterCreateOrganizationUrl);
+
+      return true;
     },
-    [createOrganization, setActive, afterCreateOrganizationUrl, track, navigate]
+    [createOrganization, setActive, afterCreateOrganizationUrl, track, navigate, onOrganizationAutoCreated]
   );
+
+  const hasNoOrganizations = filteredMemberships.length === 0 && filteredSuggestions.length === 0;
+  const shouldAutoCreate = autoCreateFirstOrganization && isFullListLoaded && hasNoOrganizations && !!user;
+
+  // Runs once: a failure shows the form, where the user creates the organization by hand.
+  useEffect(() => {
+    if (!shouldAutoCreate || !createOrganization || !setActive || hasAutoCreateStartedRef.current) return;
+
+    hasAutoCreateStartedRef.current = true;
+    const name = getAutoCreatedOrganizationName(user.primaryEmailAddress?.emailAddress, user.firstName);
+
+    void handleCreate({ name, slug: slugifyOrGenerate(name) }, { autoCreated: true }).then((created) => {
+      if (!created) {
+        setHasAutoCreateFailed(true);
+      }
+    });
+  }, [shouldAutoCreate, createOrganization, setActive, user, handleCreate]);
 
   const handleRequestJoin = useCallback(
     async (suggestion: OrganizationSuggestionLike) => {
@@ -1133,7 +1186,9 @@ export function OrganizationPicker({
   const shouldWaitForMorePages =
     isStreamingMorePages && filteredMemberships.length === 0 && filteredSuggestions.length === 0;
 
-  if (!isFirstPageReady || shouldWaitForMorePages || !isFlagContextReady) {
+  const isAutoCreating = shouldAutoCreate && !hasAutoCreateFailed;
+
+  if (!isFirstPageReady || shouldWaitForMorePages || !isFlagContextReady || isAutoCreating) {
     return (
       <div className="flex min-h-[280px] w-full items-center justify-center">
         <RiLoader4Line className="text-text-sub size-5 animate-spin" />
@@ -1148,7 +1203,9 @@ export function OrganizationPicker({
       <CreateView
         hasExistingOrgs={filteredMemberships.length > 0 || filteredSuggestions.length > 0}
         onCancel={handleCancel}
-        onSubmit={handleCreate}
+        onSubmit={async (organization) => {
+          await handleCreate(organization);
+        }}
         isSubmitting={isCreating}
       />
     );

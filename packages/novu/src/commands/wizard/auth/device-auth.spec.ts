@@ -141,6 +141,32 @@ describe('browserDeviceAuth', () => {
     expect(openedUrl.searchParams.get('name')).toBe('novu-connect');
   });
 
+  it('adds the project name to the link, and leaves out one that is not a plain name', async () => {
+    const opener = open as unknown as { mock: { calls: [string][] } };
+
+    for (const [projectName, expected] of [
+      ['@acme/web', '@acme/web'],
+      ['<b>click here</b>', null],
+    ] as const) {
+      opener.mock.calls.length = 0;
+      const promise = browserDeviceAuth({
+        apiUrl,
+        dashboardUrl,
+        region: CloudRegionEnum.US,
+        name: 'novu-setup',
+        projectName,
+      });
+
+      await waitFor(() => opener.mock.calls.length > 0);
+      store.set(getDeviceCodeFromOpenUrl(), { status: 'approved', apiKey: 'sk', environmentId: 'env' });
+      await promise;
+
+      const openedUrl = new URL(opener.mock.calls[0][0]);
+      expect(openedUrl.searchParams.get('name')).toBe('novu-setup');
+      expect(openedUrl.searchParams.get('project')).toBe(expected);
+    }
+  });
+
   it('rejects when the device session expires before approval', async () => {
     const promise = browserDeviceAuth({ apiUrl, dashboardUrl, region: CloudRegionEnum.US, timeoutMs: 50 });
 
