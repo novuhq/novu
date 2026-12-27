@@ -73,6 +73,44 @@ jobs:
           fi
           pnpm exec biome ci --changed --since="$since" --no-errors-on-unmatched --reporter=github --max-diagnostics=none
 
+  # Starts the API E2E shards without waiting for get-affected when the PR surely needs them. It follows the
+  # workspace dependencies in the package.json files, so it needs no install. When it isn't sure, or on runs without
+  # a PR, `start-now` isn't `true` and get-affected decides: see test_e2e_api_after_affected.
+  plan-api-e2e:
+    name: Plan API E2E
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 5
+    outputs:
+      start-now: ${{ steps.plan.outputs.start-now }}
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          # Without a leading slash the pattern matches the package.json of every folder.
+          sparse-checkout: |
+            package.json
+            /.github/workflows/scripts/plan-api-e2e.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Plan API E2E
+        id: plan
+        if: ${{ github.event.pull_request.number }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -euo pipefail
+          files="$RUNNER_TEMP/pr-files.json"
+          if ! gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" | jq -c 'add // []' > "$files"; then
+            echo "::warning::Could not list the PR's files; API E2E waits for get-affected."
+            exit 0
+          fi
+          node .github/workflows/scripts/plan-api-e2e.mjs "$files" "$CHANGED_FILES"
+
   get-affected:
     name: Get Affected Packages
     runs-on: blacksmith-4vcpu-ubuntu-2404
@@ -156,6 +194,7 @@ jobs:
           fi
 
           all_docs=$(echo "$files" | jq 'all(.[]; type == "string" and startswith("docs/"))')
+          # Keep in sync with PROJECT_FOLDERS in scripts/plan-api-e2e.mjs.
           # Folders Nx maps to projects, plus folders no build or test reads. `.source` is not here:
           # print-affected-array.mjs maps it to the @novu/ee-* projects only, not to the apps that load them.
           outside_files=$(echo "$files" | jq -r --arg known '^(apps|libs|packages|enterprise|playground|docs|agent-inbox-docs|\.agents|\.cursor)/' \
@@ -229,7 +268,8 @@ jobs:
       # - test-unit-apps: every other `test-unit` project, in one job.
       # - api-e2e: false for docs-only PRs. Otherwise true when the API side is affected (@novu/api-service,
       #   @novu/worker or @novu/ee-*; Nx marks api-service affected when any lib or package it builds from
-      #   changes) or when a changed file is outside the Nx project folders.
+      #   changes) or when a changed file is outside the Nx project folders. Only read when plan-api-e2e
+      #   didn't already start the suite.
       # A `test-unit` that is not a JSON array fails this step, and with it the PR check: unknown input must
       # never skip tests.
       - name: Plan test jobs
@@ -516,9 +556,8 @@ jobs:
       deployments: write
       id-token: write
     name: E2E test API
-    needs: [get-affected]
-    # Runs when the API side is affected; see the "Plan test jobs" step in get-affected.
-    if: ${{ needs.get-affected.outputs.api-e2e == 'true' }}
+    needs: [plan-api-e2e]
+    if: ${{ needs.plan-api-e2e.outputs.start-now == 'true' }}
     uses: ./.github/workflows/reusable-api-e2e.yml
     with:
       # PRs opened from forks (community contributions) do not receive repo
@@ -526,6 +565,23 @@ jobs:
       # which checks out the private enterprise submodule using
       # ${{ secrets.SUBMODULES_SSH_KEY }}, fails immediately. Fall back to the community
       # edition Novu V2 e2e suite for fork PRs so the change still gets validated.
+      ee: ${{ github.event.pull_request.head.repo.fork != true }}
+    secrets: inherit
+
+  # The same suite for PRs that plan-api-e2e wasn't sure about. At most one of the two jobs runs.
+  test_e2e_api_after_affected:
+    permissions:
+      contents: read
+      packages: write
+      deployments: write
+      id-token: write
+    name: E2E test API (after get-affected)
+    needs: [plan-api-e2e, get-affected]
+    # Runs when the API side is affected; see the "Plan test jobs" step in get-affected.
+    if: ${{ needs.plan-api-e2e.outputs.start-now != 'true' && needs.get-affected.outputs.api-e2e == 'true' }}
+    uses: ./.github/workflows/reusable-api-e2e.yml
+    with:
+      # Fork PRs run the community suite, as in test_e2e_api.
       ee: ${{ github.event.pull_request.head.repo.fork != true }}
     secrets: inherit
 
@@ -552,6 +608,7 @@ jobs:
       - dependency-review
       - find-flags
       - lint-changed
+      - plan-api-e2e
       - get-affected
       - test_unit_providers
       - test_unit_packages
@@ -561,6 +618,7 @@ jobs:
       - typecheck_spec
       - validate_openapi
       - test_e2e_api
+      - test_e2e_api_after_affected
     steps:
       - name: Checkout workflow source
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
