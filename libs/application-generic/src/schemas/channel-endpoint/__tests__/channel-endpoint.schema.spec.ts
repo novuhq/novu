@@ -1,5 +1,6 @@
 import { ENDPOINT_TYPES } from '@novu/shared';
 import {
+  assertHostHeaderMatchesUrl,
   CHANNEL_ENDPOINT_SCHEMAS,
   getApiPropertyExamples,
   validateEndpointForTypeFromSchema,
@@ -131,5 +132,39 @@ describe('ChannelEndpointSchema', () => {
         extra: 'prop',
       })
     ).toBe(false);
+  });
+});
+
+describe('assertHostHeaderMatchesUrl', () => {
+  const assertHost = (url: string, headers?: Record<string, string>) => () =>
+    assertHostHeaderMatchesUrl(ENDPOINT_TYPES.TOOL_WEBHOOK, { url, headers });
+
+  it.each([
+    ['no headers', 'https://hooks.example.com/inbound', undefined],
+    ['no Host header', 'https://hooks.example.com/inbound', { Authorization: 'Bearer token' }],
+    ['the same host', 'https://hooks.example.com/inbound', { Host: 'hooks.example.com' }],
+    ['the same host in another letter case', 'https://hooks.example.com/inbound', { hOsT: 'Hooks.Example.com' }],
+    ['the same host with the default port', 'https://hooks.example.com/inbound', { Host: 'hooks.example.com:443' }],
+    ['the same host and port', 'http://hooks.example.com:8080/inbound', { Host: 'hooks.example.com:8080' }],
+  ])('accepts %s', (_name, url, headers) => {
+    expect(assertHost(url, headers)).not.toThrow();
+  });
+
+  it.each([
+    ['another site', 'https://hooks.example.com/inbound', { Host: 'other-site.example' }],
+    ['another site in any letter case', 'https://hooks.example.com/inbound', { hOsT: 'other-site.example' }],
+    ['another port', 'https://hooks.example.com/inbound', { Host: 'hooks.example.com:8443' }],
+    ['an empty host', 'https://hooks.example.com/inbound', { Host: '' }],
+    [
+      'another site next to the same host',
+      'https://hooks.example.com/inbound',
+      { Host: 'hooks.example.com', host: 'other-site.example' },
+    ],
+  ])('refuses %s', (_name, url, headers) => {
+    expect(assertHost(url, headers)).toThrow('The Host header must match the url.');
+  });
+
+  it('leaves other endpoint types alone', () => {
+    expect(() => assertHostHeaderMatchesUrl(ENDPOINT_TYPES.SLACK_CHANNEL, { channelId: 'C123456789' })).not.toThrow();
   });
 });

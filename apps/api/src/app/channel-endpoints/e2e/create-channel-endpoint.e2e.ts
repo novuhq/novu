@@ -778,6 +778,25 @@ describe('Create Channel Endpoint - /channel-endpoints (POST) #novu-v2', () => {
     expect((storedEndpoint?.endpoint as { method?: string })?.method).to.equal('POST');
   });
 
+  it('should reject a tool_webhook endpoint whose Host header is not the host of its url', async () => {
+    const integration = await createToolWebhookIntegration(session);
+    const subscriber = await createSubscribersService(session).createSubscriber();
+    const createWithHost = (host: string) =>
+      session.testAgent.post('/v1/channel-endpoints').send({
+        integrationIdentifier: integration.identifier,
+        subscriberId: subscriber.subscriberId,
+        type: ENDPOINT_TYPES.TOOL_WEBHOOK,
+        endpoint: { url: VALID_TOOL_WEBHOOK_URL, headers: { Host: host } },
+      });
+
+    const rejected = await createWithHost('other-site.example');
+    expect(rejected.status).to.equal(400);
+    expect(rejected.body.message).to.equal('The Host header must match the url.');
+
+    const accepted = await createWithHost(new URL(VALID_TOOL_WEBHOOK_URL).host);
+    expect(accepted.status).to.equal(201);
+  });
+
   it('should allow creating multiple tool_webhook endpoints for the same subscriber and integration', async () => {
     const integration = await createToolWebhookIntegration(session);
     const subscribersService = createSubscribersService(session);

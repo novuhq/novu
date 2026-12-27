@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  assertHostHeaderMatchesUrl,
   decryptChannelEndpoint,
   encryptChannelEndpoint,
   InstrumentUsecase,
@@ -41,6 +42,7 @@ export class UpdateChannelEndpoint {
 
     // Validate that the new endpoint matches the existing type
     validateEndpointForType(existingChannelEndpoint.type, endpoint);
+    assertHostHeaderMatchesUrl(existingChannelEndpoint.type, endpoint);
 
     const updatedChannelEndpoint = await this.updateChannelEndpoint(command, existingChannelEndpoint, endpoint);
 

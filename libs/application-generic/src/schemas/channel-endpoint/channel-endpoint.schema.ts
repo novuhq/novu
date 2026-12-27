@@ -244,6 +244,34 @@ export function validateEndpointForType(type: ChannelEndpointType, endpoint: Rec
   }
 }
 
+/**
+ * A tool webhook request always goes to the site in its url, whatever `Host` header the endpoint has. An endpoint that
+ * names another site is refused, so nobody saves a header that is never sent.
+ */
+export function assertHostHeaderMatchesUrl(type: ChannelEndpointType, endpoint: object): void {
+  if (type !== ENDPOINT_TYPES.TOOL_WEBHOOK) {
+    return;
+  }
+
+  const { url, headers } = endpoint as { url: string; headers?: Record<string, string> };
+  const hosts = Object.entries(headers ?? {}).filter(([name]) => name.toLowerCase() === 'host');
+
+  if (hosts.some(([, host]) => !isHostOfUrl(host, url))) {
+    throw new BadRequestException('The Host header must match the url.');
+  }
+}
+
+function isHostOfUrl(host: string, url: string): boolean {
+  try {
+    const parsedUrl = new URL(url);
+
+    // Parsed the same way as the url, so letter case and a default port don't matter.
+    return new URL(`${parsedUrl.protocol}//${host}`).host === parsedUrl.host;
+  } catch {
+    return false;
+  }
+}
+
 // Compile-time exhaustiveness check: this will cause a TypeScript error if any ENDPOINT_TYPE is missing from schemas
 function _assertExhaustiveSchemas(): void {
   const _check: Record<ChannelEndpointType, unknown> = CHANNEL_ENDPOINT_SCHEMAS;

@@ -97,7 +97,10 @@ Headers are merged in this order (later keys override earlier ones):
 
 Use endpoint or step headers to override integration defaults — for example, swap an `Authorization` token per subscriber without changing the integration.
 
-You can set a `Host` header only in the integration **Headers**. Novu ignores a `Host` header from an endpoint or a step, because it could send the other headers to a different site on the same server.
+You can set a custom `Host` header only in the integration **Headers**. From an endpoint or a step it could send the other headers to a different site on the same server, so:
+
+- Creating or updating an endpoint with a `Host` header that doesn't match its `url` returns a `400` error.
+- Novu ignores a `Host` header from a step or a trigger override and uses the host of the URL.
 
 ### HTTP method
 
