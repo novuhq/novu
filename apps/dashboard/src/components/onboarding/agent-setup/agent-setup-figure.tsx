@@ -4,6 +4,8 @@ import { RiArrowDownSFill, RiMoreFill, RiSettingsLine } from 'react-icons/ri';
 import { STEP_TYPE_TO_ICON } from '@/components/icons/utils';
 import { STEP_TYPE_LABELS } from '@/utils/constants';
 import { cn } from '@/utils/ui';
+import type { LiveInbox } from './live-inbox';
+import { LiveInboxPreview } from './live-inbox-preview';
 
 const ASSETS = '/images/onboarding/agent-setup';
 
@@ -186,8 +188,9 @@ function AgentWorkflow({ workflow }: { workflow: AgentSetupFigureWorkflow }) {
 
 /** What the Inbox of the user's app shows: nothing yet, a connected Inbox that waits, or the delivered notification. */
 export type AgentSetupFigureInbox =
-  | { status: 'not-connected' | 'connected' }
-  | { status: 'delivered'; notification: { title: string; body?: string } };
+  | { status: 'not-connected' }
+  | { status: 'connected'; live?: LiveInbox }
+  | { status: 'delivered'; notification: { title: string; body?: string }; live?: LiveInbox };
 
 function InboxPreview({
   isListening,
@@ -320,7 +323,8 @@ const STRIPES_STYLE = {
 /**
  * The right panel of the agent setup screen: a workflow in Novu wired to the Inbox in the user's app. Without a
  * `workflow` it is the demo drawing. With one, it shows that workflow and an Inbox that waits for its notification.
- * `inbox` tells if the Inbox of the user's app is connected, and gives the notification it received.
+ * `inbox` tells if the Inbox of the user's app is connected, and gives the notification it received. With `live`
+ * it also says how to open that Inbox here, and the real Inbox takes the place of the drawn one.
  */
 export function AgentSetupFigure({
   workflow,
@@ -329,6 +333,15 @@ export function AgentSetupFigure({
   workflow?: AgentSetupFigureWorkflow;
   inbox?: AgentSetupFigureInbox;
 }) {
+  const drawnInbox = (
+    <InboxPreview
+      isListening={Boolean(workflow)}
+      delivered={inbox.status === 'delivered' ? inbox.notification : undefined}
+    />
+  );
+  // Once the user's app loaded the Inbox, the real one is shown in place of the drawing, with the look of that app.
+  const live = inbox.status === 'not-connected' ? undefined : inbox.live;
+
   return (
     <div aria-hidden className="relative flex size-full items-center justify-center overflow-hidden">
       <div className="absolute inset-0 opacity-50" style={STRIPES_STYLE} />
@@ -371,10 +384,7 @@ export function AgentSetupFigure({
               )}
               <span className="h-px w-[66px] shrink-0 bg-[#18181b0a]" />
             </Label>
-            <InboxPreview
-              isListening={Boolean(workflow)}
-              delivered={inbox.status === 'delivered' ? inbox.notification : undefined}
-            />
+            {live ? <LiveInboxPreview inbox={live} fallback={drawnInbox} /> : drawnInbox}
           </div>
         </div>
       </div>

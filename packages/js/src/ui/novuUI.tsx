@@ -9,6 +9,7 @@ import { type AppearanceStore, createAppearanceStore } from './core/stores/appea
 import { type CountsStore, createCountsStore } from './core/stores/counts';
 import { createInboxStore, type InboxStore } from './core/stores/inbox';
 import { createLocalizationStore, type LocalizationStore } from './core/stores/localization';
+import { createThemeReportEffect } from './core/stores/theme-report';
 import { generateRandomString } from './core/style/cn';
 import type {
   AllAppearance,
@@ -141,6 +142,7 @@ export class NovuUI {
         container: this.#container,
         defaultCss: css,
       });
+      createThemeReportEffect({ novu, appearance: this.#appearance, container: this.#container });
       const localization = createLocalizationStore(this.#localization);
       const inbox = createInboxStore({
         novu,
