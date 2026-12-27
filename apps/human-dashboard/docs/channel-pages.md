@@ -81,8 +81,8 @@ carousel. No signed Figma asset URLs are used at runtime.
 Run from the monorepo root with Node 24 and the pinned pnpm:
 
 ```sh
-CI=true npx --yes pnpm@11.28.2 --filter @novu/human-dashboard... install --frozen-lockfile
-npx --yes pnpm@11.28.2 --filter @novu/human-dashboard dev
+CI=true npx --yes pnpm@12.31.0 --filter @novu/human-dashboard... install --frozen-lockfile
+npx --yes pnpm@12.31.0 --filter @novu/human-dashboard dev
 ```
 
 The sparse checkout needs existing `patches/` for the frozen lockfile and

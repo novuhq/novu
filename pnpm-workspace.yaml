@@ -896,6 +896,8 @@ allowBuilds:
   nestjs-pino: false
   nice-napi: true
   nx: true
+  # pnpm 12 is a native binary that its install script links into place.
+  pnpm: true
   protobufjs: true
   react-icons: true
   sharp: true
