@@ -76,11 +76,11 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
       users: {
         getOrganizationMembershipList: sinon.stub().resolves({
           data: [
-            membershipOf(enterprise.id),
-            membershipOf(secondEnterprise.id),
-            membershipOf(free.id),
+            membershipOf(enterprise),
+            membershipOf(secondEnterprise),
+            membershipOf(free),
             // An organization of another region: its Novu id isn't in this region's database.
-            membershipOf('5f1d7f5e9d3e2a1b2c3d4e5f'),
+            membershipOf({ id: '5f1d7f5e9d3e2a1b2c3d4e5f', clerkId: 'org_of_another_region' }),
             // An organization Clerk has but Novu hasn't linked yet.
             { organization: { id: 'org_unlinked', publicMetadata: {} } },
           ],
@@ -139,10 +139,10 @@ describe('Recording access changes reported by Clerk #novu-v2', () => {
   }
 
   /** Emma's membership as Clerk's API lists it: she is an admin in each organization. */
-  function membershipOf(novuOrganizationId: string) {
+  function membershipOf({ id, clerkId }: { id: string; clerkId: string }) {
     return {
       role: 'org:admin',
-      organization: { id: `org_of_${novuOrganizationId}`, publicMetadata: { externalOrgId: novuOrganizationId } },
+      organization: { id: clerkId, publicMetadata: { externalOrgId: id } },
       publicUserData: { userId: clerkUserId, imageUrl: EMMA_PHOTO },
     };
   }

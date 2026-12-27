@@ -1,7 +1,7 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { HttpRequestHeaderKeysEnum } from '@novu/application-generic';
-import { EnvironmentRepository } from '@novu/dal';
+import { HttpRequestHeaderKeysEnum, PinoLogger } from '@novu/application-generic';
+import { CommunityOrganizationRepository, CommunityUserRepository, EnvironmentRepository } from '@novu/dal';
 import { ALL_PERMISSIONS, ApiAuthSchemeEnum, MemberRoleEnum, UserSessionData } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
@@ -20,6 +20,11 @@ describe('ClerkStrategy', () => {
   let strategy: typeof ClerkStrategy;
   let mockEnvironmentRepository: { findOne: sinon.SinonStub };
   let mockLinkEntitiesService: { linkInternalExternalEntities: sinon.SinonStub };
+  let mockOrganizationRepository: { findOne: sinon.SinonStub };
+  let mockUserRepository: { findOne: sinon.SinonStub };
+
+  const NOVU_ORGANIZATION_ID = '6650a0000000000000000002';
+  const NOVU_USER_ID = '6650a0000000000000000001';
 
   const mockRequest = {
     headers: {
@@ -52,11 +57,17 @@ describe('ClerkStrategy', () => {
       }),
     };
 
+    mockOrganizationRepository = { findOne: sinon.stub().resolves(null) };
+    mockUserRepository = { findOne: sinon.stub().resolves(null) };
+
     const moduleRef = await Test.createTestingModule({
       providers: [
         ClerkStrategy,
         { provide: EnvironmentRepository, useValue: mockEnvironmentRepository },
         { provide: LinkEntitiesService, useValue: mockLinkEntitiesService },
+        { provide: CommunityOrganizationRepository, useValue: mockOrganizationRepository },
+        { provide: CommunityUserRepository, useValue: mockUserRepository },
+        { provide: PinoLogger, useValue: { setContext: sinon.stub(), warn: sinon.stub() } },
       ],
     }).compile();
 
@@ -110,6 +121,53 @@ describe('ClerkStrategy', () => {
         expect(err).to.be.instanceOf(UnauthorizedException);
         expect(err.message).to.equal('Cannot find environment');
       }
+    });
+
+    async function expectRejected(claims: Partial<typeof ClerkJwtPayload>) {
+      const error = await strategy.validate(mockRequest, { ...mockPayload, ...claims }).catch((caught) => caught);
+
+      expect(error).to.be.instanceOf(UnauthorizedException);
+      expect(mockLinkEntitiesService.linkInternalExternalEntities.called).to.equal(false);
+    }
+
+    it('accepts an organization and a user that Novu links to the same Clerk ones', async () => {
+      mockOrganizationRepository.findOne.resolves({ _id: NOVU_ORGANIZATION_ID });
+      mockUserRepository.findOne.resolves({ _id: NOVU_USER_ID, externalId: mockPayload._id });
+
+      await strategy.validate(mockRequest, {
+        ...mockPayload,
+        externalOrgId: NOVU_ORGANIZATION_ID,
+        externalId: NOVU_USER_ID,
+      });
+
+      expect(mockOrganizationRepository.findOne.firstCall.args[0]).to.deep.equal({
+        _id: NOVU_ORGANIZATION_ID,
+        externalId: mockPayload.org_id,
+      });
+    });
+
+    it('rejects an organization that Novu does not link to the Clerk one', async () => {
+      await expectRejected({ externalOrgId: NOVU_ORGANIZATION_ID });
+    });
+
+    it('rejects a user that Novu links to another Clerk user', async () => {
+      mockUserRepository.findOne.resolves({ _id: NOVU_USER_ID, externalId: 'clerk-user-other' });
+
+      await expectRejected({ externalId: NOVU_USER_ID });
+    });
+
+    it('accepts a user that is not in this region yet', async () => {
+      const session = await strategy.validate(mockRequest, { ...mockPayload, externalId: NOVU_USER_ID });
+
+      expect(session._id).to.equal('internal-user-123');
+    });
+
+    it('rejects malformed Novu ids without a database lookup', async () => {
+      await expectRejected({ externalOrgId: 'not-an-id' });
+      await expectRejected({ externalId: 'not-an-id' });
+
+      expect(mockOrganizationRepository.findOne.called).to.equal(false);
+      expect(mockUserRepository.findOne.called).to.equal(false);
     });
   });
 });

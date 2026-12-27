@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { ClerkClient, Organization, OrganizationMembership, User } from '@clerk/backend';
 
 type UserAPI = ClerkClient['users'];
@@ -22,6 +23,14 @@ export class ClerkClientMock {
   ]);
 
   private clerkOrganizationMemberships = [CLERK_ORGANIZATION_1_MEMBERSHIP_1];
+
+  /** Adds an organization of its own for a test session, so that no other session links it to another Novu one. */
+  addOrganization(): string {
+    const id = `clerk_org_${randomUUID()}`;
+    this.clerkOrganizations.set(id, { ...CLERK_ORGANIZATION_1, id } as Organization);
+
+    return id;
+  }
 
   private getUserById(userId: string) {
     const user = this.clerkUsers.get(userId);
