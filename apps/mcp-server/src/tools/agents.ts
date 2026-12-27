@@ -47,7 +47,7 @@ const CONNECT_AGENT_DESCRIPTION = [
 const UPDATE_AGENT_DESCRIPTION = [
 	"Update an existing Novu agent by its identifier (slug).",
 	"Provide at least one field to change.",
-	"In production environments only active and bridgeUrl may be modified — name, description, and behavior fields return 403.",
+	"In production environments only active and bridgeUrl may be modified — name, description, and behavior fields return 403. There, only an Owner, an Admin or an API key may set bridgeUrl.",
 	"Behavior fields (acknowledgeOnReceived, reactionOnResolved, subscriberAccess) are flattened and merged on the server.",
 ].join(" ");
 
