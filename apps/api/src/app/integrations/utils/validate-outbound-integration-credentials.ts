@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { resolveSafeInfobipBaseUrl, resolveSafeProviderUrl } from '@novu/providers';
 import {
   assertAllowedSinchSmsRegion,
+  ChatProviderIdEnum,
   EmailProviderIdEnum,
   ICredentials,
   isAllowedSesSmtpHost,
@@ -57,6 +58,10 @@ async function assertSafeWebhookDestinations(providerId: string, credentials: IC
     providerId === ToolProviderIdEnum.Webhook
   ) {
     await assertSafeCredentialUrl(credentials.webhookUrl, 'Webhook URL');
+  }
+
+  if (providerId === ChatProviderIdEnum.RocketChat || providerId === ChatProviderIdEnum.GetStream) {
+    await assertSafeCredentialUrl(credentials.baseUrl, 'Server URL');
   }
 
   if (providerId === SmsProviderIdEnum.GenericSms) {

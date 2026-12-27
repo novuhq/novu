@@ -12,8 +12,10 @@ export class GetstreamChatHandler extends BaseChatHandler {
   buildProvider(credentials: ICredentials) {
     const config: {
       apiKey: string;
+      baseUrl?: string;
     } = {
       apiKey: credentials.apiKey as string,
+      baseUrl: credentials.baseUrl,
     };
     this.provider = new GetstreamChatProvider(config);
   }
