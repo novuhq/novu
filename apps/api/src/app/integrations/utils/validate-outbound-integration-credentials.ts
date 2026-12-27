@@ -15,7 +15,11 @@ import {
   resolvePublicAddresses,
   SsrfBlockedError,
 } from '@novu/shared/utils/ssrf-url-validation';
-import { assertSafeSmtpOutboundTargetSync } from '@novu/shared/utils/validate-smtp-outbound-target';
+import {
+  assertSafeSmtpHostFormat,
+  assertSafeSmtpOutboundTargetSync,
+  assertSafeSmtpPort,
+} from '@novu/shared/utils/validate-smtp-outbound-target';
 
 /**
  * Rejects operator-supplied destinations that point at internal infrastructure, so a
@@ -64,6 +68,25 @@ async function assertSafeWebhookDestinations(providerId: string, credentials: IC
   }
 }
 
+function assertSafeSmtpCredentials(providerId: string, credentials: ICredentials): void {
+  if (providerId === EmailProviderIdEnum.CustomSMTP) {
+    assertSafeSmtpOutboundTargetSync(credentials.host, credentials.port, {
+      secure: credentials.secure,
+      requireTls: credentials.requireTls,
+      ignoreTls: credentials.ignoreTls,
+    });
+  }
+
+  if (providerId === EmailProviderIdEnum.EmailJS) {
+    assertSafeSmtpHostFormat(credentials.host);
+
+    // The port is optional: emailjs falls back to the standard SMTP ports.
+    if (credentials.port) {
+      assertSafeSmtpPort(credentials.port);
+    }
+  }
+}
+
 /** SES with SMTP credentials needs both of them, and sends only to AWS's own SMTP endpoints. */
 function assertValidSesSmtpCredentials(credentials: ICredentials): void {
   if (credentials.authMethod !== 'smtp') {
@@ -90,13 +113,7 @@ export async function validateOutboundIntegrationCredentials(
   }
 
   try {
-    if (providerId === EmailProviderIdEnum.CustomSMTP) {
-      assertSafeSmtpOutboundTargetSync(credentials.host, credentials.port, {
-        secure: credentials.secure,
-        requireTls: credentials.requireTls,
-        ignoreTls: credentials.ignoreTls,
-      });
-    }
+    assertSafeSmtpCredentials(providerId, credentials);
 
     if (providerId === SmsProviderIdEnum.Sinch) {
       assertAllowedSinchSmsRegion(credentials.region);

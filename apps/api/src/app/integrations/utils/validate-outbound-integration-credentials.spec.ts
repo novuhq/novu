@@ -223,6 +223,23 @@ describe('validateOutboundIntegrationCredentials', () => {
     });
   });
 
+  it('blocks private EmailJS targets', async () => {
+    for (const host of ['127.0.0.1', '10.0.0.1', '169.254.169.254', 'localhost']) {
+      await expectRejection(
+        validateOutboundIntegrationCredentials(EmailProviderIdEnum.EmailJS, { host, port: '587' }),
+        'not allowed'
+      );
+    }
+  });
+
+  it('allows a public EmailJS host with or without a port', async () => {
+    await validateOutboundIntegrationCredentials(EmailProviderIdEnum.EmailJS, {
+      host: 'smtp.example.com',
+      port: '587',
+    });
+    await validateOutboundIntegrationCredentials(EmailProviderIdEnum.EmailJS, { host: 'smtp.example.com' });
+  });
+
   describe('Amazon SES SMTP', () => {
     const smtp = { authMethod: 'smtp' as const, user: 'smtp-user', password: 'smtp-password', region: 'us-east-1' };
 

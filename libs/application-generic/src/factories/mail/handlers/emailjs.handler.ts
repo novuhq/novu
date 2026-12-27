@@ -1,5 +1,6 @@
 import { EmailJsProvider, IEmailJsConfig } from '@novu/providers';
 import { ChannelTypeEnum, EmailProviderIdEnum, ICredentials } from '@novu/shared';
+import { assertSafeSmtpHostFormat } from '@novu/shared/utils/validate-smtp-outbound-target';
 import { BaseEmailHandler } from './base.handler';
 
 /**
@@ -12,6 +13,8 @@ export class EmailJsHandler extends BaseEmailHandler {
     super(EmailProviderIdEnum.EmailJS, ChannelTypeEnum.EMAIL);
   }
   buildProvider(credentials: ICredentials, from?: string) {
+    assertSafeSmtpHostFormat(credentials.host);
+
     const config: IEmailJsConfig = {
       from: from as string,
       host: credentials.host as string,
