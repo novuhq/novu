@@ -26,6 +26,7 @@ import {
 } from '@novu/shared';
 import { RequireAuthentication } from '../../../auth/framework/auth.decorator';
 import { ExternalApiAccessible, OAuthAccessible } from '../../../auth/framework/external-api.decorator';
+import { RestrictProductionIntegrations } from '../../../integrations/integration-role.guard';
 import { ThrottlerCategory } from '../../../rate-limiting/guards';
 import {
   ApiCommonResponses,
@@ -470,6 +471,7 @@ export class AgentIntegrationsController {
   })
   @ApiNotFoundResponse({ description: 'The agent or integration was not found.' })
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
+  @RestrictProductionIntegrations()
   startAgentPhotonDeviceAuth(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,
@@ -501,6 +503,7 @@ export class AgentIntegrationsController {
   })
   @ApiNotFoundResponse({ description: 'The agent or integration was not found.' })
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
+  @RestrictProductionIntegrations()
   pollAgentPhotonDeviceAuth(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,

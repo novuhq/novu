@@ -45,6 +45,84 @@ export type AgentSetupStepProgress = {
 
 export type AgentSetupWorkflow = { workflowId: string; name: string };
 
+/** The appearance variables of `<Inbox />` that the app reports: its colors, font size and corner radius. */
+export const INBOX_THEME_VARIABLES = [
+  'colorBackground',
+  'colorForeground',
+  'colorPrimary',
+  'colorPrimaryForeground',
+  'colorSecondary',
+  'colorSecondaryForeground',
+  'colorCounter',
+  'colorCounterForeground',
+  'colorNeutral',
+  'colorShadow',
+  'colorRing',
+  'colorStripes',
+  'colorSeverityHigh',
+  'colorSeverityMedium',
+  'colorSeverityLow',
+  'fontSize',
+  'borderRadius',
+] as const;
+
+export type InboxThemeVariable = (typeof INBOX_THEME_VARIABLES)[number];
+
+export const INBOX_THEME_VALUE_MAX_LENGTH = 100;
+export const INBOX_THEME_FONT_FAMILY_MAX_LENGTH = 200;
+
+/**
+ * What a theme value can hold: a color, a size or a list of font names. The dashboard puts these values in a style
+ * sheet, so a value cannot close a rule or open a new one.
+ */
+export const INBOX_THEME_VALUE_PATTERN = /^[\w#%(),.\s/+'"-]+$/;
+
+/** How long after the Inbox first connects its app is asked for the theme, and a reported theme is saved. */
+export const INBOX_THEME_REPORT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How the Inbox of the user's app looks, as far as its `appearance` says it in plain values. Styles set by class
+ * names, by element style objects or by custom renderers are not part of it.
+ */
+export type InboxTheme = {
+  /** The variables the app set, with those of its base themes. A variable the app left at its default is absent. */
+  variables?: Partial<Record<InboxThemeVariable, string>>;
+  /** The font family the Inbox inherits from the page. */
+  fontFamily?: string;
+};
+
+function cleanThemeValue(value: unknown, maxLength: number): string | undefined {
+  if (typeof value !== 'string') return undefined;
+
+  const trimmed = value.trim();
+
+  return trimmed && trimmed.length <= maxLength && INBOX_THEME_VALUE_PATTERN.test(trimmed) ? trimmed : undefined;
+}
+
+/**
+ * The theme an app sent, with only the values Novu keeps. An unknown variable or a value that is not a plain CSS
+ * value is left out: a newer or a wrong client does not fail the request. Without any value left there is no theme.
+ */
+export function sanitizeInboxTheme(input: unknown): InboxTheme | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+
+  const { variables: rawVariables, fontFamily: rawFontFamily } = input as Record<string, unknown>;
+  const source = rawVariables && typeof rawVariables === 'object' ? (rawVariables as Record<string, unknown>) : {};
+  const variables: Partial<Record<InboxThemeVariable, string>> = {};
+
+  for (const name of INBOX_THEME_VARIABLES) {
+    const value = cleanThemeValue(source[name], INBOX_THEME_VALUE_MAX_LENGTH);
+    if (value) variables[name] = value;
+  }
+
+  const fontFamily = cleanThemeValue(rawFontFamily, INBOX_THEME_FONT_FAMILY_MAX_LENGTH);
+  const hasVariables = Object.keys(variables).length > 0;
+
+  if (!hasVariables && !fontFamily) return undefined;
+
+  return { ...(hasVariables ? { variables } : {}), ...(fontFamily ? { fontFamily } : {}) };
+}
+
 /** The app whose Inbox connected: who the first notification goes to. */
 export type AgentSetupInbox = {
   /** The subscriber id the app gave `<Inbox />`, or the newest subscriber when Novu did not record it. */
@@ -56,6 +134,8 @@ export type AgentSetupInbox = {
    * notifications sent with the same context. Absent when the app gave none.
    */
   context?: Record<string, string>;
+  /** Absent until the app reports it. An app with an older `@novu/js` never does. */
+  theme?: InboxTheme;
 };
 
 /** The first notification that reached the Inbox. */

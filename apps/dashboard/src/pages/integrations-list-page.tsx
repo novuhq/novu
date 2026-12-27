@@ -5,6 +5,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { PageMeta } from '@/components/page-meta';
 import { PermissionButton } from '@/components/primitives/permission-button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/primitives/tabs';
+import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { DashboardLayout } from '../components/dashboard-layout';
 import { DataSourcesEmptyState } from '../components/integrations/components/data-sources-empty-state';
@@ -24,6 +25,7 @@ const TAB_CONTENT_CLASS_NAME = 'mt-0! px-2.5 pt-6 pb-2.5';
 
 export function IntegrationsListPage() {
   const navigate = useNavigate();
+  const canManage = useCanManageIntegrations();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<IntegrationStoreTab>('channels');
 
@@ -60,6 +62,7 @@ export function IntegrationsListPage() {
               <IntegrationSearchInput value={searchQuery} onChange={setSearchQuery} />
               <PermissionButton
                 permission={PermissionsEnum.INTEGRATION_WRITE}
+                permissionCheck={() => canManage()}
                 size="xs"
                 variant="primary"
                 mode="gradient"

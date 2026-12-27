@@ -165,6 +165,11 @@ const integrationSchema = new Schema<IntegrationDBModel>(
       _subscriberId: Schema.Types.ObjectId,
       origin: Schema.Types.String,
       contextKeys: { type: [Schema.Types.String], default: undefined },
+      connectedAt: Schema.Types.Date,
+      theme: {
+        variables: Schema.Types.Mixed,
+        fontFamily: Schema.Types.String,
+      },
     },
     verificationError: {
       message: Schema.Types.String,

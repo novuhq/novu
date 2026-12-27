@@ -94,10 +94,6 @@ jobs:
       deployments: write
       id-token: write
     steps:
-      # Get current branch name
-      - name: Get branch name
-        id: branch-name
-        uses: tj-actions/branch-names@e497ceb8ccd43fd9573cf2e375216625bc411d1f # v9.0.0
       # Get base branch name to compare with. Base branch on a PR, "main" branch on pushing.
       - name: Get base branch name
         id: get-base-branch-name
@@ -199,7 +195,8 @@ jobs:
         # of writing its last log line as the output.
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-          CURRENT_BRANCH: ${{ steps.branch-name.outputs.current_branch }}
+          # The PR's head branch on pull requests, the pushed branch otherwise.
+          CURRENT_BRANCH: ${{ github.head_ref || github.ref_name }}
           BASE_BRANCH: ${{ steps.get-base-branch-name.outputs.branch }}
         run: |
           set -euo pipefail

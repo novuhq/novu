@@ -54,7 +54,7 @@ import { isValidEmailForLookup, normalizeEmailForLookup } from '../../shared/uti
 import { extractMsTeamsTenantId } from '../../shared/util/msteams-activity';
 import { type AutoProvisionPlatform, shouldAutoProvisionInbound } from '../../shared/util/platform-endpoint-config';
 import { asRecord } from '../../shared/util/raw-record';
-import { extractWorkspaceId } from '../../shared/util/workspace-id';
+import { inboundWorkspaceIdOf } from '../../shared/util/slack-event-workspace';
 import { decideInboundAccess, type InboundAccess, type InboundSender, replyToRefusal } from '../access/inbound-access';
 import { InboundAckService } from '../ack/inbound-ack.service';
 import { AgentAttachmentStorage, type StoredAttachment } from '../conversation/agent-attachment-storage.service';
@@ -544,7 +544,7 @@ export class AgentInboundHandler implements OnModuleInit {
       platformUserId: message.author.userId,
       firstMessageText: resolveInboundFirstMessageText(config.platform, message),
       isDirectMessage: thread.isDM,
-      workspaceId: extractWorkspaceId(config.platform, message.raw) ?? undefined,
+      workspaceId: inboundWorkspaceIdOf(config.platform, message.raw),
       identifier: this.webChatConversationIdentifier(config.platform, platformThreadId),
       notificationId: workflowOriginResolution?.notificationId,
       contextKeys:
@@ -855,6 +855,7 @@ export class AgentInboundHandler implements OnModuleInit {
             // records which (possibly external customer) tenant the user belongs to.
             platformTenantId:
               config.platform === AgentPlatformEnum.TEAMS ? extractMsTeamsTenantId(message.raw) : undefined,
+            inboundWorkspaceId: inboundWorkspaceIdOf(config.platform, message.raw),
           }),
           isVerifiedEmailSender,
         };
@@ -865,6 +866,7 @@ export class AgentInboundHandler implements OnModuleInit {
           agentId,
           config,
           platformUserId: message.author.userId,
+          raw: message.raw,
           operation: 'resolve-subscriber',
         }),
         isVerifiedEmailSender,
@@ -978,6 +980,8 @@ export class AgentInboundHandler implements OnModuleInit {
           agentId,
           config,
           platformUserId,
+          // Read in the thread of this message, so in its workspace.
+          raw: message.raw,
           operation: 'resolve-subscriber-thread-history',
         });
         const access = await this.decideInboundAccess({
@@ -1485,11 +1489,14 @@ export class AgentInboundHandler implements OnModuleInit {
     agentId,
     config,
     platformUserId,
+    raw,
     operation,
   }: {
     agentId: string;
     config: ResolvedAgentConfig;
     platformUserId: string;
+    /** The platform payload, which says the workspace the turn happened in. */
+    raw: unknown;
     operation: string;
   }): Promise<SubscriberResolution> {
     try {
@@ -1502,6 +1509,8 @@ export class AgentInboundHandler implements OnModuleInit {
         agentIdentifier: config.agentIdentifier,
         // A relay's WhatsApp senders are its contacts only by a number they proved, never by a profile phone.
         isHumanRelay: config.isHumanRelay,
+        inboundWorkspaceId: inboundWorkspaceIdOf(config.platform, raw),
+        isOpenAccess: config.subscriberAccess === AgentSubscriberAccessEnum.OPEN,
       });
     } catch (err) {
       this.logger.warn(err, `[agent:${agentId}] Subscriber resolution failed (${operation}), continuing without it`);
@@ -1775,7 +1784,7 @@ export class AgentInboundHandler implements OnModuleInit {
     switch (config.platform) {
       case AgentPlatformEnum.SLACK: {
         try {
-          const workspaceId = extractWorkspaceId(config.platform, message.raw) ?? undefined;
+          const workspaceId = inboundWorkspaceIdOf(config.platform, message.raw);
           const installation = await this.agentConfigResolver.resolveSlackInstallation(
             config.environmentId,
             config.organizationId,
@@ -1988,7 +1997,13 @@ export class AgentInboundHandler implements OnModuleInit {
       return;
     }
 
-    const resolution = await this.resolveEventSubscriber(agentId, config, platformUserId, 'message-updated');
+    const resolution = await this.resolveEventSubscriber(
+      agentId,
+      config,
+      platformUserId,
+      message.raw,
+      'message-updated'
+    );
 
     // Contacts only: a stranger can't change the inbox by editing a message either.
     if (await this.isKeptOutOfAgentInbox(agentId, config, getResolvedSubscriberId(resolution))) {
@@ -2127,7 +2142,7 @@ export class AgentInboundHandler implements OnModuleInit {
     const resolution: SubscriberResolution | undefined =
       !previousAuthor?.userId && storedSenderSubscriberId
         ? { outcome: 'resolved', subscriberId: storedSenderSubscriberId }
-        : await this.resolveEventSubscriber(agentId, config, platformUserId, 'message-deleted');
+        : await this.resolveEventSubscriber(agentId, config, platformUserId, event.raw, 'message-deleted');
 
     // Contacts only: a stranger can't change the inbox by deleting a message either.
     const senderSubscriberId = previousAuthor?.userId ? getResolvedSubscriberId(resolution) : storedSenderSubscriberId;
@@ -2226,7 +2241,7 @@ export class AgentInboundHandler implements OnModuleInit {
 
     const thread = event.thread ?? ({ id: threadId, channelId: '', isDM: false } as Thread);
 
-    const resolution = await this.resolveEventSubscriber(agentId, config, platformUserId, 'reaction');
+    const resolution = await this.resolveEventSubscriber(agentId, config, platformUserId, event.raw, 'reaction');
 
     // Contacts only: a stranger can't change the inbox by reacting either.
     if (await this.isKeptOutOfAgentInbox(agentId, config, getResolvedSubscriberId(resolution))) {
@@ -2378,13 +2393,20 @@ export class AgentInboundHandler implements OnModuleInit {
     agentId: string,
     config: ResolvedAgentConfig,
     platformUserId: string | undefined,
+    raw: unknown,
     operation: string
   ): Promise<SubscriberResolution | undefined> {
     if (!platformUserId) {
       return undefined;
     }
 
-    return this.resolveSubscriber({ agentId, config, platformUserId, operation: `resolve-subscriber-${operation}` });
+    return this.resolveSubscriber({
+      agentId,
+      config,
+      platformUserId,
+      raw,
+      operation: `resolve-subscriber-${operation}`,
+    });
   }
 
   private async buildExistingConversationTurn(params: {
@@ -2522,6 +2544,7 @@ export class AgentInboundHandler implements OnModuleInit {
       agentId,
       config,
       platformUserId: userId,
+      raw: rawEvent,
       operation: 'resolve-subscriber-action',
     });
     const subscriberId = getResolvedSubscriberId(actionResolution);
@@ -2566,7 +2589,7 @@ export class AgentInboundHandler implements OnModuleInit {
       platformUserId: userId,
       firstMessageText: `[action:${action.id}]`,
       isDirectMessage: thread.isDM,
-      workspaceId: extractWorkspaceId(config.platform, rawEvent) ?? undefined,
+      workspaceId: inboundWorkspaceIdOf(config.platform, rawEvent),
       notificationId: workflowOriginResolution?.notificationId,
       contextKeys:
         config.platform === AgentPlatformEnum.WEB_CHAT

@@ -12,7 +12,7 @@ import {
   createSlackIntegration,
   createSubscribersService,
 } from '../../channel-connections/e2e/helpers/channel-helpers';
-import { createToolWebhookIntegration, VALID_TOOL_WEBHOOK_URL } from './helpers/tool-webhook-helpers';
+import { createGrafanaIntegration, VALID_GRAFANA_WEBHOOK_URL } from './helpers/grafana-helpers';
 
 const H = HIDDEN_VALUE;
 const WEBHOOK_URL = 'https://hooks.example.com/maya-secret';
@@ -166,15 +166,15 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
   });
 
   it('refuses an Author’s update that keeps a hidden secret next to a new URL, so the secret goes nowhere new', async () => {
-    const integration = await createToolWebhookIntegration(session);
+    const integration = await createGrafanaIntegration(session);
     const subscriber = await createSubscribersService(session).createSubscriber();
-    const stored = { url: VALID_TOOL_WEBHOOK_URL, headers: { Authorization: 'Bearer maya-secret' } };
+    const stored = { url: VALID_GRAFANA_WEBHOOK_URL, authToken: 'maya-secret' };
     const { body: created } = await session.testAgent
       .post('/v1/channel-endpoints')
       .send({
         integrationIdentifier: integration.identifier,
         subscriberId: subscriber.subscriberId,
-        type: ENDPOINT_TYPES.TOOL_WEBHOOK,
+        type: ENDPOINT_TYPES.GRAFANA_ONCALL_INTEGRATION,
         endpoint: stored,
       })
       .expect(201);
@@ -183,7 +183,7 @@ describe('Channel credentials under Hide - /channel-endpoints, /channel-connecti
 
     const { body } = await session.testAgent
       .patch(`/v1/channel-endpoints/${endpointId}`)
-      .send({ endpoint: { url: 'https://attacker.example.com/hook', headers: { Authorization: H } } })
+      .send({ endpoint: { url: 'https://attacker.example.com/hook', authToken: H } })
       .expect(400);
     expect(body.message).to.equal(
       "Hidden values in endpoint can't be kept next to new ones. Send all of endpoint again."
@@ -231,15 +231,15 @@ describe('Channel credentials under Hide and the credentials mask - /channel-end
   });
 
   it('keeps the stored secrets when an Author saves back the masks they were shown', async () => {
-    const integration = await createToolWebhookIntegration(session);
+    const integration = await createGrafanaIntegration(session);
     const subscriber = await createSubscribersService(session).createSubscriber();
-    const stored = { url: VALID_TOOL_WEBHOOK_URL, headers: { Authorization: 'Bearer maya-secret-token' } };
+    const stored = { url: VALID_GRAFANA_WEBHOOK_URL, authToken: 'maya-secret-token' };
     const { body: created } = await session.testAgent
       .post('/v1/channel-endpoints')
       .send({
         integrationIdentifier: integration.identifier,
         subscriberId: subscriber.subscriberId,
-        type: ENDPOINT_TYPES.TOOL_WEBHOOK,
+        type: ENDPOINT_TYPES.GRAFANA_ONCALL_INTEGRATION,
         endpoint: stored,
       })
       .expect(201);
@@ -249,7 +249,7 @@ describe('Channel credentials under Hide and the credentials mask - /channel-end
     const { body: read } = await session.testAgent.get(`/v1/channel-endpoints/${endpointId}`).expect(200);
     expect(read.data.endpoint).to.deep.include({
       url: maskSecret(stored.url),
-      headers: { Authorization: maskSecret(stored.headers.Authorization) },
+      authToken: maskSecret(stored.authToken),
     });
 
     await session.testAgent

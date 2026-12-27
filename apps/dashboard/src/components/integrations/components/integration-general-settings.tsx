@@ -279,7 +279,7 @@ export function GeneralSettings({
           <>
             <Separator className={cn(!isManage && 'mt-2')} />
 
-            <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+            <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
               {configurations.map((group) => (
                 <ConfigurationGroup
                   integrationId={integrationId}

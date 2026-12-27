@@ -36,6 +36,7 @@ import { cn } from '../../../utils/ui';
 import { InlineToast } from '../../primitives/inline-toast';
 import { EnvironmentDropdown } from '../../side-navigation/environment-dropdown';
 import { IntegrationFormData } from '../types';
+import { useIntegrationFormEnvironments } from '../use-integration-form-environments';
 import { countIntegrationConditions, formatConditionsCount } from '../utils/integration-conditions';
 import { CredentialLinkProvider } from './credential-link-context';
 import { CredentialSection } from './credential-section';
@@ -352,12 +353,8 @@ export function IntegrationSettings({
 }: IntegrationConfigurationProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentEnvironment, environments } = useEnvironment();
-  // A Copilot setup link can name the environment to connect the provider in.
-  const linkedEnvironmentId = searchParams.get('environmentId');
-  const defaultEnvironmentId = environments?.some((env) => env._id === linkedEnvironmentId)
-    ? linkedEnvironmentId
-    : currentEnvironment?._id;
+  const { currentEnvironment } = useEnvironment();
+  const { environments, defaultEnvironmentId } = useIntegrationFormEnvironments(mode);
   // Adding an integration to another environment from its drawer keeps its name and identifier, so the two match up.
   const linkedName = searchParams.get('name');
   const linkedIdentifier = searchParams.get('identifier');
@@ -844,7 +841,7 @@ export function IntegrationSettings({
             />
           </SettingsSection>
           {hasCredentialFields && (
-            <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+            <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
               <SettingsSection
                 title={`${provider.displayName} credentials`}
                 defaultOpen
@@ -1010,7 +1007,7 @@ export function IntegrationSettings({
             }
           >
             {guidedSetupProviderId && (
-              <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+              <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
                 <GuidedCredentialsSetup
                   providerId={guidedSetupProviderId}
                   provider={provider}
@@ -1026,7 +1023,7 @@ export function IntegrationSettings({
               </Protect>
             )}
             {isCustomSmtp && (
-              <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+              <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
                 <CustomSmtpSetup
                   credentials={providerCredentials}
                   control={control}
@@ -1036,7 +1033,7 @@ export function IntegrationSettings({
               </Protect>
             )}
             {isTelegram && (
-              <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+              <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
                 <TelegramQuickSetup
                   control={control}
                   setValue={setValue}
@@ -1059,7 +1056,7 @@ export function IntegrationSettings({
                   onSetUpAzure={() => msTeamsQuickSetup.onSetUpAzure(form.getValues())}
                 />
               ) : (
-                <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+                <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
                   <MsTeamsManualSetup
                     appId={typeof typedClientId === 'string' ? typedClientId : undefined}
                     appName={name?.trim() ?? ''}
@@ -1095,7 +1092,7 @@ export function IntegrationSettings({
                   completeSignup={(completion) => whatsAppQuickSetup.completeSignup(form.getValues(), completion)}
                 />
               ) : (
-                <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+                <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
                   <WhatsAppManualSetup
                     credentialFields={
                       <div className="flex flex-col gap-3">
@@ -1140,7 +1137,7 @@ export function IntegrationSettings({
                   applicationIdentifier={selectedEnvironmentIdentifier}
                 />
               ) : (
-                <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+                <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
                   <SlackManualSetup
                     appId={slackAppId}
                     integrationIdentifier={identifier}
@@ -1288,7 +1285,7 @@ export function IntegrationSettings({
 
         {hasCredentialFields && (
           <div className="p-3">
-            <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+            <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
               <Accordion type="single" collapsible defaultValue="credentials">
                 <AccordionItem value="credentials">
                   <AccordionTrigger>

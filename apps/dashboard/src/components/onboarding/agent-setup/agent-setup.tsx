@@ -21,6 +21,7 @@ import { AgentPromptCard } from './agent-prompt-card';
 import { AgentSetupFigure, type AgentSetupFigureInbox, type AgentSetupFigureWorkflow } from './agent-setup-figure';
 import { loadChosenCodingAgent } from './coding-agents';
 import { formatAppHost } from './first-notification';
+import { type LiveInbox, liveInboxOf } from './live-inbox';
 import {
   FirstNotificationSteps,
   MethodSwitch,
@@ -59,6 +60,8 @@ type AgentSetupViewProps = AgentSetupProps & {
   firstNotification?: FirstNotificationState;
   /** `localhost:3000`: where the user's app loaded the Inbox, when Novu knows it. */
   appHost?: string;
+  /** How to open the Inbox of the user's app in the preview. Without it the preview is the drawn Inbox. */
+  liveInbox?: LiveInbox;
   onSkip: () => void;
   onGoToDashboard: () => void;
   onNextStep?: () => void;
@@ -105,13 +108,14 @@ function figureWorkflow(
 
 function figureInbox(
   liveProgress?: AgentSetupLiveProgress,
-  firstNotification?: FirstNotificationState
+  firstNotification?: FirstNotificationState,
+  live?: LiveInbox
 ): AgentSetupFigureInbox {
   if (!firstNotification) return { status: 'not-connected' };
 
   const { delivered } = firstNotification;
 
-  if (!delivered) return { status: 'connected' };
+  if (!delivered) return { status: 'connected', live };
 
   // An In-App message can have no subject. The name of the workflow that sent it is then its title. The agent can
   // send a workflow other than the one this screen sends.
@@ -119,7 +123,7 @@ function figureInbox(
   const title =
     delivered.subject ?? sentBy?.name ?? delivered.workflowId ?? firstNotification.workflow?.name ?? 'Notification';
 
-  return { status: 'delivered', notification: { title, body: delivered.body } };
+  return { status: 'delivered', notification: { title, body: delivered.body }, live };
 }
 
 function plural(count: number, noun: string): string {
@@ -132,6 +136,7 @@ export function AgentSetupView({
   liveProgress,
   firstNotification,
   appHost,
+  liveInbox,
   onManualSetup,
   onPromptUse,
   onSkip,
@@ -147,7 +152,7 @@ export function AgentSetupView({
       figure={
         <AgentSetupFigure
           workflow={figureWorkflow(liveProgress, firstNotification)}
-          inbox={figureInbox(liveProgress, firstNotification)}
+          inbox={figureInbox(liveProgress, firstNotification, liveInbox)}
         />
       }
     >
@@ -385,6 +390,7 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
       liveProgress={liveProgress}
       firstNotification={firstNotification}
       appHost={formatAppHost(setup.progress?.inbox?.origin)}
+      liveInbox={liveInboxOf(setup.environment, setup.progress)}
       onManualSetup={onManualSetup}
       onPromptUse={({ path, codingAgent }) => saveSetupPath(path, codingAgent)}
       onSkip={handleSkip}

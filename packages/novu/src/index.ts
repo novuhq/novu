@@ -559,6 +559,10 @@ program
   )
   .option('-w, --workflow <identifier>', 'The trigger identifier of an existing workflow to change')
   .option(
+    '-e, --event <name>',
+    'For a new workflow: the app event it is for, in lowercase letters, digits and hyphens. Asks the Copilot to use it as the trigger identifier'
+  )
+  .option(
     '-s, --secret-key <secret-key>',
     'The Novu Secret Key of the Development environment. Default: the sign-in `novu init --onboarding` saved',
     NOVU_SECRET_KEY || ''

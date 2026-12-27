@@ -14,6 +14,7 @@ import { Button } from '@/components/primitives/button';
 import { PermissionButton } from '@/components/primitives/permission-button';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useEnvironment } from '@/context/environment/hooks';
+import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { useInboxAuth } from '@/hooks/use-inbox-auth';
 import { buildCursorPromptLink } from '@/utils/cursor-prompt-link';
 import { StepTypeEnum } from '@/utils/enums';
@@ -281,6 +282,7 @@ function InboxIllustration() {
 
 function ChannelsCard() {
   const navigate = useNavigate();
+  const canManage = useCanManageIntegrations();
 
   return (
     <ZeroStateCard
@@ -292,6 +294,7 @@ function ChannelsCard() {
       actions={
         <PermissionButton
           permission={PermissionsEnum.INTEGRATION_WRITE}
+          permissionCheck={() => canManage()}
           variant="secondary"
           mode="outline"
           size="xs"

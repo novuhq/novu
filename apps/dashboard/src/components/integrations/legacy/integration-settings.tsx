@@ -37,6 +37,7 @@ import { useEnvironment } from '@/context/environment/hooks';
 import { Protect } from '@/utils/protect';
 import { ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
+import { useIntegrationFormEnvironments } from '../use-integration-form-environments';
 import { CredentialSection } from './credential-section';
 import { GeneralSettings } from './integration-general-settings';
 
@@ -94,12 +95,8 @@ export function IntegrationSettings({
 }: IntegrationConfigurationProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentEnvironment, environments } = useEnvironment();
-  // A Copilot setup link can name the environment to connect the provider in.
-  const linkedEnvironmentId = searchParams.get('environmentId');
-  const defaultEnvironmentId = environments?.some((env) => env._id === linkedEnvironmentId)
-    ? linkedEnvironmentId
-    : currentEnvironment?._id;
+  const { currentEnvironment } = useEnvironment();
+  const { environments, defaultEnvironmentId } = useIntegrationFormEnvironments(mode);
 
   const form = useForm<IntegrationFormData>({
     mode: 'all',
@@ -326,7 +323,7 @@ export function IntegrationSettings({
 
         {!isDemo && (isToolWebhookProvider || providerCredentials.length > 0) && (
           <div className="p-3">
-            <Protect permission={PermissionsEnum.INTEGRATION_WRITE}>
+            <Protect condition={(has) => has({ permission: PermissionsEnum.INTEGRATION_WRITE }) && !isReadOnly}>
               <Accordion type="single" collapsible defaultValue="credentials">
                 <AccordionItem value="credentials">
                   <AccordionTrigger>
