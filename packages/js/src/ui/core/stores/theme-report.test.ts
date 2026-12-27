@@ -48,13 +48,14 @@ const mount = (
 ) => {
   const [appearance, setAppearance] = createSignal<AllAppearance | undefined>(initial);
   const [inboxMount, setInboxMount] = createSignal<Element | undefined>(mountPoint);
+  const [novu, setNovu] = createSignal(fake.novu);
   const dispose = createRoot((disposeRoot) => {
-    createThemeReportEffect({ novu: () => fake.novu, appearance, inboxMount });
+    createThemeReportEffect({ novu, appearance, inboxMount });
 
     return disposeRoot;
   });
 
-  return { setAppearance, setInboxMount, dispose };
+  return { setAppearance, setInboxMount, setNovu, dispose };
 };
 
 const sentThemes = (fake: ReturnType<typeof createFakeNovu>) =>
@@ -212,6 +213,29 @@ describe('createThemeReportEffect', () => {
     await settle();
 
     expect(sentThemes(fake)).toEqual(['#dd2450', '#00ff00']);
+    dispose();
+  });
+
+  it('sends the theme of another application, though a report of the one before it is still on its way', async () => {
+    const first = createFakeNovu({ reportTheme: true });
+    let finishFirst: () => void = () => {};
+    first.reportInboxTheme.mockImplementationOnce(() => new Promise<void>((resolve) => (finishFirst = resolve)));
+    const { setNovu, dispose } = mount(first, { appearance: purple, mountPoint: page.mountPoint });
+
+    // The app changed its options: the engine has a new client, with the same theme.
+    const second = createFakeNovu({ reportTheme: true });
+    setNovu(second.novu);
+    await settle();
+    expect(sentThemes(second)).toEqual(['#dd2450']);
+
+    // The old report ends late. It does not count as the new application's saved theme.
+    finishFirst();
+    await settle();
+    second.resolveSession({ reportTheme: true });
+    await settle();
+
+    expect(sentThemes(first)).toEqual(['#dd2450']);
+    expect(sentThemes(second)).toEqual(['#dd2450']);
     dispose();
   });
 

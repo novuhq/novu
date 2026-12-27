@@ -96,6 +96,8 @@ export const createThemeReportEffect = ({
   let failures = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let isDisposed = false;
+  // The client the state above belongs to. Another application or subscriber gets another client, and starts over.
+  let client: Novu | undefined;
 
   const clearRetry = () => {
     if (retryTimer !== undefined) clearTimeout(retryTimer);
@@ -106,20 +108,27 @@ export const createThemeReportEffect = ({
     if (isDisposed || isSending || retryTimer !== undefined || !desired || desired.serialized === saved) return;
 
     const next = desired;
+    const sender = client;
+    if (!sender) return;
+
+    let hasFailed = false;
     isSending = true;
-    novu()
+    sender
       .reportInboxTheme(next.theme)
-      .then(
-        () => {
+      // The report is for the dashboard's preview. The Inbox works the same when it fails.
+      .catch(() => {
+        hasFailed = true;
+      })
+      .finally(() => {
+        // A report of the client before this one says nothing about what this client has saved.
+        if (sender !== client) return;
+
+        if (hasFailed) {
+          failures += 1;
+        } else {
           saved = next.serialized;
           failures = 0;
-        },
-        () => {
-          // The report is for the dashboard's preview. The Inbox works the same when it fails.
-          failures += 1;
         }
-      )
-      .finally(() => {
         isSending = false;
         if (failures === 0) {
           // The theme can have changed while this one was on its way.
@@ -160,16 +169,18 @@ export const createThemeReportEffect = ({
 
   createEffect(() => {
     pageVersion();
+    const current = novu();
     const host = isWanted() ? inboxMount() : undefined;
 
-    if (!host) {
+    if (current !== client || !host) {
+      client = current;
       desired = undefined;
       saved = undefined;
+      isSending = false;
       failures = 0;
       clearRetry();
-
-      return;
     }
+    if (!host) return;
 
     const theme = readInboxTheme(appearance(), host);
     const serialized = JSON.stringify(theme);
