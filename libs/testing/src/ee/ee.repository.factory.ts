@@ -35,7 +35,7 @@ export function getEERepository<T>(className: 'OrganizationRepository' | 'Member
   }
 }
 
-const clerkClientMock = new ClerkClientMock();
+export const clerkClientMock = new ClerkClientMock();
 
 function getEEUserRepository() {
   // nx-ignore-next-line

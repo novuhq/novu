@@ -1,6 +1,6 @@
 import { CommunityOrganizationRepository, OrganizationRepository } from '@novu/dal';
 import { ApiServiceLevelEnum } from '@novu/shared';
-import { getEERepository } from './ee.repository.factory';
+import { clerkClientMock, getEERepository } from './ee.repository.factory';
 
 export class EEOrganizationService {
   private organizationRepository = getEERepository<OrganizationRepository>('OrganizationRepository');
@@ -13,6 +13,9 @@ export class EEOrganizationService {
     if (org) {
       await this.communityOrganizationRepository.delete({ _id: org._id });
     }
+
+    // The mock outlives the test database, and an organization that is still linked in Clerk is never linked again
+    await clerkClientMock.organizations.updateOrganizationMetadata(orgId, { publicMetadata: {} });
 
     const syncExternalOrg = {
       externalId: orgId,
