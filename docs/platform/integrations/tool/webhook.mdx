@@ -48,7 +48,7 @@ Set **Routing Mode** when you create the integration. Defaults to **Static** whe
     | **Routing Mode** | `Static` | `Dynamic` | Static uses the integration URL; dynamic uses subscriber endpoints. |
     | **Endpoint URL** | Required | Omit | Destination URL for static mode. |
     | **HTTP Method** | Yes | Yes | Default `POST`, `PUT`, or `PATCH`. Overridable per endpoint or step. |
-    | **Headers** | Optional | Optional | Default request headers as a JSON object string, for example `{"Authorization":"Bearer shared-token"}`. |
+    | **Headers** | Optional | Optional | Default request headers as a JSON object string, for example `{"X-Source":"novu"}`. In dynamic mode, don't put secrets here (see [Header merge](#header-merge)). |
     | **Body** | Optional | Optional | Default JSON object string merged into every request body (see [Body merge](#body-merge)). |
     | **Signing Secret** | Optional | Optional | HMAC secret for the `X-Novu-Signature` header (see [Verify signatures](#verify-x-novu-signature)). |
   </Step>
@@ -97,10 +97,16 @@ Headers are merged in this order (later keys override earlier ones):
 
 Use endpoint or step headers to override integration defaults — for example, swap an `Authorization` token per subscriber without changing the integration.
 
-You can set a custom `Host` header only in the integration **Headers**. From an endpoint or a step it could send the other headers to a different site on the same server, so:
+<Warning>
+  In dynamic mode, Novu sends the integration **Headers** to every subscriber's URL, including URLs that belong to your customers. Don't put a shared token there. Set a token in the `headers` of each endpoint, or use a **Signing Secret** so receivers can [verify that a request comes from Novu](#verify-x-novu-signature).
+</Warning>
+
+#### The `Host` header
+
+Some servers host many sites and use the `Host` header to choose one, so a custom `Host` could send your tokens to a different site. Novu uses the host of the URL, with one exception: in static mode, you can set a custom `Host` in the integration **Headers**.
 
 - Creating or updating an endpoint with a `Host` header that doesn't match its `url` returns a `400` error.
-- Novu ignores a `Host` header from a step or a trigger override and uses the host of the URL.
+- Novu ignores a `Host` header from a step or a trigger override, and from the integration **Headers** in dynamic mode.
 
 ### HTTP method
 
@@ -351,7 +357,9 @@ Unlike PagerDuty or Opsgenie, a subscriber may register **multiple** `tool_webho
 
 ### Update, list, and delete
 
-Rotate a URL or headers with `PATCH /v1/channel-endpoints/:identifier`. List endpoints for a subscriber:
+Rotate a URL or headers with `PATCH /v1/channel-endpoints/:identifier`. In Production, only **Owners** and **Admins** can add or change a tool webhook in the dashboard. Requests that use your secret key are [not limited by role](/platform/account/roles-and-permissions#integrations-in-production).
+
+List endpoints for a subscriber:
 
 ```bash
 curl -L 'https://api.novu.co/v1/channel-endpoints?subscriberId=<SUBSCRIBER_ID>&integrationIdentifier=tool-webhook' \

@@ -130,7 +130,10 @@ export class ToolWebhookProvider implements IToolProvider {
     };
   }
 
-  /** Endpoint values override the integration config per key, except `Host`; endpoints never carry a body. */
+  /**
+   * Endpoint values override the integration config per key; endpoints never carry a body. Each endpoint has its own
+   * url, so a `Host` saved on the integration would send the endpoint's secrets to a site it didn't choose.
+   */
   private resolveDynamicRouting(channelData: ToolWebhookData): ResolvedRouting {
     const { endpoint } = channelData;
 
@@ -141,10 +144,10 @@ export class ToolWebhookProvider implements IToolProvider {
     return {
       url: endpoint.url,
       method: endpoint.method || this.config.method,
-      headers: {
+      headers: withoutHostHeader({
         ...this.config.headers,
-        ...withoutHostHeader(endpoint.headers),
-      },
+        ...endpoint.headers,
+      }),
     };
   }
 

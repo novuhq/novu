@@ -335,21 +335,33 @@ test('drops a Host header set by a passthrough override and keeps its other head
   expect(lastRequest!.headers['x-step']).toBe('step');
 });
 
-test('keeps the Host header set on the integration over one from the endpoint or a passthrough override', async () => {
-  const provider = new ToolWebhookProvider({ headers: { Host: 'internal-app.example.com' } });
+test('static: keeps the Host header set on the integration over one from a passthrough override', async () => {
+  const provider = new ToolWebhookProvider({
+    webhookUrl: urlFor('/static'),
+    headers: { Host: 'internal-app.example.com' },
+  });
 
-  await provider.sendMessage(
-    {
-      content: 'x',
-      channelData: toolWebhookChannelData({
-        url: urlFor('/dynamic'),
-        headers: { Host: 'another-site.example.com' },
-      }),
-    },
-    { _passthrough: { headers: { host: 'another-site.example.com' } } }
-  );
+  await provider.sendMessage({ content: 'x' }, { _passthrough: { headers: { host: 'another-site.example.com' } } });
 
   expect(lastRequest!.headers.host).toBe('internal-app.example.com');
+});
+
+test('dynamic: drops a Host header set on the integration and keeps its other headers', async () => {
+  const provider = new ToolWebhookProvider({
+    headers: { Host: 'another-site.example.com', 'x-integration-only': 'integration' },
+  });
+
+  await provider.sendMessage({
+    content: 'x',
+    channelData: toolWebhookChannelData({
+      url: urlFor('/dynamic'),
+      headers: { Authorization: 'Bearer subscriber-token' },
+    }),
+  });
+
+  expect(lastRequest!.headers.host).toBe(`test-tool-webhook.invalid:${serverPort}`);
+  expect(lastRequest!.headers.authorization).toBe('Bearer subscriber-token');
+  expect(lastRequest!.headers['x-integration-only']).toBe('integration');
 });
 
 test('sets the X-Novu-Signature header when a secret key is configured', async () => {
