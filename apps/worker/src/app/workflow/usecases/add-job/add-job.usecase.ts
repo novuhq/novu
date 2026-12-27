@@ -538,6 +538,7 @@ export class AddJob {
         payload: job.payload,
         overrides: job.overrides,
         timezone,
+        sensitiveFields: job.sensitiveFields,
       }));
 
     const delayType = 'type' in metadata ? metadata.type : null;
