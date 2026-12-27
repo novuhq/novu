@@ -8,6 +8,7 @@
   },
   "scripts": {
     "box": "node src/cli/main.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/cloud"
   },
   "dependencies": {

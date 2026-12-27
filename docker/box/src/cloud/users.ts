@@ -56,7 +56,8 @@ export async function pruneUsers(env: HostEnv): Promise<{ pruned: Array<string>;
   const users = toPrune(all, live, CLERK_USERS_LIMIT);
   for (const user of users) await deleteThrowaway(env, user);
   const pruned = emailsOf(users);
-  const total = all.total - users.length;
+  // Counted again: other boxes and sign-ups may have added users meanwhile.
+  const total = users.length ? (await clerkUsers(env)).total : all.total;
   if (pruned.length) console.log(`deleted throwaway Clerk users: ${pruned.join(', ')}`);
   if (total >= CLERK_USERS_LIMIT)
     console.log(`WARN: ${total} Clerk users are left, and the cleanup may delete no more`);
