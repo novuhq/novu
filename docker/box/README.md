@@ -157,8 +157,17 @@ node docker/box/src/cli/main.ts user create      # agent+<box>.<id>@novu.co and 
 Sign in with it on the dashboard; Novu creates its org and environments as for any new customer. Then, if needed,
 `user channels <email>` connects the box's Mailpit and sink to that org, and `user team <email>` puts it on the
 Team plan. A user works only in the box it was created for. `user delete <email>` deletes it; deleting a box
-deletes its users. Clerk's development instance holds 100 users for all boxes, so `create` removes the oldest test
-users past 50. The seed user and its org are never touched.
+deletes its users.
+
+Clerk's development instance holds 100 users for all boxes, everyone's own accounts included. Before every `create`
+and TesterArmy start, and nightly, the hub deletes throwaway users, with the organizations only they are in:
+
+- a box's test users once the box is gone;
+- `+clerk_test` addresses unused for 7 days, and `@qa.box.novu-staging.co` ones unused for an hour;
+- at 70 users or more in total, also the throwaway users unused the longest, but none used within the hour.
+
+Any other address is never touched, nor are the seed user and its org: delete your own aliases yourself. If 70 or more
+users are left, the nightly cleanup fails.
 
 ## Slack: Novu Box in `#novu-box`
 
@@ -245,7 +254,7 @@ Box addresses are public, like staging's; the dashboard is protected by Clerk. K
 anyone could sign up: email-code sign-in **off** (sign-in needs the password), and test mode **off** (it accepts
 `424242` as any address's code). Sign-up is limited to `@novu.co` addresses, and `@qa.box.novu-staging.co` for
 TesterArmy's sign-up tests: Cloudflare Email Routing forwards those addresses to TesterArmy's inbox, and each time
-the hub starts TesterArmy it deletes those users over an hour old.
+the hub starts TesterArmy it deletes those unused for an hour.
 
 ## Troubleshooting
 

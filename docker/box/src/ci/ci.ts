@@ -18,6 +18,7 @@ import {
   fromJson,
   needsBake,
   OidcToken,
+  PrunedUsers,
   Pull,
   PullRequestEvent,
   PullText,
@@ -28,7 +29,16 @@ import {
   TesterArmyStarted,
 } from '../shared/contracts.ts';
 import { messageOf } from '../shared/errors.ts';
-import { BOX_CLI, boxFlagsOf, boxOrigin, detached, OIDC_AUDIENCE, prBox, prOfBox } from '../shared/names.ts';
+import {
+  BOX_CLI,
+  boxFlagsOf,
+  boxOrigin,
+  CLERK_USERS_LIMIT,
+  detached,
+  OIDC_AUDIENCE,
+  prBox,
+  prOfBox,
+} from '../shared/names.ts';
 import {
   canWrite,
   comment,
@@ -328,7 +338,7 @@ async function startTesterArmy(box: string, pullRequest: TesterArmyPullRequest):
     body: JSON.stringify(start),
     token: boxToken,
   });
-  if (signUpUsersDeleted.length) log(`deleted leftover sign-up users: ${signUpUsersDeleted.join(', ')}`);
+  if (signUpUsersDeleted.length) log(`deleted throwaway Clerk users: ${signUpUsersDeleted.join(', ')}`);
   const suites = [
     exploration.status === 'skipped' ? 'exploration (skipped)' : 'exploration',
     ...groups.map((group) => `${group.name} (${group.runs} runs)`),
@@ -421,8 +431,26 @@ async function cleanup(): Promise<number> {
       failed++;
     }
   }
+  if (!(await cleanupUsers())) failed++;
 
   return failed ? 1 : 0;
+}
+
+// After the boxes, so the users of those just deleted go too. Fails the job while there's still time: at 100 users
+// Clerk refuses every sign-up, on every box.
+async function cleanupUsers(): Promise<boolean> {
+  try {
+    const { pruned, total } = await hostBoxes('users', PrunedUsers, { method: 'DELETE', token: boxToken });
+    log(`${total} Clerk users left; deleted ${pruned.length ? pruned.join(', ') : 'none'}`);
+    if (total < CLERK_USERS_LIMIT) return true;
+    log(
+      `ERROR: Clerk has ${total} users, over ${CLERK_USERS_LIMIT - 1}, that the cleanup may not delete; remove some in its dashboard`
+    );
+  } catch (error) {
+    log(`ERROR: Clerk's users: ${messageOf(error)}`);
+  }
+
+  return false;
 }
 
 // Last night's full-suite box, and a rebake box a cancelled run left; never this run's, which may not answer yet.
@@ -517,7 +545,7 @@ async function full(): Promise<number> {
     body: JSON.stringify(start),
     token: boxToken,
   });
-  if (signUpUsersDeleted.length) log(`deleted leftover sign-up users: ${signUpUsersDeleted.join(', ')}`);
+  if (signUpUsersDeleted.length) log(`deleted throwaway Clerk users: ${signUpUsersDeleted.join(', ')}`);
   for (const group of groups) log(`TesterArmy started ${group.name} (${group.runs} runs)`);
 
   return 0;
@@ -538,7 +566,7 @@ await main('ci', () =>
     },
     cleanup: {
       usage: '',
-      help: 'delete pr-* boxes whose PR is closed or no longer gets a box, and base-next-* and nightly-* boxes\nof earlier runs idle for an hour',
+      help: 'delete pr-* boxes whose PR is closed or no longer gets a box, and base-next-* and nightly-* boxes\nof earlier runs idle for an hour, then expired throwaway Clerk users',
       run: cleanup,
     },
     rebake: { usage: '', help: 'bake base again from next and save it to its snapshot (a new chain)', run: rebake },
