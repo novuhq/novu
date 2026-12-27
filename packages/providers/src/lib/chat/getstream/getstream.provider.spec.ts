@@ -73,6 +73,7 @@ test('should trigger getstream correctly with _passthrough', async () => {
 
   expect(mockSafeOutboundJsonRequest).toHaveBeenCalledWith({
     url: 'https://www.google.com/',
+    maxRedirects: 0,
     method: 'POST',
     headers: undefined,
     body: {

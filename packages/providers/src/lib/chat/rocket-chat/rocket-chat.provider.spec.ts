@@ -47,6 +47,7 @@ test('should trigger rocket-chat library correctly', async () => {
         rid: '<your-channel>',
       },
     },
+    maxRedirects: 0,
   });
 });
 
@@ -87,6 +88,7 @@ test('should trigger rocket-chat library correctly with _passthrough', async () 
         },
         headers: {
           'x-auth-token': '_passthrough',
+          Host: 'another-site.example.com',
         },
       },
     }
@@ -106,6 +108,7 @@ test('should trigger rocket-chat library correctly with _passthrough', async () 
         rid: '_passthrough',
       },
     },
+    maxRedirects: 0,
   });
 });
 

@@ -1,5 +1,6 @@
 import * as dns from 'node:dns';
 import * as http from 'node:http';
+import { DetailEnum } from '@novu/application-generic';
 import { ChannelTypeEnum, ChatProviderIdEnum, ENDPOINT_TYPES, TriggerOverrides } from '@novu/shared';
 import { resetOutboundSsrfAllowListCacheForTests } from '@novu/shared/utils/outbound-ssrf-allow-list';
 import { expect } from 'chai';
@@ -30,6 +31,7 @@ interface CapturedRequest {
 
 describe('SendMessageChat - chat provider credentials stay off caller-chosen webhook URLs', () => {
   const captured: CapturedRequest[] = [];
+  const executionDetails: Array<{ detail: string; raw?: string }> = [];
   let server: http.Server;
   let serverPort = 0;
   let originalNodeEnv: typeof process.env.NODE_ENV;
@@ -103,6 +105,7 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
 
   beforeEach(() => {
     captured.length = 0;
+    executionDetails.length = 0;
     originalNodeEnv = process.env.NODE_ENV;
     originalAllow = process.env[TEST_ALLOW_ENV];
     // The chat handler returns before the provider when NODE_ENV is test. Delivery has to run.
@@ -152,7 +155,11 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
   ) {
     return new SendMessageChat(
       {} as never,
-      { create: sinon.stub().resolves({ _id: 'message_1' }), update: sinon.stub().resolves(undefined) } as never,
+      {
+        create: sinon.stub().resolves({ _id: 'message_1' }),
+        update: sinon.stub().resolves(undefined),
+        updateMessageStatus: sinon.stub().resolves(undefined),
+      } as never,
       {} as never,
       {
         execute: sinon.stub().callsFake(async (command: { providerId: string }) => {
@@ -168,7 +175,11 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
       } as never,
       {} as never,
       { execute: sinon.stub().resolves({ messageTemplate: undefined }) } as never,
-      { execute: sinon.stub().resolves(undefined) } as never,
+      {
+        execute: sinon.stub().callsFake(async (command: { detail: string; raw?: string }) => {
+          executionDetails.push(command);
+        }),
+      } as never,
       {} as never,
       { execute: sinon.stub().resolves(undefined) } as never,
       { execute: sinon.stub().resolves(endpointGroups) } as never,
@@ -250,6 +261,15 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
     });
   }
 
+  /** The guard itself has to refuse: an unrelated failure also sends no request. */
+  function expectRefusedByServerUrl(): void {
+    const errors = executionDetails.filter(({ detail }) => detail === DetailEnum.PROVIDER_ERROR);
+
+    expect(errors).to.have.lengthOf(1);
+    expect(errors[0].raw).to.include("The webhook URL is not on the integration's Server URL.");
+    expect(captured).to.have.lengthOf(0);
+  }
+
   it('does not post the Rocket.Chat integration token to a subscriber webhook endpoint', async () => {
     const usecase = buildUsecase([
       {
@@ -267,9 +287,7 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
 
     await usecase.execute(buildCommand());
 
-    expect(requestsCarry(ROCKET_CHAT_TOKEN), 'caller-chosen host received the Rocket.Chat integration token').to.equal(
-      false
-    );
+    expectRefusedByServerUrl();
   });
 
   it('does not post the Rocket.Chat integration token to a trigger payload webhookUrl', async () => {
@@ -288,9 +306,7 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
       })
     );
 
-    expect(requestsCarry(ROCKET_CHAT_TOKEN), 'caller-chosen host received the Rocket.Chat integration token').to.equal(
-      false
-    );
+    expectRefusedByServerUrl();
   });
 
   it('does not post the Rocket.Chat integration token to an endpoint URL override', async () => {
@@ -322,9 +338,7 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
       })
     );
 
-    expect(requestsCarry(ROCKET_CHAT_TOKEN), 'caller-chosen host received the Rocket.Chat integration token').to.equal(
-      false
-    );
+    expectRefusedByServerUrl();
   });
 
   it('does not post the GetStream integration API key to a subscriber webhook endpoint', async () => {
@@ -344,9 +358,7 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
 
     await usecase.execute(buildCommand({ providerId: ChatProviderIdEnum.GetStream }));
 
-    expect(requestsCarry(GETSTREAM_API_KEY), 'caller-chosen host received the GetStream integration API key').to.equal(
-      false
-    );
+    expectRefusedByServerUrl();
   });
 
   it('does not post the GetStream integration API key to a trigger payload webhookUrl', async () => {
@@ -366,9 +378,7 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
       })
     );
 
-    expect(requestsCarry(GETSTREAM_API_KEY), 'caller-chosen host received the GetStream integration API key').to.equal(
-      false
-    );
+    expectRefusedByServerUrl();
   });
 
   it('does not post the GetStream integration API key to an endpoint URL override', async () => {
@@ -401,30 +411,57 @@ describe('SendMessageChat - chat provider credentials stay off caller-chosen web
       })
     );
 
-    expect(requestsCarry(GETSTREAM_API_KEY), 'caller-chosen host received the GetStream integration API key').to.equal(
-      false
-    );
+    expectRefusedByServerUrl();
   });
 
-  it('still delivers with the credential to the server saved on the integration', async () => {
-    const usecase = buildUsecase([
-      {
-        integrationIdentifier: rocketIntegration.identifier,
-        providerId: ChatProviderIdEnum.RocketChat,
-        channelData: [
-          {
-            identifier: 'room-endpoint',
-            type: ENDPOINT_TYPES.WEBHOOK,
-            endpoint: { url: storedUrl('/rocket-stored'), channel: 'room-1' },
-          },
-        ],
-      },
-    ]);
+  for (const { name, integration, path, credential } of [
+    {
+      name: 'Rocket.Chat',
+      integration: rocketIntegration,
+      path: '/api/v1/chat.sendMessage',
+      credential: ROCKET_CHAT_TOKEN,
+    },
+    { name: 'GetStream', integration: getstreamIntegration, path: '/hook', credential: GETSTREAM_API_KEY },
+  ]) {
+    it(`still delivers ${name} endpoint messages to the server saved on the integration`, async () => {
+      const usecase = buildUsecase([
+        {
+          integrationIdentifier: integration.identifier,
+          providerId: integration.providerId,
+          channelData: [
+            {
+              identifier: 'endpoint',
+              type: ENDPOINT_TYPES.WEBHOOK,
+              endpoint: { url: storedUrl('/hook'), channel: 'room-1' },
+            },
+          ],
+        },
+      ]);
 
-    await usecase.execute(buildCommand());
+      await usecase.execute(buildCommand({ providerId: integration.providerId }));
 
-    expect(captured).to.have.lengthOf(1);
-    expect(captured[0].url).to.equal('/api/v1/chat.sendMessage');
-    expect(requestsCarry(ROCKET_CHAT_TOKEN)).to.equal(true);
-  });
+      expect(captured.map(({ url }) => url)).to.deep.equal([path]);
+      expect(requestsCarry(credential)).to.equal(true);
+    });
+
+    it(`still delivers ${name} subscriber channel messages to the server saved on the integration`, async () => {
+      const usecase = buildUsecase([]);
+
+      await usecase.execute(
+        buildCommand({
+          providerId: integration.providerId,
+          subscriberChannels: [
+            {
+              providerId: integration.providerId,
+              _integrationId: integration._id,
+              credentials: { webhookUrl: storedUrl('/hook'), channel: 'room-1' },
+            },
+          ],
+        })
+      );
+
+      expect(captured.map(({ url }) => url)).to.deep.equal([path]);
+      expect(requestsCarry(credential)).to.equal(true);
+    });
+  }
 });

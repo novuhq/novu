@@ -8,7 +8,7 @@ import {
   isChannelDataOfType,
 } from '@novu/stateless';
 import { BaseProvider, CasingEnum } from '../../../base.provider';
-import { resolvePinnedChatWebhookUrl, safeChatWebhookJsonRequest } from '../../../utils/safe-chat-webhook-request';
+import { safeChatWebhookJsonRequest } from '../../../utils/safe-chat-webhook-request';
 import { WithPassthrough } from '../../../utils/types';
 
 export class GetstreamChatProvider extends BaseProvider implements IChatProvider {
@@ -41,7 +41,8 @@ export class GetstreamChatProvider extends BaseProvider implements IChatProvider
     });
     // GetStream expects auth metadata inside the JSON payload, not as HTTP headers.
     const response = await safeChatWebhookJsonRequest({
-      url: resolvePinnedChatWebhookUrl(endpoint.url, this.config.baseUrl),
+      url: endpoint.url,
+      serverUrl: this.config.baseUrl,
       body: {
         ...transformedData.body,
         headers: {

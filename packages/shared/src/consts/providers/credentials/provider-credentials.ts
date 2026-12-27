@@ -773,6 +773,8 @@ export const getstreamConfig: IConfigCredential[] = [
     placeholder: 'https://chat.stream-io-api.com',
     type: 'string',
     required: true,
+    // `required` alone accepts spaces, which count as no Server URL when sending.
+    validation: { pattern: /\S/, message: 'Server URL is required' },
   },
 ];
 
@@ -1357,6 +1359,8 @@ export const rocketChatConfig: IConfigCredential[] = [
     placeholder: 'https://chat.example.com',
     type: 'string',
     required: true,
+    // `required` alone accepts spaces, which count as no Server URL when sending.
+    validation: { pattern: /\S/, message: 'Server URL is required' },
   },
 ];
 
