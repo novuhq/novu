@@ -1,4 +1,4 @@
-import { DataClassEnum, HIDDEN_VALUE, type SensitiveFieldMatcher } from '@novu/shared';
+import { DataClassEnum, FILTERED_VALUE, HIDDEN_VALUE, type SensitiveFieldMatcher } from '@novu/shared';
 import { replaceDynamicDelayValue } from '../../calculate-delay/dynamic-delay-errors';
 import { replaceUrlInMessage } from '../../http-client/non-object-response-log';
 import { isSensitiveCondition } from '../sensitive-condition';
@@ -49,13 +49,17 @@ function findQuotedValues(log: RedactableValue, matcher: SensitiveFieldMatcher):
 }
 
 /** An HTTP step's `NonObjectResponseLog`: the matching query values of the URL, in both fields that hold it. */
-function findInNonObjectResponse({ message, url }: StepLog, matcher: SensitiveFieldMatcher): QuotedValue[] {
-  if (typeof message !== 'string' || typeof url !== 'string') {
+function findInNonObjectResponse(
+  { message, url, receivedType }: StepLog,
+  matcher: SensitiveFieldMatcher
+): QuotedValue[] {
+  if (typeof message !== 'string' || typeof url !== 'string' || typeof receivedType !== 'string') {
     return [];
   }
 
   const hideUrl = (value: string) => hideQueryValues(value, (name) => matcher.match(name) !== undefined);
-  const hiddenMessage = replaceUrlInMessage(message, hideUrl);
+  // With `message` in its word list, Filter stored the message whole, and the URL beside it can still hold a value.
+  const hiddenMessage = message === FILTERED_VALUE ? message : replaceUrlInMessage(message, hideUrl);
 
   if (hiddenMessage === undefined) {
     return [];

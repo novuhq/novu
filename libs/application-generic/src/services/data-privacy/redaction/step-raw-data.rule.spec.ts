@@ -120,6 +120,12 @@ describe('stepRawData with "Sensitive fields only", for a log that holds a value
       });
     });
 
+    it('hides the value in the URL when Filter stored the message whole as [filtered]', () => {
+      const log = { ...buildNonObjectResponseLog(URL, 'array'), message: FILTERED_VALUE };
+
+      expect(read(log, sensitiveOnly('token'))).toEqual({ log: { ...log, url: HIDDEN_URL }, hidden: ['raw.url'] });
+    });
+
     it('hides a field whole when a word matches its own key', () => {
       const log = buildNonObjectResponseLog(URL, 'array');
 
