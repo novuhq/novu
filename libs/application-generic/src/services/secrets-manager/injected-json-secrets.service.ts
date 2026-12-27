@@ -1,3 +1,4 @@
+import { env } from '../../config/env';
 import { parseSecretBundle } from './secret-bundle';
 import type { ISecretsManagerService } from './types';
 
@@ -28,7 +29,8 @@ export function hasConsumedInjectedSecrets(): boolean {
  */
 export class InjectedJsonSecretsService implements ISecretsManagerService {
   public async loadSecrets(): Promise<Record<string, string>> {
-    const raw = process.env[INJECTED_SECRETS_VARIABLE];
+    const raw = env.NOVU_SECRETS_JSON;
+    // biome-ignore lint/plugin: env is read-only, so the raw variable is deleted from process.env
     delete process.env[INJECTED_SECRETS_VARIABLE];
 
     if (raw === undefined) {

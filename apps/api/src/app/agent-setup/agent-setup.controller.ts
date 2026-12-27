@@ -14,6 +14,7 @@ import {
   PermissionsEnum,
   UserSessionData,
 } from '@novu/shared';
+import { env } from '../../config/env';
 
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ThrottlerCategory } from '../rate-limiting/guards';
@@ -125,7 +126,7 @@ export class AgentSetupController {
    * did not exist. Self-hosted is refused before the flag is read, because there an environment variable can set it.
    */
   private async assertEnabled(user: UserSessionData): Promise<void> {
-    if (process.env.IS_SELF_HOSTED === 'true') {
+    if (env.IS_SELF_HOSTED) {
       throw new NotFoundException('Feature not enabled');
     }
 

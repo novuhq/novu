@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PinoLogger } from '@novu/application-generic';
 import { WebClient, type WebClientOptions } from '@slack/web-api';
 import { Request as ExpressRequest } from 'express';
+import { env } from '../../../../config/env';
 import { AgentConfigResolver, ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { captureAgentException } from '../../shared/errors/capture-agent-sentry';
 import { resolveWelcomeMessageText } from '../../shared/util/agent-welcome-message';
@@ -123,8 +124,8 @@ export class SlackAppHomeOpenedIngress {
   protected createClient(token: string): Pick<WebClient, 'conversations' | 'chat'> {
     // Same API base as the Chat SDK adapter: a Slack emulator in tests, a proxy in the Novu Box, or GovSlack.
     const options: WebClientOptions = {};
-    if (process.env.SLACK_API_URL) {
-      options.slackApiUrl = process.env.SLACK_API_URL;
+    if (env.SLACK_API_URL) {
+      options.slackApiUrl = env.SLACK_API_URL;
     }
 
     return new WebClient(token, options);

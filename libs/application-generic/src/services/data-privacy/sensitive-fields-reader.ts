@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CommunityOrganizationRepository, EnvironmentRepository } from '@novu/dal';
 import { createSensitiveFieldMatcher, FeatureFlagsKeysEnum, type SensitiveFieldMatcher } from '@novu/shared';
+import { env } from '../../config/env';
 import { FeatureFlagsService } from '../feature-flags';
 import { InMemoryLRUCacheService } from '../in-memory-lru-cache';
 import { getDataPrivacyState } from './data-privacy-state';
@@ -26,7 +27,7 @@ export class SensitiveFieldsReader {
 
   /** The words, or undefined outside Production, with Filter off, for an empty list and in Community. */
   async getWords({ organizationId, environmentId }: SensitiveFieldsScope): Promise<string[] | undefined> {
-    if (process.env.NOVU_ENTERPRISE !== 'true') {
+    if (env.NOVU_ENTERPRISE !== 'true') {
       return undefined;
     }
 

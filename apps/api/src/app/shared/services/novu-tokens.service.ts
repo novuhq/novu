@@ -21,6 +21,7 @@ import {
   SubscriberSessionAuthMethodEnum,
 } from '@novu/shared';
 import jwt, { JwtPayload, TokenExpiredError } from 'jsonwebtoken';
+import { env } from '../../../config/env';
 
 type TokenTyp = `novu-${string}-${string}+jwt`;
 
@@ -225,7 +226,7 @@ function loadKeys(configured: string | undefined, jwtSecret: string): TokenKeys 
 
 @Injectable()
 export class NovuTokens {
-  private readonly keys = loadKeys(process.env.NOVU_TOKEN_SIGNING_KEYS, `${process.env.JWT_SECRET}`);
+  private readonly keys = loadKeys(env.NOVU_TOKEN_SIGNING_KEYS, `${env.JWT_SECRET}`);
 
   sign<K extends TokenKind>(
     kind: K,

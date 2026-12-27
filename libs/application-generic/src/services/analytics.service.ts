@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { IOrganizationEntity } from '@novu/shared';
 import Mixpanel from 'mixpanel';
+import { env } from '../config/env';
 import { redactSensitiveFields } from '../logging/masking';
 
 interface IUser {
@@ -25,7 +26,7 @@ export const ORGANIZATION_GROUP_KEY = '_organization';
 export class AnalyticsService {
   private mixpanel: Mixpanel.Mixpanel | undefined;
 
-  constructor(private mixpanelToken: string | null | undefined = process.env.MIXPANEL_TOKEN) {}
+  constructor(private mixpanelToken: string | null | undefined = env.MIXPANEL_TOKEN) {}
 
   async initialize() {
     if (!this.mixpanelToken) {
@@ -34,8 +35,8 @@ export class AnalyticsService {
 
     const options: Mixpanel.InitConfig = {};
 
-    if (process.env.MIXPANEL_HOST) {
-      options.host = process.env.MIXPANEL_HOST;
+    if (env.MIXPANEL_HOST) {
+      options.host = env.MIXPANEL_HOST;
     }
 
     this.mixpanel = Mixpanel.init(this.mixpanelToken, options);
@@ -180,7 +181,7 @@ export class AnalyticsService {
   }
 
   private get client(): Mixpanel.Mixpanel | undefined {
-    if (process.env.NODE_ENV === 'test') {
+    if (env.NODE_ENV === 'test') {
       return undefined;
     }
 

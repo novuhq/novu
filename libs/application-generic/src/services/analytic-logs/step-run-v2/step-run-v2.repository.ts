@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { env } from '../../../config/env';
 import { ClickHouseService, InsertOptions } from '../clickhouse.service';
 import { ClickHouseBatchService } from '../clickhouse-batch.service';
 import { getInsertOptions } from '../shared';
@@ -46,13 +47,13 @@ export class StepRunV2Repository implements OnModuleInit {
    * tables. Waiting held one of the process's ClickHouse connections open for every job status change.
    */
   private readonly insertOptions: InsertOptions = getInsertOptions(
-    process.env.STEP_RUNS_V2_ASYNC_INSERT,
-    process.env.STEP_RUNS_V2_WAIT_ASYNC_INSERT
+    env.STEP_RUNS_V2_ASYNC_INSERT,
+    env.STEP_RUNS_V2_WAIT_ASYNC_INSERT
   );
 
   private readonly batchConfig = {
-    maxBatchSize: readPositiveInt(process.env.STEP_RUNS_V2_BATCH_SIZE, DEFAULT_BATCH_SIZE),
-    flushIntervalMs: readPositiveInt(process.env.STEP_RUNS_V2_FLUSH_INTERVAL_MS, DEFAULT_FLUSH_INTERVAL_MS),
+    maxBatchSize: readPositiveInt(env.STEP_RUNS_V2_BATCH_SIZE, DEFAULT_BATCH_SIZE),
+    flushIntervalMs: readPositiveInt(env.STEP_RUNS_V2_FLUSH_INTERVAL_MS, DEFAULT_FLUSH_INTERVAL_MS),
     insertOptions: this.insertOptions,
   };
 
@@ -65,7 +66,7 @@ export class StepRunV2Repository implements OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
-    if (process.env.NODE_ENV !== 'local' && process.env.NODE_ENV !== 'test') {
+    if (env.NODE_ENV !== 'local' && env.NODE_ENV !== 'test') {
       return;
     }
 
@@ -91,7 +92,7 @@ export class StepRunV2Repository implements OnModuleInit {
       return;
     }
 
-    if (this.batchService && process.env.NODE_ENV !== 'test') {
+    if (this.batchService && env.NODE_ENV !== 'test') {
       await Promise.all(rows.map((row) => this.batchService?.add(TABLE_NAME, row, this.batchConfig)));
 
       return;

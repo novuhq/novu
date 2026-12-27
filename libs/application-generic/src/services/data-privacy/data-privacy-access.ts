@@ -1,6 +1,7 @@
 import { ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
 import type { CommunityOrganizationRepository } from '@novu/dal';
 import { ApiServiceLevelEnum, FeatureFlagsKeysEnum, FeatureNameEnum, getFeatureForTierAsBoolean } from '@novu/shared';
+import { env } from '../../config/env';
 import type { FeatureFlagsService } from '../feature-flags';
 
 /** Why an organization can or can't use Data privacy. `ENABLED` is the only state in which its settings apply. */
@@ -36,7 +37,7 @@ export async function checkDataPrivacyAccess(
   { featureFlagsService, organizationRepository }: AccessDependencies,
   { organizationId, userId }: AccessContext
 ): Promise<DataPrivacyAccessEnum> {
-  if (process.env.NOVU_ENTERPRISE !== 'true') {
+  if (env.NOVU_ENTERPRISE !== 'true') {
     return DataPrivacyAccessEnum.COMMUNITY;
   }
 
@@ -58,7 +59,7 @@ export async function checkDataPrivacyAccess(
     return DataPrivacyAccessEnum.TURNED_OFF;
   }
 
-  if (process.env.IS_SELF_HOSTED === 'true') {
+  if (env.IS_SELF_HOSTED) {
     return isRbacFlagOn ? DataPrivacyAccessEnum.ENABLED : DataPrivacyAccessEnum.RBAC_OFF;
   }
 

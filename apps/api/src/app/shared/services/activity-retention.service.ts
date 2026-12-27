@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CommunityOrganizationRepository, OrganizationEntity } from '@novu/dal';
 import { ApiServiceLevelEnum, FeatureNameEnum, getFeatureForTierAsNumber } from '@novu/shared';
+import { env } from '../../../config/env';
 
 interface ResolveActivityRetentionRangeOptions {
   organizationId: string;
@@ -51,7 +52,7 @@ function assertValidChronology(after?: Date, before?: Date) {
 }
 
 function getActivityRetentionPolicy(organization: OrganizationEntity): ActivityRetentionPolicy {
-  if (process.env.IS_SELF_HOSTED === 'true') {
+  if (env.IS_SELF_HOSTED) {
     return { kind: 'unlimited' };
   }
 
@@ -71,7 +72,7 @@ function getActivityRetentionPolicy(organization: OrganizationEntity): ActivityR
 }
 
 function isBeforeRetentionWindow(date: Date, earliestAllowedDate: Date): boolean {
-  if (process.env.NODE_ENV === 'local') {
+  if (env.NODE_ENV === 'local') {
     return false;
   }
 

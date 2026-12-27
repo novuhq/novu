@@ -11,6 +11,7 @@ import { DalService, MessageRepository, NotificationRepository, SubscriberReposi
 
 import { JobTopicNameEnum } from '@novu/shared';
 import packageJson from '../../package.json';
+import { env } from '../config/env';
 import { SubscriberOnlineService } from './subscriber-online';
 import { SubscriberSessionVerifier } from './subscriber-sessions';
 
@@ -20,7 +21,7 @@ const dalService = {
   provide: DalService,
   useFactory: async () => {
     const service = new DalService();
-    await service.connect(String(process.env.MONGO_URL));
+    await service.connect(String(env.MONGO_URL));
 
     return service;
   },
@@ -29,7 +30,7 @@ const dalService = {
 const analyticsService = {
   provide: AnalyticsService,
   useFactory: async () => {
-    const service = new AnalyticsService(process.env.MIXPANEL_TOKEN);
+    const service = new AnalyticsService(env.MIXPANEL_TOKEN);
     await service.initialize();
 
     return service;

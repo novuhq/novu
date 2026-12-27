@@ -10,6 +10,7 @@ import {
   OrganizationRepository,
 } from '@novu/dal';
 import { lastValueFrom } from 'rxjs';
+import { env } from '../../../../config/env';
 import { Sync } from '../../../bridge/usecases/sync';
 import { vercelProjectLinksReports } from '../vercel-audit';
 import { UpdateVercelIntegrationCommand } from './update-vercel-integration.command';
@@ -113,16 +114,16 @@ export class UpdateVercelIntegration {
         await this.auditLogService.record(organizationId, () => report);
       }
 
-      for (const env of environments) {
-        const projectIds = orgIdsToProjectIds[env._organizationId];
+      for (const environment of environments) {
+        const projectIds = orgIdsToProjectIds[environment._organizationId];
         if (!projectIds?.length) {
           continue;
         }
 
         await this.setEnvVariablesOnProjects({
-          name: env.name,
-          applicationIdentifier: env.identifier,
-          privateKey: decryptApiKey(env.apiKeys[0].key),
+          name: environment.name,
+          applicationIdentifier: environment.identifier,
+          privateKey: decryptApiKey(environment.apiKeys[0].key),
           projectIds,
           teamId: configuration.teamId,
           token: configuration.accessToken,
@@ -130,12 +131,12 @@ export class UpdateVercelIntegration {
 
         try {
           await this.updateBridgeUrl(
-            env._id,
-            env.name,
+            environment._id,
+            environment.name,
             projectIds[0],
             configuration.accessToken,
             configuration.teamId,
-            env._organizationId
+            environment._organizationId
           );
         } catch (error) {
           this.logger.error({ err: error }, 'Error updating bridge url');
@@ -162,7 +163,7 @@ export class UpdateVercelIntegration {
   ) {
     try {
       const getDomainsResponse = await lastValueFrom(
-        this.httpService.get(`${process.env.VERCEL_BASE_URL}/v9/projects/${projectId}?teamId=${teamId}`, {
+        this.httpService.get(`${env.VERCEL_BASE_URL}/v9/projects/${projectId}?teamId=${teamId}`, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             'Content-Type': 'application/json',
@@ -285,7 +286,7 @@ export class UpdateVercelIntegration {
 
         await lastValueFrom(
           this.httpService.post(
-            `${process.env.VERCEL_BASE_URL}/v10/projects/${projectId}/env?${queryParams.toString()}`,
+            `${env.VERCEL_BASE_URL}/v10/projects/${projectId}/env?${queryParams.toString()}`,
             [variable],
             { headers }
           )
@@ -410,7 +411,7 @@ export class UpdateVercelIntegration {
         try {
           const response = await lastValueFrom(
             this.httpService.get(
-              `${process.env.VERCEL_BASE_URL}/v9/projects/${encodeURIComponent(projectId)}${
+              `${env.VERCEL_BASE_URL}/v9/projects/${encodeURIComponent(projectId)}${
                 teamId ? `?teamId=${encodeURIComponent(teamId)}` : ''
               }`,
               {
@@ -444,7 +445,7 @@ export class UpdateVercelIntegration {
     projectIds: string[]
   ): Promise<ProjectDetails[]> {
     const response = await lastValueFrom(
-      this.httpService.get(`${process.env.VERCEL_BASE_URL}/v4/projects${teamId ? `?teamId=${teamId}` : ''}`, {
+      this.httpService.get(`${env.VERCEL_BASE_URL}/v4/projects${teamId ? `?teamId=${teamId}` : ''}`, {
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
@@ -498,7 +499,7 @@ export class UpdateVercelIntegration {
 
     const vercelLinkedProjects = await this.getVercelLinkedProjects(token, teamId, allOldProjectIds);
 
-    const projectApiUrl = `${process.env.VERCEL_BASE_URL}/v9/projects`;
+    const projectApiUrl = `${env.VERCEL_BASE_URL}/v9/projects`;
 
     await Promise.all(
       vercelLinkedProjects.map((detail) => {

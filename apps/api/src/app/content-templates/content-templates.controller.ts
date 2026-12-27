@@ -13,6 +13,7 @@ import {
   PinoLogger,
 } from '@novu/application-generic';
 import { IEmailBlock, IMessageCTA, MessageTemplateContentType, UserSessionData } from '@novu/shared';
+import { env } from '../../config/env';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { TRANSLATIONS_SERVICE } from '../shared/constants';
 import { UserSession } from '../shared/framework/user.decorator';
@@ -169,7 +170,7 @@ export class ContentTemplatesController {
 
   protected async initiateTranslations(environmentId: string, organizationId: string, locale: string | undefined) {
     try {
-      if (process.env.NOVU_ENTERPRISE === 'true' || process.env.CI_EE_TEST === 'true') {
+      if (env.NOVU_ENTERPRISE === 'true' || env.CI_EE_TEST) {
         if (!this.moduleRef.get(TRANSLATIONS_SERVICE, { strict: false })) {
           throw new BadRequestException('Translation module is not loaded');
         }

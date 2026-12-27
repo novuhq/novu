@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { IntegrationRepository } from '@novu/dal';
 import { ChatProviderIdEnum } from '@novu/shared';
+import { env } from '../../../../config/env';
 import { buildAgentApiRootUrl } from '../../../agents/shared/util/agent-api-root-url';
 import { NovuTokens } from '../../../shared/services/novu-tokens.service';
 import { signAzureSetupState } from './azure-setup-oauth-state';
@@ -73,7 +74,7 @@ export class GenerateAzureSetupOauthUrl {
   }
 
   private getNovuAzureClientId(): string {
-    const clientId = process.env.NOVU_AZURE_CLIENT_ID;
+    const clientId = env.NOVU_AZURE_CLIENT_ID;
 
     if (!clientId) {
       throw new NotFoundException(

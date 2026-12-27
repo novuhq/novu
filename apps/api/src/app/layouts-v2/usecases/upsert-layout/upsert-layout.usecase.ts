@@ -28,6 +28,7 @@ import {
   ResourceTypeEnum,
   slugify,
 } from '@novu/shared';
+import { env } from '../../../../config/env';
 import {
   CreateLayoutCommand,
   CreateLayoutUseCase,
@@ -337,8 +338,8 @@ export class UpsertLayout {
     command: UpsertLayoutCommand,
     layoutDto: LayoutDtoV0
   ): Promise<AuditScopedReport | undefined> {
-    const isEnterprise = process.env.NOVU_ENTERPRISE === 'true' || process.env.CI_EE_TEST === 'true';
-    const isSelfHosted = process.env.IS_SELF_HOSTED === 'true';
+    const isEnterprise = env.NOVU_ENTERPRISE === 'true' || env.CI_EE_TEST;
+    const isSelfHosted = env.IS_SELF_HOSTED;
 
     if (!isEnterprise || isSelfHosted) {
       return undefined;

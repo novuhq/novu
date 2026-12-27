@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 import type { UploadSkillFile } from '@novu/application-generic';
 import { entries, type ReadEntry } from 'tar';
+import { env } from '../../../../config/env';
 
 export type ParsedGithubUrl = {
   owner: string;
@@ -228,7 +229,7 @@ function truncateWithEllipsis(value: string, max: number): string {
  * line of defense.
  */
 function buildGithubHeaders(): HeadersInit {
-  const token = process.env.GITHUB_API_TOKEN?.trim();
+  const token = env.GITHUB_API_TOKEN?.trim();
 
   return {
     'User-Agent': 'novu-agents-skill-uploader',
@@ -296,7 +297,7 @@ let warnedAboutMissingToken = false;
 
 function maybeWarnMissingToken(): void {
   if (warnedAboutMissingToken) return;
-  if (process.env.GITHUB_API_TOKEN?.trim()) return;
+  if (env.GITHUB_API_TOKEN?.trim()) return;
   warnedAboutMissingToken = true;
   // eslint-disable-next-line no-console -- bundle util is plain TS, no logger injected
   console.warn(

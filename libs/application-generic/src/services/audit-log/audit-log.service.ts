@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { env } from '../../config/env';
 import { Instrument } from '../../instrumentation';
 import { PinoLogger } from '../../logging';
 import { AUDIT_LOG_RECORDER } from '../../utils/constants';
@@ -197,5 +198,5 @@ export class AuditLogService {
 }
 
 function isEnterpriseEnabled(): boolean {
-  return process.env.NOVU_ENTERPRISE === 'true' || process.env.CI_EE_TEST === 'true';
+  return env.NOVU_ENTERPRISE === 'true' || env.CI_EE_TEST;
 }

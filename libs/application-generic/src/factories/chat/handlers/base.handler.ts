@@ -7,6 +7,7 @@ import {
   IChatProvider,
   IChatSendFilesOptions,
 } from '@novu/stateless';
+import { env } from '../../../config/env';
 import { BaseHandler } from '../../shared/interfaces';
 import { IChatHandler, ResolvedChatCard } from '../interfaces';
 
@@ -20,7 +21,7 @@ export abstract class BaseChatHandler extends BaseHandler<IChatProvider> impleme
   abstract buildProvider(credentials);
 
   async send(chatContent: IChatOptions) {
-    if (process.env.NODE_ENV === 'test') {
+    if (env.NODE_ENV === 'test') {
       return {};
     }
 
@@ -35,7 +36,7 @@ export abstract class BaseChatHandler extends BaseHandler<IChatProvider> impleme
     }
 
     // Mirrors `send`: suites never reach a provider API.
-    if (process.env.NODE_ENV === 'test') {
+    if (env.NODE_ENV === 'test') {
       return options.files.map((file) => ({ name: file.name, status: 'sent' }));
     }
 
