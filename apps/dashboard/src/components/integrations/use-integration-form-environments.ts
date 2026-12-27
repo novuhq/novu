@@ -16,10 +16,10 @@ export function useIntegrationFormEnvironments(mode: 'create' | 'update'): {
   const canManage = useCanManageIntegrations();
   const environments = mode === 'create' ? allEnvironments?.filter(({ _id }) => canManage(_id)) : allEnvironments;
 
-  const defaultEnvironment =
-    [searchParams.get('environmentId'), currentEnvironment?._id]
-      .map((id) => environments?.find((environment) => environment._id === id))
-      .find(Boolean) ?? environments?.[0];
+  const findEnvironment = (id?: string | null) => environments?.find(({ _id }) => _id === id)?._id;
+  const linkedEnvironmentId = findEnvironment(searchParams.get('environmentId'));
+  // The form fills its environment once, so it waits for the current one instead of starting in another.
+  const startEnvironmentId = currentEnvironment && (findEnvironment(currentEnvironment._id) ?? environments?.[0]?._id);
 
-  return { environments, defaultEnvironmentId: defaultEnvironment?._id };
+  return { environments, defaultEnvironmentId: linkedEnvironmentId ?? startEnvironmentId };
 }

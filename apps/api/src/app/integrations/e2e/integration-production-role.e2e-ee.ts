@@ -152,9 +152,19 @@ describe('Who can change Production integrations #novu-v2', () => {
       await session.testAgent.delete(`/v1/integrations/${inDevelopment}`).expect(200);
     });
 
-    it('still gets a 404 for an integration that does not exist', async () => {
+    it('gets the same answer as an Owner for an integration that does not exist, or an ID that is not one', async () => {
+      const missing = '6615943e7ace93b0540ae377';
+      const statuses = async () => [
+        (await update(missing, { name: 'Renamed', check: false })).status,
+        (await update('not-an-id', { name: 'Renamed', check: false })).status,
+        (await session.testAgent.delete('/v1/integrations/not-an-id')).status,
+      ];
+      const forOwner = await statuses();
+
       await signInAsAuthor(session);
-      await update('6615943e7ace93b0540ae377', { name: 'Renamed', check: false }).expect(404);
+
+      expect(await statuses()).to.deep.equal(forOwner);
+      expect(forOwner.slice(0, 2)).to.deep.equal([404, 422]);
     });
 
     it('sees Production integrations without their credentials, and Development ones with them', async () => {

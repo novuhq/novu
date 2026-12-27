@@ -63,14 +63,23 @@ export class IntegrationRoleGuard implements CanActivate {
       return named.length > 0 ? named : [user.environmentId];
     }
 
-    // The same lookup as the routes', so an ID they accept in another spelling is found here too. One that doesn't
-    // exist is left to the route, which answers 404.
-    const integration = await this.integrationRepository.findOne(
-      { _id: params.integrationId, _organizationId: user.organizationId },
-      '_environmentId'
-    );
+    const integration = await this.findIntegration(params.integrationId, user.organizationId);
 
+    // One that doesn't exist, or an ID that isn't one, is left to the route, which answers 404 or 422.
     return integration ? [String(integration._environmentId), ...named] : named;
+  }
+
+  /** The same lookup as the routes', so an ID they accept in another spelling is found here too. */
+  private async findIntegration(_id: string, _organizationId: string) {
+    try {
+      return await this.integrationRepository.findOne({ _id, _organizationId }, '_environmentId');
+    } catch (error) {
+      if (error instanceof Error && error.name === 'CastError') {
+        return null;
+      }
+
+      throw error;
+    }
   }
 }
 

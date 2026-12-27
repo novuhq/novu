@@ -20,7 +20,7 @@ vi.mock('@/hooks/use-can-manage-integrations', () => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-type Setup = { mode?: 'create' | 'update'; current?: { _id: string }; manageable?: string[]; link?: string };
+type Setup = { mode?: 'create' | 'update'; current?: { _id: string } | null; manageable?: string[]; link?: string };
 
 function environmentsOf({
   mode = 'create',
@@ -29,7 +29,7 @@ function environmentsOf({
   link = '/integrations/connect',
 }: Setup) {
   let result: ReturnType<typeof useIntegrationFormEnvironments> | undefined;
-  Object.assign(state, { current, manageable });
+  Object.assign(state, { current: current ?? undefined, manageable });
 
   function Probe() {
     result = useIntegrationFormEnvironments(mode);
@@ -63,6 +63,11 @@ describe('useIntegrationFormEnvironments', () => {
 
     expect(environmentsOf({ manageable, current: PRODUCTION })).toEqual({ ids: ['dev'], start: 'dev' });
     expect(environmentsOf({ manageable, link: LINK_TO_PRODUCTION })).toEqual({ ids: ['dev'], start: 'dev' });
+  });
+
+  it('waits for the current environment instead of starting in another one', () => {
+    expect(environmentsOf({ current: null }).start).toBeUndefined();
+    expect(environmentsOf({ current: null, link: LINK_TO_PRODUCTION }).start).toBe('prod');
   });
 
   it('keeps every environment for an integration that exists', () => {
