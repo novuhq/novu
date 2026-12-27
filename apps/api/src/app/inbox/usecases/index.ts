@@ -25,6 +25,7 @@ import { MarkManyNotificationsAs } from './mark-many-notifications-as/mark-many-
 import { MarkNotificationAs } from './mark-notification-as/mark-notification-as.usecase';
 import { MarkNotificationsAsSeen } from './mark-notifications-as-seen/mark-notifications-as-seen.usecase';
 import { NotificationsCount } from './notifications-count/notifications-count.usecase';
+import { ReportInboxTheme } from './report-inbox-theme/report-inbox-theme.usecase';
 import { Session } from './session/session.usecase';
 import { SnoozeNotification } from './snooze-notification/snooze-notification.usecase';
 import { SubscribeToTopic } from './subscribe-to-topic/subscribe-to-topic.usecase';
@@ -41,6 +42,7 @@ export const USE_CASES = [
   MarkManyNotificationsAs,
   MarkNotificationAs,
   MarkNotificationsAsSeen,
+  ReportInboxTheme,
   UpdateNotificationAction,
   UpdateAllNotifications,
   GetInboxPreferences,

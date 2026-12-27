@@ -9,6 +9,7 @@ import {
   type AgentSetupStepProgress,
   type AgentSetupStepStatus,
   type AgentSetupWorkflow,
+  type InboxTheme,
 } from '@novu/shared';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
@@ -46,6 +47,18 @@ export class AgentSetupWorkflowDto implements AgentSetupWorkflow {
   name: string;
 }
 
+export class InboxThemeDto implements InboxTheme {
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    description: 'The appearance variables the app set, by name.',
+  })
+  variables?: InboxTheme['variables'];
+
+  @ApiPropertyOptional({ type: String, description: 'The font family the Inbox inherits from the page.' })
+  fontFamily?: string;
+}
+
 export class AgentSetupInboxDto implements AgentSetupInbox {
   @ApiPropertyOptional({ type: String, description: 'The subscriber the first notification goes to.' })
   subscriberId?: string;
@@ -59,6 +72,9 @@ export class AgentSetupInboxDto implements AgentSetupInbox {
     description: 'The context the app gave the Inbox, by type.',
   })
   context?: Record<string, string>;
+
+  @ApiPropertyOptional({ type: () => InboxThemeDto, description: 'The look of the Inbox, as the app reported it.' })
+  theme?: InboxThemeDto;
 }
 
 export class AgentSetupFirstNotificationDto implements AgentSetupFirstNotification {

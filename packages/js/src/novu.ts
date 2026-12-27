@@ -18,6 +18,7 @@ import { Subscriptions } from './subscriptions';
 import type {
   Context,
   ContextIdsInput,
+  InboxThemeReport,
   NovuOptions,
   Session as SessionData,
   StandardNovuOptions,
@@ -115,6 +116,11 @@ export class Novu<O extends NovuOptions = NovuOptions> {
    */
   public get session(): SessionData | undefined {
     return this.#session.data;
+  }
+
+  /** @internal The Inbox UI calls this when the session asks for its theme. */
+  public reportInboxTheme(theme: InboxThemeReport): Promise<void> {
+    return this.#inboxService.reportTheme(theme);
   }
 
   /**

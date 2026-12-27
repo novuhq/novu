@@ -26,7 +26,7 @@ export const AgentSetupProgressResponseDtoRedactor = defineRedactor<AgentSetupPr
     ),
     lastActivityAt: 'visible',
     inbox: defineRedactor<AgentSetupInboxDto>(
-      { subscriberId: 'visible', origin: 'visible', context: 'visible' },
+      { subscriberId: 'visible', origin: 'visible', context: 'visible', theme: 'visible' },
       'AgentSetupInboxDto'
     ),
     firstNotification: defineRedactor<AgentSetupFirstNotificationDto>(
