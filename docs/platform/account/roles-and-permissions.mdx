@@ -57,10 +57,6 @@ Compare access across roles at a glance.
 | View and manage team members | <AccessRead /> | <AccessRead /> | <AccessWrite /> | <AccessWrite /> |
 | Manage billing | <AccessNone /> | <AccessNone /> | <AccessNone /> | <AccessWrite /> |
 
-<Note>
-  On self-hosted Enterprise, Authors can also create and manage agents, and manage integrations and bridges in Development.
-</Note>
-
 ## Bridge URLs in Production
 
 Novu sends subscriber details to your bridge URL, so in Production only **Owners** and **Admins** can set, change, or clear one. This applies to syncs, agents, contexts, and the `bridgeUrl` of a trigger. Requests that use a [Secret Key](https://dashboard.novu.co/api-keys), such as a sync from CI, are not limited by role.
@@ -69,7 +65,7 @@ The same roles are needed to test an HTTP request step in Production, because No
 
 ## Integrations in Production
 
-An integration decides which provider account your Production messages go through. In Production, only **Owners** and **Admins** can add, change, or delete integrations, choose the primary one, and see saved credentials. Authors can view integrations and, on self-hosted Enterprise, manage the ones in Development. Requests that use a [Secret Key](https://dashboard.novu.co/api-keys) are not limited by role.
+An integration decides which provider account your Production messages go through. In Production, only **Owners** and **Admins** can add, change, or delete integrations, choose the primary one, and see saved credentials. Authors can view integrations. Requests that use a [Secret Key](https://dashboard.novu.co/api-keys) are not limited by role.
 
 ## Billing access
 
