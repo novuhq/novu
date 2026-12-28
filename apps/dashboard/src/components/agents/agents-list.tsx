@@ -44,7 +44,6 @@ import { useAgentRoutes } from '@/hooks/use-agent-routes';
 import { useAgentTemplates } from '@/hooks/use-agent-templates';
 import { useCreateAgentMutation } from '@/hooks/use-create-agent-mutation';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
-import { useHasPermission } from '@/hooks/use-has-permission';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { AGENTS_DOCS_PROVIDERS_URL } from '@/utils/agent-docs';
 import {
@@ -63,10 +62,8 @@ export function AgentsList() {
   const navigate = useNavigate();
   const location = useLocation();
   const { currentEnvironment, readOnly } = useEnvironment();
-  const has = useHasPermission();
   const track = useTelemetry();
   const agentRoutes = useAgentRoutes();
-  const canReadAgents = has({ permission: PermissionsEnum.AGENT_READ });
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -139,7 +136,7 @@ export function AgentsList() {
         orderDirection: DirectionEnum.DESC,
         identifier: debouncedSearch || undefined,
       }),
-    enabled: Boolean(currentEnvironment) && canReadAgents,
+    enabled: Boolean(currentEnvironment),
     placeholderData: keepPreviousData,
   });
 
@@ -393,6 +390,7 @@ export function AgentsList() {
   // (also picked up from sessionStorage when it survived the auth flow). When a template matches and a
   // managed Claude integration exists, provision the agent directly; otherwise fall back to opening
   // the prefilled dialog. Consume once and strip the params from the URL.
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Existing template handling is outside this change.
   useEffect(() => {
     const hasCreate = searchParams.get('create') === '1';
     const templateId = readActiveAgentTemplateId(searchParams.get(AGENT_TEMPLATE_ID_PARAM));
@@ -445,14 +443,6 @@ export function AgentsList() {
     setCreateOpen(true);
     stripParams();
   }, [searchParams, setSearchParams, agentTemplates, integrations, handleAutoProvisionFromTemplate]);
-
-  if (!canReadAgents) {
-    return (
-      <div className="text-text-soft text-label-sm border-stroke-soft rounded-lg border border-dashed p-8 text-center">
-        You don&apos;t have permission to view agents for this organization.
-      </div>
-    );
-  }
 
   const data = listQuery.data;
   const isLoading = listQuery.isPending;
