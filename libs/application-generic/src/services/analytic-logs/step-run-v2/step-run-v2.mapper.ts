@@ -9,7 +9,7 @@ import {
   toClickHouseDateTime64,
 } from './step-run-v2.schema';
 
-export function isStepRunV2TerminalStatus(status: StepRunStatus): boolean {
+function isStepRunV2TerminalStatus(status: StepRunStatus): boolean {
   return (STEP_RUN_V2_TERMINAL_STATUSES as readonly StepRunStatus[]).includes(status);
 }
 

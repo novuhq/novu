@@ -29,7 +29,7 @@ const ENDPOINT_ACTIONS: Record<string, AuditActionEnum> = {
  * turning an endpoint on or off records one row whichever of its two events arrives first. They arrive within
  * milliseconds of each other.
  */
-export const TOGGLE_WAIT_MS = 2 * 1000;
+const TOGGLE_WAIT_MS = 2 * 1000;
 
 /** How long what a message from Svix found is kept: Svix delivers a message again for about a day after a failure. */
 const SVIX_MESSAGE_TTL_SECONDS = 2 * 24 * 60 * 60;
