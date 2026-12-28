@@ -75,6 +75,23 @@ function extractFailurePosition(error: unknown): number | undefined {
 }
 
 /**
+ * Why the body couldn't be read, without any part of it: a quote from the body skips the masking the excerpt gets, and
+ * Filter can't find a sensitive value in it. `JSON.parse` quotes the text around the failure, and the repair the
+ * characters of an invalid unicode escape; its other reasons name one character at most.
+ */
+function describeParseFailure(error: unknown): string {
+  if (error instanceof SyntaxError) {
+    return "it still isn't valid JSON after Novu tried to repair it";
+  }
+
+  if (!(error instanceof Error)) {
+    return 'Failed to parse raw JSON body';
+  }
+
+  return error.message.replace(/^(Invalid unicode character) ".*"/s, '$1');
+}
+
+/**
  * Replaces every occurrence of a secret, both raw and in the JSON-escaped form it takes once
  * rendered into a JSON body.
  */
@@ -123,11 +140,10 @@ export function buildInvalidJsonBodyDetail(
   body: HttpRequestBodyControl,
   secretValues: readonly string[] = []
 ): InvalidJsonBodyDetail {
-  const message = error instanceof Error ? error.message : 'Failed to parse raw JSON body';
   const bodyExcerpt = buildBodyExcerpt(body, extractFailurePosition(error), secretValues);
 
   return {
-    error: `Invalid raw JSON body: ${message}`,
+    error: `Invalid raw JSON body: ${describeParseFailure(error)}`,
     hint: INVALID_JSON_BODY_HINT,
     ...(bodyExcerpt ? { bodyExcerpt } : {}),
   };

@@ -10,10 +10,11 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { NoCustomerData, RequirePermissions } from '@novu/application-generic';
+import { BridgeUrlRoleGuard, NoCustomerData, RequirePermissions } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, ContextType, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -61,6 +62,7 @@ export class ContextsController {
   })
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   @ExternalApiAccessible()
+  @UseGuards(BridgeUrlRoleGuard)
   async createContext(
     @UserSession() user: UserSessionData,
     @Body() body: CreateContextRequestDto
@@ -93,6 +95,7 @@ export class ContextsController {
   })
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   @ExternalApiAccessible()
+  @UseGuards(BridgeUrlRoleGuard)
   async updateContext(
     @UserSession() user: UserSessionData,
     @Param('type') type: ContextType,

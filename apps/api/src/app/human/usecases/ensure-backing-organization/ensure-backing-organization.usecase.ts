@@ -185,7 +185,13 @@ export class EnsureBackingOrganization {
       }
 
       // An earlier setup stopped before creating the environments. Nothing else hangs off the organization
-      // record at that point, so drop it and run the setup again; it re-links the Clerk organization.
+      // record at that point, so drop it and run the setup again. The setup refuses a linked Clerk
+      // organization, so the link goes first: if this stops in between, the next visit still finds the record.
+      await this.humanBackingAccounts.unlinkOrganization({
+        humanUserId,
+        clerkOrganizationId: account.clerkOrganizationId,
+        novuOrganizationId: String(existing._id),
+      });
       await this.communityOrganizationRepository.delete({ _id: existing._id });
     }
 

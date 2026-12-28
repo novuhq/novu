@@ -36,3 +36,26 @@ test('throws on non-2xx HTTP responses', async () => {
     })
   ).rejects.toThrow('Chat webhook URL blocked: Request failed with status 400');
 });
+
+test('with a server URL, sends no Host header and follows no redirect', async () => {
+  const request = vi.spyOn(safeOutboundHttp, 'safeOutboundJsonRequest').mockResolvedValue({
+    statusCode: 307,
+    statusMessage: 'Temporary Redirect',
+    headers: { location: 'http://chat.example.com/webhook' },
+    body: undefined,
+    isJson: true,
+  });
+
+  await expect(
+    safeChatWebhookJsonRequest({
+      url: 'https://chat.example.com/webhook',
+      serverUrl: 'https://chat.example.com',
+      headers: { 'x-auth-token': 'token', hOsT: 'another-site.example.com' },
+      body: { text: 'hello' },
+    })
+  ).rejects.toThrow('Request failed with status 307');
+
+  expect(request).toHaveBeenLastCalledWith(
+    expect.objectContaining({ headers: { 'x-auth-token': 'token' }, maxRedirects: 0 })
+  );
+});

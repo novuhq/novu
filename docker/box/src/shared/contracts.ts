@@ -219,13 +219,16 @@ export const ClerkMemberships = z.object({
 export const ClerkToken = z.object({ jwt: z.string() });
 export const ClerkUser = WithId.extend({
   created_at: z.number(),
+  last_sign_in_at: z.number().nullish(),
+  last_active_at: z.number().nullish(),
   email_addresses: z.array(z.object({ email_address: z.string() })),
 });
 export type ClerkUser = z.infer<typeof ClerkUser>;
 export const ClerkUserList = z.array(ClerkUser);
 
 const TestUser = z.object({ email: z.string(), box: z.string(), createdAt: z.string(), live: z.boolean() });
-export const TestUsers = z.object({ users: z.array(TestUser), prune: z.array(z.string()) });
+export const TestUsers = z.object({ total: z.number(), users: z.array(TestUser), prune: z.array(z.string()) });
+export const PrunedUsers = z.object({ pruned: z.array(z.string()), total: z.number() });
 export const CreatedTestUser = z.object({ email: z.string(), password: z.string(), pruned: z.array(z.string()) });
 export const ClerkSignInToken = z.object({ token: z.string() });
 export const SeedSignIn = z.object({ email: z.string(), url: z.string() });

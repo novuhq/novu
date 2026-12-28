@@ -1,5 +1,6 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { RequestLogSourceEnum } from '@novu/application-generic';
+import { ApiHideProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RequestLogSourceEnum, SearchesCustomerData } from '@novu/application-generic';
+import { DataClassEnum } from '@novu/shared';
 import { Transform, Type } from 'class-transformer';
 import { IsArray, IsIn, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 
@@ -72,6 +73,16 @@ export class GetRequestsDto {
   @Min(100, { each: true })
   @Max(599, { each: true })
   statusCodes?: number[];
+
+  /**
+   * Part of the stored URL, query string included. Declared so Hide refuses the search while the URL's query values
+   * are hidden from the caller, and left out of the API reference, which never listed it.
+   */
+  @ApiHideProperty()
+  @IsOptional()
+  @IsString()
+  @SearchesCustomerData(DataClassEnum.SUBSCRIBER_PROFILE, DataClassEnum.PAYLOAD)
+  url?: string;
 
   @ApiPropertyOptional({
     description: 'Filter by URL pattern',

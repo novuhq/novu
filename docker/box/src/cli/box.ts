@@ -2,7 +2,7 @@ import type { ParseArgsOptionsConfig } from 'node:util';
 import { type Command, type Parsed, runCommand } from '../node/commands.ts';
 import { main } from '../node/main.ts';
 import { output } from '../node/process.ts';
-import { isBoxName } from '../shared/names.ts';
+import { CLERK_USERS_LIMIT, isBoxName } from '../shared/names.ts';
 import { type CloudTarget, cloudTarget } from './cloud.ts';
 import { hostExists, hubToken } from './cloud-http.ts';
 import { deployHost } from './deploy.ts';
@@ -103,11 +103,11 @@ const commands: Record<string, Command> = {
   ),
   user: {
     usage: 'seed|create|list|channels|team|delete [email]',
-    help: "seed [--json]: a link that signs in as agent@novu.co once, within 10 minutes (its org has the bridge app\nand agents); dashboard test users, agent+<box>.<id>@novu.co, each for one box only:\ncreate [--json]: one for the box, with its password; list [--limit <n>]: and which a create\nwould delete first at that many (default 50); after its onboarding, channels <email>: its own\norg's messages to Mailpit and the sink, team <email>: its own org on Team; delete <email>",
+    help: `seed [--json]: a link that signs in as agent@novu.co once, within 10 minutes (its org has the bridge app\nand agents); dashboard test users, agent+<box>.<id>@novu.co, each for one box only:\ncreate [--json]: one for the box, with its password; list [--limit <n>]: and which throwaway\nusers a create would delete first if Clerk may hold that many (default ${CLERK_USERS_LIMIT}); after its onboarding, channels <email>: its own\norg's messages to Mailpit and the sink, team <email>: its own org on Team; delete <email>`,
     options: { ...SHARED, json: { type: 'boolean' }, limit: { type: 'string' } },
     run: async (parsed) => {
       const [action, email] = parsed.args;
-      const limit = Number(parsed.option('limit') ?? 50);
+      const limit = Number(parsed.option('limit') ?? CLERK_USERS_LIMIT);
       if (action === 'seed') return seedUser(parsed.option('box') ?? (await branchBox()), parsed.flag('json'));
       if (action === 'create') return createUser(parsed.option('box') ?? (await branchBox()), parsed.flag('json'));
       if (action === 'list' && Number.isInteger(limit) && limit > 0) return listUsers(limit);

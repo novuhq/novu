@@ -14,6 +14,7 @@ import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
 import { AgentSetupFigure, type AgentSetupFigureInbox, type AgentSetupFigureWorkflow } from './agent-setup-figure';
 import { formatAppHost } from './first-notification';
+import { type LiveInbox, liveInboxOf } from './live-inbox';
 import {
   buildInboxSnippet,
   buildInstallCommand,
@@ -315,19 +316,19 @@ function figureWorkflow(firstNotification?: FirstNotificationState): AgentSetupF
   return firstNotification?.workflow ? { ...firstNotification.workflow, caption: 'DEMO' } : undefined;
 }
 
-function figureInbox(firstNotification?: FirstNotificationState): AgentSetupFigureInbox {
+function figureInbox(firstNotification?: FirstNotificationState, live?: LiveInbox): AgentSetupFigureInbox {
   if (!firstNotification) return { status: 'not-connected' };
 
   const { delivered, workflow } = firstNotification;
 
-  if (!delivered) return { status: 'connected' };
+  if (!delivered) return { status: 'connected', live };
 
   // An In-App message can have no subject. The name of the workflow that sent it is then its title. Another workflow
   // than the demo one can have sent it, and only its identifier is known then.
   const sentBy = workflow?.workflowId === delivered.workflowId ? workflow?.name : undefined;
   const title = delivered.subject ?? sentBy ?? delivered.workflowId ?? workflow?.name ?? 'Notification';
 
-  return { status: 'delivered', notification: { title, body: delivered.body } };
+  return { status: 'delivered', notification: { title, body: delivered.body }, live };
 }
 
 type ManualSetupProps = {
@@ -345,6 +346,8 @@ type ManualSetupViewProps = ManualSetupProps & {
   sendStepProblem?: SendStepProblem;
   /** `localhost:3000`: where the user's app loaded the Inbox, when Novu knows it. */
   appHost?: string;
+  /** How to open the Inbox of the user's app in the preview. Without it the preview is the drawn Inbox. */
+  liveInbox?: LiveInbox;
   onSkip: () => void;
   onGoToDashboard: () => void;
   onNextStep?: () => void;
@@ -357,6 +360,7 @@ export function ManualSetupView({
   firstNotification,
   sendStepProblem,
   appHost,
+  liveInbox,
   onAgentSetup,
   onSkip,
   onGoToDashboard,
@@ -370,7 +374,12 @@ export function ManualSetupView({
     <SetupPage
       status={setupStatus(isInboxConnected, firstNotification)}
       subtitle={setupSubtitle(firstNotification)}
-      figure={<AgentSetupFigure workflow={figureWorkflow(firstNotification)} inbox={figureInbox(firstNotification)} />}
+      figure={
+        <AgentSetupFigure
+          workflow={figureWorkflow(firstNotification)}
+          inbox={figureInbox(firstNotification, liveInbox)}
+        />
+      }
     >
       {firstNotification ? (
         <div className="mt-7">
@@ -492,6 +501,7 @@ export function ManualSetup({ onAgentSetup }: ManualSetupProps) {
           : undefined
       }
       appHost={formatAppHost(progress?.inbox?.origin)}
+      liveInbox={liveInboxOf(environment, progress)}
       onAgentSetup={onAgentSetup}
       onSkip={handleSkip}
       onGoToDashboard={handleGoToDashboard}

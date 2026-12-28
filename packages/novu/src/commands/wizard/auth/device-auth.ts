@@ -1,8 +1,9 @@
 import {
-  CLI_DEVICE_SESSION_CONNECT_MAX_POLL_SECONDS,
-  CLI_DEVICE_SESSION_NAME_NOVU_CONNECT,
+  CLI_AUTH_PROJECT_PARAM,
   type CliDeviceSessionPollResponse,
   type CreateCliDeviceSessionResponse,
+  resolveCliDeviceSessionConfig,
+  sanitizeCliAuthProjectName,
 } from '@novu/shared';
 import open from 'open';
 import ora from 'ora';
@@ -38,6 +39,11 @@ export interface BrowserAuthInput {
    */
   name?: string;
   /**
+   * Name of the project the CLI runs in, shown on the dashboard's sign-in screens. Forwarded as the `project`
+   * query param; a name that is not a plain package or folder name is left out.
+   */
+  projectName?: string;
+  /**
    * Correlates CLI onboarding events with dashboard CLI auth telemetry.
    * Forwarded as `onboarding_session_id` on the `/cli/auth` URL.
    */
@@ -67,6 +73,10 @@ export async function browserDeviceAuth(input: BrowserAuthInput): Promise<Resolv
     const target = new URL('/cli/auth', input.dashboardUrl);
     target.searchParams.set('device_code', session.deviceCode);
     target.searchParams.set('name', input.name ?? 'novu-wizard');
+    const projectName = sanitizeCliAuthProjectName(input.projectName);
+    if (projectName) {
+      target.searchParams.set(CLI_AUTH_PROJECT_PARAM, projectName);
+    }
     if (input.onboardingSessionId) {
       target.searchParams.set('onboarding_session_id', input.onboardingSessionId);
     }
@@ -94,10 +104,10 @@ export async function browserDeviceAuth(input: BrowserAuthInput): Promise<Resolv
     });
 
     const pollIntervalMs = resolvePollIntervalMs(session.interval);
+    // A session whose window slides with each poll may be polled past its first expiry, up to the cap.
+    const sessionConfig = resolveCliDeviceSessionConfig(input.name);
     const maxPollMs = Math.min(
-      input.name === CLI_DEVICE_SESSION_NAME_NOVU_CONNECT
-        ? CLI_DEVICE_SESSION_CONNECT_MAX_POLL_SECONDS * 1000
-        : session.expiresIn * 1000,
+      sessionConfig.slideTtlOnPoll ? sessionConfig.maxPollSeconds * 1000 : session.expiresIn * 1000,
       input.timeoutMs ?? Number.POSITIVE_INFINITY
     );
     let approved: Extract<CliDeviceSessionPollResponse, { status: 'approved' }>;

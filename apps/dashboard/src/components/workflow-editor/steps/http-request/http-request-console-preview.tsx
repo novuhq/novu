@@ -59,7 +59,9 @@ const JSON_THEME = {
   ],
 };
 
-function JsonBody({ body }: { body: unknown }) {
+type JsonBodyProps = { body: unknown };
+
+function JsonBody({ body }: JsonBodyProps) {
   const isEmpty =
     body === null ||
     body === undefined ||
@@ -96,6 +98,7 @@ function CurlRequest({
   onTest: () => void;
   isTestPending: boolean;
 }) {
+  const { canTest } = useHttpRequestTest();
   const { url, method, headers = {}, body } = result.resolvedRequest;
   const curlToCopy = buildRawCurlString(url, method, headers, body);
 
@@ -125,7 +128,7 @@ function CurlRequest({
             type="button"
             className="flex size-3.5 cursor-pointer items-center justify-center icon-icon-sub hover:icon-icon-strong disabled:opacity-50"
             onClick={onTest}
-            disabled={isTestPending}
+            disabled={isTestPending || !canTest}
           >
             {isTestPending ? (
               <RiLoader4Line className="size-3.5 animate-spin" />
@@ -266,7 +269,7 @@ function getStatusText(statusCode: number): string {
 
 function PreTestState({ novuSignature, onTest }: { novuSignature?: string; onTest: () => void }) {
   const { controlValues } = useStepEditor();
-  const { isTestPending } = useHttpRequestTest();
+  const { isTestPending, canTest } = useHttpRequestTest();
 
   const url = (controlValues?.url as string) ?? '';
   const method = (controlValues?.method as string) ?? 'GET';
@@ -314,7 +317,7 @@ function PreTestState({ novuSignature, onTest }: { novuSignature?: string; onTes
                 type="button"
                 className="flex size-3.5 cursor-pointer items-center justify-center text-text-sub hover:text-text-strong disabled:opacity-50"
                 onClick={onTest}
-                disabled={isTestPending}
+                disabled={isTestPending || !canTest}
               >
                 {isTestPending ? (
                   <RiLoader4Line className="size-3.5 animate-spin" />
@@ -339,7 +342,7 @@ function PreTestState({ novuSignature, onTest }: { novuSignature?: string; onTes
             type="button"
             className="flex cursor-pointer items-center gap-1 text-text-sub hover:text-text-strong disabled:opacity-50"
             onClick={onTest}
-            disabled={isTestPending}
+            disabled={isTestPending || !canTest}
           >
             {isTestPending ? (
               <RiLoader4Line className="size-3.5 animate-spin" />
@@ -381,6 +384,7 @@ function ErrorState({
   isTestPending: boolean;
 }) {
   const { controlValues } = useStepEditor();
+  const { canTest } = useHttpRequestTest();
 
   const statusCode = error instanceof NovuApiError ? error.status : 500;
   const statusText = getStatusText(statusCode) || 'INTERNAL SERVER ERROR';
@@ -439,7 +443,7 @@ function ErrorState({
               type="button"
               className="flex size-3.5 cursor-pointer items-center justify-center text-text-sub hover:text-text-strong disabled:opacity-50"
               onClick={onTest}
-              disabled={isTestPending}
+              disabled={isTestPending || !canTest}
             >
               {isTestPending ? (
                 <RiLoader4Line className="size-3.5 animate-spin" />

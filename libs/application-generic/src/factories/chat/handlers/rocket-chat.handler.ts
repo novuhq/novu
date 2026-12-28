@@ -9,9 +9,10 @@ export class RocketChatHandler extends BaseChatHandler {
   }
 
   buildProvider(credentials: ICredentials) {
-    const config: { token: string; user: string } = {
+    const config: { token: string; user: string; baseUrl?: string } = {
       token: credentials.token as string,
       user: credentials.user as string,
+      baseUrl: credentials.baseUrl,
     };
     this.provider = new RocketChatProvider(config);
   }

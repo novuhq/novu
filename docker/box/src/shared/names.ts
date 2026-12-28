@@ -59,6 +59,10 @@ export function boxOfOrigin(origin: string): string {
 
 export const SEED_EMAIL = 'agent@novu.co';
 
+// Clerk's development instance holds 100 users, everyone's included, and every box shares it. At this many the
+// cleanup makes room, which leaves some for sign-ups, which it can't run before.
+export const CLERK_USERS_LIMIT = 70;
+
 // Box names have no dots, so the box is everything between `+` and the last dot.
 const TEST_USER = /^agent\+([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\.([a-z0-9]{6})@novu\.co$/;
 

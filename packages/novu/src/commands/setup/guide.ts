@@ -3,6 +3,13 @@ import { AGENT_SETUP_STEPS, type AgentSetupProgress, AgentSetupStepEnum } from '
 type StepGuide = { title: string; instructions: string[] };
 
 /**
+ * A value from the project or the user goes into a single-quoted shell variable first, never straight into a command:
+ * the shell runs `$(...)` and backticks inside double quotes, and it does not inside single quotes.
+ */
+const QUOTING_RULE =
+  'Put each value in a single-quoted variable first and pass the variable in double quotes, in the same shell call. If a value has a single quote or a line break, ask the user.';
+
+/**
  * What the agent does in each step, one step at a time. A step the agent reports ends with the command that reports
  * it; a step Novu reads from its own data ends with `setup next`, which shows whether Novu has seen it yet.
  */
@@ -16,13 +23,14 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
     instructions: [
       "Read the app's code and find 3 events that should notify its users, for example an order that shipped or a payment that failed.",
       'Show the 3 options to the user and ask which to set up: one of them, or all 3. Continue with the chosen events only.',
-      'Then run `npx novu setup done events-found --note "<the chosen event names, separated by commas>"`.',
+      `Then run \`npx novu setup done events-found --note "$NOVU_NOTE"\`, with \`NOVU_NOTE='<the chosen event names, separated by commas>'\` set first. ${QUOTING_RULE}`,
     ],
   },
   [AgentSetupStepEnum.WORKFLOWS_CREATED]: {
     title: 'Create a workflow for each chosen event',
     instructions: [
-      'For each chosen event, run `npx novu copilot "<what the notification tells the user and what data it shows>"`.',
+      "For each chosen event, run `NOVU_DESCRIPTION='<what the notification tells the user and what data it shows>'` and `npx novu copilot \"$NOVU_DESCRIPTION\" --event <event>`, with the event's name in lowercase letters, digits and hyphens.",
+      QUOTING_RULE,
       'If the Copilot is not available, run `npx novu setup workflow <event>` instead.',
       "In the app's server code, trigger each workflow where its event happens, with the trigger identifier and the payload fields the command printed.",
       'Then run `npx novu setup next`.',
@@ -33,6 +41,7 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
     instructions: [
       'Run `npx novu setup status` to read the application identifier.',
       "Add Novu's `<Inbox />` component to the app's layout, with that application identifier and the id of the signed-in user as the subscriber.",
+      'If the status lists a backend URL and a socket URL, this is not the US cloud: give both to `<Inbox />` and the backend URL to the server client.',
       'Then run `npx novu setup done inbox-added`.',
     ],
   },
@@ -47,7 +56,8 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
     title: 'Send the first notification',
     instructions: [
       "Run the test command that `npx novu copilot` or `npx novu setup workflow` printed for one of the workflows, with the signed-in user's id as the subscriber.",
-      "If you no longer have it, run `npx novu setup test <workflow> --subscriber-id <the signed-in user's id> --payload '<JSON with the workflow's payload fields>'`.",
+      "If you no longer have it, run `NOVU_SUBSCRIBER_ID='<the signed-in user's id>'`, `NOVU_PAYLOAD='<JSON with the workflow's payload fields>'` and `npx novu setup test <workflow> --subscriber-id \"$NOVU_SUBSCRIBER_ID\" --payload \"$NOVU_PAYLOAD\"`.",
+      QUOTING_RULE,
       'Then run `npx novu setup next`.',
     ],
   },

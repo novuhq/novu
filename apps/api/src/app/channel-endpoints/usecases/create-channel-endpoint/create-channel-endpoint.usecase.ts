@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
+  assertHostHeaderMatchesUrl,
   CreateOrUpdateSubscriberCommand,
   CreateOrUpdateSubscriberUseCase,
   decryptChannelEndpoint,
@@ -110,6 +111,7 @@ export class CreateChannelEndpoint {
   async execute(command: CreateChannelEndpointCommand): Promise<ChannelEndpointEntity> {
     // A mask stands for a stored secret, and a new endpoint has none, so every masked secret is reported.
     assertNoMaskedSecrets(restoreMaskedChannelEndpoint(command.type, command.endpoint, undefined).unresolvedKeys);
+    assertHostHeaderMatchesUrl(command.type, command.endpoint);
 
     const integration = await this.findIntegration(command);
     const contextKeys = await this.resolveContexts(command);

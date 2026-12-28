@@ -7,6 +7,7 @@ Novu turns the common provider events into agent events: a Slack message becomes
 
 Use platform events when you need a provider feature Novu has no building block for yet:
 
+- **Channel messages:** react to messages in a channel that don't @mention the agent, and [start a conversation](#start-a-conversation-from-a-channel-message) from the ones you choose.
 - **Link unfurling:** show a rich preview when someone posts a link to your product.
 - **Interactive unfurls and modals:** handle button clicks inside your own unfurl cards or modal views.
 - **Slash commands:** answer `/your-command` from your agent.
@@ -66,8 +67,9 @@ Forwarding is opt-in, per agent integration. Nothing is forwarded until you list
 Rules for the list:
 
 - Use the provider's own event type names (`link_shared`, `team_join`, `view_submission`).
-- Events Novu already handles, such as `message`, `app_mention` and `reaction_added`, can't be forwarded, so one event never runs two handlers.
-- `*` forwards every event Novu doesn't handle. It must be the only entry.
+- Events Novu already handles, such as `app_mention` and `reaction_added`, can't be forwarded, so one event never runs two handlers.
+- `message.channels` (public channels) and `message.groups` (private channels) forward only the messages `onMessage` doesn't get. See [Start a conversation from a channel message](#start-a-conversation-from-a-channel-message).
+- `*` forwards every event Novu doesn't handle, except channel messages. The only entries you can list next to it are `message.channels` and `message.groups`.
 - Up to 50 event types per integration.
 
 You also have to subscribe your provider app to these events and grant the scopes they need. See [Slack platform events](/agents/channels/slack#platform-events) for the Slack setup.
@@ -94,14 +96,14 @@ export const supportAgent = agent('support-agent', {
 });
 ```
 
-Checking `platform` first tells TypeScript which provider's events you're handling. `event.is(type)` then narrows `event.payload` to the typed shape for that event. Novu ships types for Slack `link_shared`, `block_actions` and `slash_command`; any other event type arrives as a plain record.
+Checking `platform` first tells TypeScript which provider's events you're handling. `event.is(type)` then narrows `event.payload` to the typed shape for that event. Novu ships types for Slack `message`, `link_shared`, `block_actions` and `slash_command`; any other event type arrives as a plain record.
 
 ### The event object
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `id` | `string` | The provider's event ID (Slack `event_id`, or the interaction's `trigger_id`). |
-| `type` | `string` | The provider's event type, as listed in the allowlist. |
+| `id` | `string` | The event's ID (Slack `event_id`, the interaction's `trigger_id`, or an ID made from the channel and timestamp of a message). |
+| `type` | `string` | The provider's event type, as listed in the allowlist. Channel messages have the type `message`. |
 | `payload` | `Record<string, unknown>` | The event exactly as the provider sent it. |
 | `workspaceId` | `string \| undefined` | The workspace the event came from (Slack `team_id`). |
 | `subscriberId` | `string \| null` | The Novu subscriber linked to the provider user who caused the event, such as the Slack user who shared the link or clicked the button. `null` when the event has no user or no subscriber is linked to them. |
@@ -111,7 +113,7 @@ Checking `platform` first tells TypeScript which provider's events you're handli
 
 ### The context object
 
-Platform events aren't part of a conversation, so the context has no `reply` or history. It has:
+Platform events aren't part of a conversation, so the context has no `reply` or history. To get them for a channel message, [subscribe to its thread](#start-a-conversation-from-a-channel-message). The context has:
 
 | Field | Description |
 | --- | --- |
@@ -119,6 +121,48 @@ Platform events aren't part of a conversation, so the context has no `reply` or 
 | `ctx.agentId` | The agent identifier. |
 | `ctx.integrationIdentifier` | The integration that received the event. |
 | `ctx.platformApi` | Calls the provider's API with the integration's credentials. See [Call the provider's API](#call-the-providers-api). |
+| `ctx.subscribe()` | Starts a conversation from a channel message. See [Start a conversation from a channel message](#start-a-conversation-from-a-channel-message). |
+
+## Start a conversation from a channel message
+
+In a channel, `onMessage` runs only when someone @mentions the agent or writes in a thread it follows. To act on the other messages, forward `message.channels` for public channels or `message.groups` for private ones. Each message then goes to exactly one handler: `onMessage` when it is for the agent, `onPlatformEvent` when it isn't.
+
+For the setup from start to finish, see [Answer every message in a channel](/agents/channels/slack#answer-every-message-in-a-channel).
+
+Call `ctx.subscribe()` on the messages the agent should answer:
+
+```typescript
+import { agent } from '@novu/framework';
+
+const SUPPORT_CHANNEL = 'C0123ABCD';
+
+export const supportAgent = agent('support-agent', {
+  onPlatformEvent: async (platform, event, ctx) => {
+    if (platform !== 'slack' || !event.is('message')) return;
+
+    // Only new messages from people: no bot posts, no replies in existing threads
+    const { channel, bot_id, ts, thread_ts } = event.payload;
+    const isThreadReply = thread_ts !== undefined && thread_ts !== ts;
+    if (channel !== SUPPORT_CHANNEL || bot_id || isThreadReply) return;
+
+    await ctx.subscribe();
+  },
+  onMessage: async (message, ctx) => {
+    // Runs for the channel message itself, then for every later message in its thread
+    await ctx.reply(`Looking into it: ${message.text}`);
+  },
+});
+```
+
+`ctx.subscribe()` starts a conversation in the message's thread and calls `onMessage` with that message right away, with the same subscriber, history and `ctx.reply()` as a message that @mentioned the agent. When the message is already in a thread, the earlier messages are in the history.
+
+- **Later messages** in the thread go to `onMessage` without an @mention, whatever the agent's [reply policy](/agents/channels/slack#reply-policy). Call `ctx.unsubscribe()` in `onMessage` to stop: from the next message on, the agent answers in that thread only when it is @mentioned. Its other messages go to `onPlatformEvent` again, so don't subscribe to thread replies if you want it to stay out.
+- **Messages you don't subscribe to** cost nothing: Novu starts no conversation, shows no typing indicator and stores no message. The one exception is in a thread the agent was already following: when a second person makes the **Smart** reply policy step back, their message stays in that conversation's history.
+- **Access and plan limits** apply as they do to an @mention. If the sender isn't allowed by the agent's [access mode](/agents/channels/access), `onMessage` doesn't run and nothing is posted. New custom code agents start as `restricted`, which allows only people who are already subscribers.
+- **Bots:** messages from other bots, such as alerts, reach `onPlatformEvent`, but only a message from a person can start a conversation. Answer the others with `ctx.platformApi`. The agent's own messages are never forwarded.
+- **Repeated calls** for the same message do nothing.
+
+`ctx.subscribe()` works on Slack `message` events and throws on any other event. It throws a `PlatformApiError` when Novu refuses, for example when the message was deleted.
 
 ## Call the provider's API
 
@@ -175,7 +219,7 @@ The same proxy is available over HTTP as `POST /v1/agents/{agentIdentifier}/inte
 ## Delivery
 
 - Novu acknowledges the provider before it calls your bridge, so slow handlers never make the provider retry.
-- Each event is delivered once. Provider retries of the same event are dropped for 10 minutes.
+- Each event is delivered at most once. Provider retries of the same event are dropped for 10 minutes.
 - Failed deliveries aren't retried, and events can arrive in any order.
 - An error thrown in `onPlatformEvent` is logged by the bridge and doesn't affect other handlers.
 - An agent without `onPlatformEvent` ignores forwarded events.

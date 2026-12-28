@@ -4,9 +4,9 @@ import { decode, type TesterArmyPullRequest, TesterArmyStart } from '../shared/c
 import { messageOf } from '../shared/errors.ts';
 import { boxOrigin, prOfBox } from '../shared/names.ts';
 import { liveBoxes } from './boxes.ts';
-import { deleteSignUpUsers } from './clerk.ts';
 import type { HostEnv } from './env.ts';
 import { json, text } from './life.ts';
+import { pruneUsers } from './users.ts';
 
 const API = 'https://tester.army/api/v1';
 // TesterArmy's "Novu Box" project, and the group that runs on every PR: one batch, so one comment on the PR.
@@ -42,7 +42,8 @@ async function route(request: Request, env: HostEnv, url: URL): Promise<Response
   if (!(await liveBoxes(env)).includes(box)) return text(`no box ${box}\n`, 404);
   const start = decode(TesterArmyStart, await request.text(), 'the request');
   const targetUrl = boxOrigin(box);
-  const signUpUsersDeleted = await deleteSignUpUsers(env);
+  // Named for what it once held only: PR branches read it with their own ci.ts.
+  const { pruned: signUpUsersDeleted } = await pruneUsers(env);
   if ('pullRequest' in start)
     return json({ ...(await startPullRequest(env, targetUrl, start.pullRequest)), signUpUsersDeleted });
 

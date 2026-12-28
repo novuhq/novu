@@ -45,8 +45,12 @@ export class UpdateEnvironment {
 
       updatePayload.name = normalizedName;
     }
-    if (command._parentId && command.name !== '') {
-      updatePayload._parentId = command._parentId;
+    if (command._parentId) {
+      const parentId = await this.getValidParentId(command._parentId, environment);
+
+      if (command.name !== '') {
+        updatePayload._parentId = parentId;
+      }
     }
 
     if (command.identifier && command.name !== '') {
@@ -83,6 +87,22 @@ export class UpdateEnvironment {
     await this.recordChanges(command, environment, updatePayload);
 
     return result;
+  }
+
+  /** Changes are promoted along `_parentId`, so it must never link environments of two organizations. */
+  private async getValidParentId(parentId: string, environment: EnvironmentEntity): Promise<string> {
+    const parent = await this.environmentRepository.findByIdAndOrganization(parentId, environment._organizationId);
+
+    if (!parent) {
+      throw new BadRequestException('Parent environment not found');
+    }
+
+    // Compare the stored IDs: the requested one can be the same ID in another letter case.
+    if (String(parent._id) === String(environment._id)) {
+      throw new BadRequestException('An environment cannot be its own parent');
+    }
+
+    return parent._id;
   }
 
   /** The settings and the bridge URL are separate actions; each records only what this save changed. */

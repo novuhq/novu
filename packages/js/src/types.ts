@@ -99,6 +99,14 @@ export type Session = {
   maxSnoozeDurationHours: number;
   applicationIdentifier?: string;
   contextKeys?: string[];
+  /** @internal Set when Novu asks this app to report the look of its Inbox, for the preview in the dashboard. */
+  reportTheme?: boolean;
+};
+
+/** The look of the Inbox in plain values: its appearance variables and the font family of the page. */
+export type InboxThemeReport = {
+  variables: Record<string, string>;
+  fontFamily?: string;
 };
 
 export type Subscriber = {

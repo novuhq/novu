@@ -61,6 +61,7 @@ export async function setupSubcommand(
 
     await run({
       api: createSetupApi({ secretKey: credentials.secretKey, apiUrl: credentials.apiUrl }),
+      apiUrl: credentials.apiUrl,
       print: (line) => console.log(line),
     });
   } catch (error) {

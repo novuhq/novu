@@ -1,3 +1,45 @@
+## v2.22.0 (2026-12-28)
+
+### 🚀 Features
+
+- **dashboard,novu,shared:** add the browser screens of the agent setup sign-in fixes NV-9918 ([#13940](https://github.com/novuhq/novu/pull/13940))
+- **api-service,novu,shared:** agent setup progress the CLI reports and the dashboard can read fixes NV-9905 ([#13850](https://github.com/novuhq/novu/pull/13850))
+- **novu:** make onboarding the default mode of novu init, with --framework for the app template fixes NV-9965 ([#13859](https://github.com/novuhq/novu/pull/13859))
+- **novu:** add novu copilot to build or change a workflow from a description fixes NV-9959 ([#13849](https://github.com/novuhq/novu/pull/13849))
+- **novu:** add novu setup status, workflow and test for a signed-in coding agent fixes NV-9931 ([#13845](https://github.com/novuhq/novu/pull/13845))
+- **novu:** add novu init --onboarding to sign a coding agent in through the dashboard approval fixes NV-9908 ([#13809](https://github.com/novuhq/novu/pull/13809))
+- **api-service,shared,novu,mcp-server:** audit log hook, event store and request context fixes NV-9699 ([#13575](https://github.com/novuhq/novu/pull/13575))
+- **novu,shared:** stream replies in scaffolded AI SDK agents fixes NV-9076 ([#12940](https://github.com/novuhq/novu/pull/12940))
+
+### 🩹 Fixes
+
+- **novu:** keep the chosen event name, print non-US hosts and quote values in setup hints fixes NV-10048 ([#13946](https://github.com/novuhq/novu/pull/13946))
+- **root:** remove remaining zod 3 copies to close the high zod advisory alerts fixes NV-9888 ([#13753](https://github.com/novuhq/novu/pull/13753))
+- **root:** resolve critical cross-spawn vulnerability in the novu CLI fixes NV-9769 ([#13619](https://github.com/novuhq/novu/pull/13619))
+- **root:** resolve high node-tar vulnerabilities by upgrading to tar 8 fixes NV-9767 ([#13617](https://github.com/novuhq/novu/pull/13617))
+- **root:** print the API error instead of the AxiosError dump in novu sync fixes NV-9526 ([#13414](https://github.com/novuhq/novu/pull/13414))
+- **root:** move first-party code to zod 4.6.6 and support zod 4 in framework fixes NV-9162 ([#13389](https://github.com/novuhq/novu/pull/13389))
+- **novu:** fix the CLI unit tests that fail in CI fixes NV-9342 ([#13211](https://github.com/novuhq/novu/pull/13211))
+- **framework:** key compiled JSON schemas by content and bound the cache fixes NV-9292 ([#13173](https://github.com/novuhq/novu/pull/13173))
+- **novu:** scaffold Chat SDK 4.43.0 fixes NV-9255 ([#13119](https://github.com/novuhq/novu/pull/13119))
+- **novu:** stream agent replies through the novu dev tunnel fixes NV-9194 ([#13113](https://github.com/novuhq/novu/pull/13113))
+- **novu:** warn when web chat socket URL can't be inferred for unknown API hosts fixes NV-9195 ([#13083](https://github.com/novuhq/novu/pull/13083))
+- **novu:** stop silently scaffolding a shared web chat subscriber id fixes NV-9196 ([#13081](https://github.com/novuhq/novu/pull/13081))
+- **novu:** handle unknown card types with default branch fixes NV-9193 ([#13080](https://github.com/novuhq/novu/pull/13080))
+- **novu:** sign bridge agent discovery in novu sync fixes NV-9006 ([#12851](https://github.com/novuhq/novu/pull/12851))
+- **dashboard:** skip chart elements in web chat cards fixes NV-9003 ([#12848](https://github.com/novuhq/novu/pull/12848))
+
+### ❤️ Thank You
+
+- Adam Chmara @ChmaraX
+- adam.chmara1 @ChmaraX
+- Claude Fable 5.2
+- Claude Opus 5.5
+- Dima Grossman @scopsy
+- Himanshu Garg @merrcury
+- Nikita Grossman @nikitagrossman
+- Paweł Tymczuk @LetItRock
+
 ## v2.21.1 (2026-08-31)
 
 ### 🩹 Fixes

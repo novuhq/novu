@@ -21,7 +21,7 @@ const PADDING_CLASS_BY_SIZE: Record<IconButtonSize, string> = {
  * add/edit/delete affordances so all row actions share a single source of truth.
  */
 export const IconButton = (props: IconButtonProps) => {
-  const { className, size, tooltip, icon: Icon, type = 'button', ...rest } = props;
+  const { className, size, tooltip, icon: Icon, type = 'button', 'aria-label': ariaLabel, ...rest } = props;
   const paddingClass = size === undefined ? 'p-2.5' : PADDING_CLASS_BY_SIZE[size];
 
   const button = (
@@ -33,6 +33,7 @@ export const IconButton = (props: IconButtonProps) => {
         'text-text-sub transition duration-200 ease-out hover:bg-bg-weak',
         className
       )}
+      aria-label={ariaLabel ?? tooltip}
       {...rest}
     >
       <Icon className="size-3.5" />

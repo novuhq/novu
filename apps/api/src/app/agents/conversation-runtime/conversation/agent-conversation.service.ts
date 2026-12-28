@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
   type ISensitiveFieldFilter,
@@ -14,7 +15,9 @@ import {
   ConversationParticipantTypeEnum,
   ConversationRepository,
   ConversationStatusEnum,
+  isDuplicateKeyError,
 } from '@novu/dal';
+import { AGENT_REPLY_METADATA_KEYS } from '@novu/shared';
 import { getConversationTitle } from './agent-conversation.helpers';
 import type {
   ConversationActivityContext,
@@ -101,6 +104,16 @@ export interface CreateOrGetConversationParams {
   contextKeys?: string[];
 }
 
+/**
+ * The same for every message of a thread, so the unique index on `identifier` keeps two messages that arrive together
+ * from creating a conversation each.
+ */
+function threadConversationIdentifier(params: CreateOrGetConversationParams): string {
+  const thread = [params.agentId, params.integrationId, params.platformThreadId].join(':');
+
+  return `conv_${createHash('sha256').update(thread).digest('hex').slice(0, 24)}`;
+}
+
 @Injectable()
 export class AgentConversationService {
   constructor(
@@ -134,42 +147,83 @@ export class AgentConversationService {
       platformThreadId
     );
     if (existing) {
-      if (params.contextKeys !== undefined) {
-        const contextMatch = await this.conversationRepository.findOne(
-          {
-            _id: existing._id,
-            _environmentId: environmentId,
-            _organizationId: organizationId,
-            $and: [this.conversationRepository.buildContextExactMatchQuery(params.contextKeys)],
-          },
-          ['_id']
-        );
-        if (!contextMatch) {
-          throw new BadRequestException('Conversation context mismatch');
-        }
-      } else if (existing.contextKeys?.length) {
-        throw new BadRequestException('Conversation context mismatch');
-      }
-
-      if (existing.status === ConversationStatusEnum.RESOLVED) {
-        await this.conversationRepository.updateStatus(
-          environmentId,
-          organizationId,
-          existing._id,
-          ConversationStatusEnum.ACTIVE
-        );
-        existing.status = ConversationStatusEnum.ACTIVE;
-
-        this.logger.debug(`Reopened resolved conversation ${existing._id} for thread ${platformThreadId}`);
-      }
-
-      await this.ensureParticipant(existing, params);
-
-      return existing;
+      return this.reuseConversation(existing, params);
     }
 
+    const identifier = params.identifier ?? threadConversationIdentifier(params);
+    try {
+      return await this.createConversation(params, identifier);
+    } catch (err) {
+      if (!isDuplicateKeyError(err)) {
+        throw err;
+      }
+
+      // Another message of this thread created it since the lookup above.
+      const created = await this.conversationRepository.findByPlatformThread(
+        environmentId,
+        organizationId,
+        params.agentId,
+        params.integrationId,
+        platformThreadId
+      );
+      if (created) {
+        return this.reuseConversation(created, params);
+      }
+
+      if (params.identifier) {
+        throw err;
+      }
+
+      return this.createConversation(params, `conv_${shortId(12)}`);
+    }
+  }
+
+  private async reuseConversation(
+    existing: ConversationEntity,
+    params: CreateOrGetConversationParams
+  ): Promise<ConversationEntity> {
+    const { environmentId, organizationId, platformThreadId } = params;
+    if (params.contextKeys !== undefined) {
+      const contextMatch = await this.conversationRepository.findOne(
+        {
+          _id: existing._id,
+          _environmentId: environmentId,
+          _organizationId: organizationId,
+          $and: [this.conversationRepository.buildContextExactMatchQuery(params.contextKeys)],
+        },
+        ['_id']
+      );
+      if (!contextMatch) {
+        throw new BadRequestException('Conversation context mismatch');
+      }
+    } else if (existing.contextKeys?.length) {
+      throw new BadRequestException('Conversation context mismatch');
+    }
+
+    if (existing.status === ConversationStatusEnum.RESOLVED) {
+      await this.conversationRepository.updateStatus(
+        environmentId,
+        organizationId,
+        existing._id,
+        ConversationStatusEnum.ACTIVE
+      );
+      existing.status = ConversationStatusEnum.ACTIVE;
+
+      this.logger.debug(`Reopened resolved conversation ${existing._id} for thread ${platformThreadId}`);
+    }
+
+    await this.ensureParticipant(existing, params);
+
+    return existing;
+  }
+
+  private async createConversation(
+    params: CreateOrGetConversationParams,
+    identifier: string
+  ): Promise<ConversationEntity> {
+    const { environmentId, organizationId, platformThreadId } = params;
     const conversation = await this.conversationRepository.create({
-      identifier: params.identifier ?? `conv_${shortId(12)}`,
+      identifier,
       _agentId: params.agentId,
       _notificationId: params.notificationId,
       participants: [
@@ -307,10 +361,14 @@ export class AgentConversationService {
           delete merged[op.key];
           descriptions.push(`-${op.key}`);
           break;
-        case 'clear':
-          merged = {};
+        case 'clear': {
+          // Whether the agent follows the thread is not the customer's data, so clearing theirs keeps it.
+          const threadSubscribed = merged[AGENT_REPLY_METADATA_KEYS.threadSubscribed];
+          merged =
+            threadSubscribed === undefined ? {} : { [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: threadSubscribed };
           descriptions.push('(cleared)');
           break;
+        }
       }
     }
 

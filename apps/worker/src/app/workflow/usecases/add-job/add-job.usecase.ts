@@ -18,6 +18,7 @@ import {
   InstrumentUsecase,
   isDynamicOutput,
   isLookBackDigestOutput,
+  isPayloadPath,
   isRegularOutput,
   isTimedOutput,
   JobsOptions,
@@ -56,7 +57,6 @@ import {
   DigestTypeEnum,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
-  IDelayDynamicMetadata,
   IDelayRegularMetadata,
   IDelayTimedMetadata,
   IDigestBaseMetadata,
@@ -538,6 +538,7 @@ export class AddJob {
         payload: job.payload,
         overrides: job.overrides,
         timezone,
+        sensitiveFields: job.sensitiveFields,
       }));
 
     const delayType = 'type' in metadata ? metadata.type : null;
@@ -855,10 +856,8 @@ export class AddJob {
     let metadata = {} as IWorkflowStepMetadata;
 
     if (isDynamicOutput(outputs)) {
-      metadata = {
-        type: DelayTypeEnum.DYNAMIC,
-        dynamicKey: (outputs as { dynamicKey?: string }).dynamicKey,
-      } as IDelayDynamicMetadata;
+      const { dynamicKey } = outputs as { dynamicKey: string };
+      metadata = { type: DelayTypeEnum.DYNAMIC, dynamicKey };
 
       await this.jobRepository.updateOne(
         {
@@ -868,7 +867,8 @@ export class AddJob {
         {
           $set: {
             'step.metadata.type': metadata.type,
-            'step.metadata.dynamicKey': (metadata as IDelayDynamicMetadata).dynamicKey,
+            // Any other key can be a value of the payload, and the delay fails on it anyway.
+            ...(isPayloadPath(dynamicKey) && { 'step.metadata.dynamicKey': dynamicKey }),
           },
         }
       );

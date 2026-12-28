@@ -1,3 +1,22 @@
+## v3.23.0 (2026-12-28)
+
+### 🚀 Features
+
+- **react:** add npm keywords and a Novu Notify description fixes MRK-1934 ([#13895](https://github.com/novuhq/novu/pull/13895))
+- **js,react:** deprecate hash props in favour of subscriber tokens, do not merge before GA fixes NV-9812 ([#13687](https://github.com/novuhq/novu/pull/13687))
+
+### 🩹 Fixes
+
+- **api-service,js:** move Slack connections on reconnect, fix the app home welcome and Disconnect fixes NV-9680 ([#13580](https://github.com/novuhq/novu/pull/13580))
+
+### ❤️ Thank You
+
+- Adam Chmara @ChmaraX
+- Claude Haiku 5.5
+- Claude Opus 5.6
+- Dima Grossman @scopsy
+- George Djabarov @djabarovgeorge
+
 ## v3.22.0 (2026-12-15)
 
 ### 🚀 Features

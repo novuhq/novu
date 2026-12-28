@@ -260,7 +260,7 @@ function DynamicRoutingFields({ control, setValue, isReadOnly }: ToolWebhookSett
       <InlineToast
         variant="tip"
         title="Dynamic routing:"
-        description="The endpoint URL and credentials are set per subscriber via the API, not on this integration."
+        description="The endpoint URL and credentials are set per subscriber, not on this integration. Default headers go to every subscriber's URL, so don't put secrets in them."
         ctaLabel="View docs"
         onCtaClick={() => window.open(TOOL_WEBHOOK_DYNAMIC_DOCS_URL, '_blank', 'noopener,noreferrer')}
       />
@@ -289,7 +289,7 @@ function DynamicRoutingFields({ control, setValue, isReadOnly }: ToolWebhookSett
         name={`credentials.${CredentialsKeyEnum.Headers}`}
         label="Default request headers"
         addLabel="Add header"
-        tooltip="Default headers included with every webhook request."
+        tooltip="Sent to every subscriber's URL. To let receivers verify a request, use the signing secret instead."
         isReadOnly={isReadOnly}
       />
 

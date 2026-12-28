@@ -21,6 +21,7 @@ import type {
   Context,
   DefaultSchedule,
   InboxNotification,
+  InboxThemeReport,
   NotificationFilter,
   PreferencesResponse,
   Session,
@@ -195,6 +196,10 @@ export class InboxService {
     this.#httpClient.setKeylessHeader(response.applicationIdentifier);
 
     return response;
+  }
+
+  reportTheme(theme: InboxThemeReport): Promise<void> {
+    return this.#httpClient.post(`${INBOX_ROUTE}/session/theme`, theme);
   }
 
   fetchNotifications({

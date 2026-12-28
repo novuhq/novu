@@ -1,3 +1,22 @@
+## v3.23.0 (2026-12-28)
+
+### 🚀 Features
+
+- **dashboard,api-service,js,shared,dal:** show the real Inbox with the app's theme in the setup preview ([#13951](https://github.com/novuhq/novu/pull/13951))
+- **js,react:** deprecate hash props in favour of subscriber tokens, do not merge before GA fixes NV-9812 ([#13687](https://github.com/novuhq/novu/pull/13687))
+
+### 🩹 Fixes
+
+- **api-service,js:** move Slack connections on reconnect, fix the app home welcome and Disconnect fixes NV-9680 ([#13580](https://github.com/novuhq/novu/pull/13580))
+
+### ❤️ Thank You
+
+- Adam Chmara @ChmaraX
+- Claude Fable 5.2
+- Claude Haiku 5.5
+- George Djabarov @djabarovgeorge
+- Nikita Grossman @nikitagrossman
+
 ## v3.22.0 (2026-12-15)
 
 ### 🚀 Features
