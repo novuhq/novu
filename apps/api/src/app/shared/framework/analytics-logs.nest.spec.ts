@@ -403,7 +403,7 @@ describe('Request logs in a Nest app', () => {
 
       expect(rowsAfterHangUp).to.have.length(1);
       expect(rowsAfterHangUp[0]).to.include({ url_pattern: '/v1/subscribers/:subscriberId/held', status_code: 499 });
-      expect(await storedRows(2)).to.have.length(1);
+      expect(await storedRows()).to.have.length(1);
     });
 
     it('stores the time the request started, not the time its response closed', async () => {
