@@ -1,28 +1,27 @@
-import { ArrowLeft } from 'lucide-react';
+import { RiArrowLeftLine, RiLock2Line } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
 
 export function AccessDeniedPage() {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center" data-error="true">
       <div className="flex w-full flex-col items-center gap-6">
-        <div className="text-2xl font-semibold text-[#E2E2E3]">¯\_(ツ)_/¯</div>
+        <div className="border-stroke-soft bg-bg-white text-icon-strong flex size-10 items-center justify-center rounded-lg border">
+          <RiLock2Line className="size-5" />
+        </div>
 
-        <div className="flex flex-col items-center gap-1">
-          <h3 className="text-base font-medium text-gray-900">🔒 Access Denied</h3>
-          <p className="max-w-[367px] text-center text-xs font-medium text-[#99A0AE]">
-            Your role doesn't have the keys to this door: but hey, you found our nicest error message!
-          </p>
+        <div className="flex flex-col items-center gap-1 text-center">
+          <h2 className="text-text-strong text-label-md">You don’t have access to this page</h2>
+          <p className="text-text-soft text-label-xs max-w-[367px]">Ask an owner or admin to change your role.</p>
         </div>
 
         <Button
           variant="secondary"
           mode="outline"
-          size="sm"
-          className="flex items-center gap-1"
+          size="xs"
+          leadingIcon={RiArrowLeftLine}
           onClick={() => window.history.back()}
         >
-          <ArrowLeft className="size-4 text-[#525866]" />
-          <span className="text-xs font-medium text-[#525866]">Take me back</span>
+          Go back
         </Button>
       </div>
     </div>

@@ -93,6 +93,7 @@ import { captureConnectClaimTokenFromUrl } from './utils/connect-claim-pending';
 import { ROUTES } from './utils/routes';
 import { initializeSentry } from './utils/sentry';
 import { overrideZodErrorMap } from './utils/validation';
+import { canOpenWebhooks } from './utils/webhook-access';
 
 initializeSentry();
 overrideZodErrorMap();
@@ -426,7 +427,11 @@ const router = createBrowserRouter([
               },
               {
                 path: ROUTES.AGENTS,
-                element: <AgentsPage />,
+                element: (
+                  <ProtectedRoute permission={PermissionsEnum.AGENT_READ}>
+                    <AgentsPage />
+                  </ProtectedRoute>
+                ),
               },
               {
                 path: ROUTES.AGENT_DETAILS_INTEGRATIONS_DETAIL,
@@ -454,11 +459,23 @@ const router = createBrowserRouter([
               },
               {
                 path: ROUTES.DOMAINS,
-                element: !IS_SELF_HOSTED_CE ? <DomainsPage /> : <Navigate to={ROUTES.ROOT} replace />,
+                element: !IS_SELF_HOSTED_CE ? (
+                  <ProtectedRoute permission={PermissionsEnum.ORG_SETTINGS_READ}>
+                    <DomainsPage />
+                  </ProtectedRoute>
+                ) : (
+                  <Navigate to={ROUTES.ROOT} replace />
+                ),
               },
               {
                 path: ROUTES.DOMAIN_DETAIL,
-                element: !IS_SELF_HOSTED_CE ? <DomainDetailPage /> : <Navigate to={ROUTES.ROOT} replace />,
+                element: !IS_SELF_HOSTED_CE ? (
+                  <ProtectedRoute permission={PermissionsEnum.ORG_SETTINGS_READ}>
+                    <DomainDetailPage />
+                  </ProtectedRoute>
+                ) : (
+                  <Navigate to={ROUTES.ROOT} replace />
+                ),
               },
               {
                 path: ROUTES.API_KEYS,
@@ -659,12 +676,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WEBHOOKS_ENDPOINTS,
                 element: (
-                  <ProtectedRoute
-                    condition={(has) =>
-                      has({ permission: PermissionsEnum.WEBHOOK_READ }) ||
-                      has({ permission: PermissionsEnum.WEBHOOK_WRITE })
-                    }
-                  >
+                  <ProtectedRoute condition={canOpenWebhooks}>
                     <WebhooksPage />
                   </ProtectedRoute>
                 ),
@@ -672,12 +684,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WEBHOOKS_EVENT_CATALOG,
                 element: (
-                  <ProtectedRoute
-                    condition={(has) =>
-                      has({ permission: PermissionsEnum.WEBHOOK_READ }) ||
-                      has({ permission: PermissionsEnum.WEBHOOK_WRITE })
-                    }
-                  >
+                  <ProtectedRoute condition={canOpenWebhooks}>
                     <WebhooksPage />
                   </ProtectedRoute>
                 ),
@@ -685,12 +692,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WEBHOOKS_LOGS,
                 element: (
-                  <ProtectedRoute
-                    condition={(has) =>
-                      has({ permission: PermissionsEnum.WEBHOOK_READ }) ||
-                      has({ permission: PermissionsEnum.WEBHOOK_WRITE })
-                    }
-                  >
+                  <ProtectedRoute condition={canOpenWebhooks}>
                     <WebhooksPage />
                   </ProtectedRoute>
                 ),
@@ -698,12 +700,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WEBHOOKS_ACTIVITY,
                 element: (
-                  <ProtectedRoute
-                    condition={(has) =>
-                      has({ permission: PermissionsEnum.WEBHOOK_READ }) ||
-                      has({ permission: PermissionsEnum.WEBHOOK_WRITE })
-                    }
-                  >
+                  <ProtectedRoute condition={canOpenWebhooks}>
                     <WebhooksPage />
                   </ProtectedRoute>
                 ),
@@ -711,12 +708,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WEBHOOKS,
                 element: (
-                  <ProtectedRoute
-                    condition={(has) =>
-                      has({ permission: PermissionsEnum.WEBHOOK_READ }) ||
-                      has({ permission: PermissionsEnum.WEBHOOK_WRITE })
-                    }
-                  >
+                  <ProtectedRoute condition={canOpenWebhooks}>
                     <Navigate to={ROUTES.WEBHOOKS_ENDPOINTS} replace />
                   </ProtectedRoute>
                 ),
