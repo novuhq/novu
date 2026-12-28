@@ -83,6 +83,8 @@ export const envValidators = {
   AGENT_INBOX_DASHBOARD_API_SECRET: str({ default: '' }),
   // How long a message must be stored before the listen wait reads it. 2000 when unset; see LISTEN_SETTLE_MS.
   HUMAN_LISTEN_SETTLE_MS: num({ default: undefined }),
+  // How long an agent waits for more messages before it handles a burst. 1500 when unset; see BURST_DEBOUNCE_MS.
+  AGENT_BURST_DEBOUNCE_MS: num({ default: undefined }),
   DISABLE_USER_REGISTRATION: bool({ default: false }),
   /*
    * Standalone Redis. Cluster mode uses ElastiCache for cache, and SQS-only

@@ -18,6 +18,7 @@ import { testServer, UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import jwt, { JwtPayload } from 'jsonwebtoken';
 import { startTelegramApiStub } from '../../agents/e2e/helpers/telegram-api-stub';
+import { withPastClock } from '../../shared/helpers/e2e/with-past-clock';
 import { NovuTokens } from '../../shared/services/novu-tokens.service';
 import { integrationTelegramLinkScope } from '../../telegram-linking/telegram-link-scope';
 import { TelegramStartCodeService } from '../../telegram-linking/telegram-start-code.service';
@@ -197,8 +198,7 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
   });
 
   it('should answer an expired token with subscriber_token_expired', async () => {
-    const subscriberToken = await mint('sub-expired', { expiresIn: 1 });
-    await new Promise((resolve) => setTimeout(resolve, 2100));
+    const subscriberToken = await withPastClock(60_000, () => mint('sub-expired', { expiresIn: 1 }));
 
     const res = await exchange({ subscriberToken });
 
@@ -302,9 +302,8 @@ describe('Session with a subscriber token - /inbox/session (POST) #novu-v2', () 
     });
 
     it('with an expired token when subscriber tokens are turned off', async () => {
-      const subscriberToken = await mint('sub-expired-flag-off', { expiresIn: 1 });
+      const subscriberToken = await withPastClock(60_000, () => mint('sub-expired-flag-off', { expiresIn: 1 }));
       setEnv('IS_SUBSCRIBER_TOKENS_ENABLED', 'false');
-      await new Promise((resolve) => setTimeout(resolve, 2100));
 
       await expectDisabled({ subscriberToken });
     });

@@ -19,6 +19,7 @@ import type {
 } from 'chat';
 import { LRUCache } from 'lru-cache';
 import { resolveWhatsAppAppSecret } from '../../../integrations/usecases/whatsapp/whatsapp-credentials.utils';
+import { parsePositiveIntEnv } from '../../../keyless/keyless-abuse.constants';
 import type { WrapperType } from '../../../shared/wrapper-type';
 import { AgentConfigResolver, ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentEmailActionTokenService } from '../../email/agent-email-action-token.service';
@@ -39,6 +40,9 @@ import type { InboundReactionEvent } from './inbound-turn.handler';
 import { PlanLimitGateService } from './plan-limit-gate.service';
 import { rehydrateInboundAttachments } from './rehydrate-inbound-attachments';
 import { resolveTelegramCommandMessage } from './telegram-command-message';
+
+/** How long a thread has to be quiet before its messages are handled as one turn. The default is the Chat SDK's own. */
+const BURST_DEBOUNCE_MS = parsePositiveIntEnv(process.env.AGENT_BURST_DEBOUNCE_MS, 1_500);
 
 /**
  * The adapters this registry knows how to build, keyed by `AgentPlatformEnum`
@@ -400,8 +404,8 @@ export class ChatInstanceRegistry implements OnModuleDestroy {
    * Chat also never has genuinely overlapping inbound messages (one HTTP request
    * per send), so it has nothing to fold. Keep it on the SDK default (`drop`).
    */
-  private resolveConcurrency(platform: AgentPlatformEnum): { strategy: 'burst' } | undefined {
-    return platform === AgentPlatformEnum.WEB_CHAT ? undefined : { strategy: 'burst' };
+  private resolveConcurrency(platform: AgentPlatformEnum): { strategy: 'burst'; debounceMs: number } | undefined {
+    return platform === AgentPlatformEnum.WEB_CHAT ? undefined : { strategy: 'burst', debounceMs: BURST_DEBOUNCE_MS };
   }
 
   // The Chat SDK's getLogger(prefix) returns this.logger.child(prefix) when a

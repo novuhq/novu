@@ -388,7 +388,7 @@ describe('Trigger event - /v1/events/trigger (POST) #novu-v2', () => {
         },
       });
 
-      await session.waitForJobCompletion(template._id);
+      await session.fastForwardToJobCompletion(template._id);
 
       const messagesAfter = await messageRepository.find({
         _environmentId: session.environment._id,
@@ -462,7 +462,7 @@ describe('Trigger event - /v1/events/trigger (POST) #novu-v2', () => {
         },
       });
 
-      await session.waitForJobCompletion(template._id);
+      await session.fastForwardToJobCompletion(template._id);
 
       const messagesAfter = await messageRepository.find({
         _environmentId: session.environment._id,
@@ -797,7 +797,7 @@ describe('Trigger event - /v1/events/trigger (POST) #novu-v2', () => {
         },
       });
 
-      await session.waitForJobCompletion(template._id);
+      await session.fastForwardToJobCompletion(template._id);
 
       const messagesAfter = await messageRepository.find({
         _environmentId: session.environment._id,
@@ -871,7 +871,7 @@ describe('Trigger event - /v1/events/trigger (POST) #novu-v2', () => {
         },
       });
 
-      await session.waitForJobCompletion(template._id);
+      await session.fastForwardToJobCompletion(template._id);
 
       const messagesAfter = await messageRepository.find({
         _environmentId: session.environment._id,
@@ -3195,8 +3195,7 @@ describe('Trigger event - /v1/events/trigger (POST) #novu-v2', () => {
 
           expect(messages.length).to.equal(1);
 
-          await session.waitForStandardQueueCompletion();
-          await session.waitForDbJobCompletion({ templateId: template._id });
+          await session.fastForwardToJobCompletion(template._id);
 
           const messagesAfter = await messageRepository.find({
             _environmentId: session.environment._id,
@@ -3287,7 +3286,7 @@ describe('Trigger event - /v1/events/trigger (POST) #novu-v2', () => {
             webhookStatus: EmailEventStatusEnum.OPENED,
           });
 
-          await session.waitForJobCompletion(template._id);
+          await session.fastForwardToJobCompletion(template._id);
 
           const messagesAfter = await messageRepository.find({
             _environmentId: session.environment._id,
@@ -4454,7 +4453,7 @@ describe('Trigger event - /v1/events/trigger (POST) #novu-v2', () => {
       expect(response.result).to.be.ok;
 
       // Wait for job processing (digest jobs need more time)
-      await session.waitForJobCompletion(workflow._id);
+      await session.fastForwardToJobCompletion(workflow._id);
 
       // Check that the digest job was canceled due to schedule
       const jobs = await jobRepository.find({
@@ -4543,7 +4542,7 @@ describe('Trigger event - /v1/events/trigger (POST) #novu-v2', () => {
       expect(response.result).to.be.ok;
 
       // Wait for job processing (digest jobs need more time)
-      await session.waitForJobCompletion(workflow._id);
+      await session.fastForwardToJobCompletion(workflow._id);
 
       // Check that the digest job was completed successfully
       const jobs = await jobRepository.find({
@@ -4633,7 +4632,7 @@ describe('Trigger event - /v1/events/trigger (POST) #novu-v2', () => {
       expect(response.result).to.be.ok;
 
       // Wait for job processing (digest jobs need more time)
-      await session.waitForJobCompletion(workflow._id);
+      await session.fastForwardToJobCompletion(workflow._id);
 
       // Check that the digest job was completed successfully
       const jobs = await jobRepository.find({
