@@ -1,5 +1,5 @@
 import { FeatureFlagsKeysEnum, GetSubscriptionDto, PermissionsEnum } from '@novu/shared';
-import { SVGProps } from 'react';
+import { SVGProps, useRef } from 'react';
 import {
   RiBarChartBoxLine,
   RiBuildingLine,
@@ -39,6 +39,7 @@ import { NavigationLink } from './navigation-link';
 import { OrganizationDropdown } from './organization-dropdown';
 import { getSidebarPlanCardVariant, type SidebarPlanCardVariant } from './sidebar-plan-card-variant';
 import { FreeUsageCard, PausedUsageCard } from './usage-card';
+import { useScrollToActiveLink } from './use-scroll-to-active-link';
 
 function MailAiLineIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -129,6 +130,9 @@ export const LegacySideNavigation = () => {
   const localMode = useLocalMode();
   const has = useHasPermission();
   const navigate = useNavigate();
+  const navRef = useRef<HTMLElement>(null);
+
+  useScrollToActiveLink(navRef, environmentSlug);
 
   // Local mode makes the API sign requests to the caller's tunnel with the
   // environment key, so it is gated on BRIDGE_WRITE (see bridge.controller.ts).
@@ -169,7 +173,7 @@ export const LegacySideNavigation = () => {
           localEntry={showLocalEntry ? { status: localMode.healthStatus } : undefined}
           isLocalSelected={localMode.isLocalRoute}
         />
-        <nav className="flex h-full flex-1 flex-col overflow-auto">
+        <nav ref={navRef} className="flex h-full flex-1 flex-col overflow-auto">
           <div className="flex flex-col gap-4">
             {showAgents && (
               <NavigationGroup label="Agents">
