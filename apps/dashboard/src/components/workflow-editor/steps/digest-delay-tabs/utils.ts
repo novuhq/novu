@@ -1,7 +1,15 @@
-import cronParser, {
-  CronFields,
-  DayOfTheMonthRange,
-  DayOfTheWeekRange,
+import {
+  CronDayOfMonth,
+  CronDayOfWeek,
+  CronExpressionParser,
+  CronField,
+  CronFieldCollection,
+  CronHour,
+  CronMinute,
+  CronMonth,
+  CronSecond,
+  DayOfMonthRange,
+  DayOfWeekRange,
   HourRange,
   MonthRange,
   SixtyRange,
@@ -250,6 +258,9 @@ function parsePartString(str: string, unit: Unit) {
 
             if (left === '*') {
               parsedValues = range(unit.min, unit.max);
+            } else if (right !== undefined && !left.includes('-')) {
+              // `5/15` starts at 5 and repeats until the end of the range
+              parsedValues = parseRange(`${left}-${unit.max}`, str, unit);
             } else {
               parsedValues = parseRange(left, str, unit);
             }
@@ -314,92 +325,89 @@ export function getPeriodFromCronParts(cronParts: number[][]): PeriodValues {
   return PeriodValues.MINUTE;
 }
 
-export function toUiFields(fields: CronFields): UiCronFields {
-  const isSecondEqual = isEqual(fields.second, EVERY_SECOND);
-  const isMinuteEqual = isEqual(fields.minute, EVERY_MINUTE);
-  const isHourEqual = isEqual(fields.hour, EVERY_HOUR);
-  const isDayOfWeekEqual = isEqual(fields.dayOfWeek, EVERY_DAY_OF_WEEK);
-  const isDayOfMonthEqual = isEqual(fields.dayOfMonth, EVERY_DAY_OF_MONTH);
-  const isMonthEqual = isEqual(fields.month, EVERY_MONTH);
+/**
+ * Parses a cron string to the fields shown in the UI.
+ * cron-parser rejects lists that repeat a value, such as `0,7` or `0,*\/15`, so those are deduplicated first.
+ */
+export function parseCronToUiFields(str: string): UiCronFields {
+  try {
+    return toUiFields(CronExpressionParser.parse(str).fields);
+  } catch (error) {
+    if (typeof str !== 'string' || !str.includes(',')) {
+      throw error;
+    }
+
+    const deduplicated = parseCronString(str)
+      .map((values) => (values.length === 0 ? '*' : values.join(',')))
+      .join(' ');
+
+    return toUiFields(CronExpressionParser.parse(deduplicated).fields);
+  }
+}
+
+function toUiFields(fields: CronFieldCollection): UiCronFields {
+  // A wildcard day of month only holds the days its months have, so its values alone don't identify it.
+  const toUiValues = (field: CronField, every: number[]) =>
+    field.isWildcard || isEqual(field.values, every) ? [] : (field.values as number[]);
 
   return {
-    second: isSecondEqual ? [] : (fields.second as number[]),
-    minute: isMinuteEqual ? [] : (fields.minute as number[]),
-    hour: isHourEqual ? [] : (fields.hour as number[]),
-    dayOfWeek: isDayOfWeekEqual ? [] : (fields.dayOfWeek as number[]),
-    dayOfMonth: isDayOfMonthEqual ? [] : (fields.dayOfMonth as number[]),
-    month: isMonthEqual ? [] : (fields.month as number[]),
+    second: toUiValues(fields.second, EVERY_SECOND),
+    minute: toUiValues(fields.minute, EVERY_MINUTE),
+    hour: toUiValues(fields.hour, EVERY_HOUR),
+    dayOfWeek: toUiValues(fields.dayOfWeek, EVERY_DAY_OF_WEEK),
+    dayOfMonth: toUiValues(fields.dayOfMonth, EVERY_DAY_OF_MONTH),
+    month: toUiValues(fields.month, EVERY_MONTH),
   };
 }
 
-export function toCronFields(fields: UiCronFields): CronFields {
-  return {
-    second: (fields.second.length === 0 ? EVERY_SECOND : fields.second) as SixtyRange[],
-    minute: (fields.minute.length === 0 ? EVERY_MINUTE : fields.minute) as SixtyRange[],
-    hour: (fields.hour.length === 0 ? EVERY_HOUR : fields.hour) as HourRange[],
-    dayOfWeek: (fields.dayOfWeek.length === 0 ? EVERY_DAY_OF_WEEK : fields.dayOfWeek) as DayOfTheWeekRange[],
-    dayOfMonth: (fields.dayOfMonth.length === 0 ? EVERY_DAY_OF_MONTH : fields.dayOfMonth) as DayOfTheMonthRange[],
-    month: (fields.month.length === 0 ? EVERY_MONTH : fields.month) as MonthRange[],
-  };
+export function toCronFields(fields: UiCronFields): CronFieldCollection {
+  const orEvery = (values: number[], every: number[]) => (values.length === 0 ? every : values);
+
+  return new CronFieldCollection({
+    second: new CronSecond(orEvery(fields.second, EVERY_SECOND) as SixtyRange[]),
+    minute: new CronMinute(orEvery(fields.minute, EVERY_MINUTE) as SixtyRange[]),
+    hour: new CronHour(orEvery(fields.hour, EVERY_HOUR) as HourRange[]),
+    dayOfWeek: new CronDayOfWeek(
+      (isEveryDayOfWeek(fields.dayOfWeek) ? EVERY_DAY_OF_WEEK : fields.dayOfWeek) as DayOfWeekRange[]
+    ),
+    dayOfMonth: new CronDayOfMonth(orEvery(fields.dayOfMonth, EVERY_DAY_OF_MONTH) as DayOfMonthRange[]),
+    month: new CronMonth(orEvery(fields.month, EVERY_MONTH) as MonthRange[]),
+  });
 }
 
+const PERIODS_BY_LENGTH = [
+  PeriodValues.MINUTE,
+  PeriodValues.HOUR,
+  PeriodValues.DAY,
+  PeriodValues.WEEK,
+  PeriodValues.MONTH,
+  PeriodValues.YEAR,
+];
+
+/**
+ * Builds the cron for a period. A field is only restricted when the period is long enough to show it,
+ * otherwise it allows every value. A restricted field that has no selection gets a default value.
+ */
 export function getCronBasedOnPeriod(
   period: PeriodValues,
   { minute, hour, dayOfWeek, dayOfMonth, month }: UiCronFields
 ) {
-  let cron = EVERY_MINUTE_CRON;
+  const isAtLeast = (shortest: PeriodValues) =>
+    PERIODS_BY_LENGTH.indexOf(period) >= PERIODS_BY_LENGTH.indexOf(shortest);
+  const restrictFrom = (shortest: PeriodValues, values: number[], isEvery: boolean, defaultValue: number) => {
+    if (!isAtLeast(shortest)) {
+      return [];
+    }
 
-  if (period === PeriodValues.HOUR) {
-    const cronFields = toCronFields({
-      second: [...EVERY_SECOND],
-      minute: isEveryMinute(minute) ? [0] : minute,
-      hour: [...EVERY_HOUR],
-      dayOfWeek: [...EVERY_DAY_OF_WEEK],
-      dayOfMonth: [...EVERY_DAY_OF_MONTH],
-      month: [...EVERY_MONTH],
-    });
-    cron = cronParser.fieldsToExpression(cronFields).stringify();
-  } else if (period === PeriodValues.DAY) {
-    const cronFields = toCronFields({
-      second: [...EVERY_SECOND],
-      minute: isEveryMinute(minute) ? [0] : minute,
-      hour: isEveryHour(hour) ? [12] : hour,
-      dayOfWeek: [...EVERY_DAY_OF_WEEK],
-      dayOfMonth: [...EVERY_DAY_OF_MONTH],
-      month: [...EVERY_MONTH],
-    });
-    cron = cronParser.fieldsToExpression(cronFields).stringify();
-  } else if (period === PeriodValues.WEEK) {
-    const cronFields = toCronFields({
-      second: [...EVERY_SECOND],
-      minute: isEveryMinute(minute) ? [0] : minute,
-      hour: isEveryHour(hour) ? [12] : hour,
-      dayOfWeek: isEveryDayOfWeek(dayOfWeek) ? [1] : dayOfWeek,
-      dayOfMonth: [...EVERY_DAY_OF_MONTH],
-      month: [...EVERY_MONTH],
-    });
-    cron = cronParser.fieldsToExpression(cronFields).stringify();
-  } else if (period === PeriodValues.MONTH) {
-    const cronFields = toCronFields({
-      second: [...EVERY_SECOND],
-      minute: isEveryMinute(minute) ? [0] : minute,
-      hour: isEveryHour(hour) ? [12] : hour,
-      dayOfWeek: isEveryDayOfWeek(dayOfWeek) ? [1] : dayOfWeek,
-      dayOfMonth: isEveryDayOfMonth(dayOfMonth) ? [1] : dayOfMonth,
-      month: [...EVERY_MONTH],
-    });
-    cron = cronParser.fieldsToExpression(cronFields).stringify();
-  } else if (period === PeriodValues.YEAR) {
-    const cronFields = toCronFields({
-      second: [...EVERY_SECOND],
-      minute: isEveryMinute(minute) ? [0] : minute,
-      hour: isEveryHour(hour) ? [12] : hour,
-      dayOfWeek: isEveryDayOfWeek(dayOfWeek) ? [1] : dayOfWeek,
-      dayOfMonth: isEveryDayOfMonth(dayOfMonth) ? [1] : dayOfMonth,
-      month: isEveryMonth(month) ? [1] : month,
-    });
-    cron = cronParser.fieldsToExpression(cronFields).stringify();
-  }
+    return isEvery ? [defaultValue] : values;
+  };
 
-  return cron;
+  return toCronFields({
+    second: [],
+    minute: restrictFrom(PeriodValues.HOUR, minute, isEveryMinute(minute), 0),
+    hour: restrictFrom(PeriodValues.DAY, hour, isEveryHour(hour), 12),
+    dayOfWeek: restrictFrom(PeriodValues.WEEK, dayOfWeek, isEveryDayOfWeek(dayOfWeek), 1),
+    dayOfMonth: restrictFrom(PeriodValues.MONTH, dayOfMonth, isEveryDayOfMonth(dayOfMonth), 1),
+    month: restrictFrom(PeriodValues.YEAR, month, isEveryMonth(month), 1),
+  }).stringify();
 }

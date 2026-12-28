@@ -1065,8 +1065,8 @@ importers:
         specifier: 1.0.0
         version: 1.0.0(@types/react-dom@19.2.3(@types/react@19.2.8))(@types/react@19.2.8)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       cron-parser:
-        specifier: ^4.9.0
-        version: 4.9.0
+        specifier: ^5.10.1
+        version: 5.12.0
       date-fns:
         specifier: ^4.1.0
         version: 4.1.0
@@ -1765,9 +1765,6 @@ importers:
       class-validator:
         specifier: 0.15.1
         version: 0.15.1
-      cron-parser:
-        specifier: ^4.9.0
-        version: 4.9.0
       cross-env:
         specifier: ^7.0.3
         version: 7.0.3
@@ -2983,8 +2980,8 @@ importers:
         specifier: ^2.0.1
         version: 2.0.1
       cron-parser:
-        specifier: ^4.9.0
-        version: 4.9.0
+        specifier: ^5.10.1
+        version: 5.12.0
       date-fns:
         specifier: ^2.29.2
         version: 2.29.3
@@ -19638,6 +19635,10 @@ packages:
   cron-parser@4.9.0:
     resolution: {integrity: sha512-p0SaNjrHOnQeR8/VnfGbmg9te2kfyYSQ7Sc/j/6DtPL3JQvKxmjO9TSjNFpujqV3vEYYBvNNvXSxzyksBWAx1Q==}
     engines: {node: '>=12.0.0'}
+
+  cron-parser@5.12.0:
+    resolution: {integrity: sha512-yDoIDkBWB+pzzd556dl91UxHK+nTZN5HU7a6IONqIP9Ai3YiOuP/FshROunHxE1ty3T4lbFY4Twewr2wANi4xQ==}
+    engines: {node: '>=18'}
 
   cron-schedule@6.0.0:
     resolution: {integrity: sha512-BoZaseYGXOo5j5HUwTaegIog3JJbuH4BbrY9A1ArLjXpy+RWb3mV28F/9Gv1dDA7E2L8kngWva4NWisnLTyfgQ==}
@@ -50675,6 +50676,10 @@ snapshots:
   cron-parser@4.9.0:
     dependencies:
       luxon: 3.4.4
+
+  cron-parser@5.12.0:
+    dependencies:
+      luxon: 3.7.2
 
   cron-schedule@6.0.0: {}
 
