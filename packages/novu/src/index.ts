@@ -33,11 +33,13 @@ import {
   runSendTest,
   runStatus,
   runStepDone,
+  runWriteEnv,
   type SendTestOptions,
   type StepDoneOptions,
   savedSessionCredentials,
   setupCommand,
   setupSubcommand,
+  type WriteEnvOptions,
 } from './commands/setup';
 import { type SavedCredentialsLookup, stepPublish } from './commands/step';
 import { sync } from './commands/sync';
@@ -551,6 +553,19 @@ setupSubcommandOf('test <workflow>', 'Send one test notification of a workflow t
       await setupSubcommand(withSavedSession(options, command), (deps) => runSendTest(workflowId, options, deps));
     }
   );
+
+setupSubcommandOf(
+  'env',
+  "Write NOVU_SECRET_KEY to the app's env file, so its server code can trigger workflows. Prints the file, never the key"
+)
+  .option('--file <path>', 'The env file to write. Default: the .env.local or .env the project has')
+  .option('--force', 'Replace a different NOVU_SECRET_KEY the file already has', false)
+  .action(async (options: WriteEnvOptions & { secretKey?: string; apiUrl?: string }, command: Command) => {
+    const credentials = withSavedSession(options, command);
+    await setupSubcommand(credentials, (deps) =>
+      runWriteEnv(options, { ...deps, secretKey: credentials.secretKey ?? '', projectDir: process.cwd() })
+    );
+  });
 
 program
   .command('copilot <request>')

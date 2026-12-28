@@ -2,6 +2,7 @@ import { AgentSetupStepEnum } from '@novu/shared';
 import type { ConfigService } from '../../services';
 import { createSetupApi, type SetupCredentials } from './api';
 import { type SetupCommandDeps } from './commands';
+import { writeEnvAtSignIn } from './env';
 import {
   type OnboardingSession,
   runSetup,
@@ -20,6 +21,7 @@ export {
   type SendTestOptions,
   type StepDoneOptions,
 } from './commands';
+export { runWriteEnv, type WriteEnvOptions } from './env';
 export { type InitModeOptions, resolveInitMode } from './init-mode';
 export { describeSavedSession, readOnboardingSession, savedSessionCredentials } from './saved-session';
 export type { OnboardingSession, SetupCommandOptions } from './setup';
@@ -34,6 +36,7 @@ export async function setupCommand(options: SetupCommandOptions, config: ConfigS
         createSetupApi({ secretKey: session.secretKey, apiUrl: session.apiUrl }).reportStep(
           AgentSetupStepEnum.SIGNED_IN
         ),
+      writeEnv: (secretKey) => writeEnvAtSignIn({ secretKey, projectDir: process.cwd() }),
       print: (line) => console.log(line),
       env: process.env,
     });

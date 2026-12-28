@@ -177,7 +177,7 @@ function toStep(name: string): AgentSetupStepEnum {
 }
 
 /** Every setup command acts on Development only, so a key of another environment stops here. */
-async function developmentEnvironment(api: SetupApi): Promise<SetupEnvironment> {
+export async function developmentEnvironment(api: SetupApi): Promise<SetupEnvironment> {
   const environment = await call(() => api.getEnvironment());
   if (environment.type !== 'dev') {
     throw new SetupError(
