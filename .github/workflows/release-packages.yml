@@ -303,6 +303,23 @@ jobs:
             VERSION="$RAW_VERSION"
           fi
 
+          # The dispatch job only lets the CLI be released on its own, but this job
+          # reads the list from the PR title, which can be edited after dispatch.
+          # Apply the same rule here, and publish the CLI only when the title's
+          # version is the one in its package.json: other releases bump that file
+          # as a dependent without publishing it.
+          if [[ ",${PACKAGES// /}," == *",novu,"* ]]; then
+            if [ "${PACKAGES// /}" != "novu" ]; then
+              echo "❌ ERROR: The CLI (novu) can't be published together with other packages"
+              exit 1
+            fi
+            CLI_VERSION=$(jq -r .version packages/novu/package.json)
+            if [ "${VERSION#v}" != "$CLI_VERSION" ]; then
+              echo "❌ ERROR: PR title says $VERSION but packages/novu/package.json is at $CLI_VERSION"
+              exit 1
+            fi
+          fi
+
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "packages=$PACKAGES" >> $GITHUB_OUTPUT
           echo "✅ Extracted version: $VERSION"
