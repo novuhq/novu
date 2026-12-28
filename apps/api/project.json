@@ -27,6 +27,10 @@
         "command": "pnpm exec rimraf dist && pnpm exec nest build"
       }
     },
+    "prepare-e2e": {
+      "executor": "nx:noop",
+      "dependsOn": ["build-metadata", { "projects": ["@novu/worker"], "target": "build" }]
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
