@@ -46,6 +46,11 @@ export type SetupDeps = {
    * this Novu installation does not keep setup progress.
    */
   reportSignedIn?: (session: OnboardingSession) => Promise<AgentSetupProgress | undefined>;
+  /**
+   * Puts the secret key in the env file of the app the command runs in, and gives the lines that say what it did.
+   * The key goes to the file only, never into those lines.
+   */
+  writeEnv?: (secretKey: string) => string[];
   /** Lines go out as they happen, because the approval link has to be read before the wait ends. */
   print: (line: string) => void;
   env: Record<string, string | undefined>;
@@ -57,7 +62,8 @@ export class SetupError extends Error {}
 /**
  * The first command a coding agent runs from the onboarding prompt. It signs in the same way `novu connect`
  * does: the member approves in the dashboard, and the CLI receives the secret key of their Development
- * environment. It never reads from the keyboard; the only thing it needs from a person is that approval.
+ * environment, and writes that key to the app's env file. It never reads from the keyboard; the only thing it needs
+ * from a person is that approval.
  */
 export async function runSetup(options: SetupCommandOptions, deps: SetupDeps): Promise<OnboardingSession> {
   const { region, apiUrl, dashboardUrl } = resolveUrls(options, deps.env);
@@ -94,6 +100,9 @@ export async function runSetup(options: SetupCommandOptions, deps: SetupDeps): P
     deps.print(`Organization: ${session.organizationId}`);
   }
   deps.print(`API: ${apiUrl}`);
+  for (const line of deps.writeEnv?.(session.secretKey) ?? []) {
+    deps.print(line);
+  }
 
   const progress = await reportSignedIn(session, deps);
   if (!progress) {
