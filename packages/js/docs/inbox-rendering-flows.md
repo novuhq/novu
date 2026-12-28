@@ -264,6 +264,7 @@ sequenceDiagram
 6. The request resolves into a third instance and `notification.read.resolved` runs steps 3 to 5 again. Every derived value is equal, so nothing is written to the DOM. On a failed request the resolved event carries the error and no data, and the cache keeps the optimistic snapshot.
 7. `notification.read.resolved` is one of the count-sync events, so the counts store calls `refreshCounts()`, guarded by a generation counter, and writes the bell total and the per-tab counts. The subscribers are the bell dot and the tab badges. Rows read only the new-messages counter, which `refreshCounts` never writes, so the counts refresh cannot touch a row.
 8. A socket `notification_received` event either prepends the notification into the bucket through the cache, when the bucket is nearly empty or the inbox is closed, or only increments the new-messages counter for the banner while the list is open. In the first case `For` inserts one row and the existing rows keep their DOM. Then the counts refresh.
+9. A socket `notification_archived` or `notification_deleted` event (the API or another client changed the notifications) removes their ids from the new-messages counter and, through `removeFromLists` (`js/ui/internal/removeFromLists.ts`), from the cached buckets. `For` removes those rows and the others keep their DOM. When this empties a list that has more on the server, its first page is fetched and replaces the rows at once.
 
 ### 2c. The same change reaching a host-rendered item
 

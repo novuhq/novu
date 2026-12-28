@@ -197,7 +197,7 @@ export class NotificationsCache {
     return false;
   };
 
-  private removeNotification = (key: string, data: Notification): boolean => {
+  private removeNotification = (key: string, data: Pick<Notification, 'id'>): boolean => {
     const notificationsResponse = this.#cache.get(key);
     if (!notificationsResponse) {
       return false;
@@ -219,40 +219,34 @@ export class NotificationsCache {
     return true;
   };
 
+  private getEventNotifications = (
+    { data, args }: { data?: unknown; args?: NotificationEventArgs },
+    { remove }: { remove: boolean }
+  ): Notification[] => {
+    if (data !== undefined && data !== null) {
+      const items = Array.isArray(data) ? data : [data];
+
+      return items.every((item) => typeof item === 'object' && 'id' in item) ? this.#normalizeNotifications(items) : [];
+    }
+
+    if (!remove || !args) {
+      return [];
+    }
+
+    if ('notification' in args && args.notification) {
+      return [this.#toNotificationInstance(args.notification)];
+    }
+
+    return this.#cache
+      .keys()
+      .flatMap((key) => this.#cache.get(key)?.notifications ?? [])
+      .filter(({ id }) => 'notificationId' in args && id === args.notificationId);
+  };
+
   private handleNotificationEvent =
     ({ remove }: { remove: boolean } = { remove: false }) =>
     (event: { data?: unknown; args?: NotificationEventArgs }): void => {
-      const { data, args } = event;
-
-      let notifications: Notification[] = [];
-
-      if (data !== undefined && data !== null) {
-        if (
-          Array.isArray(data) &&
-          data.every((item): item is Notification | InboxNotification => typeof item === 'object' && 'id' in item)
-        ) {
-          notifications = this.#normalizeNotifications(data);
-        } else if (typeof data === 'object' && 'id' in data) {
-          notifications = [this.#toNotificationInstance(data as Notification | InboxNotification)];
-        }
-      } else if (remove && args) {
-        if ('notification' in args && args.notification) {
-          notifications = [this.#toNotificationInstance(args.notification)];
-        } else if ('notificationId' in args && args.notificationId) {
-          const foundNotifications: Notification[] = [];
-          this.#cache.keys().forEach((key) => {
-            const cachedResponse = this.#cache.get(key);
-            if (cachedResponse) {
-              const found = cachedResponse.notifications.find((n) => n.id === args.notificationId);
-              if (found) {
-                foundNotifications.push(found);
-              }
-            }
-          });
-          notifications = foundNotifications;
-        }
-      }
-
+      const notifications = this.getEventNotifications(event, { remove });
       if (notifications.length === 0) {
         return;
       }
@@ -351,6 +345,44 @@ export class NotificationsCache {
     this.#emitter.emit('notifications.list.updated', {
       data: notificationsResponse,
     });
+  }
+
+  /**
+   * Takes notifications off the cached lists; with `keepArchived`, not off the archived ones. A list that this empties
+   * although the server has more is dropped, and the args of its first page are returned to load it again.
+   *
+   * @internal
+   */
+  removeByIds(notificationIds: string[], { keepArchived }: { keepArchived: boolean }): ListNotificationsArgs[] {
+    const changedFilterKeys = new Set<string>();
+    this.#cache.keys().forEach((key) => {
+      const filter = getFilter(key);
+      if (keepArchived && filter.archived) {
+        return;
+      }
+
+      const removedIds = notificationIds.filter((id) => this.removeNotification(key, { id }));
+      if (removedIds.length > 0) {
+        changedFilterKeys.add(getFilterKey(filter));
+      }
+    });
+
+    const pagesToLoad: ListNotificationsArgs[] = [];
+    changedFilterKeys.forEach((filterKey) => {
+      const filter = getFilter(filterKey);
+      const list = this.getAggregated(filter);
+      if (list.notifications.length > 0 || !list.hasMore) {
+        this.#emitter.emit('notifications.list.updated', { data: list });
+
+        return;
+      }
+
+      const pages = this.#cache.keys().map((key): ListNotificationsArgs => JSON.parse(key));
+      pagesToLoad.push(...pages.filter((page) => isSameFilter(page, filter) && !page.after && !page.offset));
+      this.clear(filter);
+    });
+
+    return pagesToLoad;
   }
 
   getAll(args: ListNotificationsArgs): ListNotificationsResponse | undefined {

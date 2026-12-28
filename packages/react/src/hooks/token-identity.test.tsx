@@ -1134,6 +1134,58 @@ describe('hooks after the socket was down', () => {
   });
 });
 
+describe('notifications archived or deleted by the API or another client', () => {
+  const receive = async (event: string, notificationIds: string[]) => {
+    await act(async () => {
+      for (const socket of FakeWebSocket.instances) {
+        socket.dispatchEvent(
+          new MessageEvent('message', { data: JSON.stringify({ event, data: { notificationIds } }) })
+        );
+      }
+    });
+    await flush();
+  };
+
+  const renderList = async (props: { realtime?: boolean } = {}) => {
+    let shown: string[] | undefined;
+    const Probe = () => {
+      shown = useNotifications(props).notifications?.map((notification) => notification.id);
+
+      return null;
+    };
+    render(
+      <SignedInAs user="alice">
+        <Probe />
+      </SignedInAs>
+    );
+    await flush();
+
+    return () => shown;
+  };
+
+  it('takes them off the list, and loads the next ones when none is left', async () => {
+    listPages.set('alice', [['4', '3', '2'], ['1']]);
+    const shown = await renderList();
+    expect(shown()).toEqual(['4', '3', '2']);
+
+    await receive('notification_archived', ['4']);
+    expect(shown()).toEqual(['3', '2']);
+
+    listPages.set('alice', [['1']]);
+    await receive('notification_deleted', ['3', '2']);
+    expect(shown()).toEqual(['1']);
+  });
+
+  it('leaves the list to the app with realtime off', async () => {
+    listPages.set('alice', [['2', '1']]);
+    const shown = await renderList({ realtime: false });
+
+    await receive('notification_archived', ['2']);
+
+    expect(shown()).toEqual(['2', '1']);
+  });
+});
+
 describe('loading notifications', () => {
   it.each([true, false])(
     'keeps the pages shown before when fetchMore loads the next page (useCache %s)',

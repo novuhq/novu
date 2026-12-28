@@ -254,6 +254,21 @@ describe('Socket (socket.io)', () => {
     expect(socket.connect).not.toHaveBeenCalled();
   });
 
+  it.each(['notification_archived', 'notification_deleted'] as const)(
+    'connects for %s and emits the ids of the notifications',
+    async (event) => {
+      const { client, emitter } = createClient();
+      const listener = vi.fn();
+      emitter.on(`notifications.${event}`, listener);
+      expect(client.isSocketEvent(`notifications.${event}`)).toBe(true);
+
+      await client.connect();
+      fakeSocketIo.current!.handlers.get(event)?.({ notificationIds: ['1', '2'] });
+
+      expect(listener.mock.calls).toEqual([[{ result: { notificationIds: ['1', '2'] } }]]);
+    }
+  );
+
   it('emits a received notification whose message has no populated subscriber', async () => {
     const { client, emitter } = createClient();
     const received = vi.fn();

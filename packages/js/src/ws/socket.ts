@@ -3,6 +3,8 @@ import io, { Socket as SocketIO } from 'socket.io-client';
 import type { InboxService } from '../api';
 import { BaseModule } from '../base-module';
 import {
+  NotificationArchivedEvent,
+  NotificationDeletedEvent,
   NotificationReceivedEvent,
   NotificationUnreadEvent,
   NotificationUnseenEvent,
@@ -19,6 +21,8 @@ import { type CancelHandover, scheduleSessionHandover } from './session-handover
 
 const PRODUCTION_SOCKET_URL = 'https://ws.novu.co';
 const NOTIFICATION_RECEIVED: NotificationReceivedEvent = 'notifications.notification_received';
+const NOTIFICATION_ARCHIVED: NotificationArchivedEvent = 'notifications.notification_archived';
+const NOTIFICATION_DELETED: NotificationDeletedEvent = 'notifications.notification_deleted';
 const UNSEEN_COUNT_CHANGED: NotificationUnseenEvent = 'notifications.unseen_count_changed';
 const UNREAD_COUNT_CHANGED: NotificationUnreadEvent = 'notifications.unread_count_changed';
 const WEB_CHAT_AGENT_EVENT: WebChatAgentEvent = 'web_chat.agent_event';
@@ -68,6 +72,14 @@ export class Socket extends BaseModule implements BaseSocketInterface {
     this.#emitter.emit(NOTIFICATION_RECEIVED, {
       result: new Notification(mapToNotification(message, this.#subscriberId), this.#emitter, this._inboxService),
     });
+  };
+
+  #notificationArchived = (result: { notificationIds: string[] }) => {
+    this.#emitter.emit(NOTIFICATION_ARCHIVED, { result });
+  };
+
+  #notificationDeleted = (result: { notificationIds: string[] }) => {
+    this.#emitter.emit(NOTIFICATION_DELETED, { result });
   };
 
   #unseenCountChanged = ({ unseenCount }: { unseenCount: number }) => {
@@ -225,6 +237,8 @@ export class Socket extends BaseModule implements BaseSocketInterface {
     });
 
     this.#socketIo?.on(WebSocketEvent.RECEIVED, this.#notificationReceived);
+    this.#socketIo?.on(WebSocketEvent.ARCHIVED, this.#notificationArchived);
+    this.#socketIo?.on(WebSocketEvent.DELETED, this.#notificationDeleted);
     this.#socketIo?.on(WebSocketEvent.UNSEEN, this.#unseenCountChanged);
     this.#socketIo?.on(WebSocketEvent.UNREAD, this.#unreadCountChanged);
     this.#socketIo?.on(WebSocketEvent.AGENT_EVENT, this.#agentEvent);
@@ -257,6 +271,8 @@ export class Socket extends BaseModule implements BaseSocketInterface {
   isSocketEvent(eventName: string): eventName is SocketEventNames {
     return (
       eventName === NOTIFICATION_RECEIVED ||
+      eventName === NOTIFICATION_ARCHIVED ||
+      eventName === NOTIFICATION_DELETED ||
       eventName === UNSEEN_COUNT_CHANGED ||
       eventName === UNREAD_COUNT_CHANGED ||
       eventName === WEB_CHAT_AGENT_EVENT

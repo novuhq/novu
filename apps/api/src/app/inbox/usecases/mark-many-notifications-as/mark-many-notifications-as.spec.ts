@@ -148,5 +148,47 @@ describe('MarkManyNotificationsAs', () => {
         groupId: mockSubscriber._organizationId,
       },
     ]);
+    expect(webSocketsQueueServiceMock.addBulk.notCalled).to.be.true;
+  });
+
+  it('should tell the open Inbox which notification was archived', async () => {
+    const command: MarkManyNotificationsAsCommand = {
+      environmentId: 'env-1',
+      organizationId: 'org-1',
+      subscriberId: 'subscriber-1',
+      ids: ['_id'],
+      archived: true,
+    };
+    getSubscriberMock.execute.resolves(mockSubscriber);
+    messageRepositoryMock.updateMessagesStatusByIds.resolves(mockMessage);
+    environmentRepositoryMock.findOne.resolves(mockEnvironment);
+
+    await markManyNotificationsAs.execute(command);
+
+    expect(webSocketsQueueServiceMock.add.notCalled).to.be.true;
+    expect(webSocketsQueueServiceMock.addBulk.calledOnce).to.be.true;
+    const [jobs] = webSocketsQueueServiceMock.addBulk.firstCall.args;
+    expect(jobs.map(({ data }) => [data?.event, data?.payload])).to.deep.equal([
+      [WebSocketEventEnum.ARCHIVED, { notificationIds: ['_id'] }],
+      [WebSocketEventEnum.UNREAD, undefined],
+    ]);
+  });
+
+  it('should not report an unarchived notification as archived', async () => {
+    const command: MarkManyNotificationsAsCommand = {
+      environmentId: 'env-1',
+      organizationId: 'org-1',
+      subscriberId: 'subscriber-1',
+      ids: ['_id'],
+      archived: false,
+    };
+    getSubscriberMock.execute.resolves(mockSubscriber);
+    messageRepositoryMock.updateMessagesStatusByIds.resolves(mockMessage);
+    environmentRepositoryMock.findOne.resolves(mockEnvironment);
+
+    await markManyNotificationsAs.execute(command);
+
+    expect(webSocketsQueueServiceMock.addBulk.notCalled).to.be.true;
+    expect(webSocketsQueueServiceMock.add.calledOnce).to.be.true;
   });
 });

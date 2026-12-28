@@ -3,6 +3,7 @@ import { NOTIFICATION_COUNT_SYNC_EVENTS } from '../../../notifications/count-syn
 import type { Novu } from '../../../novu';
 import { Notification, NotificationFilter, SeverityLevelEnum } from '../../../types';
 import { checkNotificationMatchesFilter } from '../../../utils/notification-utils';
+import { removeFromLists } from '../../internal/removeFromLists';
 import type { Tab } from '../../types';
 import {
   createIdentitySwitchEffect,
@@ -121,7 +122,7 @@ const matchingTabs = (tabs: Array<Tab>, notification: Notification) => {
 export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox: InboxStore }): CountsStore => {
   const [unreadCount, setUnreadCount] = createSignal<UnreadCount>({ total: 0, severity: emptySeverityCounts() });
   const [unreadCounts, setUnreadCounts] = createSignal(new Map<string, number>());
-  const [newNotificationCounts, setNewNotificationCounts] = createSignal(new Map<string, number>());
+  const [newNotificationIds, setNewNotificationIds] = createSignal(new Map<string, string[]>());
   let refreshGeneration = 0;
   let subscribers = 0;
   let dispose: (() => void) | undefined;
@@ -158,7 +159,7 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
     refreshGeneration += 1;
     setUnreadCount({ total: 0, severity: emptySeverityCounts() });
     setUnreadCounts(new Map());
-    setNewNotificationCounts(new Map());
+    setNewNotificationIds(new Map());
   };
 
   const updateNewNotificationCountsOrCache = (
@@ -198,14 +199,22 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
     }
 
     // Only show banner when inbox is already open and new notification is received
-    setNewNotificationCounts((oldMap) => {
+    setNewNotificationIds((oldMap) => {
       const key = createCountsKey({ tags, data, severity }); // Use specific tab's tags and data for the key
 
       const newMap = new Map(oldMap);
-      newMap.set(key, (oldMap.get(key) || 0) + 1);
+      newMap.set(key, [...(oldMap.get(key) ?? []), notification.id]);
 
       return newMap;
     });
+  };
+
+  /** Keeps the lists and the banner in step with what the API or another client archived or deleted. */
+  const removeNotifications = (notificationIds: string[], { isArchived }: { isArchived: boolean }) => {
+    setNewNotificationIds(
+      (oldMap) => new Map(Array.from(oldMap, ([key, ids]) => [key, ids.filter((id) => !notificationIds.includes(id))]))
+    );
+    void removeFromLists(novu(), { notificationIds, isArchived });
   };
 
   const start = () =>
@@ -241,7 +250,7 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
       });
 
       const resetCounts = () => {
-        setNewNotificationCounts(new Map());
+        setNewNotificationIds(new Map());
         void refreshCounts();
       };
       createIdentitySwitchEffect(novu, { reset: clearCounts, refetch: resetCounts });
@@ -272,6 +281,13 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
         await refreshCounts();
       });
 
+      createWebSocketEventEffect(novu, 'notifications.notification_archived', ({ result }) =>
+        removeNotifications(result.notificationIds, { isArchived: true })
+      );
+      createWebSocketEventEffect(novu, 'notifications.notification_deleted', ({ result }) =>
+        removeNotifications(result.notificationIds, { isArchived: false })
+      );
+
       return disposeRoot;
     });
 
@@ -297,13 +313,16 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
   };
 
   const resetNewNotificationCounts = (key: string) => {
-    setNewNotificationCounts((oldMap) => {
+    setNewNotificationIds((oldMap) => {
       const newMap = new Map(oldMap);
-      newMap.set(key, 0);
+      newMap.delete(key);
 
       return newMap;
     });
   };
+
+  const newNotificationCounts = () =>
+    new Map(Array.from(newNotificationIds(), ([key, ids]) => [key, ids.length] as const));
 
   return { unreadCount, unreadCounts, newNotificationCounts, resetNewNotificationCounts, activate };
 };

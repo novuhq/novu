@@ -4,6 +4,8 @@ import { WebSocket } from 'partysocket';
 import type { InboxService } from '../api';
 import { BaseModule } from '../base-module';
 import {
+  NotificationArchivedEvent,
+  NotificationDeletedEvent,
   NotificationReceivedEvent,
   NotificationUnreadEvent,
   NotificationUnseenEvent,
@@ -28,6 +30,8 @@ const HIBERNATION_HEARTBEAT_MS = 25_000;
 const HIBERNATION_PING_PAYLOAD = 'ping';
 
 const NOTIFICATION_RECEIVED: NotificationReceivedEvent = 'notifications.notification_received';
+const NOTIFICATION_ARCHIVED: NotificationArchivedEvent = 'notifications.notification_archived';
+const NOTIFICATION_DELETED: NotificationDeletedEvent = 'notifications.notification_deleted';
 const UNSEEN_COUNT_CHANGED: NotificationUnseenEvent = 'notifications.unseen_count_changed';
 const UNREAD_COUNT_CHANGED: NotificationUnreadEvent = 'notifications.unread_count_changed';
 const WEB_CHAT_AGENT_EVENT: WebChatAgentEvent = 'web_chat.agent_event';
@@ -147,6 +151,12 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
       switch (data.event) {
         case WebSocketEvent.RECEIVED:
           this.#notificationReceived(event);
+          break;
+        case WebSocketEvent.ARCHIVED:
+          this.#emitter.emit(NOTIFICATION_ARCHIVED, { result: data.data });
+          break;
+        case WebSocketEvent.DELETED:
+          this.#emitter.emit(NOTIFICATION_DELETED, { result: data.data });
           break;
         case WebSocketEvent.UNSEEN:
           this.#unseenCountChanged(event);
@@ -333,6 +343,8 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
   isSocketEvent(eventName: string): eventName is SocketEventNames {
     return (
       eventName === NOTIFICATION_RECEIVED ||
+      eventName === NOTIFICATION_ARCHIVED ||
+      eventName === NOTIFICATION_DELETED ||
       eventName === UNSEEN_COUNT_CHANGED ||
       eventName === UNREAD_COUNT_CHANGED ||
       eventName === WEB_CHAT_AGENT_EVENT

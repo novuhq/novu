@@ -97,6 +97,25 @@ describe('ExternalServicesRoute', () => {
       });
     });
 
+    for (const event of [WebSocketEventEnum.ARCHIVED, WebSocketEventEnum.DELETED]) {
+      it(`should forward the notification ids of ${event} to the Inbox of the same context`, async () => {
+        const payload = { notificationIds: ['notification-id-1', 'notification-id-2'] };
+
+        await externalServicesRoute.execute(
+          ExternalServicesRouteCommand.create({
+            event,
+            userId,
+            _environmentId: environmentId,
+            contextKeys: ['tenant:acme'],
+            payload,
+          })
+        );
+
+        sinon.assert.calledOnceWithExactly(wsGatewayStub.sendMessage, userId, event, payload, ['tenant:acme']);
+        sinon.assert.notCalled(getCountStub);
+      });
+    }
+
     it('should forward agent event envelopes without inbox count side effects', async () => {
       const payload = {
         version: '1',

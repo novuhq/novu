@@ -173,7 +173,7 @@ export class MarkNotificationsAsSeen {
       fromFilters.data = parsedData;
     }
 
-    const updatedMessages = await this.messageRepository.updateMessagesFromToStatus({
+    const { messages } = await this.messageRepository.updateMessagesFromToStatus({
       environmentId: command.environmentId,
       subscriberId: _subscriberId,
       contextKeys: command.contextKeys,
@@ -184,7 +184,7 @@ export class MarkNotificationsAsSeen {
     });
 
     await this.logTraces({
-      messages: updatedMessages,
+      messages,
       command,
       subscriberId,
       _subscriberId,

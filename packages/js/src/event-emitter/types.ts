@@ -182,11 +182,15 @@ type SocketDisconnectEvents = {
   'socket.reconnect.resolved': NovuResolvedEvent<{ socketUrl: string }, undefined>;
 };
 export type NotificationReceivedEvent = `notifications.${WebSocketEvent.RECEIVED}`;
+export type NotificationArchivedEvent = `notifications.${WebSocketEvent.ARCHIVED}`;
+export type NotificationDeletedEvent = `notifications.${WebSocketEvent.DELETED}`;
 export type NotificationUnseenEvent = `notifications.${WebSocketEvent.UNSEEN}`;
 export type NotificationUnreadEvent = `notifications.${WebSocketEvent.UNREAD}`;
 export type WebChatAgentEvent = 'web_chat.agent_event';
 type SocketEvents = {
   [key in NotificationReceivedEvent]: { result: Notification };
+} & {
+  [key in NotificationArchivedEvent | NotificationDeletedEvent]: { result: { notificationIds: string[] } };
 } & {
   [key in NotificationUnseenEvent]: { result: number };
 } & {

@@ -54,6 +54,8 @@ export enum ChannelType {
 
 export enum WebSocketEvent {
   RECEIVED = 'notification_received',
+  ARCHIVED = 'notification_archived',
+  DELETED = 'notification_deleted',
   UNREAD = 'unread_count_changed',
   UNSEEN = 'unseen_count_changed',
   AGENT_EVENT = 'agent_event',

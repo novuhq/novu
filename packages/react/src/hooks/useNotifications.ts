@@ -1,4 +1,5 @@
 import { checkNotificationMatchesFilter, isSameFilter, Notification, NotificationFilter, NovuError } from '@novu/js';
+import { removeFromLists } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
@@ -52,10 +53,11 @@ export type UseNotificationsProps = {
   createdLte?: NotificationFilter['createdLte'];
   limit?: number;
   /**
-   * When `false`, disables the WebSocket subscription that auto-injects
-   * newly received notifications into the list. Built-in mutations like
+   * When `false`, disables the WebSocket subscriptions that add newly
+   * received notifications to the list and remove the ones that the API or
+   * another client archived or deleted. Built-in mutations like
    * `readAll`, `seenAll`, `archiveAll`, and `archiveAllRead` continue to
-   * update local state. Use this when you want to drive new-notification updates yourself (e.g.
+   * update local state. Use this when you want to drive these updates yourself (e.g.
    * via your own `novu.on('notifications.notification_received', ...)`
    * handler combined with `refetch()`).
    *
@@ -176,6 +178,20 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
         novu.notifications.cache.unshift(cacheKey, notification);
       }
     },
+  });
+
+  useWebSocketEvent({
+    event: 'notifications.notification_archived',
+    enabled: realtime,
+    eventHandler: ({ result: { notificationIds } }) =>
+      void removeFromLists(novu, { notificationIds, isArchived: true }),
+  });
+
+  useWebSocketEvent({
+    event: 'notifications.notification_deleted',
+    enabled: realtime,
+    eventHandler: ({ result: { notificationIds } }) =>
+      void removeFromLists(novu, { notificationIds, isArchived: false }),
   });
 
   const { begin } = useIdentitySwitch(novu, {

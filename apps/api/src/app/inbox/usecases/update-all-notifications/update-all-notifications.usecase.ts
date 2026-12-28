@@ -12,6 +12,7 @@ import { normalizeTagGroups, WebhookEventEnum, WebhookObjectTypeEnum, WebSocketE
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
 import { AnalyticsEventsEnum } from '../../utils';
+import { buildInboxRemovalJobs } from '../../utils/inbox-removal-jobs';
 import { validateDataStructure } from '../../utils/validate-data';
 import { UpdateAllNotificationsCommand } from './update-all-notifications.command';
 
@@ -65,7 +66,7 @@ export class UpdateAllNotifications {
       delete fromField.tags;
     }
 
-    const updatedMessages = await this.messageRepository.updateMessagesFromToStatus({
+    const { messages, refs } = await this.messageRepository.updateMessagesFromToStatus({
       environmentId: command.environmentId,
       subscriberId: subscriber._id,
       from: fromField,
@@ -73,7 +74,7 @@ export class UpdateAllNotifications {
       contextKeys: command.contextKeys,
     });
 
-    await this.sendWebhookEvents(command, updatedMessages);
+    await this.sendWebhookEvents(command, messages);
 
     await this.invalidateCache.invalidateQuery({
       key: buildMessageCountKey().invalidate({
@@ -90,6 +91,12 @@ export class UpdateAllNotifications {
       toFilter: command.to,
       contextKeys: command.contextKeys,
     });
+
+    if (command.to.archived) {
+      void this.webSocketsQueueService.addBulk(buildInboxRemovalJobs(WebSocketEventEnum.ARCHIVED, refs));
+
+      return;
+    }
 
     void this.webSocketsQueueService.add({
       name: 'sendMessage',

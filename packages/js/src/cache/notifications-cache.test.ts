@@ -631,6 +631,62 @@ describe('NotificationsCache', () => {
     });
   });
 
+  describe('removeByIds', () => {
+    const page = (notifications: Notification[], hasMore = false): ListNotificationsResponse => ({
+      hasMore,
+      filter: {},
+      notifications,
+    });
+    const idsIn = (args: ListNotificationsArgs) => notificationsCache.getAll(args)?.notifications.map(({ id }) => id);
+
+    it('should take the notifications off every list and emit each changed list once', () => {
+      notificationsCache.set({ limit: 10, archived: false }, page([notification1], true));
+      notificationsCache.set({ limit: 10, archived: false, after: '1' }, page([notification2]));
+      notificationsCache.set({ limit: 10, read: false }, page([notification1, notification2]));
+      notificationsCache.set({ limit: 10, tags: ['other'] }, page([notification2]));
+
+      const pagesToLoad = notificationsCache.removeByIds(['1', 'not-loaded'], { keepArchived: false });
+
+      expect(pagesToLoad).toEqual([]);
+      expect(idsIn({ limit: 10, archived: false })).toEqual(['2']);
+      expect(idsIn({ limit: 10, read: false })).toEqual(['2']);
+      expect(mockEmitter.emit).toHaveBeenCalledTimes(2);
+      expect(mockEmitter.emit).toHaveBeenCalledWith('notifications.list.updated', {
+        data: { hasMore: false, filter: { archived: false }, notifications: [notification2] },
+      });
+      expect(mockEmitter.emit).toHaveBeenCalledWith('notifications.list.updated', {
+        data: { hasMore: false, filter: { read: false }, notifications: [notification2] },
+      });
+    });
+
+    it('should leave the archived lists alone when the notifications were archived', () => {
+      notificationsCache.set({ limit: 10, archived: false }, page([notification1]));
+      notificationsCache.set({ limit: 10, archived: true }, page([notification1]));
+
+      notificationsCache.removeByIds(['1'], { keepArchived: true });
+
+      expect(idsIn({ limit: 10, archived: false })).toEqual([]);
+      expect(idsIn({ limit: 10, archived: true })).toEqual(['1']);
+    });
+
+    it('should hand an emptied list back to load again only when the server has more of it', () => {
+      const withMore = { limit: 1, archived: false };
+      const complete = { limit: 1, read: false };
+      notificationsCache.set(withMore, page([notification1], true));
+      notificationsCache.set({ ...withMore, after: '1' }, page([notification2], true));
+      notificationsCache.set(complete, page([notification1]));
+
+      const pagesToLoad = notificationsCache.removeByIds(['1', '2'], { keepArchived: false });
+
+      expect(pagesToLoad).toEqual([withMore]);
+      expect(notificationsCache.has(withMore)).toBe(false);
+      expect(mockEmitter.emit).toHaveBeenCalledTimes(1);
+      expect(mockEmitter.emit).toHaveBeenCalledWith('notifications.list.updated', {
+        data: { hasMore: false, filter: { read: false }, notifications: [] },
+      });
+    });
+  });
+
   it('should dedupe notifications by id in unshift', () => {
     const args = { tags: ['tag1'], limit: 10, offset: 0 };
 

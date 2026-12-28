@@ -101,6 +101,25 @@ describe('PartySocketClient', () => {
     }
   );
 
+  it.each(['notification_archived', 'notification_deleted'] as const)(
+    'connects for %s and emits the ids of the notifications',
+    async (event) => {
+      const { client, emitter } = createClient();
+      const listener = vi.fn();
+      emitter.on(`notifications.${event}`, listener);
+      expect(client.isSocketEvent(`notifications.${event}`)).toBe(true);
+
+      await client.connect();
+      await wait();
+      openSockets()[0].dispatchEvent(
+        new MessageEvent('message', { data: JSON.stringify({ event, data: { notificationIds: ['1', '2'] } }) })
+      );
+
+      expect(listener.mock.calls).toEqual([[{ result: { notificationIds: ['1', '2'] } }]]);
+      await client.disconnect();
+    }
+  );
+
   it('provides the MessageEvent that partysocket builds messages with on React Native, whose Hermes has none', async () => {
     vi.stubGlobal('MessageEvent', undefined);
     const { client, emitter } = createClient();
