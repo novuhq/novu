@@ -200,8 +200,12 @@ export class JobsService {
     const deadline = Date.now() + maxWaitTime;
     let idleLooks = 0;
 
-    while (Date.now() < deadline) {
+    while (true) {
       await setTimeout(100);
+
+      if (Date.now() > deadline) {
+        throw new Error(`fastForwardToJobCompletion timed out after ${maxWaitTime}ms with jobs still to run`);
+      }
 
       const { totalCount } = await this.getQueueMetrics();
       idleLooks = totalCount === 0 ? idleLooks + 1 : 0;
