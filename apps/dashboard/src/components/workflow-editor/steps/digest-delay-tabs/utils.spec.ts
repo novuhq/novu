@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getCronBasedOnPeriod, PeriodValues, parseCronToUiFields, toCronFields } from './utils';
+import { getCronBasedOnPeriod, PeriodValues, parseCronString, parseCronToUiFields, toCronFields } from './utils';
 
 describe('cron fields', () => {
   it('should show a field that allows every value as empty', () => {
@@ -23,6 +23,13 @@ describe('cron fields', () => {
     ['5/15,20 * * * *', { minute: [5, 20, 35, 50] }],
   ])('should parse a list that repeats a value: %s', (cron, expected) => {
     expect(parseCronToUiFields(cron)).toMatchObject(expected);
+  });
+
+  it.each([
+    ['0 9 * * 7/1', [0]],
+    ['0 9 * * 1/2', [0, 1, 3, 5]],
+  ])('should include Sunday in a weekday step that reaches 7: %s', (cron, expected) => {
+    expect(parseCronString(cron)[4]).toEqual(expected);
   });
 
   it('should reject an out of range value', () => {

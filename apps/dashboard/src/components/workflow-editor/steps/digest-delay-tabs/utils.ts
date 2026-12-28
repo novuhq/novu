@@ -259,8 +259,9 @@ function parsePartString(str: string, unit: Unit) {
             if (left === '*') {
               parsedValues = range(unit.min, unit.max);
             } else if (right !== undefined && !left.includes('-')) {
-              // `5/15` starts at 5 and repeats until the end of the range
-              parsedValues = parseRange(`${left}-${unit.max}`, str, unit);
+              // `5/15` starts at 5 and repeats until the end of the range. Weekdays end at 7, which is also Sunday.
+              const max = unit.type === PeriodValues.WEEK ? 7 : unit.max;
+              parsedValues = parseRange(`${left}-${max}`, str, unit);
             } else {
               parsedValues = parseRange(left, str, unit);
             }
