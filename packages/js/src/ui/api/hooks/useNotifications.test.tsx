@@ -22,8 +22,9 @@ const signedOut = new Set<string>();
 const serverInbox = new Map<string, string[]>();
 const inboxOf = (subscriberId: string) => serverInbox.get(subscriberId) ?? [`${subscriberId}_notification`];
 
-const fakeFetch = vi.fn(async (url: string, init: RequestInit) => {
-  const json = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body }) as Response;
+const json = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body }) as Response;
+
+const answer = async (url: string, init: RequestInit) => {
   if (url.includes('/inbox/session')) {
     const { subscriberToken } = JSON.parse(init.body as string) as { subscriberToken: string };
     const subscriberId = subscriberToken.replace('login:', '');
@@ -60,7 +61,9 @@ const fakeFetch = vi.fn(async (url: string, init: RequestInit) => {
   const end = start + Number(searchParams.get('limit'));
 
   return json(200, { data: ids.slice(start, end).map((id) => ({ id })), hasMore: ids.length > end, filter: {} });
-});
+};
+
+const fakeFetch = vi.fn(answer);
 
 const wait = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -305,6 +308,59 @@ describe('the Inbox when the API or another client archives or deletes notificat
     await receive('notification_archived', { notificationIds: ['3', '2'] });
 
     expect(inbox.shown()).toEqual(['1']);
+    await inbox.unmount();
+  });
+
+  it('shows an empty list when every loaded one is gone and the next ones can not be loaded', async () => {
+    serverInbox.set('alice', ['3', '2', '1']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+
+    serverInbox.set('alice', ['1']);
+    fakeFetch.mockImplementationOnce(async () => json(500, { statusCode: 500, message: 'Unavailable' }));
+    await receive('notification_deleted', { notificationIds: ['3', '2'] });
+    expect(inbox.shown()).toEqual([]);
+
+    inbox.setOpen(false);
+    inbox.setOpen(true);
+    await wait();
+    expect(inbox.shown()).toEqual(['1']);
+    await inbox.unmount();
+  });
+
+  it('shows the next notifications when every one of the last page is gone', async () => {
+    serverInbox.set('alice', ['6', '5', '4', '3', '2', '1']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+    scrollToEnd();
+    await wait();
+    expect(inbox.shown()).toEqual(['6', '5', '4', '3']);
+
+    serverInbox.set('alice', ['6', '5', '2', '1']);
+    await receive('notification_deleted', { notificationIds: ['4', '3'] });
+
+    expect(inbox.shown()).toEqual(['6', '5', '2', '1']);
+    await inbox.unmount();
+  });
+
+  it('does not bring one back with a page that was already on its way', async () => {
+    serverInbox.set('alice', ['5', '4', '3', '2', '1']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+
+    fakeFetch.mockImplementationOnce(async (url, init) => {
+      const response = await answer(url, init);
+      await wait();
+
+      return response;
+    });
+    scrollToEnd();
+    await wait(10);
+    serverInbox.set('alice', ['5', '4', '2', '1']);
+    await receive('notification_deleted', { notificationIds: ['3'] });
+    await wait();
+
+    expect(inbox.shown()).toEqual(['5', '4', '2', '1']);
     await inbox.unmount();
   });
 

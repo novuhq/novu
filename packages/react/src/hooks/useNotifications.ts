@@ -184,14 +184,14 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
     event: 'notifications.notification_archived',
     enabled: realtime,
     eventHandler: ({ result: { notificationIds } }) =>
-      void removeFromLists(novu, { notificationIds, isArchived: true }),
+      void removeFromLists(novu, { notificationIds, isArchived: true, filter: filterRef.current }),
   });
 
   useWebSocketEvent({
     event: 'notifications.notification_deleted',
     enabled: realtime,
     eventHandler: ({ result: { notificationIds } }) =>
-      void removeFromLists(novu, { notificationIds, isArchived: false }),
+      void removeFromLists(novu, { notificationIds, isArchived: false, filter: filterRef.current }),
   });
 
   const { begin } = useIdentitySwitch(novu, {

@@ -65,7 +65,7 @@ export function createInfiniteScroll<T>(
         const entry = entries[0];
         if (entry && entry.isIntersecting && !end() && !contents.loading) {
           const data = contents.latest?.data;
-          if (data) {
+          if (data?.length) {
             // @ts-expect-error
             setAfter(data[data.length - 1][options.paginationField]);
           }
@@ -115,7 +115,7 @@ export function createInfiniteScroll<T>(
 
           if (entry.isIntersecting) {
             const data = contents.latest?.data;
-            if (data) {
+            if (data?.length) {
               // @ts-expect-error
               setAfter(data[data.length - 1][options.paginationField]);
             }

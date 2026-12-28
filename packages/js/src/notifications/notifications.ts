@@ -79,10 +79,12 @@ export class Notifications extends BaseModule {
         this._emitter.emit('notifications.list.pending', { args, data });
 
         if (!data) {
-          const response = await this._inboxService.fetchNotifications({
-            limit,
-            ...restOptions,
-          });
+          const response = await this.cache.load(() =>
+            this._inboxService.fetchNotifications({
+              limit,
+              ...restOptions,
+            })
+          );
 
           data = {
             hasMore: response.hasMore,
@@ -304,6 +306,7 @@ export class Notifications extends BaseModule {
     args:
       | { notificationIds: string[] }
       | { tags?: NotificationFilter['tags']; data?: Record<string, unknown> }
+      // biome-ignore lint/complexity/noBannedTypes: part of the public type
       | {} = {}
   ): Result<void> {
     return this.callWithSession(async () => {
@@ -389,6 +392,7 @@ export class Notifications extends BaseModule {
     this.cache.clearAll();
   }
 
+  // biome-ignore lint/suspicious/noExplicitAny: part of the public type
   async triggerHelloWorldEvent(): Promise<any> {
     return this._inboxService.triggerHelloWorldEvent();
   }

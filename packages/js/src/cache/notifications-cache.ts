@@ -143,6 +143,8 @@ export class NotificationsCache {
    * The key is the stringified notifications filter, the values are the paginated notifications.
    */
   #cache: Cache<ListNotificationsResponse>;
+  /** For each list request that is running, the ids that `removeByIds` got in the meantime. */
+  #removedWhileLoading = new Set<Set<string>>();
 
   constructor({ emitter, inboxService }: { emitter: NovuEventEmitter; inboxService: InboxService }) {
     this.#emitter = emitter;
@@ -348,41 +350,80 @@ export class NotificationsCache {
   }
 
   /**
-   * Takes notifications off the cached lists; with `keepArchived`, not off the archived ones. A list that this empties
-   * although the server has more is dropped, and the args of its first page are returned to load it again.
+   * Sends a list request, and sends it again when a removal overtook it: the answer can still have what was removed.
    *
    * @internal
    */
-  removeByIds(notificationIds: string[], { keepArchived }: { keepArchived: boolean }): ListNotificationsArgs[] {
+  async load<T extends { data: Array<{ id: string }> }>(request: () => Promise<T>): Promise<T> {
+    const removedIds = new Set<string>();
+    this.#removedWhileLoading.add(removedIds);
+    try {
+      const response = await request();
+
+      return response.data.some(({ id }) => removedIds.has(id)) ? await this.load(request) : response;
+    } finally {
+      this.#removedWhileLoading.delete(removedIds);
+    }
+  }
+
+  /**
+   * Takes notifications off the cached lists, or only off the one of `filter`; with `keepArchived`, not off the archived
+   * ones. Returns the next page of each list whose last page this emptied although the server has more, to load it.
+   *
+   * @internal
+   */
+  removeByIds(
+    notificationIds: string[],
+    { keepArchived, filter }: { keepArchived: boolean; filter?: NotificationFilter }
+  ): ListNotificationsArgs[] {
+    this.#removedWhileLoading.forEach((ids) => notificationIds.forEach((id) => ids.add(id)));
+
     const changedFilterKeys = new Set<string>();
     this.#cache.keys().forEach((key) => {
-      const filter = getFilter(key);
-      if (keepArchived && filter.archived) {
+      const listFilter = getFilter(key);
+      if ((keepArchived && listFilter.archived) || (filter && !isSameFilter(listFilter, filter))) {
         return;
       }
 
       const removedIds = notificationIds.filter((id) => this.removeNotification(key, { id }));
       if (removedIds.length > 0) {
-        changedFilterKeys.add(getFilterKey(filter));
+        changedFilterKeys.add(getFilterKey(listFilter));
       }
     });
 
     const pagesToLoad: ListNotificationsArgs[] = [];
     changedFilterKeys.forEach((filterKey) => {
-      const filter = getFilter(filterKey);
-      const list = this.getAggregated(filter);
-      if (list.notifications.length > 0 || !list.hasMore) {
-        this.#emitter.emit('notifications.list.updated', { data: list });
-
-        return;
+      const listFilter = getFilter(filterKey);
+      const emptiedPage = this.dropEmptiedLastPages(listFilter);
+      const list = this.getAggregated(listFilter);
+      const [last] = list.notifications.slice(-1);
+      if (emptiedPage) {
+        pagesToLoad.push({ ...emptiedPage, offset: undefined, after: last?.id });
       }
 
-      const pages = this.#cache.keys().map((key): ListNotificationsArgs => JSON.parse(key));
-      pagesToLoad.push(...pages.filter((page) => isSameFilter(page, filter) && !page.after && !page.offset));
-      this.clear(filter);
+      if (last || !emptiedPage) {
+        this.#emitter.emit('notifications.list.updated', { data: list });
+      }
     });
 
     return pagesToLoad;
+  }
+
+  /** Drops the empty pages at the end of a list that the server has more of, and returns the first one of them. */
+  private dropEmptiedLastPages(filter: NotificationFilter): ListNotificationsArgs | undefined {
+    const keys = this.#cache.keys().filter((key) => isSameFilter(getFilter(key), filter));
+    let emptiedPage: ListNotificationsArgs | undefined;
+    for (const key of keys.reverse()) {
+      const page = this.#cache.get(key);
+      if (!page?.hasMore || page.notifications.length > 0) {
+        break;
+      }
+
+      this.#cache.remove(key);
+      emptiedPage = JSON.parse(key);
+    }
+
+    return emptiedPage;
   }
 
   getAll(args: ListNotificationsArgs): ListNotificationsResponse | undefined {
