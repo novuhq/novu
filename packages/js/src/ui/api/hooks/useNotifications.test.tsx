@@ -7,6 +7,7 @@ import { NovuProvider } from '../../context';
 import { createCountsStore, selectNewMessagesCount } from '../../core/stores/counts';
 import { createInboxStore } from '../../core/stores/inbox';
 import { FakeWebSocket } from '../../testing/fakes';
+import type { Tab } from '../../types';
 import { useNotificationsInfiniteScroll } from './useNotifications';
 
 const toBase64Url = (value: object) =>
@@ -142,7 +143,7 @@ describe('the Inbox notification list', () => {
   });
 });
 
-const mountInbox = ({ limit = 10 } = {}) => {
+const mountInbox = ({ limit = 10, tabs = [] }: { limit?: number; tabs?: Tab[] } = {}) => {
   const novu = new Novu({
     applicationIdentifier: 'app',
     getToken: async () => 'login:alice',
@@ -167,7 +168,7 @@ const mountInbox = ({ limit = 10 } = {}) => {
   const Inbox = () => {
     const inbox = createInboxStore({
       novu: () => novu,
-      tabs: () => [],
+      tabs: () => tabs,
       preferencesFilter: () => undefined,
       preferenceGroups: () => undefined,
       preferencesSort: () => undefined,
@@ -199,6 +200,7 @@ const mountInbox = ({ limit = 10 } = {}) => {
   );
 
   return {
+    novu,
     shown: () => list().map((notification) => notification.id),
     unreadTotal: () => unreadTotal(),
     newCount: () => newCount(),
@@ -283,6 +285,23 @@ describe('the Inbox when the API or another client archives or deletes notificat
       await inbox.unmount();
     }
   );
+
+  it('takes them off the list of every tab, and leaves another list of the app alone', async () => {
+    serverInbox.set('alice', ['2', '1']);
+    const inbox = mountInbox({ tabs: [{ label: 'All' }, { label: 'News', filter: { tags: ['news'] } }] });
+    await wait();
+    const { notifications } = inbox.novu;
+    const news = { archived: false, snoozed: false, tags: ['news'], limit: 10 };
+    const unread = { read: false, limit: 10 };
+    await Promise.all([notifications.list(news), notifications.list(unread)]);
+
+    await receive('notification_archived', { notificationIds: ['2'] });
+
+    expect(inbox.shown()).toEqual(['1']);
+    expect(notifications.cache.getAll(news)?.notifications.map(({ id }) => id)).toEqual(['1']);
+    expect(notifications.cache.getAll(unread)?.notifications.map(({ id }) => id)).toEqual(['2', '1']);
+    await inbox.unmount();
+  });
 
   it('takes them off the list of a closed Inbox', async () => {
     serverInbox.set('alice', ['2', '1']);

@@ -3,7 +3,7 @@ import { NOTIFICATION_COUNT_SYNC_EVENTS } from '../../../notifications/count-syn
 import type { Novu } from '../../../novu';
 import { Notification, NotificationFilter, SeverityLevelEnum } from '../../../types';
 import { checkNotificationMatchesFilter } from '../../../utils/notification-utils';
-import { removeFromLists } from '../../internal/removeFromLists';
+import { removeFromList } from '../../internal/removeFromList';
 import type { Tab } from '../../types';
 import {
   createIdentitySwitchEffect,
@@ -55,15 +55,17 @@ type CountItem = { count: number; filter: NotificationFilter };
 const bellFilters = () =>
   BELL_SEVERITIES.map((severity) => ({ read: false, archived: false, snoozed: false, severity }));
 
-/** The unread filter a tab shows; a new notification belongs to the tab when it matches this. */
-const tabUnreadFilter = (tab: Tab): NotificationFilter => ({
+/** The filter of the list that a tab shows, for the status that the whole Inbox shows. */
+const tabFilter = (tab: Tab, status: NotificationFilter): NotificationFilter => ({
+  ...status,
   tags: getTagsFromTab(tab),
-  read: false,
-  archived: false,
-  snoozed: false,
   data: tab.filter?.data,
   severity: tab.filter?.severity,
 });
+
+/** The unread filter a tab shows; a new notification belongs to the tab when it matches this. */
+const tabUnreadFilter = (tab: Tab): NotificationFilter =>
+  tabFilter(tab, { read: false, archived: false, snoozed: false });
 
 /** Sums the per-severity results into the bell's unread count. */
 const toUnreadCount = (counts: Array<CountItem>): UnreadCount => {
@@ -209,12 +211,18 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
     });
   };
 
-  /** Keeps the lists and the banner in step with what the API or another client archived or deleted. */
+  /** Keeps the lists of the Inbox and the banner in step with what the API or another client archived or deleted. */
   const removeNotifications = (notificationIds: string[], { isArchived }: { isArchived: boolean }) => {
     setNewNotificationIds(
       (oldMap) => new Map(Array.from(oldMap, ([key, ids]) => [key, ids.filter((id) => !notificationIds.includes(id))]))
     );
-    void removeFromLists(novu(), { notificationIds, isArchived });
+
+    const status = inbox.filter();
+    const currentTabs = inbox.tabs();
+    const filters = currentTabs.length > 0 ? currentTabs.map((tab) => tabFilter(tab, status)) : [status];
+    for (const filter of filters) {
+      void removeFromList(novu(), { notificationIds, isArchived, filter });
+    }
   };
 
   const start = () =>

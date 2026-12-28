@@ -1178,6 +1178,17 @@ describe('notifications archived or deleted by the API or another client', () =>
     expect(shown).toEqual([['1']]);
   });
 
+  it('keeps the archived ones in an archived list, and takes the deleted ones off it', async () => {
+    listPages.set('alice', [['2', '1']]);
+    const shown = await renderLists({ archived: true });
+
+    await receive('notification_archived', ['2']);
+    expect(shown).toEqual([['2', '1']]);
+
+    await receive('notification_deleted', ['2']);
+    expect(shown).toEqual([['1']]);
+  });
+
   it('leaves the list to the app with realtime off, also next to a list with realtime on', async () => {
     listPages.set('alice', [['2', '1']]);
     const shown = await renderLists({ realtime: false }, { read: false });

@@ -367,53 +367,39 @@ export class NotificationsCache {
   }
 
   /**
-   * Takes notifications off the cached lists, or only off the one of `filter`; with `keepArchived`, not off the archived
-   * ones. Returns the next page of each list whose last page this emptied although the server has more, to load it.
+   * Takes notifications off the cached list of `filter`. When this empties its last page although the server has more,
+   * returns the next page to load.
    *
    * @internal
    */
-  removeByIds(
-    notificationIds: string[],
-    { keepArchived, filter }: { keepArchived: boolean; filter?: NotificationFilter }
-  ): ListNotificationsArgs[] {
+  removeByIds(notificationIds: string[], filter: NotificationFilter): ListNotificationsArgs | undefined {
     this.#removedWhileLoading.forEach((ids) => notificationIds.forEach((id) => ids.add(id)));
 
-    const changedFilterKeys = new Set<string>();
-    this.#cache.keys().forEach((key) => {
-      const listFilter = getFilter(key);
-      if ((keepArchived && listFilter.archived) || (filter && !isSameFilter(listFilter, filter))) {
-        return;
+    const keys = this.#cache.keys().filter((key) => isSameFilter(getFilter(key), filter));
+    let isChanged = false;
+    for (const key of keys) {
+      for (const id of notificationIds) {
+        isChanged = this.removeNotification(key, { id }) || isChanged;
       }
+    }
+    if (!isChanged) {
+      return undefined;
+    }
 
-      const removedIds = notificationIds.filter((id) => this.removeNotification(key, { id }));
-      if (removedIds.length > 0) {
-        changedFilterKeys.add(getFilterKey(listFilter));
-      }
-    });
+    const emptiedPage = this.dropEmptiedLastPages(keys);
+    const list = this.getAggregated(filter);
+    const [last] = list.notifications.slice(-1);
+    if (last || !emptiedPage) {
+      this.#emitter.emit('notifications.list.updated', { data: list });
+    }
 
-    const pagesToLoad: ListNotificationsArgs[] = [];
-    changedFilterKeys.forEach((filterKey) => {
-      const listFilter = getFilter(filterKey);
-      const emptiedPage = this.dropEmptiedLastPages(listFilter);
-      const list = this.getAggregated(listFilter);
-      const [last] = list.notifications.slice(-1);
-      if (emptiedPage) {
-        pagesToLoad.push({ ...emptiedPage, offset: undefined, after: last?.id });
-      }
-
-      if (last || !emptiedPage) {
-        this.#emitter.emit('notifications.list.updated', { data: list });
-      }
-    });
-
-    return pagesToLoad;
+    return emptiedPage && { ...emptiedPage, offset: undefined, after: last?.id };
   }
 
   /** Drops the empty pages at the end of a list that the server has more of, and returns the first one of them. */
-  private dropEmptiedLastPages(filter: NotificationFilter): ListNotificationsArgs | undefined {
-    const keys = this.#cache.keys().filter((key) => isSameFilter(getFilter(key), filter));
+  private dropEmptiedLastPages(keys: string[]): ListNotificationsArgs | undefined {
     let emptiedPage: ListNotificationsArgs | undefined;
-    for (const key of keys.reverse()) {
+    for (const key of [...keys].reverse()) {
       const page = this.#cache.get(key);
       if (!page?.hasMore || page.notifications.length > 0) {
         break;

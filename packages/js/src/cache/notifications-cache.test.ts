@@ -639,77 +639,61 @@ describe('NotificationsCache', () => {
     });
     const idsIn = (args: ListNotificationsArgs) => notificationsCache.getAll(args)?.notifications.map(({ id }) => id);
 
-    it('should take the notifications off every list and emit each changed list once', () => {
+    it('should take the notifications off every page of the list and emit it once', () => {
       notificationsCache.set({ limit: 10, archived: false }, page([notification1], true));
       notificationsCache.set({ limit: 10, archived: false, after: '1' }, page([notification2]));
-      notificationsCache.set({ limit: 10, read: false }, page([notification1, notification2]));
-      notificationsCache.set({ limit: 10, tags: ['other'] }, page([notification2]));
 
-      const pagesToLoad = notificationsCache.removeByIds(['1', 'not-loaded'], { keepArchived: false });
+      const nextPage = notificationsCache.removeByIds(['1', 'not-loaded'], { archived: false });
 
-      expect(pagesToLoad).toEqual([]);
+      expect(nextPage).toBeUndefined();
       expect(idsIn({ limit: 10, archived: false })).toEqual(['2']);
-      expect(idsIn({ limit: 10, read: false })).toEqual(['2']);
-      expect(mockEmitter.emit).toHaveBeenCalledTimes(2);
+      expect(mockEmitter.emit).toHaveBeenCalledTimes(1);
       expect(mockEmitter.emit).toHaveBeenCalledWith('notifications.list.updated', {
         data: { hasMore: false, filter: { archived: false }, notifications: [notification2] },
       });
-      expect(mockEmitter.emit).toHaveBeenCalledWith('notifications.list.updated', {
-        data: { hasMore: false, filter: { read: false }, notifications: [notification2] },
-      });
     });
 
-    it('should leave the archived lists alone when the notifications were archived', () => {
+    it('should leave the lists of other filters alone', () => {
       notificationsCache.set({ limit: 10, archived: false }, page([notification1]));
-      notificationsCache.set({ limit: 10, archived: true }, page([notification1]));
+      notificationsCache.set({ limit: 10, read: false }, page([notification1]));
 
-      notificationsCache.removeByIds(['1'], { keepArchived: true });
+      notificationsCache.removeByIds(['1'], { read: false, tags: undefined });
 
-      expect(idsIn({ limit: 10, archived: false })).toEqual([]);
-      expect(idsIn({ limit: 10, archived: true })).toEqual(['1']);
+      expect(idsIn({ limit: 10, archived: false })).toEqual(['1']);
+      expect(idsIn({ limit: 10, read: false })).toEqual([]);
     });
 
-    it('should ask for the first page of an emptied list only when the server has more of it', () => {
+    it('should return the first page of an emptied list only when the server has more of it', () => {
       const withMore = { limit: 1, archived: false };
-      const complete = { limit: 1, read: false };
       notificationsCache.set(withMore, page([notification1], true));
       notificationsCache.set({ ...withMore, after: '1' }, page([notification2], true));
-      notificationsCache.set(complete, page([notification1]));
+      notificationsCache.set({ limit: 1, read: false }, page([notification1]));
 
-      const pagesToLoad = notificationsCache.removeByIds(['1', '2'], { keepArchived: false });
-
-      expect(pagesToLoad).toEqual([withMore]);
+      expect(notificationsCache.removeByIds(['1', '2'], { archived: false })).toEqual(withMore);
       expect(notificationsCache.has(withMore)).toBe(false);
+      expect(mockEmitter.emit).not.toHaveBeenCalled();
+
+      expect(notificationsCache.removeByIds(['1', '2'], { read: false })).toBeUndefined();
       expect(mockEmitter.emit).toHaveBeenCalledTimes(1);
       expect(mockEmitter.emit).toHaveBeenCalledWith('notifications.list.updated', {
         data: { hasMore: false, filter: { read: false }, notifications: [] },
       });
     });
 
-    it('should ask for the page after what is left when only the last pages are emptied', () => {
+    it('should return the page after what is left when only the last pages are emptied', () => {
       const firstPage = { limit: 2, archived: false };
       const [third, fourth] = ['3', '4'].map((id) => ({ ...notification1, id }) as Notification);
       notificationsCache.set(firstPage, page([notification1, notification2], true));
       notificationsCache.set({ ...firstPage, after: '2' }, page([third], true));
       notificationsCache.set({ ...firstPage, after: '3' }, page([fourth], true));
 
-      const pagesToLoad = notificationsCache.removeByIds(['2', '3', '4'], { keepArchived: false });
+      const nextPage = notificationsCache.removeByIds(['2', '3', '4'], { archived: false });
 
-      expect(pagesToLoad).toEqual([{ ...firstPage, after: '1' }]);
+      expect(nextPage).toEqual({ ...firstPage, after: '1' });
       expect(mockEmitter.emit).toHaveBeenCalledTimes(1);
       expect(mockEmitter.emit).toHaveBeenCalledWith('notifications.list.updated', {
         data: { hasMore: true, filter: { archived: false }, notifications: [notification1] },
       });
-    });
-
-    it('should change only the list of the filter, when there is one', () => {
-      notificationsCache.set({ limit: 10, archived: false }, page([notification1]));
-      notificationsCache.set({ limit: 10, read: false }, page([notification1]));
-
-      notificationsCache.removeByIds(['1'], { keepArchived: false, filter: { read: false, tags: undefined } });
-
-      expect(idsIn({ limit: 10, archived: false })).toEqual(['1']);
-      expect(idsIn({ limit: 10, read: false })).toEqual([]);
     });
   });
 

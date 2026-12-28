@@ -1,5 +1,5 @@
 import { checkNotificationMatchesFilter, isSameFilter, Notification, NotificationFilter, NovuError } from '@novu/js';
-import { removeFromLists } from '@novu/js/internal';
+import { removeFromList } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
@@ -184,14 +184,14 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
     event: 'notifications.notification_archived',
     enabled: realtime,
     eventHandler: ({ result: { notificationIds } }) =>
-      void removeFromLists(novu, { notificationIds, isArchived: true, filter: filterRef.current }),
+      void removeFromList(novu, { notificationIds, isArchived: true, filter: filterRef.current }),
   });
 
   useWebSocketEvent({
     event: 'notifications.notification_deleted',
     enabled: realtime,
     eventHandler: ({ result: { notificationIds } }) =>
-      void removeFromLists(novu, { notificationIds, isArchived: false, filter: filterRef.current }),
+      void removeFromList(novu, { notificationIds, isArchived: false, filter: filterRef.current }),
   });
 
   const { begin } = useIdentitySwitch(novu, {
