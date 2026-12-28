@@ -240,7 +240,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WORKFLOWS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.WORKFLOW_READ}>
+                  <ProtectedRoute pageTitle="Workflows" permission={PermissionsEnum.WORKFLOW_READ}>
                     <WorkflowsPage />
                   </ProtectedRoute>
                 ),
@@ -278,7 +278,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.SUBSCRIBERS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.SUBSCRIBER_READ}>
+                  <ProtectedRoute pageTitle="Subscribers" permission={PermissionsEnum.SUBSCRIBER_READ}>
                     <SubscribersPage />
                   </ProtectedRoute>
                 ),
@@ -310,7 +310,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.TOPICS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.TOPIC_READ}>
+                  <ProtectedRoute pageTitle="Topics" permission={PermissionsEnum.TOPIC_READ}>
                     <TopicsPage />
                   </ProtectedRoute>
                 ),
@@ -342,7 +342,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.CONTEXTS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.WORKFLOW_READ}>
+                  <ProtectedRoute pageTitle="Contexts" permission={PermissionsEnum.WORKFLOW_READ}>
                     <ContextsPage />
                   </ProtectedRoute>
                 ),
@@ -368,7 +368,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.LAYOUTS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.WORKFLOW_READ}>
+                  <ProtectedRoute pageTitle="Email Layouts" permission={PermissionsEnum.WORKFLOW_READ}>
                     <LayoutsPage />
                   </ProtectedRoute>
                 ),
@@ -394,7 +394,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.LAYOUTS_EDIT,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.WORKFLOW_READ}>
+                  <ProtectedRoute pageTitle="Email Layouts" permission={PermissionsEnum.WORKFLOW_READ}>
                     <EditLayoutPage />
                   </ProtectedRoute>
                 ),
@@ -402,7 +402,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.TRANSLATIONS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.WORKFLOW_READ}>
+                  <ProtectedRoute pageTitle="Translations" permission={PermissionsEnum.WORKFLOW_READ}>
                     <TranslationsPage />
                   </ProtectedRoute>
                 ),
@@ -410,7 +410,7 @@ const router = createBrowserRouter([
                   {
                     path: ROUTES.TRANSLATION_SETTINGS,
                     element: (
-                      <ProtectedRoute permission={PermissionsEnum.WORKFLOW_READ}>
+                      <ProtectedRoute pageTitle="Translations" permission={PermissionsEnum.WORKFLOW_READ}>
                         <TranslationSettingsPage />
                       </ProtectedRoute>
                     ),
@@ -418,7 +418,7 @@ const router = createBrowserRouter([
                   {
                     path: ROUTES.TRANSLATIONS_EDIT,
                     element: (
-                      <ProtectedRoute permission={PermissionsEnum.WORKFLOW_READ}>
+                      <ProtectedRoute pageTitle="Translations" permission={PermissionsEnum.WORKFLOW_READ}>
                         <EditTranslationPage />
                       </ProtectedRoute>
                     ),
@@ -428,7 +428,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.AGENTS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.AGENT_READ}>
+                  <ProtectedRoute pageTitle="Agents" permission={PermissionsEnum.AGENT_READ}>
                     <AgentsPage />
                   </ProtectedRoute>
                 ),
@@ -436,7 +436,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.AGENT_DETAILS_INTEGRATIONS_DETAIL,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.AGENT_READ}>
+                  <ProtectedRoute pageTitle="Agents" permission={PermissionsEnum.AGENT_READ}>
                     <AgentDetailsPage />
                   </ProtectedRoute>
                 ),
@@ -444,7 +444,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.AGENT_DETAILS_TAB,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.AGENT_READ}>
+                  <ProtectedRoute pageTitle="Agents" permission={PermissionsEnum.AGENT_READ}>
                     <AgentDetailsPage />
                   </ProtectedRoute>
                 ),
@@ -452,7 +452,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.AGENT_DETAILS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.AGENT_READ}>
+                  <ProtectedRoute pageTitle="Agents" permission={PermissionsEnum.AGENT_READ}>
                     <AgentDetailsPage />
                   </ProtectedRoute>
                 ),
@@ -460,7 +460,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.DOMAINS,
                 element: !IS_SELF_HOSTED_CE ? (
-                  <ProtectedRoute permission={PermissionsEnum.ORG_SETTINGS_READ}>
+                  <ProtectedRoute pageTitle="Inbound Email" permission={PermissionsEnum.ORG_SETTINGS_READ}>
                     <DomainsPage />
                   </ProtectedRoute>
                 ) : (
@@ -470,7 +470,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.DOMAIN_DETAIL,
                 element: !IS_SELF_HOSTED_CE ? (
-                  <ProtectedRoute permission={PermissionsEnum.ORG_SETTINGS_READ}>
+                  <ProtectedRoute pageTitle="Inbound Email" permission={PermissionsEnum.ORG_SETTINGS_READ}>
                     <DomainDetailPage />
                   </ProtectedRoute>
                 ) : (
@@ -480,7 +480,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.API_KEYS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.API_KEY_READ}>
+                  <ProtectedRoute pageTitle="API Keys" permission={PermissionsEnum.API_KEY_READ}>
                     <ApiKeysPage />
                   </ProtectedRoute>
                 ),
@@ -506,7 +506,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.ACTIVITY_FEED,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.NOTIFICATION_READ}>
+                  <ProtectedRoute pageTitle="Activity Feed" permission={PermissionsEnum.NOTIFICATION_READ}>
                     <ActivityFeed />
                   </ProtectedRoute>
                 ),
@@ -514,7 +514,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.ACTIVITY_WORKFLOW_RUNS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.NOTIFICATION_READ}>
+                  <ProtectedRoute pageTitle="Activity Feed" permission={PermissionsEnum.NOTIFICATION_READ}>
                     <ActivityFeed />
                   </ProtectedRoute>
                 ),
@@ -522,7 +522,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.ACTIVITY_REQUESTS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.NOTIFICATION_READ}>
+                  <ProtectedRoute pageTitle="Activity Feed" permission={PermissionsEnum.NOTIFICATION_READ}>
                     <ActivityFeed />
                   </ProtectedRoute>
                 ),
@@ -530,7 +530,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.ACTIVITY_CONVERSATIONS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.NOTIFICATION_READ}>
+                  <ProtectedRoute pageTitle="Activity Feed" permission={PermissionsEnum.NOTIFICATION_READ}>
                     <ActivityFeed />
                   </ProtectedRoute>
                 ),
@@ -538,7 +538,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.ACTIVITY_AUDIT_LOGS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.NOTIFICATION_READ}>
+                  <ProtectedRoute pageTitle="Activity Feed" permission={PermissionsEnum.NOTIFICATION_READ}>
                     <ActivityFeed />
                   </ProtectedRoute>
                 ),
@@ -546,7 +546,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.ACTIVITY_AUDIT_LOGS_WEBHOOKS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.NOTIFICATION_READ}>
+                  <ProtectedRoute pageTitle="Activity Feed" permission={PermissionsEnum.NOTIFICATION_READ}>
                     <ActivityFeed />
                   </ProtectedRoute>
                 ),
@@ -554,7 +554,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.ANALYTICS,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.NOTIFICATION_READ}>
+                  <ProtectedRoute pageTitle="Usage" permission={PermissionsEnum.NOTIFICATION_READ}>
                     <AnalyticsPage />
                   </ProtectedRoute>
                 ),
@@ -564,7 +564,7 @@ const router = createBrowserRouter([
                 element: (
                   // BRIDGE_WRITE mirrors the stateless bridge API guard: local
                   // mode signs requests to the caller's tunnel with the env key.
-                  <ProtectedRoute permission={PermissionsEnum.BRIDGE_WRITE}>
+                  <ProtectedRoute pageTitle="Local workflows" permission={PermissionsEnum.BRIDGE_WRITE}>
                     <LocalWorkflowsPage />
                   </ProtectedRoute>
                 ),
@@ -575,7 +575,7 @@ const router = createBrowserRouter([
                 // navigation behaves identically.
                 path: ROUTES.LOCAL_EDIT_WORKFLOW,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.BRIDGE_WRITE}>
+                  <ProtectedRoute pageTitle="Local workflows" permission={PermissionsEnum.BRIDGE_WRITE}>
                     <LocalEditWorkflowPage />
                   </ProtectedRoute>
                 ),
@@ -617,7 +617,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.EDIT_WORKFLOW,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.WORKFLOW_READ}>
+                  <ProtectedRoute pageTitle="Workflows" permission={PermissionsEnum.WORKFLOW_READ}>
                     <EditWorkflowPage />
                   </ProtectedRoute>
                 ),
@@ -660,7 +660,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.EDIT_WORKFLOW_ACTIVITY,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.WORKFLOW_READ}>
+                  <ProtectedRoute pageTitle="Workflows" permission={PermissionsEnum.WORKFLOW_READ}>
                     <EditWorkflowPage />
                   </ProtectedRoute>
                 ),
@@ -668,7 +668,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.TEST_WORKFLOW,
                 element: (
-                  <ProtectedRoute permission={PermissionsEnum.EVENT_WRITE}>
+                  <ProtectedRoute pageTitle="Workflows" permission={PermissionsEnum.EVENT_WRITE}>
                     <TestWorkflowRouteHandler />
                   </ProtectedRoute>
                 ),
@@ -676,7 +676,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WEBHOOKS_ENDPOINTS,
                 element: (
-                  <ProtectedRoute condition={canOpenWebhooks}>
+                  <ProtectedRoute pageTitle="Webhooks" condition={canOpenWebhooks}>
                     <WebhooksPage />
                   </ProtectedRoute>
                 ),
@@ -684,7 +684,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WEBHOOKS_EVENT_CATALOG,
                 element: (
-                  <ProtectedRoute condition={canOpenWebhooks}>
+                  <ProtectedRoute pageTitle="Webhooks" condition={canOpenWebhooks}>
                     <WebhooksPage />
                   </ProtectedRoute>
                 ),
@@ -692,7 +692,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WEBHOOKS_LOGS,
                 element: (
-                  <ProtectedRoute condition={canOpenWebhooks}>
+                  <ProtectedRoute pageTitle="Webhooks" condition={canOpenWebhooks}>
                     <WebhooksPage />
                   </ProtectedRoute>
                 ),
@@ -700,7 +700,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WEBHOOKS_ACTIVITY,
                 element: (
-                  <ProtectedRoute condition={canOpenWebhooks}>
+                  <ProtectedRoute pageTitle="Webhooks" condition={canOpenWebhooks}>
                     <WebhooksPage />
                   </ProtectedRoute>
                 ),
@@ -708,7 +708,7 @@ const router = createBrowserRouter([
               {
                 path: ROUTES.WEBHOOKS,
                 element: (
-                  <ProtectedRoute condition={canOpenWebhooks}>
+                  <ProtectedRoute pageTitle="Webhooks" condition={canOpenWebhooks}>
                     <Navigate to={ROUTES.WEBHOOKS_ENDPOINTS} replace />
                   </ProtectedRoute>
                 ),
@@ -722,7 +722,7 @@ const router = createBrowserRouter([
           {
             path: ROUTES.INTEGRATIONS,
             element: (
-              <ProtectedRoute permission={PermissionsEnum.INTEGRATION_READ}>
+              <ProtectedRoute pageTitle="Integration Store" permission={PermissionsEnum.INTEGRATION_READ}>
                 <IntegrationStorePageRoute />
               </ProtectedRoute>
             ),
@@ -763,7 +763,7 @@ const router = createBrowserRouter([
             path: ROUTES.PARTNER_INTEGRATIONS_VERCEL,
             element:
               EE_AUTH_PROVIDER === 'clerk' && IS_CLOUD ? (
-                <ProtectedRoute permission={PermissionsEnum.PARTNER_INTEGRATION_READ}>
+                <ProtectedRoute pageTitle="Vercel Integration" permission={PermissionsEnum.PARTNER_INTEGRATION_READ}>
                   <VercelIntegrationPage />
                 </ProtectedRoute>
               ) : (
@@ -798,7 +798,7 @@ const router = createBrowserRouter([
             // Handshake target opened by `novu dev` (new dashboard local mode).
             path: ROUTES.LOCAL_HANDSHAKE,
             element: (
-              <ProtectedRoute permission={PermissionsEnum.BRIDGE_WRITE}>
+              <ProtectedRoute pageTitle="Local workflows" permission={PermissionsEnum.BRIDGE_WRITE}>
                 <LocalHandshakePage />
               </ProtectedRoute>
             ),
