@@ -101,7 +101,7 @@
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
     "cmdk": "1.0.0",
-    "cron-parser": "^4.9.0",
+    "cron-parser": "^5.10.1",
     "date-fns": "^4.1.0",
     "embla-carousel-react": "^8.6.0",
     "flat": "^6.0.1",
