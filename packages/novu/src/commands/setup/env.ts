@@ -46,10 +46,18 @@ export function writeSecretKey(input: WriteSecretKeyInput): WriteEnvResult {
   const projectDir = path.resolve(input.projectDir);
   const envPath = resolveEnvPath(projectDir, input.file);
   const file = path.relative(projectDir, envPath);
+  // A link could lead outside the project, to a file that is shared or public. The key goes to a real file only.
+  if (pathExists(envPath) && fs.lstatSync(envPath).isSymbolicLink()) {
+    throw new SetupError(
+      `${file} is a symbolic link, so ${SECRET_KEY_NAME} was not written. Pass a real file with \`npx novu setup env --file <path>\`.`
+    );
+  }
   const exists = fs.existsSync(envPath);
   const lines = exists ? fs.readFileSync(envPath, 'utf8').split(/\r?\n/) : [];
-  const lineIndex = lines.findIndex((line) => SECRET_KEY_LINE.test(line));
-  const current = lineIndex === -1 ? undefined : unquote(lines[lineIndex].match(SECRET_KEY_LINE)?.[1] ?? '');
+  // An app reads the last assignment of a name, so that one is the key the file has now.
+  const assigned = lines.flatMap((line, index) => (SECRET_KEY_LINE.test(line) ? [index] : []));
+  const lastIndex = assigned[assigned.length - 1];
+  const current = lastIndex === undefined ? undefined : envValue(lines[lastIndex].match(SECRET_KEY_LINE)?.[1] ?? '');
   const gitIgnored = () => (input.isGitIgnored ?? isGitIgnored)(envPath);
 
   if (current === input.secretKey) {
@@ -64,13 +72,15 @@ export function writeSecretKey(input: WriteSecretKeyInput): WriteEnvResult {
   while (lines.length > 0 && lines[lines.length - 1] === '') {
     lines.pop();
   }
-  if (lineIndex === -1) {
+  if (lastIndex === undefined) {
     lines.push(entry);
   } else {
-    lines[lineIndex] = entry;
+    lines[lastIndex] = entry;
   }
+  // An earlier assignment of the name has no effect and would show a key that is not in use.
+  const kept = lines.filter((_, index) => index === lastIndex || !assigned.includes(index));
   // A new file is readable by its owner only. An existing file keeps the mode it has.
-  fs.writeFileSync(envPath, `${lines.join('\n')}\n`, { mode: 0o600 });
+  fs.writeFileSync(envPath, `${kept.join('\n')}\n`, { mode: 0o600 });
 
   return { status: current ? 'replaced' : 'written', file, created: !exists, gitIgnored: gitIgnored() };
 }
@@ -141,7 +151,11 @@ export function writeEnvAtSignIn(input: Omit<WriteSecretKeyInput, 'file' | 'forc
     }
 
     return writtenLines(result);
-  } catch {
+  } catch (error) {
+    if (error instanceof SetupError) {
+      return [error.message];
+    }
+
     return [`Could not write ${SECRET_KEY_NAME} to the app's env file. Run \`npx novu setup env\` to try again.`];
   }
 }
@@ -160,7 +174,7 @@ function resolveEnvPath(projectDir: string, file: string | undefined): string {
     return envPath;
   }
 
-  const existing = ENV_FILE_NAMES.map((name) => path.join(projectDir, name)).find((envPath) => fs.existsSync(envPath));
+  const existing = ENV_FILE_NAMES.map((name) => path.join(projectDir, name)).find(pathExists);
   if (existing) {
     return existing;
   }
@@ -182,14 +196,24 @@ function usesNext(projectDir: string): boolean {
   }
 }
 
-function unquote(value: string): string {
-  const trimmed = value.trim();
+/** Whether something is at the path, a link that leads nowhere included. */
+function pathExists(filePath: string): boolean {
+  return fs.lstatSync(filePath, { throwIfNoEntry: false }) !== undefined;
+}
+
+/** The value an app reads from the right side of an assignment: without its quotes, and without a `#` comment. */
+function envValue(raw: string): string {
+  const trimmed = raw.trim();
   const quote = trimmed[0];
-  if ((quote === '"' || quote === "'") && trimmed.length >= 2 && trimmed.endsWith(quote)) {
-    return trimmed.slice(1, -1);
+  if (quote === '"' || quote === "'" || quote === '`') {
+    const end = trimmed.indexOf(quote, 1);
+    if (end !== -1) {
+      return trimmed.slice(1, end);
+    }
   }
 
-  return trimmed;
+  // Without quotes, a `#` after a space, or at the start, begins a comment.
+  return trimmed.replace(/(^|\s)#.*$/, '').trim();
 }
 
 /** `git check-ignore` exits 0 for an ignored path and 1 for one that is not. Anything else means git can't say. */

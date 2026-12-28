@@ -561,7 +561,10 @@ setupSubcommandOf(
   .option('--file <path>', 'The env file to write. Default: the .env.local or .env the project has')
   .option('--force', 'Replace a different NOVU_SECRET_KEY the file already has', false)
   .action(async (options: WriteEnvOptions & { secretKey?: string; apiUrl?: string }, command: Command) => {
-    const credentials = withSavedSession(options, command);
+    // The CLI loads the app's env file at start, so `NOVU_SECRET_KEY` may be the key this command is about to
+    // replace. Only a key given with the flag counts; without it, the saved sign-in gives the key.
+    const given = command.getOptionValueSource('secretKey') === 'cli' ? options.secretKey : '';
+    const credentials = withSavedSession({ ...options, secretKey: given }, command);
     await setupSubcommand(credentials, (deps) =>
       runWriteEnv(options, { ...deps, secretKey: credentials.secretKey ?? '', projectDir: process.cwd() })
     );

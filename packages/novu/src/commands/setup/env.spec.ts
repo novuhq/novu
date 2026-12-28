@@ -133,6 +133,66 @@ describe('novu setup env', () => {
     expect(read('.env')).toBe(`NOVU_SECRET_KEY=${SECRET_KEY}\n`);
   });
 
+  it('fills an empty line that has a comment', async () => {
+    write('.env', 'NOVU_SECRET_KEY= # from the Novu dashboard\n');
+    const { deps } = makeDeps();
+
+    await runWriteEnv({}, deps);
+
+    expect(read('.env')).toBe(`NOVU_SECRET_KEY=${SECRET_KEY}\n`);
+  });
+
+  it('sees the same key when the line has a comment', async () => {
+    write('.env', `NOVU_SECRET_KEY=${SECRET_KEY} # local\n`);
+    const { deps, lines } = makeDeps();
+
+    await runWriteEnv({}, deps);
+
+    expect(read('.env')).toBe(`NOVU_SECRET_KEY=${SECRET_KEY} # local\n`);
+    expect(lines[0]).toBe('.env already has NOVU_SECRET_KEY for this environment. Nothing changed.');
+  });
+
+  it('goes by the last assignment, the one an app reads', async () => {
+    write('.env', 'NOVU_SECRET_KEY=\nA=1\nNOVU_SECRET_KEY=nv-another-key\n');
+    const { deps } = makeDeps();
+
+    await expect(runWriteEnv({}, deps)).rejects.toThrow('already has a different NOVU_SECRET_KEY');
+    expect(read('.env')).toBe('NOVU_SECRET_KEY=\nA=1\nNOVU_SECRET_KEY=nv-another-key\n');
+  });
+
+  it('leaves one assignment when it replaces the key', async () => {
+    write('.env', 'NOVU_SECRET_KEY=nv-first-key\nA=1\nNOVU_SECRET_KEY=nv-another-key\nB=2\n');
+    const { deps } = makeDeps();
+
+    await runWriteEnv({ force: true }, deps);
+
+    expect(read('.env')).toBe(`A=1\nNOVU_SECRET_KEY=${SECRET_KEY}\nB=2\n`);
+  });
+
+  it('does not write through a symbolic link', async () => {
+    const outside = path.join(os.tmpdir(), `novu-setup-env-target-${process.pid}`);
+    fs.writeFileSync(outside, 'SHARED=1\n');
+    fs.symlinkSync(outside, path.join(projectDir, '.env'));
+    const { deps } = makeDeps();
+
+    try {
+      await expect(runWriteEnv({}, deps)).rejects.toThrow('.env is a symbolic link');
+      await expect(runWriteEnv({ file: '.env' }, deps)).rejects.toThrow('.env is a symbolic link');
+      expect(fs.readFileSync(outside, 'utf8')).toBe('SHARED=1\n');
+    } finally {
+      fs.rmSync(outside, { force: true });
+    }
+  });
+
+  it('does not write through a symbolic link that leads nowhere', async () => {
+    const missing = path.join(os.tmpdir(), `novu-setup-env-missing-${process.pid}`);
+    fs.symlinkSync(missing, path.join(projectDir, '.env.local'));
+    const { deps } = makeDeps();
+
+    await expect(runWriteEnv({}, deps)).rejects.toThrow('.env.local is a symbolic link');
+    expect(fs.existsSync(missing)).toBe(false);
+  });
+
   it('writes the file --file names', async () => {
     const { deps, lines } = makeDeps();
 
@@ -204,6 +264,18 @@ describe('novu init --onboarding env file', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain('npx novu setup env --force');
     expect(lines[0]).not.toContain('nv-another-key');
+  });
+
+  it('does not write through a symbolic link, and says why', () => {
+    write('package.json', '{}');
+    write('real.env', 'SHARED=1\n');
+    fs.symlinkSync(path.join(projectDir, 'real.env'), path.join(projectDir, '.env'));
+
+    const lines = writeEnvAtSignIn(input());
+
+    expect(read('real.env')).toBe('SHARED=1\n');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('.env is a symbolic link');
   });
 
   it('does not fail the sign-in when the file cannot be written', () => {
