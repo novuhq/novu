@@ -6,7 +6,7 @@ import {
   IntegrationRepository,
   LinkedIntegration,
 } from '@novu/dal';
-import { ChatProviderIdEnum } from '@novu/shared';
+import { AgentSubscriberAccessEnum, ChatProviderIdEnum } from '@novu/shared';
 
 import { AgentChannelSyncPlanner } from './agent-channel-sync-planner';
 import { SyncAgentToEnvironmentCommand } from './sync-agent-to-environment.command';
@@ -121,18 +121,36 @@ export class SyncAgentToEnvironment {
     return targetAgent._id;
   }
 
+  private behaviorForTargetEnvironment(sourceAgent: AgentEntity): AgentEntity['behavior'] {
+    const behavior = sourceAgent.behavior;
+
+    if (behavior?.subscriberAccess) {
+      return behavior;
+    }
+
+    const isManaged =
+      sourceAgent.runtime === 'managed' && sourceAgent.managedRuntime != null && sourceAgent.managedRuntime !== undefined;
+
+    return {
+      ...behavior,
+      subscriberAccess: isManaged ? AgentSubscriberAccessEnum.OPEN : AgentSubscriberAccessEnum.RESTRICTED,
+    };
+  }
+
   private async upsertTargetAgent(
     sourceAgent: AgentEntity,
     targetAgent: AgentEntity | null,
     targetEnvironmentId: string,
     organizationId: string
   ): Promise<AgentEntity> {
+    const behavior = this.behaviorForTargetEnvironment(sourceAgent);
+
     if (!targetAgent) {
       return this.agentRepository.create({
         name: sourceAgent.name,
         identifier: sourceAgent.identifier,
         description: sourceAgent.description,
-        behavior: sourceAgent.behavior,
+        behavior,
         active: false,
         createdBy: sourceAgent.createdBy,
         _environmentId: targetEnvironmentId,
@@ -142,7 +160,7 @@ export class SyncAgentToEnvironment {
 
     await this.agentRepository.update(
       { _id: targetAgent._id, _environmentId: targetEnvironmentId, _organizationId: organizationId },
-      { $set: { name: sourceAgent.name, description: sourceAgent.description, behavior: sourceAgent.behavior } }
+      { $set: { name: sourceAgent.name, description: sourceAgent.description, behavior } }
     );
 
     return targetAgent;

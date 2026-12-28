@@ -1,6 +1,6 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { HttpRequestHeaderKeysEnum, PinoLogger } from '@novu/application-generic';
+import { encodeBase62, HttpRequestHeaderKeysEnum, PinoLogger } from '@novu/application-generic';
 import { CommunityOrganizationRepository, CommunityUserRepository, EnvironmentRepository } from '@novu/dal';
 import { ALL_PERMISSIONS, ApiAuthSchemeEnum, MemberRoleEnum, UserSessionData } from '@novu/shared';
 import { expect } from 'chai';
@@ -104,6 +104,27 @@ describe('ClerkStrategy', () => {
         mockEnvironmentRepository.findOne.calledOnceWith(
           {
             _id: 'env-123',
+            _organizationId: 'internal-org-123',
+          },
+          '_id'
+        )
+      ).to.be.true;
+    });
+
+    it('should decode dashboard environment slugs from the header before lookup', async () => {
+      const internalEnvironmentId = '6650a0000000000000000004';
+      const environmentSlug = `production_env_${encodeBase62(internalEnvironmentId)}`;
+
+      mockRequest.headers[HttpRequestHeaderKeysEnum.NOVU_ENVIRONMENT_ID.toLowerCase()] = environmentSlug;
+      mockEnvironmentRepository.findOne.resetHistory();
+      mockEnvironmentRepository.findOne.resolves({ _id: internalEnvironmentId });
+
+      await strategy.validate(mockRequest, mockPayload);
+
+      expect(
+        mockEnvironmentRepository.findOne.calledOnceWith(
+          {
+            _id: internalEnvironmentId,
             _organizationId: 'internal-org-123',
           },
           '_id'

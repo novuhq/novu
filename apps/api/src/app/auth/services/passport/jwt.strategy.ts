@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
-import { HttpRequestHeaderKeysEnum, Instrument } from '@novu/application-generic';
+import { HttpRequestHeaderKeysEnum, Instrument, normalizeEnvironmentIdForLookup } from '@novu/application-generic';
 import { EnvironmentRepository } from '@novu/dal';
 import { ApiAuthSchemeEnum, UserSessionData } from '@novu/shared';
 import type http from 'http';
@@ -30,9 +30,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException();
     }
 
-    const environmentId = this.resolveEnvironmentId(req, session);
-
-    session.environmentId = environmentId;
+    session.environmentId = normalizeEnvironmentIdForLookup(this.resolveEnvironmentId(req, session));
 
     if (session.environmentId) {
       const environment = await this.environmentRepository.findOne(

@@ -2,6 +2,14 @@ import { BaseRepository, type EnvironmentRepository } from '@novu/dal';
 import { ApiAuthSchemeEnum, EnvironmentTypeEnum, type UserSessionData } from '@novu/shared';
 import { parseSlugId } from '../pipes/parse-slug-id';
 
+/**
+ * Dashboard and MCP clients may send `novu-environment-id` as a slug (e.g. `production_env_<base62>`).
+ * Auth strategies should normalize before MongoDB `_id` lookups.
+ */
+export function normalizeEnvironmentIdForLookup(environmentId: string): string {
+  return parseSlugId(environmentId);
+}
+
 /** Whether the caller acts as an environment, not as a member: an API key or a keyless session. */
 export function actsAsEnvironment({ scheme }: UserSessionData): boolean {
   return scheme === ApiAuthSchemeEnum.API_KEY || scheme === ApiAuthSchemeEnum.KEYLESS;
@@ -12,8 +20,7 @@ export async function isDevelopment(
   environmentRepository: EnvironmentRepository,
   target: Pick<UserSessionData, 'environmentId' | 'organizationId'>
 ): Promise<boolean> {
-  // The dashboard can send the environment as a slug.
-  const environmentId = parseSlugId(target.environmentId);
+  const environmentId = normalizeEnvironmentIdForLookup(target.environmentId);
   if (!BaseRepository.isInternalId(environmentId)) {
     return false;
   }
