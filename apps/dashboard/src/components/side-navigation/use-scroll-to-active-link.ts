@@ -29,6 +29,8 @@ function scrollToActiveLink(nav: HTMLElement, behavior: ScrollBehavior) {
  */
 export function useScrollToActiveLink(navRef: RefObject<HTMLElement | null>, environmentSlug: string | undefined) {
   const { pathname } = useLocation();
+  // `/env/default/…` turns into the environment's own slug once it loads, which is still the same page.
+  const page = pathname.replace(/^\/env\/[^/]+/, '');
   const shouldReduceMotion = useReducedMotion();
   const isUserInControlRef = useRef(false);
 
@@ -52,7 +54,7 @@ export function useScrollToActiveLink(navRef: RefObject<HTMLElement | null>, env
   // biome-ignore lint/correctness/useExhaustiveDependencies: each page starts with the sidebar following its link.
   useEffect(() => {
     isUserInControlRef.current = false;
-  }, [pathname]);
+  }, [page]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a page change in the same layout moves the active link, and no link is active until the environment loads; neither changes a size.
   useEffect(() => {

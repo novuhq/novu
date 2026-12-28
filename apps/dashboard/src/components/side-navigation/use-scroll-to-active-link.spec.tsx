@@ -3,7 +3,7 @@
  */
 import { act, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, type NavigateFunction, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NavigationLink } from './navigation-link';
 import { useScrollToActiveLink } from './use-scroll-to-active-link';
@@ -12,11 +12,12 @@ import { useScrollToActiveLink } from './use-scroll-to-active-link';
 
 const NAV_HEIGHT = 200;
 const LINK_HEIGHT = 20;
-const PAGES = Array.from({ length: 20 }, (_, index) => `/page-${String(index).padStart(2, '0')}`);
+const PAGES = Array.from({ length: 20 }, (_, index) => `/env/dev/page-${String(index).padStart(2, '0')}`);
 
 const scrollTo = vi.fn();
 const observers = new Set<() => void>();
 let root: Root | undefined;
+let navigate: NavigateFunction;
 
 /** jsdom has no layout: this one reports once as it starts, as a browser does, and then on `resize()`. */
 class FakeResizeObserver {
@@ -57,6 +58,7 @@ function getRect(this: Element): DOMRect {
 function Sidebar({ environmentSlug }: { environmentSlug: string }) {
   const navRef = useRef<HTMLElement>(null);
 
+  navigate = useNavigate();
   useScrollToActiveLink(navRef, environmentSlug);
 
   return (
@@ -163,11 +165,21 @@ describe('sidebar scroll to the active link', () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
+  it('stays with the user when only the environment in the URL changes', () => {
+    const nav = open(PAGES[15].replace('dev', 'default'));
+
+    nav.dispatchEvent(new Event('wheel'));
+    act(() => navigate(PAGES[15]));
+
+    expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(PAGES[15]);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it('follows again when the next page opens in the same layout', () => {
     const nav = open(PAGES[5]);
 
     nav.dispatchEvent(new Event('wheel'));
-    act(() => nav.querySelector<HTMLElement>(`a[href="${PAGES[15]}"]`)?.click());
+    act(() => navigate(PAGES[15]));
 
     expect(scrollTo).toHaveBeenCalledTimes(1);
   });
