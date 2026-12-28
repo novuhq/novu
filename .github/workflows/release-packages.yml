@@ -91,6 +91,19 @@ jobs:
             exit 1
           fi
 
+          # A CLI run publishes nothing but the CLI (its nx-release-publish target
+          # has no dependsOn), and pnpm pins its workspace:* dependency on
+          # @novu/framework to the version in the repo. That version must already
+          # be on npm, or the published CLI can't be installed.
+          if [ "$PACKAGES" = "novu" ]; then
+            FRAMEWORK_VERSION=$(jq -r .version packages/framework/package.json)
+            if [ -z "$(npm view "@novu/framework@$FRAMEWORK_VERSION" version 2>/dev/null)" ]; then
+              echo "❌ ERROR: @novu/framework@$FRAMEWORK_VERSION is not on npm. Release it before the CLI"
+              exit 1
+            fi
+            echo "✅ @novu/framework@$FRAMEWORK_VERSION is on npm"
+          fi
+
       - name: Install pnpm
         uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
         with:
