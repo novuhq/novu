@@ -1,5 +1,5 @@
 import { useReducedMotion } from 'motion/react';
-import { type RefObject, useEffect, useLayoutEffect } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 
 const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
@@ -30,6 +30,7 @@ function scrollToActiveLink(nav: HTMLElement, behavior: ScrollBehavior) {
 export function useScrollToActiveLink(navRef: RefObject<HTMLElement | null>, environmentSlug: string | undefined) {
   const { pathname } = useLocation();
   const shouldReduceMotion = useReducedMotion();
+  const isUserInControlRef = useRef(false);
 
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -48,17 +49,25 @@ export function useScrollToActiveLink(navRef: RefObject<HTMLElement | null>, env
     return () => nav.removeEventListener('scroll', saveScrollTop);
   }, [navRef]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each page starts with the sidebar following its link.
+  useEffect(() => {
+    isUserInControlRef.current = false;
+  }, [pathname]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: a page change in the same layout moves the active link, and no link is active until the environment loads; neither changes a size.
   useEffect(() => {
     const nav = navRef.current;
 
-    if (!nav) {
+    if (!nav || isUserInControlRef.current) {
       return;
     }
 
     // An observer reports once as it starts, which is the scroll on open.
     const observer = new ResizeObserver(() => scrollToActiveLink(nav, shouldReduceMotion ? 'instant' : 'smooth'));
-    const stopFollowing = () => observer.disconnect();
+    const stopFollowing = () => {
+      isUserInControlRef.current = true;
+      observer.disconnect();
+    };
 
     for (const element of [nav, ...nav.children]) {
       observer.observe(element);
@@ -69,7 +78,7 @@ export function useScrollToActiveLink(navRef: RefObject<HTMLElement | null>, env
     }
 
     return () => {
-      stopFollowing();
+      observer.disconnect();
 
       for (const event of USER_SCROLL_EVENTS) {
         nav.removeEventListener(event, stopFollowing);

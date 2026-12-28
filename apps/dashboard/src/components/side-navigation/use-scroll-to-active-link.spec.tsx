@@ -153,4 +153,22 @@ describe('sidebar scroll to the active link', () => {
 
     expect(scrollTo).toHaveBeenCalledTimes(2);
   });
+
+  it('stays with the user when the environment loads after they scroll', () => {
+    const nav = open(PAGES[15], '');
+
+    nav.dispatchEvent(new Event('wheel'));
+    render(PAGES[15], 'dev');
+
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('follows again when the next page opens in the same layout', () => {
+    const nav = open(PAGES[5]);
+
+    nav.dispatchEvent(new Event('wheel'));
+    act(() => nav.querySelector<HTMLElement>(`a[href="${PAGES[15]}"]`)?.click());
+
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
 });
