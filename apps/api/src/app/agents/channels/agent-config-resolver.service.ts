@@ -33,6 +33,7 @@ import { AgentInactiveException } from '../shared/errors/agent-inactive.exceptio
 import { AgentIntegrationDisconnectedException } from '../shared/errors/agent-integration-disconnected.exception';
 import { esmImport } from '../shared/util/esm-import';
 import { resolveAgentPlatform } from '../shared/util/provider-to-platform';
+import { NEWEST_WORKSPACE_CONNECTION_FIRST } from '../shared/util/workspace-id';
 
 let cachedEmojiNames: Set<string> | null = null;
 
@@ -481,7 +482,7 @@ export class AgentConfigResolver {
   }
 
   /**
-   * Select the Slack channel connection whose stored auth carries an access token: the one bound to
+   * Select the Slack channel connection whose stored auth carries an access token: the newest one bound to
    * `workspaceId` when provided, else a legacy one with no workspace id. Token rotation/refresh is applied by the caller
    * via `RotatingConnectionTokenService`, so the projection includes the fields that service needs
    * (`providerId`, `_environmentId`, `_organizationId`).
@@ -502,7 +503,8 @@ export class AgentConfigResolver {
           integrationIdentifier,
           'workspace.id': workspaceId,
         },
-        projection
+        projection,
+        { query: { sort: NEWEST_WORKSPACE_CONNECTION_FIRST } }
       );
 
       const decryptedAuth = connection ? decryptChannelConnectionAuth(connection.auth) : undefined;

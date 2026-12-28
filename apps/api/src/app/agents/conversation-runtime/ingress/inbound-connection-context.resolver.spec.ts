@@ -133,6 +133,7 @@ describe('InboundConnectionContextResolver', () => {
         findOne: sinon.stub().resolves({ identifier: 'conn-1', contextKeys: ['tenant:workspace'] }),
       };
       const channelEndpointRepository = {
+        find: sinon.stub().resolves([]),
         findByPlatformIdentity: sinon.stub().resolves({ contextKeys: ['tenant:user'] }),
       };
       const contextRepository = makeContextRepository([
@@ -159,6 +160,7 @@ describe('InboundConnectionContextResolver', () => {
         findOne: sinon.stub().resolves({ identifier: 'conn-1', contextKeys: ['tenant:workspace'] }),
       };
       const channelEndpointRepository = {
+        find: sinon.stub().resolves([]),
         findByPlatformIdentity: sinon.stub().resolves(null),
       };
       const contextRepository = makeContextRepository([
@@ -189,7 +191,7 @@ describe('InboundConnectionContextResolver', () => {
         .resolves({ identifier: 'conn-b', contextKeys: ['tenant:b'] });
       const resolver = new InboundConnectionContextResolver(
         { findOne } as any,
-        { findByPlatformIdentity: sinon.stub().resolves(null) } as any,
+        { find: sinon.stub().resolves([]), findByPlatformIdentity: sinon.stub().resolves(null) } as any,
         makeContextRepository([
           makeContext('tenant', 'a', 'https://a.example.com/api/novu'),
           makeContext('tenant', 'b', 'https://b.example.com/api/novu'),
@@ -206,6 +208,79 @@ describe('InboundConnectionContextResolver', () => {
 
       expect(result.bridgeUrl).to.equal('https://b.example.com/api/novu');
       expect(result.context).to.deep.equal({ tenant: 'b' });
+    });
+
+    describe('several connections in one workspace', () => {
+      const newestFirst = { query: { sort: { updatedAt: -1, _id: -1 } } };
+
+      function build(linkedConnectionIds: string[], connection: { identifier: string; contextKeys: string[] }) {
+        const channelConnectionRepository = { findOne: sinon.stub().resolves(connection) };
+        const channelEndpointRepository = {
+          find: sinon.stub().resolves(linkedConnectionIds.map((connectionIdentifier) => ({ connectionIdentifier }))),
+          findByPlatformIdentity: sinon.stub().resolves(null),
+        };
+        const resolver = new InboundConnectionContextResolver(
+          channelConnectionRepository as any,
+          channelEndpointRepository as any,
+          makeContextRepository([makeContext('tenant', 'linked'), makeContext('tenant', 'newest')]) as any,
+          makeIntegrationRepository() as any,
+          makeLogger() as any
+        );
+
+        return { resolver, channelConnectionRepository, channelEndpointRepository };
+      }
+
+      it('takes the newest one the author is linked under', async () => {
+        const { resolver, channelConnectionRepository, channelEndpointRepository } = build(
+          ['conn-linked', 'conn-other-workspace', 'conn-linked'],
+          { identifier: 'conn-linked', contextKeys: ['tenant:linked'] }
+        );
+
+        const result = await resolver.resolve(makeConfig(AgentPlatformEnum.SLACK), { team_id: 'W1' }, 'U1');
+
+        expect(result.context).to.deep.equal({ tenant: 'linked' });
+        expect(channelEndpointRepository.find.firstCall.args[0]).to.deep.include({
+          _environmentId: 'env-1',
+          type: 'slack_user',
+          'endpoint.userId': 'U1',
+        });
+        expect(channelConnectionRepository.findOne.calledOnce).to.equal(true);
+        expect(channelConnectionRepository.findOne.firstCall.args[0]).to.deep.include({
+          'workspace.id': 'W1',
+          identifier: { $in: ['conn-linked', 'conn-other-workspace'] },
+        });
+        expect(channelConnectionRepository.findOne.firstCall.args[2]).to.deep.equal(newestFirst);
+        expect(channelEndpointRepository.findByPlatformIdentity.firstCall.args[0]).to.deep.include({
+          connectionIdentifier: 'conn-linked',
+        });
+      });
+
+      it('takes the newest one when the author is linked under none of them', async () => {
+        const { resolver, channelConnectionRepository } = build([], {
+          identifier: 'conn-newest',
+          contextKeys: ['tenant:newest'],
+        });
+
+        const result = await resolver.resolve(makeConfig(AgentPlatformEnum.SLACK), { team_id: 'W1' }, 'U1');
+
+        expect(result.context).to.deep.equal({ tenant: 'newest' });
+        expect(channelConnectionRepository.findOne.calledOnce).to.equal(true);
+        expect(channelConnectionRepository.findOne.firstCall.args[0]).to.not.have.property('identifier');
+        expect(channelConnectionRepository.findOne.firstCall.args[2]).to.deep.equal(newestFirst);
+      });
+
+      it('takes the newest one when the author has no link in this workspace', async () => {
+        const { resolver, channelConnectionRepository } = build(['conn-other-workspace'], {
+          identifier: 'conn-newest',
+          contextKeys: ['tenant:newest'],
+        });
+        channelConnectionRepository.findOne.onFirstCall().resolves(null);
+
+        const result = await resolver.resolve(makeConfig(AgentPlatformEnum.SLACK), { team_id: 'W1' }, 'U1');
+
+        expect(result.context).to.deep.equal({ tenant: 'newest' });
+        expect(channelConnectionRepository.findOne.secondCall.args[0]).to.not.have.property('identifier');
+      });
     });
   });
 

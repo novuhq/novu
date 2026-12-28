@@ -41,6 +41,15 @@ describe('AgentConfigResolver Slack token lookup', () => {
     expect(findOne.firstCall.args[0]).to.include({ 'workspace.id': 'T_OWN', _environmentId: 'env-1' });
   });
 
+  // An older connection of the workspace, such as another organization's, can hold a token Slack has since revoked.
+  it("takes the workspace's newest connection", async () => {
+    findOne.resolves(connection('T_OWN', 'xoxb-newest'));
+
+    await lookup('T_OWN');
+
+    expect(findOne.firstCall.args[2]).to.deep.equal({ query: { sort: { updatedAt: -1, _id: -1 } } });
+  });
+
   it("never uses another workspace's token", async () => {
     find.resolves([connection('T_OTHER', 'xoxb-other')]);
 
