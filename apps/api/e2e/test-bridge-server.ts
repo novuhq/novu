@@ -9,11 +9,11 @@ export class TestBridgeServer {
   public client = new Client({ strictAuthentication: false });
   private isServerRunning = false;
 
-  constructor(port = 49999) {
+  constructor(port = Number(process.env.TEST_BRIDGE_PORT) || 49999) {
     this.port = port;
   }
 
-  private log(level: 'info' | 'error' | 'warn', message: string, ...args: any[]) {
+  private log(level: 'info' | 'error' | 'warn', message: string, ...args: unknown[]) {
     // console[level](`[BridgeServer] ${message}`, ...args);
   }
 
