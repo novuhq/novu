@@ -216,6 +216,31 @@ describe('novu setup env', () => {
     expect(lines).toContain('Warning: git does not ignore .env. Add it to .gitignore before anything is committed.');
   });
 
+  it.skipIf(process.platform === 'win32')(
+    'warns when other users can read an existing file, and keeps its access',
+    async () => {
+      write('.env', 'A=1\n');
+      fs.chmodSync(path.join(projectDir, '.env'), 0o644);
+      const { deps, lines } = makeDeps();
+
+      await runWriteEnv({}, deps);
+
+      expect(fs.statSync(path.join(projectDir, '.env')).mode & 0o777).toBe(0o644);
+      expect(lines).toContain(
+        'Warning: other users of this computer can read .env. To make it private, run `chmod 600 .env`.'
+      );
+    }
+  );
+
+  it.skipIf(process.platform === 'win32')('makes a new file private and does not warn about it', async () => {
+    const { deps, lines } = makeDeps();
+
+    await runWriteEnv({}, deps);
+
+    expect(fs.statSync(path.join(projectDir, '.env')).mode & 0o777).toBe(0o600);
+    expect(lines.some((line) => line.includes('other users'))).toBe(false);
+  });
+
   it('does not warn when the folder is not in a git repository', async () => {
     const { deps, lines } = makeDeps({ isGitIgnored: () => undefined });
 

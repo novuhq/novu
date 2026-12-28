@@ -33,6 +33,8 @@ export type WriteEnvResult = {
   created: boolean;
   /** Whether git ignores the file. Nothing when the folder is not in a git repository or git can't say. */
   gitIgnored?: boolean;
+  /** Whether other users of this computer can read the file. An existing file keeps the access it had. */
+  readableByOthers?: boolean;
 };
 
 export type WriteSecretKeyInput = WriteEnvOptions & {
@@ -61,7 +63,13 @@ export function writeSecretKey(input: WriteSecretKeyInput): WriteEnvResult {
   const gitIgnored = () => (input.isGitIgnored ?? isGitIgnored)(envPath);
 
   if (current === input.secretKey) {
-    return { status: 'unchanged', file, created: false, gitIgnored: gitIgnored() };
+    return {
+      status: 'unchanged',
+      file,
+      created: false,
+      gitIgnored: gitIgnored(),
+      readableByOthers: readableByOthers(envPath),
+    };
   }
   if (current && !input.force) {
     return { status: 'conflict', file, created: false };
@@ -82,7 +90,13 @@ export function writeSecretKey(input: WriteSecretKeyInput): WriteEnvResult {
   // A new file is readable by its owner only. An existing file keeps the mode it has.
   fs.writeFileSync(envPath, `${kept.join('\n')}\n`, { mode: 0o600 });
 
-  return { status: current ? 'replaced' : 'written', file, created: !exists, gitIgnored: gitIgnored() };
+  return {
+    status: current ? 'replaced' : 'written',
+    file,
+    created: !exists,
+    gitIgnored: gitIgnored(),
+    readableByOthers: readableByOthers(envPath),
+  };
 }
 
 /** What to tell the agent about a file that now has the key. Never the key itself. */
@@ -98,6 +112,11 @@ function writtenLines(result: WriteEnvResult): string[] {
 
   if (result.gitIgnored === false) {
     lines.push(`Warning: git does not ignore ${result.file}. Add it to .gitignore before anything is committed.`);
+  }
+  if (result.readableByOthers) {
+    lines.push(
+      `Warning: other users of this computer can read ${result.file}. To make it private, run \`chmod 600 ${result.file}\`.`
+    );
   }
   lines.push(
     `The app's server code reads it as \`process.env.${SECRET_KEY_NAME}\`. Do not print the key, and never give it to client code.`,
@@ -194,6 +213,18 @@ function usesNext(projectDir: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * The CLI does not change the access of a file that was there: the app, or a container that runs it, may read the
+ * file as another user. It says so instead. Windows has no such bits.
+ */
+function readableByOthers(filePath: string): boolean {
+  if (process.platform === 'win32') {
+    return false;
+  }
+
+  return (fs.statSync(filePath).mode & 0o044) !== 0;
 }
 
 /** Whether something is at the path, a link that leads nowhere included. */
