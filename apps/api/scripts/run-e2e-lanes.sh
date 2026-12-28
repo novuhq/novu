@@ -9,6 +9,8 @@
 # Needs the services of docker/local/docker-compose.ci.yml (redis-lane-2 included) and a built worker.
 # WORKER_NOVU_ENTERPRISE and WORKER_NEW_RELIC_ENABLED reach only the workers, not the tests.
 set -euo pipefail
+# Gives each background job its own process group, so stopping a lane also stops what pnpm started (node and Mocha).
+set -m
 
 job_index=$1
 total_jobs=$2
@@ -18,13 +20,20 @@ lanes=2
 cd "$(dirname "$0")/../../.."
 logs=$(mktemp -d)
 worker_pids=()
+test_pids=()
 
 finish() {
   local status=$?
   trap - EXIT
 
+  # Still running only when the job is canceled or times out. Gone before the logs are printed, so those are complete.
+  for pid in ${test_pids[@]+"${test_pids[@]}"}; do
+    kill -KILL -- "-$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
+
   for pid in ${worker_pids[@]+"${worker_pids[@]}"}; do
-    kill "$pid" 2>/dev/null || true
+    kill -- "-$pid" 2>/dev/null || true
   done
 
   # Printed one lane after the other, as mixed dots can't be told apart.
@@ -75,11 +84,12 @@ health_checks=()
 for lane in $(seq "$lanes"); do
   run_worker "$lane" >"$logs/worker-$lane.log" 2>&1 &
   worker_pids+=($!)
+  # Keeps Bash from reporting the worker as terminated in the middle of the logs.
+  disown
   health_checks+=("http://127.0.0.1:$(worker_port "$lane")/v1/health-check")
 done
 wait-on --timeout=180000 "${health_checks[@]}"
 
-test_pids=()
 for lane in $(seq "$lanes"); do
   run_tests "$lane" >"$logs/tests-$lane.log" 2>&1 &
   test_pids+=($!)
