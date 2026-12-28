@@ -161,7 +161,7 @@ describe('Trigger event - Digest triggered events - /v1/events/trigger (POST) #n
       customVar: 'digest',
     });
 
-    await session.waitForJobCompletion(template?._id);
+    await session.fastForwardToJobCompletion(template?._id);
 
     const jobs = await jobRepository.find({
       _environmentId: session.environment._id,
@@ -248,7 +248,7 @@ describe('Trigger event - Digest triggered events - /v1/events/trigger (POST) #n
     const mergedJobs = jobs?.filter((elem) => elem.status !== JobStatusEnum.DELAYED);
     expect(mergedJobs && mergedJobs.length).to.eql(1);
 
-    await session.waitForDbJobCompletion({ templateId: template?._id });
+    await session.fastForwardToJobCompletion(template?._id);
 
     const finalJobs = await jobRepository.find({
       _environmentId: session.environment._id,
@@ -301,7 +301,7 @@ describe('Trigger event - Digest triggered events - /v1/events/trigger (POST) #n
       id: secondDigestKey,
     });
 
-    await session.waitForJobCompletion(template?._id);
+    await session.fastForwardToJobCompletion(template?._id);
 
     const jobs = await jobRepository.find({
       _environmentId: session.environment._id,
@@ -362,7 +362,7 @@ describe('Trigger event - Digest triggered events - /v1/events/trigger (POST) #n
       customVar: 'Testing of User Name',
     });
 
-    await session.waitForJobCompletion(template?._id);
+    await session.fastForwardToJobCompletion(template?._id);
 
     const jobs = await jobRepository.find({
       _environmentId: session.environment._id,
@@ -417,7 +417,7 @@ describe('Trigger event - Digest triggered events - /v1/events/trigger (POST) #n
       postId,
     });
 
-    await session.waitForJobCompletion(template?._id);
+    await session.fastForwardToJobCompletion(template?._id);
 
     const digests = await jobRepository.find({
       _environmentId: session.environment._id,
@@ -503,7 +503,7 @@ describe('Trigger event - Digest triggered events - /v1/events/trigger (POST) #n
       nested: { postId },
     });
 
-    await session.waitForJobCompletion(template?._id);
+    await session.fastForwardToJobCompletion(template?._id);
 
     const digests = await jobRepository.find({
       _environmentId: session.environment._id,
@@ -581,7 +581,7 @@ describe('Trigger event - Digest triggered events - /v1/events/trigger (POST) #n
       triggerEvent({ customVar: 'sixth' }),
     ]);
 
-    await session.waitForJobCompletion(template?._id);
+    await session.fastForwardToJobCompletion(template?._id);
 
     const digests = await jobRepository.find({
       _environmentId: session.environment._id,
@@ -690,7 +690,7 @@ describe('Trigger event - Digest triggered events - /v1/events/trigger (POST) #n
       customVar: 'sixth',
     });
 
-    await session.waitForJobCompletion(template?._id);
+    await session.fastForwardToJobCompletion(template?._id);
 
     const digests = await jobRepository.find({
       _environmentId: session.environment._id,
@@ -757,7 +757,7 @@ describe('Trigger event - Digest triggered events - /v1/events/trigger (POST) #n
       customVar: 'digest',
     });
 
-    await session.waitForJobCompletion(template?._id);
+    await session.fastForwardToJobCompletion(template?._id);
 
     const jobs = await jobRepository.find({
       _environmentId: session.environment._id,
@@ -814,7 +814,7 @@ describe('Trigger event - Digest triggered events - /v1/events/trigger (POST) #n
       customVar: 'digest',
     });
 
-    await session.waitForJobCompletion(template?._id);
+    await session.fastForwardToJobCompletion(template?._id);
 
     const jobs = await jobRepository.find({
       _environmentId: session.environment._id,

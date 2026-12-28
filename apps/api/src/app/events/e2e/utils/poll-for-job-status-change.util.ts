@@ -76,7 +76,7 @@ export async function pollForJobStatusChange({
       const job = await jobRepository.findOne(query);
       lastJob = job ?? lastJob;
 
-      if (job && isSettled(job)) {
+      if (job && areJobsReady([job], undefined, until)) {
         return job;
       }
     }

@@ -182,6 +182,51 @@ export class JobsService {
   }
 
   /**
+   * Like `waitForJobCompletion`, but runs delays and digests at once instead of waiting for their timers.
+   *
+   * @remarks
+   * A digest must have merged every trigger before its timer fires, so the delayed jobs run only after two looks in a
+   * row found nothing waiting or active: one look can fall between two queues. Don't use it to test a timer's length.
+   */
+  public async fastForwardToJobCompletion({
+    templateId,
+    organizationId,
+    maxWaitTime = 10000,
+  }: {
+    templateId?: string | string[];
+    organizationId?: string | string[];
+    maxWaitTime?: number;
+  }) {
+    const deadline = Date.now() + maxWaitTime;
+    let idleLooks = 0;
+
+    while (Date.now() < deadline) {
+      await setTimeout(100);
+
+      const { totalCount } = await this.getQueueMetrics();
+      idleLooks = totalCount === 0 ? idleLooks + 1 : 0;
+      if (idleLooks < 2) {
+        continue;
+      }
+
+      const delayedJobs = await this.standardQueue.getDelayed();
+      if (delayedJobs.length === 0) {
+        break;
+      }
+
+      // A timer can fire in between, and a job that is no longer delayed can't be promoted.
+      await Promise.allSettled(delayedJobs.map((job) => job.promote()));
+      idleLooks = 0;
+    }
+
+    await this.waitForJobCompletion({
+      templateId,
+      organizationId,
+      maxWaitTime: Math.max(deadline - Date.now(), 1000),
+    });
+  }
+
+  /**
    * Clean all Redis queues from any pending jobs (waiting, delayed)
    * This is useful for test isolation to ensure tests start with clean queues
    */
