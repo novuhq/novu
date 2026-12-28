@@ -1,3 +1,4 @@
+import { useAuth } from '@clerk/react';
 import {
   ApiServiceLevelEnum,
   FeatureFlagsKeysEnum,
@@ -16,11 +17,21 @@ import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
 import { useHasPermission } from '@/hooks/use-has-permission';
 import { AccessDeniedPage } from '@/pages';
 
+type HasAccessCheck = (params: { permission: PermissionsEnum } | { role: MemberRoleEnum }) => boolean;
+
 interface PermissionProtectedRouteProps {
   children: ReactNode;
   permission?: PermissionsEnum;
-  condition?: (has: (params: { permission: PermissionsEnum } | { role: MemberRoleEnum }) => boolean) => boolean;
+  condition?: (has: HasAccessCheck) => boolean;
   isDrawerRoute?: boolean;
+}
+
+function meetsRequirement(
+  has: HasAccessCheck,
+  permission: PermissionProtectedRouteProps['permission'],
+  condition: PermissionProtectedRouteProps['condition']
+): boolean {
+  return (!permission || has({ permission })) && (!condition || condition(has));
 }
 
 export function PermissionProtectedRoute({
@@ -30,7 +41,8 @@ export function PermissionProtectedRoute({
   isDrawerRoute,
 }: PermissionProtectedRouteProps) {
   const has = useHasPermission();
-  const { subscription } = useFetchSubscription();
+  const { has: sessionHas } = useAuth();
+  const { subscription, isLoading: isSubscriptionLoading } = useFetchSubscription();
   const location = useLocation();
   const navigate = useNavigate();
   const isRbacFlagEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_RBAC_ENABLED);
@@ -43,12 +55,14 @@ export function PermissionProtectedRoute({
 
   const parentUrl = isDrawerRoute ? location.pathname.substring(0, location.pathname.lastIndexOf('/')) : '';
 
-  const hasAccess = useMemo(() => {
-    const hasPermission = permission ? has({ permission }) : true;
-    const meetsCondition = condition ? condition(has) : true;
+  const hasAccess = useMemo(() => meetsRequirement(has, permission, condition), [has, permission, condition]);
 
-    return hasPermission && meetsCondition;
-  }, [has, permission, condition]);
+  // The plan decides whether roles apply. Until it loads, hold the page only for a member whose role lacks the
+  // permission; otherwise the page calls the API and shows its raw permission error.
+  const isAccessPending =
+    isRbacFlagEnabled &&
+    isSubscriptionLoading &&
+    !meetsRequirement(sessionHas as HasAccessCheck, permission, condition);
 
   useEffect(() => {
     if (!hasAccess && isDrawerRoute) {
@@ -56,6 +70,10 @@ export function PermissionProtectedRoute({
       navigate(parentUrl);
     }
   }, [hasAccess, isDrawerRoute, navigate, parentUrl]);
+
+  if (isAccessPending) {
+    return isDrawerRoute ? null : <DashboardLayout>{null}</DashboardLayout>;
+  }
 
   if (!isRbacFeatureEnabled) {
     return children;
