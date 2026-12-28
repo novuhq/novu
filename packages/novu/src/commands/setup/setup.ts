@@ -1,8 +1,9 @@
-import { type AgentSetupProgress, CLI_DEVICE_SESSION_NAME_NOVU_CONNECT } from '@novu/shared';
+import { type AgentSetupProgress, CLI_DEVICE_SESSION_NAME_NOVU_SETUP } from '@novu/shared';
 import { CloudRegionEnum } from '../dev/enums';
 import { resolveRegionUrls } from '../dev/resolve-region-urls';
 import { browserDeviceAuth } from '../wizard/auth/device-auth';
 import { guideLines } from './guide';
+import { resolveProjectName } from './project-name';
 
 export type SetupCommandOptions = {
   apiUrl?: string;
@@ -132,7 +133,10 @@ function resolveUrls(options: SetupCommandOptions, env: Record<string, string | 
   return { region: region as CloudRegionEnum, apiUrl: urls.apiUrl, dashboardUrl: urls.dashboardUrl };
 }
 
-/** The dashboard approval `novu connect` uses, reporting the link once instead of drawing a spinner. */
+/**
+ * The dashboard approval `novu connect` uses, reporting the link once instead of drawing a spinner. It signs in
+ * under its own name, so the dashboard shows the screens of the setup with the project's name on them.
+ */
 export const signInThroughDashboard: SetupDeps['signIn'] = async (input) => {
   let reported = false;
 
@@ -140,7 +144,8 @@ export const signInThroughDashboard: SetupDeps['signIn'] = async (input) => {
     apiUrl: input.apiUrl,
     dashboardUrl: input.dashboardUrl,
     region: input.region,
-    name: CLI_DEVICE_SESSION_NAME_NOVU_CONNECT,
+    name: CLI_DEVICE_SESSION_NAME_NOVU_SETUP,
+    projectName: resolveProjectName(process.cwd()),
     onStatus: () => {},
     onDashboardUrl: (url) => {
       if (url && !reported) {

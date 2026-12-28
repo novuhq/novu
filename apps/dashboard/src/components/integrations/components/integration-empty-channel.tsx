@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/primitives/button';
 import { PermissionButton } from '@/components/primitives/permission-button';
 import { useEnvironment } from '@/context/environment/hooks';
+import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { ChannelSectionHeader } from './integration-channel-group';
@@ -14,6 +15,7 @@ import { POPOVER_SHADOW } from './utils/store-styles';
 /** Section for a channel with no installed provider: header, art, copy and the way to add one. */
 export function IntegrationEmptyChannel({ channel }: { channel: ChannelTypeEnum }) {
   const navigate = useNavigate();
+  const canManage = useCanManageIntegrations();
   const { currentEnvironment } = useEnvironment();
   const content = EMPTY_CHANNEL_CONTENT[channel];
   // Inbox isn't in the connect sheet; it has its own setup flow.
@@ -38,6 +40,7 @@ export function IntegrationEmptyChannel({ channel }: { channel: ChannelTypeEnum 
           <div className="flex flex-wrap items-start gap-2 pt-1.5">
             <PermissionButton
               permission={PermissionsEnum.INTEGRATION_WRITE}
+              permissionCheck={() => canManage()}
               variant="primary"
               mode="gradient"
               size="xs"

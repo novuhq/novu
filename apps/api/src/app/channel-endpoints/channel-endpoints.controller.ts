@@ -3,6 +3,7 @@ import {
   ClassSerializerInterceptor,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Param,
@@ -18,6 +19,7 @@ import {
   assertNoHiddenValues,
   ExternalApiAccessible,
   NoCustomerData,
+  ProductionRoleService,
   type RedactionRequest,
   RequirePermissions,
   restoreHiddenValuesFrom,
@@ -135,7 +137,8 @@ export class ChannelEndpointsController {
     private readonly createChannelEndpointUsecase: CreateChannelEndpoint,
     private readonly updateChannelEndpointUsecase: UpdateChannelEndpoint,
     private readonly deleteChannelEndpointUsecase: DeleteChannelEndpoint,
-    private readonly credentialsViewService: CredentialsViewService
+    private readonly credentialsViewService: CredentialsViewService,
+    private readonly productionRole: ProductionRoleService
   ) {}
 
   @Get()
@@ -267,6 +270,7 @@ export class ChannelEndpointsController {
     @Body() body: CreateChannelEndpointRequest,
     @Req() request: RedactionRequest
   ): Promise<GetChannelEndpointResponseDto> {
+    await this.assertCanSetToolWebhook(user, () => body.type);
     assertNoHiddenValues(request, body);
 
     const channelEndpoint = await this.createChannelEndpointUsecase.execute(
@@ -305,20 +309,20 @@ export class ChannelEndpointsController {
     @Body() body: UpdateChannelEndpointRequestDto,
     @Req() request: RedactionRequest
   ): Promise<GetChannelEndpointResponseDto> {
+    const getStored = () =>
+      this.getChannelEndpointUsecase.execute(
+        GetChannelEndpointCommand.create({
+          environmentId: user.environmentId,
+          organizationId: user.organizationId,
+          identifier,
+        })
+      );
+    await this.assertCanSetToolWebhook(user, async () => (await getStored()).type);
+
     // The endpoint was shown masked whole, so it's kept whole or replaced whole.
     const { endpoint } = await restoreHiddenValuesFrom(request, body, {
       wholeBlocks: ['endpoint'],
-      loadStored: async () => {
-        const stored = await this.getChannelEndpointUsecase.execute(
-          GetChannelEndpointCommand.create({
-            environmentId: user.environmentId,
-            organizationId: user.organizationId,
-            identifier,
-          })
-        );
-
-        return { endpoint: stored.endpoint };
-      },
+      loadStored: async () => ({ endpoint: (await getStored()).endpoint }),
     });
     const channelEndpoint = await this.updateChannelEndpointUsecase.execute(
       UpdateChannelEndpointCommand.create({
@@ -355,5 +359,18 @@ export class ChannelEndpointsController {
         identifier,
       })
     );
+  }
+
+  /**
+   * A tool webhook also receives the headers saved on its integration, which only Owners and Admins see in Production.
+   * So there only they, and API keys, choose where one sends.
+   */
+  private async assertCanSetToolWebhook(
+    user: UserSessionData,
+    getType: () => ChannelEndpointType | Promise<ChannelEndpointType>
+  ): Promise<void> {
+    if ((await this.productionRole.isRestricted(user)) && (await getType()) === ENDPOINT_TYPES.TOOL_WEBHOOK) {
+      throw new ForbiddenException('Only Owners and Admins can add or change tool webhooks in Production.');
+    }
   }
 }

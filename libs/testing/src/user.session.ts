@@ -28,8 +28,9 @@ import superAgentDefaults from 'superagent-defaults';
 import request, { SuperTest, Test } from 'supertest';
 import { TEST_USER_PASSWORD } from './constants';
 import { CreateTemplatePayload } from './create-notification-template.interface';
-import { CLERK_ORGANIZATION_1, CLERK_USER_1 } from './ee/clerk-mock-data';
+import { CLERK_USER_1 } from './ee/clerk-mock-data';
 import { EEOrganizationService } from './ee/ee.organization.service';
+import { addClerkOrganization } from './ee/ee.repository.factory';
 import { EEUserService } from './ee/ee.user.service';
 import { ClerkJwtPayload } from './ee/types';
 import { EnvironmentService } from './environment.service';
@@ -153,7 +154,7 @@ export class UserSession {
     const userService = new EEUserService();
 
     const externalUserId = options.ee?.userId || CLERK_USER_1.id;
-    const externalOrgId = options.ee?.orgId || CLERK_ORGANIZATION_1.id;
+    const externalOrgId = options.ee?.orgId || addClerkOrganization();
 
     const user = await userService.getUser(externalUserId);
 
@@ -475,6 +476,14 @@ export class UserSession {
 
   public async waitForStandardQueueCompletion(maxWaitTime?: number) {
     return this.jobsService.waitForStandardQueueCompletion(maxWaitTime);
+  }
+
+  public async fastForwardToJobCompletion(templateId?: string | string[], maxWaitTime?: number) {
+    return this.jobsService.fastForwardToJobCompletion({
+      templateId,
+      organizationId: this.organization._id,
+      maxWaitTime,
+    });
   }
 
   public async runStandardQueueDelayedJobsImmediately() {

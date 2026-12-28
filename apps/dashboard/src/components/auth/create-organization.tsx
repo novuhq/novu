@@ -3,7 +3,11 @@ import { useCallback, useMemo } from 'react';
 import { OrganizationPicker } from '@/components/auth/organization-picker';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
-import { resolvePendingCliAuthReturnUrl } from '@/utils/cli-auth-pending';
+import {
+  markCliAuthNewOrganization,
+  readPendingCliSetupSignIn,
+  resolvePendingCliAuthReturnUrl,
+} from '@/utils/cli-auth-pending';
 import { resolvePendingConnectClaimReturnUrl } from '@/utils/connect-claim-pending';
 import { readPendingProductType } from '@/utils/product-type-pending';
 import { getPostOrgCreateRoute } from '../../utils/onboarding-redirect';
@@ -55,6 +59,21 @@ function OrganizationForm() {
     pendingConnectClaimReturnUrl ?? pendingCliAuthReturnUrl ?? getPostOrgCreateRoute(pendingProductType);
   const afterSelectUrl = pendingConnectClaimReturnUrl ?? pendingCliAuthReturnUrl ?? ROUTES.ENV;
 
+  // A user who signed up from their coding agent gets their organization without a step, as the prompt promised.
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
+  const pendingCliSetupSignIn = useMemo(() => readPendingCliSetupSignIn(), []);
+  const cliSetupDeviceCode =
+    isAgentSetupOnboardingEnabled && !pendingConnectClaimReturnUrl ? pendingCliSetupSignIn?.deviceCode : undefined;
+
+  const handleOrganizationAutoCreated = useCallback(
+    (externalOrganizationId: string) => {
+      if (cliSetupDeviceCode) {
+        markCliAuthNewOrganization(cliSetupDeviceCode, externalOrganizationId);
+      }
+    },
+    [cliSetupDeviceCode]
+  );
+
   const handleSignOut = useCallback(async () => {
     const fallbackUrl = ROUTES.SIGN_IN;
 
@@ -73,6 +92,9 @@ function OrganizationForm() {
     <OrganizationPicker
       afterCreateOrganizationUrl={afterCreateUrl}
       afterSelectOrganizationUrl={afterSelectUrl}
+      autoCreateFirstOrganization={!!cliSetupDeviceCode}
+      restrictToCurrentRegion={!!pendingCliSetupSignIn && !pendingConnectClaimReturnUrl}
+      onOrganizationAutoCreated={handleOrganizationAutoCreated}
       onSignOut={handleSignOut}
     />
   );

@@ -688,6 +688,12 @@ export interface AgentHandlerContext {
    */
   resolve(summary?: string): void;
   /**
+   * Stop following this thread: from the next message on, the agent answers here only when it is @mentioned, whatever
+   * the reply policy. It undoes `ctx.subscribe()` from `onPlatformEvent`. Direct messages are not affected.
+   * Flushed with the next reply or on handler completion.
+   */
+  unsubscribe(): void;
+  /**
    * Persistent key/value store for this conversation.
    *
    * - `get(key)` — read a value from the current metadata state

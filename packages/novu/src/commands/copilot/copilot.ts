@@ -17,7 +17,14 @@ export type CopilotCommandDeps = {
 export type CopilotOptions = {
   /** The trigger identifier of an existing workflow to change. Without it the Copilot creates a new one. */
   workflow?: string;
+  /**
+   * The app event a new workflow is for, in lowercase letters, digits and hyphens. The Copilot is asked to use it as
+   * the trigger identifier, so the workflow has the name the user chose.
+   */
+  event?: string;
 };
+
+const EVENT_NAME_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** A failure with a reason the agent can act on. */
 export class CopilotError extends Error {}
@@ -50,6 +57,8 @@ export async function runCopilot(request: string, options: CopilotOptions, deps:
     );
   }
 
+  const event = resolveEvent(options, !!existing);
+
   const chatId = await call(deps, () => deps.api.createChat(existing?.id), { opensCopilot: true });
   deps.print(
     existing
@@ -57,7 +66,9 @@ export async function runCopilot(request: string, options: CopilotOptions, deps:
       : 'Asking the Copilot to build a workflow. This can take a minute.'
   );
 
-  const turn = await call(deps, () => deps.api.send(chatId, text));
+  // The name passed the check above, so it adds nothing but an identifier to the request.
+  const message = event ? `${text}\n\n${identifierRequest(event)}` : text;
+  const turn = await call(deps, () => deps.api.send(chatId, message));
   const workflowId = existing?.id ?? turn.createdWorkflowId;
 
   if (turn.error) {
@@ -91,6 +102,44 @@ export async function runCopilot(request: string, options: CopilotOptions, deps:
   }
 
   printWorkflow(workflow, { changed: turn.tools.length > 0, created: !existing }, deps);
+
+  printOtherIdentifier(event, workflow, deps);
+}
+
+/**
+ * Novu makes a workflow's identifier from its name, so the Copilot is given a name that makes the wanted one:
+ * `payment-failed` becomes "Payment failed".
+ */
+function identifierRequest(event: string): string {
+  const words = event.replace(/-/g, ' ');
+  const name = words.charAt(0).toUpperCase() + words.slice(1);
+
+  return `Name the workflow "${name}", so that its identifier is exactly \`${event}\`.`;
+}
+
+/** The event name a new workflow should get as its identifier, checked to be a plain name. */
+function resolveEvent(options: CopilotOptions, changesExisting: boolean): string | undefined {
+  const event = options.event?.trim();
+  if (!event) {
+    return undefined;
+  }
+  if (changesExisting) {
+    throw new CopilotError('--event names a new workflow. Leave it out when you change one with --workflow.');
+  }
+  if (!EVENT_NAME_REGEX.test(event)) {
+    throw new CopilotError('--event takes lowercase letters, digits and hyphens only, for example `order-shipped`.');
+  }
+
+  return event;
+}
+
+/** The Copilot is asked for an identifier, not made to use it, so the agent is told when it chose another. */
+function printOtherIdentifier(event: string | undefined, workflow: CopilotWorkflow, deps: CopilotCommandDeps): void {
+  if (event && workflow.workflowId !== event) {
+    deps.print(
+      `The Copilot named this workflow ${workflow.workflowId}, not ${event}. Use ${workflow.workflowId} in the app's code and in the test command, and tell the user.`
+    );
+  }
 }
 
 function printWorkflow(
@@ -115,6 +164,9 @@ function printWorkflow(
   print(`Trigger identifier: ${workflow.workflowId}`);
   print(
     `Next: send a test with \`npx novu setup test ${workflow.workflowId} --subscriber-id <id>${payloadFlag(workflow)}${connectionFlags(deps)}\`.`
+  );
+  print(
+    "Replace <id> and the example values with the app's own through single-quoted variables, as the setup guide shows."
   );
 }
 

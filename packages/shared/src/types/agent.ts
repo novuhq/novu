@@ -96,11 +96,16 @@ export const AGENT_AUTH_METADATA_KEYS = {
 } as const;
 
 /**
- * Reserved `conversation.metadata` keys for Smart reply-policy state that is not
- * represented by participant count alone (a teammate @mention does not add a
- * speaker until they reply).
+ * Reserved `conversation.metadata` keys for what decides whether the agent answers without an @mention.
+ *
+ * - `smartMentionRequired`: Smart reply-policy state that is not represented by participant count alone (a teammate
+ *   @mention does not add a speaker until they reply).
+ * - `threadSubscribed`: set by the agent's code, and wins over the reply policy. `true` (`ctx.subscribe()`) follows
+ *   every message in the thread, `false` (`ctx.unsubscribe()`) requires an @mention. `@novu/framework` writes the
+ *   same key.
  */
 export const AGENT_REPLY_METADATA_KEYS = {
+  threadSubscribed: '__novu:threadSubscribed',
   smartMentionRequired: '__novu:smartMentionRequired',
 } as const;
 

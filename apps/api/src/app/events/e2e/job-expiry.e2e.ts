@@ -69,13 +69,14 @@ describe('Job expiry #novu-v2', () => {
     });
   }
 
-  function waitForJob(transactionId: string, type: StepTypeEnum, status: JobStatusEnum) {
-    return pollForJobStatusChange({
+  async function waitForJob(transactionId: string, type: StepTypeEnum, status: JobStatusEnum) {
+    const job = await pollForJobStatusChange({
       jobRepository,
       query: { _environmentId: session.environment._id, transactionId, type },
       until: (jobs) => jobs.every((job) => job.status === status),
       timeout: 20000,
     });
+    expect(job?.status, `${type} job`).to.equal(status);
   }
 
   async function waitForJobs(
@@ -224,6 +225,7 @@ describe('Job expiry #novu-v2', () => {
     // The run is far from over: a clock half a year ahead deletes nothing of it.
     expect(await expireJobsAfter(180 * DAY_MS)).to.equal(0);
 
+    await session.fastForwardToJobCompletion(template._id);
     const finishedJobs = await waitForJobs(
       [transactionId],
       (jobs) => jobs.every((job) => job.status === JobStatusEnum.COMPLETED) && haveFinalDates(jobs)
@@ -254,6 +256,7 @@ describe('Job expiry #novu-v2', () => {
     expect(await expireJobsAfter(180 * DAY_MS)).to.equal(0);
 
     // The merged runs never finish on their own: they are dated with the run of the digest that owns them.
+    await session.fastForwardToJobCompletion(template._id);
     const finishedJobs = await waitForJobs(transactionIds, haveFinalDates);
     expect(finishedJobs).to.have.length(9);
     expect(await findInAppContents(template)).to.eql(['Events: 3']);
@@ -343,6 +346,7 @@ describe('Job expiry #novu-v2', () => {
     expectFarDates(ownerJobs);
     expect(await expireJobsAfter(180 * DAY_MS)).to.equal(0);
 
+    await session.fastForwardToJobCompletion(template._id);
     const finishedJobs = await waitForJobs(transactionIds, haveFinalDates, 30000);
     expect(finishedJobs).to.have.length(9);
     // The follower ran with its own event and the one merged into it.

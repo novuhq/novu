@@ -9,12 +9,22 @@ import {
   IDigestRegularMetadata,
   IDigestTimedMetadata,
   IWorkflowStepMetadata,
+  TriggerOverrides,
 } from '@novu/shared';
 import { differenceInMilliseconds } from 'date-fns';
 import { getNestedValue } from '../../utils';
 import { isRegularDigest } from '../../utils/digest';
 import { DurationUtils } from '../../utils/duration-utils';
+import {
+  type DynamicDelayError,
+  describeDynamicDelayError,
+  describeDynamicDelayKeyNotFound,
+} from './dynamic-delay-errors';
 import { TimedDigestDelayService } from './timed-digest-delay.service';
+
+/** A trigger's own delay, set in its `overrides.delay`: used in place of the step's when it holds a valid duration. */
+type DelayOverrides = TriggerOverrides & { delay?: { amount?: unknown; unit?: unknown } };
+type ValidDelayOverrides = DelayOverrides & { delay: { amount: number; unit: DigestUnitEnum } };
 
 export class ComputeJobWaitDurationService {
   calculateDelay({
@@ -22,11 +32,14 @@ export class ComputeJobWaitDurationService {
     payload,
     overrides,
     timezone,
+    sensitiveFields,
   }: {
     stepMetadata?: IWorkflowStepMetadata;
-    payload: any;
-    overrides: any;
+    payload: Record<string, unknown>;
+    overrides?: DelayOverrides;
     timezone?: string;
+    /** The run's sensitive fields: a dynamic delay's error holds `[filtered]` in place of their values. */
+    sensitiveFields?: readonly string[];
   }): number {
     if (!stepMetadata) {
       throw new BadRequestException(`Step metadata not found`);
@@ -39,7 +52,7 @@ export class ComputeJobWaitDurationService {
       if (!delayPath) throw new BadRequestException(`Delay path not found`);
 
       const delayDate = payload[delayPath];
-      const delay = differenceInMilliseconds(new Date(delayDate), new Date());
+      const delay = differenceInMilliseconds(new Date(delayDate as string), new Date());
 
       if (delay < 0) {
         throw new BadRequestException({
@@ -50,44 +63,7 @@ export class ComputeJobWaitDurationService {
 
       return delay;
     } else if (digestType === DelayTypeEnum.DYNAMIC) {
-      const { dynamicKey } = stepMetadata as IDelayDynamicMetadata;
-      if (!dynamicKey) throw new BadRequestException(`Dynamic delay key not found`);
-
-      const value = getNestedValue({ payload }, dynamicKey);
-
-      if (!value) {
-        throw new BadRequestException(`Dynamic delay key '${dynamicKey}' not found in payload`);
-      }
-
-      if (typeof value === 'string' && DurationUtils.isISO8601(value)) {
-        const targetTime = new Date(value).getTime();
-        const now = Date.now();
-        const delay = targetTime - now;
-
-        if (delay < 0) {
-          throw new BadRequestException(`Dynamic delay timestamp '${value}' must be a future date`);
-        }
-
-        return delay;
-      }
-
-      if (typeof value === 'object' && value !== null && 'unit' in value && 'amount' in value) {
-        const durationObj = value as { unit: string; amount: number };
-
-        if (typeof durationObj.amount !== 'number' || durationObj.amount < 0) {
-          throw new BadRequestException(`Invalid amount '${durationObj.amount}' in dynamic delay`);
-        }
-
-        try {
-          return DurationUtils.convertToMilliseconds(durationObj.amount, durationObj.unit);
-        } catch {
-          throw new BadRequestException(`Invalid time unit '${durationObj.unit}' in dynamic delay`);
-        }
-      }
-
-      throw new BadRequestException(
-        `Dynamic delay value '${JSON.stringify(value)}' is not a valid format. Expected ISO-8601 timestamp or duration object { amount: number, unit: string }`
-      );
+      return this.calculateDynamicDelay(stepMetadata as IDelayDynamicMetadata, payload, sensitiveFields);
     } else if (
       digestType &&
       (digestType === DigestTypeEnum.REGULAR ||
@@ -96,7 +72,7 @@ export class ComputeJobWaitDurationService {
       isRegularDigest(digestType)
     ) {
       if (this.isValidDelayOverride(overrides)) {
-        return this.toMilliseconds(overrides.delay.amount as number, overrides.delay.unit as DigestUnitEnum);
+        return this.toMilliseconds(overrides.delay.amount, overrides.delay.unit);
       }
 
       const regularDigestMeta = stepMetadata as IDigestRegularMetadata;
@@ -115,7 +91,7 @@ export class ComputeJobWaitDurationService {
       });
     } else if ((stepMetadata as IDelayRegularMetadata)?.unit && (stepMetadata as IDelayRegularMetadata)?.amount) {
       if (this.isValidDelayOverride(overrides)) {
-        return this.toMilliseconds(overrides.delay.amount as number, overrides.delay.unit as DigestUnitEnum);
+        return this.toMilliseconds(overrides.delay.amount, overrides.delay.unit);
       }
 
       const regularDigestMeta = stepMetadata as IDelayRegularMetadata;
@@ -124,6 +100,49 @@ export class ComputeJobWaitDurationService {
     }
 
     return 0;
+  }
+
+  private calculateDynamicDelay(
+    { dynamicKey }: IDelayDynamicMetadata,
+    payload: Record<string, unknown>,
+    sensitiveFields: readonly string[] | undefined
+  ): number {
+    if (!dynamicKey) throw new BadRequestException(`Dynamic delay key not found`);
+
+    const value = getNestedValue<unknown>({ payload }, dynamicKey);
+
+    if (!value) {
+      throw new BadRequestException(describeDynamicDelayKeyNotFound(dynamicKey));
+    }
+
+    const failWith = (error: DynamicDelayError) =>
+      new BadRequestException(describeDynamicDelayError(error, { value, dynamicKey, sensitiveFields }));
+
+    if (typeof value === 'string' && DurationUtils.isISO8601(value)) {
+      const delay = new Date(value).getTime() - Date.now();
+
+      if (delay < 0) {
+        throw failWith('pastDate');
+      }
+
+      return delay;
+    }
+
+    if (typeof value === 'object' && 'unit' in value && 'amount' in value) {
+      const { amount, unit } = value;
+
+      if (typeof amount !== 'number' || amount < 0) {
+        throw failWith('invalidAmount');
+      }
+
+      try {
+        return DurationUtils.convertToMilliseconds(amount, unit as string);
+      } catch {
+        throw failWith('invalidUnit');
+      }
+    }
+
+    throw failWith('invalidFormat');
   }
 
   private toMilliseconds(amount: number, unit: DigestUnitEnum): number {
@@ -153,15 +172,13 @@ export class ComputeJobWaitDurationService {
     return delay;
   }
 
-  private isValidDelayOverride(overrides: any): boolean {
+  private isValidDelayOverride(overrides: DelayOverrides | undefined): overrides is ValidDelayOverrides {
     if (!overrides?.delay) {
       return false;
     }
 
-    const isDelayAmountANumber = typeof overrides.delay.amount === 'number';
-    const digestUnits = Object.values(DigestUnitEnum);
-    const includesValidDelayUnit = digestUnits.includes(overrides.delay.unit as unknown as DigestUnitEnum);
+    const { amount, unit } = overrides.delay;
 
-    return isDelayAmountANumber && includesValidDelayUnit;
+    return typeof amount === 'number' && Object.values(DigestUnitEnum).some((digestUnit) => digestUnit === unit);
   }
 }

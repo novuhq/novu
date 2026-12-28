@@ -114,6 +114,8 @@ export function findSourceDirs(): string[] {
 }
 
 const scans = new Map<string, ControllerScan>();
+/** Shared by every scan: they read mostly the same files, so each is parsed and each import resolved once. */
+let compiler: { options: ts.CompilerOptions; host: ts.CompilerHost } | undefined;
 
 /** Compiles the controllers with the API's compiler options; one compile per set of files, shared by the checks. */
 export function scanControllers(controllerFiles: string[], extraFiles: string[] = []): ControllerScan {
@@ -123,14 +125,8 @@ export function scanControllers(controllerFiles: string[], extraFiles: string[] 
     return cached;
   }
 
-  const { config } = ts.readConfigFile(path.join(API_ROOT, 'tsconfig.json'), ts.sys.readFile);
-  const { options } = ts.parseJsonConfigFileContent({ ...config, include: [] }, ts.sys, API_ROOT);
-  const compilerOptions = { ...options, noEmit: true };
-  const program = ts.createProgram({
-    rootNames: [...controllerFiles, ...extraFiles],
-    options: compilerOptions,
-    host: createEnterpriseAwareHost(compilerOptions),
-  });
+  compiler ??= createCompiler();
+  const program = ts.createProgram({ rootNames: [...controllerFiles, ...extraFiles], ...compiler });
   assertEngineDeclarationsRead(program);
 
   const checker = program.getTypeChecker();
@@ -189,6 +185,26 @@ export function getNoCustomerDataReason(scan: ControllerScan, route: ControllerR
   return type?.isStringLiteral() ? type.value.trim() : '';
 }
 
+/** The API's compiler options, and a host that keeps the files it parsed for the next program. */
+function createCompiler(): { options: ts.CompilerOptions; host: ts.CompilerHost } {
+  const { config } = ts.readConfigFile(path.join(API_ROOT, 'tsconfig.json'), ts.sys.readFile);
+  const parsed = ts.parseJsonConfigFileContent({ ...config, include: [] }, ts.sys, API_ROOT);
+  const options = { ...parsed.options, noEmit: true };
+  const host = createEnterpriseAwareHost(options);
+  const readSourceFile = host.getSourceFile;
+  const sourceFiles = new Map<string, ts.SourceFile | undefined>();
+
+  host.getSourceFile = (fileName, ...rest) => {
+    if (!sourceFiles.has(fileName)) {
+      sourceFiles.set(fileName, readSourceFile(fileName, ...rest));
+    }
+
+    return sourceFiles.get(fileName);
+  };
+
+  return { options, host };
+}
+
 /**
  * A compiler host that resolves an import from `.source/<package>/…` that doesn't resolve where it is from
  * `enterprise/packages/<package>/`, where pnpm installs that package's dependencies. `pnpm symlink:submodules` links
@@ -197,8 +213,13 @@ export function getNoCustomerDataReason(scan: ControllerScan, route: ControllerR
  */
 function createEnterpriseAwareHost(options: ts.CompilerOptions): ts.CompilerHost {
   const host = ts.createCompilerHost(options);
+  const resolutions = ts.createModuleResolutionCache(
+    host.getCurrentDirectory(),
+    (fileName) => host.getCanonicalFileName(fileName),
+    options
+  );
   const resolve = (name: string, containingFile: string, reference?: ts.ResolvedProjectReference) =>
-    ts.resolveModuleName(name, containingFile, options, host, undefined, reference);
+    ts.resolveModuleName(name, containingFile, options, host, resolutions, reference);
 
   host.resolveModuleNameLiterals = (literals, containingFile, reference) =>
     literals.map((literal) => {

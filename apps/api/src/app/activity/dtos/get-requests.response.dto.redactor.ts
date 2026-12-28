@@ -2,6 +2,7 @@ import {
   arrayOf,
   custom,
   defineRedactor,
+  hideQueryValues,
   jsonOf,
   listOf,
   type RedactableValue,
@@ -10,7 +11,7 @@ import {
   redactorOf,
   when,
 } from '@novu/application-generic';
-import { DataClassEnum, HIDDEN_VALUE, type HideMode } from '@novu/shared';
+import { DataClassEnum, type HideMode } from '@novu/shared';
 import type { ValidationErrorDto } from '../../../error-dto';
 import type { TriggerEventResponseDto } from '../../events/dtos/trigger-event-response.dto';
 import type { IPayloadValidationError } from '../../events/exceptions/payload-validation-exception';
@@ -251,45 +252,12 @@ function parseJson(value: string): RedactableValue {
 }
 
 /**
- * Each query value of the URL, or with "Sensitive fields only" each whose name matches the word list. A parameter
- * without `=` may itself be a value, so it's hidden whole by the same rule.
+ * Hides each query value of the URL, or with "Sensitive fields only" each whose name matches the word list.
  */
 function redactUrlQuery(url: string, policy: RestrictedRedactionPolicy): string {
   const mode = getUnclassifiedMode(policy);
-  const queryStart = url.indexOf('?');
 
-  if (mode === 'visible' || queryStart < 0) {
-    return url;
-  }
-
-  const parameters = url
-    .slice(queryStart + 1)
-    .split('&')
-    .map((parameter) => {
-      const [name, value] = splitOnce(parameter, '=');
-      const hides = mode === 'all' || policy.matcher.match(decodeQueryName(name)) !== undefined;
-
-      if (!hides || parameter === '' || value === '') {
-        return parameter;
-      }
-
-      return value === undefined ? HIDDEN_VALUE : `${name}=${HIDDEN_VALUE}`;
-    });
-
-  return `${url.slice(0, queryStart + 1)}${parameters.join('&')}`;
-}
-
-/** `email=a=b` → `['email', 'a=b']`; `flag` → `['flag', undefined]`. */
-function splitOnce(parameter: string, separator: string): [string, string | undefined] {
-  const index = parameter.indexOf(separator);
-
-  return index < 0 ? [parameter, undefined] : [parameter.slice(0, index), parameter.slice(index + 1)];
-}
-
-function decodeQueryName(name: string): string {
-  try {
-    return decodeURIComponent(name.replaceAll('+', ' '));
-  } catch {
-    return name;
-  }
+  return mode === 'visible'
+    ? url
+    : hideQueryValues(url, (name) => mode === 'all' || policy.matcher.match(name) !== undefined);
 }

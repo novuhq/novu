@@ -1,4 +1,4 @@
-import { ClassSerializerInterceptor, HttpStatus, Patch } from '@nestjs/common';
+import { ClassSerializerInterceptor, ForbiddenException, HttpStatus, Patch } from '@nestjs/common';
 import {
   Body,
   Controller,
@@ -26,6 +26,7 @@ import {
   ParseSlugIdPipe,
   PreviewCommand,
   PreviewUsecase,
+  ProductionRoleService,
   RequireApiKeyOutsideDevelopment,
   RequirePermissions,
   ResourceValidatorService,
@@ -98,7 +99,8 @@ export class WorkflowController {
     private patchWorkflowUsecase: PatchWorkflowUsecase,
     private duplicateWorkflowUseCase: DuplicateWorkflowUseCase,
     private testHttpEndpointUsecase: TestHttpEndpointUsecase,
-    private resourceValidatorService: ResourceValidatorService
+    private resourceValidatorService: ResourceValidatorService,
+    private productionRole: ProductionRoleService
   ) {}
 
   @Post('')
@@ -354,7 +356,7 @@ export class WorkflowController {
     @Param('stepId', ParseSlugIdPipe) stepIdOrInternalId: string,
     @Body() generatePreviewRequestDto: GeneratePreviewRequestDto
   ): Promise<GeneratePreviewResponseDto> {
-    return await this.previewUsecase.execute(
+    const { novuSignature, ...preview } = await this.previewUsecase.execute(
       PreviewCommand.create({
         user,
         workflowIdOrInternalId,
@@ -362,6 +364,13 @@ export class WorkflowController {
         generatePreviewRequestDto,
       })
     );
+
+    // The caller chose the signed body, and the customer's bridge would trust it as a request from Novu.
+    if (!novuSignature || (await this.productionRole.isRestricted(user))) {
+      return preview;
+    }
+
+    return { ...preview, novuSignature };
   }
 
   @Post('/steps/test-http-request')
@@ -382,6 +391,11 @@ export class WorkflowController {
     @UserSession(ParseSlugEnvironmentIdPipe) user: UserSessionData,
     @Body() body: TestHttpEndpointRequestDto
   ): Promise<TestHttpEndpointResponseDto> {
+    // Novu signs whatever body the caller sends, for any URL, and returns the signature.
+    if (await this.productionRole.isRestricted(user)) {
+      throw new ForbiddenException('Only Owners and Admins can test an HTTP request in Production.');
+    }
+
     return this.testHttpEndpointUsecase.execute(
       TestHttpEndpointCommand.create({
         user,

@@ -461,6 +461,9 @@ class NoopReplyHandle implements ReplyHandle {
   async delete(): Promise<void> {}
 }
 
+/** Matches `@novu/shared` `AGENT_REPLY_METADATA_KEYS.threadSubscribed` — kept local so framework stays free of that package. */
+const THREAD_SUBSCRIBED_METADATA_KEY = '__novu:threadSubscribed';
+
 export class AgentContextImpl implements AgentRuntimeContext {
   readonly [RUNTIME_CONTEXT_BRAND] = true;
   readonly event: AgentEventEnum;
@@ -677,6 +680,10 @@ export class AgentContextImpl implements AgentRuntimeContext {
 
   resolve(summary?: string): void {
     this._resolveSignal = { summary };
+  }
+
+  unsubscribe(): void {
+    this.metadata.set(THREAD_SUBSCRIBED_METADATA_KEY, false);
   }
 
   trigger(workflowId: string, opts?: { to?: TriggerRecipientsPayload; payload?: Record<string, unknown> }): void {

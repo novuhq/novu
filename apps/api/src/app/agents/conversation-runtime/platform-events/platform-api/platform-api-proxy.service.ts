@@ -223,8 +223,8 @@ export class PlatformApiProxyService {
     );
   }
 
-  /** The agent, its link to the integration, and whether this integration may use the proxy. */
-  private async resolveScope(scope: PlatformApiScope): Promise<ResolvedScope> {
+  /** The agent, its link to the integration, and whether this integration may use platform events. */
+  async resolveScope(scope: PlatformApiScope): Promise<ResolvedScope> {
     const agent = (await this.agentRepository.findOne(
       {
         identifier: scope.agentIdentifier,

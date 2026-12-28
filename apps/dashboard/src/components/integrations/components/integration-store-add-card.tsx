@@ -2,6 +2,7 @@ import { type IProviderConfig, PermissionsEnum } from '@novu/shared';
 import { RiAddLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import { PermissionButton } from '@/components/primitives/permission-button';
+import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { ProviderIcon } from './provider-icon';
@@ -11,6 +12,7 @@ import { CARD_SHADOW } from './utils/store-styles';
 /** A store provider the environment doesn't have yet, found by search. Adding it opens its connect form. */
 export function IntegrationStoreAddCard({ provider }: { provider: IProviderConfig }) {
   const navigate = useNavigate();
+  const canManage = useCanManageIntegrations();
 
   return (
     <div className={cn('bg-bg-white flex items-center gap-3 rounded-xl py-3.5 pl-3.5 pr-3', CARD_SHADOW)}>
@@ -23,6 +25,7 @@ export function IntegrationStoreAddCard({ provider }: { provider: IProviderConfi
       </div>
       <PermissionButton
         permission={PermissionsEnum.INTEGRATION_WRITE}
+        permissionCheck={() => canManage()}
         variant="secondary"
         mode="outline"
         size="xs"

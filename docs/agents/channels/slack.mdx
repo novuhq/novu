@@ -44,7 +44,7 @@ When a tool is gated, Slack shows a native approval block (**Deny**, **Approve o
 The agent treats a 1:1 DM differently from a conversation with several people in it.
 
 - **1:1 DM:** the agent replies to every message.
-- **Channel or group DM:** the agent replies only to messages that @mention it, and it answers in a thread under that message. It ignores everything else. A group DM follows the channel rules because it has more than one person in it.
+- **Channel or group DM:** the agent replies only to messages that @mention it, and it answers in a thread under that message. It ignores everything else, unless you [forward channel messages](#answer-every-message-in-a-channel) to your code. A group DM follows the channel rules because it has more than one person in it.
 
 The Slack app must be a member of the channel or group DM. Until you add it, the agent does not receive messages from that conversation.
 
@@ -226,7 +226,7 @@ Platform events need an agent connected with your own Slack app.
     | `pin_added`, `pin_removed` | `pins:read` |
     | `star_added`, `star_removed` | `stars:read` |
 
-    Other events, such as `team_join`, `channel_created` and `member_joined_channel`, are covered by the agent's default scopes.
+    Other events, such as `message.channels`, `team_join`, `channel_created` and `member_joined_channel`, are covered by the agent's default scopes.
 
     If you pass your own `scope` to `SlackConnectButton` or to the OAuth URL, Novu requests exactly that list and adds nothing. Include the scopes from the table in it.
   </Step>
@@ -364,6 +364,81 @@ Slack renders Work Objects only for entity types your app has enabled. In your S
 | The event arrives with `subscriberId: null` | The person who shared the link has not connected Slack through the agent's integration. See [Connect component](#connect-component). |
 | `chat.unfurl` returns `cannot_unfurl_url` | Slack returns this error when the event was not acknowledged or when the domain is on the workspace's administrative blocklist. Novu acknowledges every event, so ask a workspace admin to remove the domain from the blocklist. |
 | `chat.unfurl` returns `missing_scope` | The workspace connected without `links:write`. Add the scope and have the workspace connect again through Novu. |
+
+### Answer every message in a channel
+
+By default, the agent answers in a channel only when someone @mentions it. This guide makes it answer every new message in one channel, such as a support channel, and continue in the message's thread.
+
+<Steps>
+  <Step title="Forward channel messages">
+    In the Novu Dashboard, open the agent and select its Slack integration. Under **Platform events**, add `message.channels` for a public channel or `message.groups` for a private one, then click **Save**.
+
+    The Slack app Novu creates already subscribes to both events. If you use your own app, check that they are listed under **Event Subscriptions** → **Subscribe to bot events**.
+  </Step>
+  <Step title="Choose who can message the agent">
+    New custom code agents start as **Restricted**: they answer only people who are already subscribers, and stay silent for everyone else. To answer everyone in the channel, open the agent's **Overview** tab and set **Agent behavior** → **Who can message the agent** to **Open**. See [Access](/agents/channels/access).
+
+    With **Open**, `ctx.subscriber` is `null` for people who haven't connected Slack to a subscriber.
+  </Step>
+  <Step title="Add the app to the channel">
+    In Slack, run `/invite @your-app` in the channel. Then copy the channel ID: click the channel name and scroll to the bottom of the **About** tab. It looks like `C0123ABCD`.
+  </Step>
+  <Step title="Subscribe to the messages">
+    `onPlatformEvent` gets the messages that don't @mention the agent. Call `ctx.subscribe()` on the ones to answer:
+
+    ```typescript
+    import { agent } from '@novu/framework';
+
+    const SUPPORT_CHANNEL = 'C0123ABCD';
+
+    export const supportAgent = agent('support-agent', {
+      onPlatformEvent: async (platform, event, ctx) => {
+        if (platform !== 'slack' || !event.is('message')) return;
+
+        const { channel, bot_id, ts, thread_ts } = event.payload;
+        const isThreadReply = thread_ts !== undefined && thread_ts !== ts;
+        if (channel !== SUPPORT_CHANNEL || bot_id || isThreadReply) return;
+
+        await ctx.subscribe();
+      },
+
+      onMessage: async (message, ctx) => {
+        // Hand the thread over to a person
+        if (message.text?.trim().toLowerCase() === 'human') {
+          ctx.unsubscribe();
+          await ctx.reply('A teammate will take it from here. Mention me if you need me again.');
+
+          return;
+        }
+
+        await ctx.reply(`Looking into it: ${message.text}`);
+      },
+    });
+    ```
+
+    `onMessage` runs for the channel message right away, then for every later message in its thread, whatever the [reply policy](#reply-policy).
+  </Step>
+  <Step title="Try it">
+    Write a message in the channel without mentioning the agent. It replies in a thread. Answer in that thread, again without a mention, and it replies again. Write `human` and it stops.
+  </Step>
+</Steps>
+
+<Warning>
+  Keep the `isThreadReply` check. After `ctx.unsubscribe()`, later messages in the thread go to `onPlatformEvent` again, so a handler that subscribes to every message would rejoin the thread at once.
+</Warning>
+
+To answer only some of the messages, add your own condition before `ctx.subscribe()`, for example on `event.payload.text`. Novu starts no conversation and stores nothing for the messages you skip.
+
+If the agent doesn't answer:
+
+| Symptom | What to check |
+| --- | --- |
+| `onPlatformEvent` never runs | Platform events are [enabled for your organization](/agents/custom-code-agent/building-blocks/platform-events). `message.channels` or `message.groups` is listed under **Platform events** in Novu and under **Subscribe to bot events** in Slack. `*` doesn't include them. The app is in the channel. |
+| `onPlatformEvent` runs, but `onMessage` doesn't | The channel ID in your code matches. The sender is allowed by **Who can message the agent**: when they aren't, Novu posts nothing in the channel. |
+| `ctx.subscribe()` throws | The message was written by a bot or deleted, or the app can't read the channel's history. The error says which. |
+| The agent answers a message that @mentions it, but `onPlatformEvent` doesn't run | This is expected. Messages for the agent go only to `onMessage`. |
+
+See [Start a conversation from a channel message](/agents/custom-code-agent/building-blocks/platform-events#start-a-conversation-from-a-channel-message) for the full behavior of `ctx.subscribe()`.
 
 ### Slash commands
 

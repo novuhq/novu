@@ -44,6 +44,7 @@ describe('AgentInboundHandler', () => {
 
   afterEach(() => {
     delete (conversation as { _notificationId?: string })._notificationId;
+    delete (conversation as { metadata?: unknown }).metadata;
     // The handler records the first platform message id on the shared fixture's primary channel.
     delete (conversation.channels[0] as { firstPlatformMessageId?: string }).firstPlatformMessageId;
   });
@@ -296,6 +297,10 @@ describe('AgentInboundHandler', () => {
     const featureFlagsService = {
       getFlag: sinon.stub().resolves(true),
     };
+    const platformEventIngress = {
+      forwardsMessages: sinon.stub().returns(true),
+      forwardMessages: sinon.stub().resolves(),
+    };
     const handler = new AgentInboundHandler(
       logger as any,
       subscriberResolver as any,
@@ -324,13 +329,16 @@ describe('AgentInboundHandler', () => {
       contactHandles as any,
       whatsAppBindInbound as any,
       { release: sinon.stub().resolves() } as any,
-      featureFlagsService as any
+      featureFlagsService as any,
+      platformEventIngress as any
     );
 
     return {
       handler,
       logger,
       connectionContextResolver,
+      inboundDispatcher,
+      platformEventIngress,
       replyApprovalInterceptor,
       featureFlagsService,
       humanInteractionInbound,
@@ -758,6 +766,126 @@ describe('AgentInboundHandler', () => {
       expect(humanInteractionInbound.hasPendingConversationAsk.calledOnce).to.equal(true);
       expect(conversationService.persistInboundMessage.called).to.equal(false);
       expect(bridgeExecutor.execute.called).to.equal(false);
+    });
+
+    describe('messages that are not for the agent', () => {
+      const makeThread = () => ({
+        id: 'slack:C1:root-ts',
+        channelId: 'slack:C1',
+        isDM: false,
+        toJSON: () => ({ id: 'slack:C1:root-ts', channelId: 'slack:C1', isDM: false }),
+        startTyping: sinon.stub().resolves(undefined),
+        post: sinon.stub().resolves({ id: 'reply', threadId: 'slack:C1:root-ts' }),
+        subscribe: sinon.stub().resolves(undefined),
+        unsubscribe: sinon.stub().resolves(undefined),
+        adapter: { fetchMessages: sinon.stub().resolves({ messages: [] }) },
+      });
+      const makeMessage = (overrides: Record<string, unknown> = {}) => ({
+        id: 'follow-up',
+        text: 'the deploy is still failing',
+        author: { userId: 'U1', fullName: 'Ada', isBot: false },
+        isMention: false,
+        attachments: [],
+        ...overrides,
+      });
+      const mentionOnly = { ...config, replyPolicy: AgentReplyPolicyEnum.MENTION_ONLY };
+
+      it('forwards what the reply policy drops, and never what it dispatches', async () => {
+        const dropped = makeHandler();
+        const message = makeMessage();
+        const skipped = makeMessage({ id: 'earlier' });
+        await dropped.handler.handle(
+          'agent1',
+          mentionOnly as any,
+          makeThread() as any,
+          message as any,
+          AgentEventEnum.ON_MESSAGE,
+          { skipped: [skipped] } as any
+        );
+        expect(dropped.platformEventIngress.forwardMessages.firstCall.args[1]).to.deep.equal([skipped, message]);
+        expect(dropped.bridgeExecutor.execute.called).to.equal(false);
+
+        const dispatched = makeHandler();
+        await dispatched.handler.handle(
+          'agent1',
+          config as any,
+          makeThread() as any,
+          makeMessage() as any,
+          AgentEventEnum.ON_MESSAGE
+        );
+        expect(dispatched.bridgeExecutor.execute.calledOnce).to.equal(true);
+        expect(dispatched.platformEventIngress.forwardMessages.called).to.equal(false);
+      });
+
+      it('forwards a channel message without storing it, and dispatches one whose mention the SDK missed', async () => {
+        const { handler, inboundDispatcher, platformEventIngress, conversationService, bridgeExecutor } = makeHandler();
+        handler.onModuleInit();
+        const { onUnaddressedMessage } = inboundDispatcher.registerInboundCallbacks.firstCall.args[0];
+
+        const message = makeMessage();
+        await onUnaddressedMessage('agent1', config, makeThread(), message);
+        expect(platformEventIngress.forwardMessages.firstCall.args[1]).to.deep.equal([message]);
+        expect(conversationService.createOrGetConversation.called).to.equal(false);
+
+        const text = '<@UBOT> are you there?';
+        await onUnaddressedMessage('agent1', config, makeThread(), makeMessage({ text, raw: { text } }));
+        expect(platformEventIngress.forwardMessages.calledOnce).to.equal(true);
+        expect(bridgeExecutor.execute.calledOnce).to.equal(true);
+      });
+
+      it('dispatches the message the agent subscribed to, and remembers the subscription', async () => {
+        const { handler, conversationService, bridgeExecutor, platformEventIngress } = makeHandler();
+
+        await handler.handle(
+          'agent1',
+          mentionOnly as any,
+          makeThread() as any,
+          makeMessage() as any,
+          AgentEventEnum.ON_MESSAGE,
+          undefined,
+          { joinThread: true }
+        );
+
+        expect(bridgeExecutor.execute.calledOnce).to.equal(true);
+        expect(platformEventIngress.forwardMessages.called).to.equal(false);
+        expect(conversationService.updateMetadata.firstCall.args[0]).to.deep.include({
+          conversationId: 'conversation1',
+          environmentId: 'env1',
+          organizationId: 'org1',
+          ops: [{ action: 'set', key: '__novu:threadSubscribed', value: true }],
+        });
+        expect((conversation as any).metadata).to.deep.equal({ '__novu:threadSubscribed': true });
+
+        // The next message in the thread, still without a mention.
+        await handler.handle(
+          'agent1',
+          mentionOnly as any,
+          makeThread() as any,
+          makeMessage({ id: 'next' }) as any,
+          AgentEventEnum.ON_MESSAGE
+        );
+        expect(bridgeExecutor.execute.calledTwice).to.equal(true);
+        expect(conversationService.updateMetadata.calledOnce).to.equal(true);
+      });
+
+      it('does not record a message again when the agent joins on one it already has', async () => {
+        const { handler, conversationService, bridgeExecutor } = makeHandler({
+          history: [{ _id: 'a1', platformMessageId: 'follow-up', content: 'the deploy is still failing' }],
+        });
+
+        await handler.handle(
+          'agent1',
+          mentionOnly as any,
+          makeThread() as any,
+          makeMessage() as any,
+          AgentEventEnum.ON_MESSAGE,
+          undefined,
+          { joinThread: true }
+        );
+
+        expect(conversationService.persistInboundMessage.called).to.equal(false);
+        expect(bridgeExecutor.execute.calledOnce).to.equal(true);
+      });
     });
 
     it('drops a nested-thread message whose only bot mention is inside code when mention-only is on', async () => {

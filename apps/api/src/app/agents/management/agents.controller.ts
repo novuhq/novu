@@ -13,10 +13,16 @@ import {
   Put,
   Query,
   UseFilters,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { NoCustomerData, RequireApiKeyOutsideDevelopment, RequirePermissions } from '@novu/application-generic';
+import {
+  BridgeUrlRoleGuard,
+  NoCustomerData,
+  RequireApiKeyOutsideDevelopment,
+  RequirePermissions,
+} from '@novu/application-generic';
 import {
   ApiRateLimitCategoryEnum,
   DirectionEnum,
@@ -208,6 +214,7 @@ export class AgentsController {
   })
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   updateAgentBridge(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,
@@ -315,6 +322,7 @@ export class AgentsController {
     description: 'The agent was not found.',
   })
   @RequirePermissions(PermissionsEnum.AGENT_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   updateAgent(
     @UserSession() user: UserSessionData,
     @Param('identifier') identifier: string,

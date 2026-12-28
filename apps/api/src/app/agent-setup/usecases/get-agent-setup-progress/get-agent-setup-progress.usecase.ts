@@ -14,6 +14,8 @@ import {
   type AgentSetupStepProgress,
   type AgentSetupWorkflow,
   ChannelTypeEnum,
+  type InboxTheme,
+  sanitizeInboxTheme,
 } from '@novu/shared';
 import { type AgentSetupReports, AgentSetupReportsService } from '../../services/agent-setup-reports.service';
 import { GetAgentSetupProgressCommand } from './get-agent-setup-progress.command';
@@ -29,13 +31,25 @@ type CompletedAt = { completed: boolean; at?: string };
 type Scope = { organizationId: string; environmentId: string };
 
 /** The Inbox connection as the In-App integration has it. A connection from before Novu saved it has no fields. */
-type InboxConnection = { subscriberId?: string; _subscriberId?: string; origin?: string; contextKeys?: string[] };
+type InboxConnection = {
+  subscriberId?: string;
+  _subscriberId?: string;
+  origin?: string;
+  contextKeys?: string[];
+  theme?: InboxTheme;
+};
 
 /**
  * The subscriber of the user's app, as far as Novu knows it. The same one is sent to and checked for delivery.
  * `contextKeys` is absent when Novu does not know the context of the app's Inbox.
  */
-type InboxTarget = { subscriberId: string; _subscriberId: string; origin?: string; contextKeys?: string[] };
+type InboxTarget = {
+  subscriberId: string;
+  _subscriberId: string;
+  origin?: string;
+  contextKeys?: string[];
+  theme?: InboxTheme;
+};
 
 /**
  * The progress of the agent setup of one environment. Three steps are what the agent reported (kept in the cache for
@@ -120,9 +134,16 @@ export class GetAgentSetupProgress {
 
     if (!integration) return undefined;
 
-    const { subscriberId, _subscriberId, origin, contextKeys } = integration.firstConnection ?? {};
+    const { subscriberId, _subscriberId, origin, contextKeys, theme } = integration.firstConnection ?? {};
 
-    return { subscriberId, _subscriberId: _subscriberId ? String(_subscriberId) : undefined, origin, contextKeys };
+    return {
+      subscriberId,
+      _subscriberId: _subscriberId ? String(_subscriberId) : undefined,
+      origin,
+      contextKeys,
+      // The saved theme is cleaned again on the way out: the dashboard puts its values in a style sheet.
+      theme: sanitizeInboxTheme(theme),
+    };
   }
 
   /**
@@ -148,6 +169,7 @@ export class GetAgentSetupProgress {
         _subscriberId: current ? String(current._id) : connection._subscriberId,
         origin: connection.origin,
         contextKeys: connection.contextKeys ?? [],
+        theme: connection.theme,
       };
     }
 
@@ -204,6 +226,7 @@ function toInbox(target: InboxTarget | undefined): AgentSetupInbox {
     subscriberId: target.subscriberId,
     ...(target.origin ? { origin: target.origin } : {}),
     ...(context ? { context } : {}),
+    ...(target.theme ? { theme: target.theme } : {}),
   };
 }
 

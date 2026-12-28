@@ -14,6 +14,7 @@ import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.servic
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { captureAgentWarning } from '../../shared/errors/capture-agent-sentry';
 import { PLATFORM_ENDPOINT_CONFIG } from '../../shared/util/platform-endpoint-config';
+import { inboundWorkspaceIdOf } from '../../shared/util/slack-event-workspace';
 import { WORKSPACE_ID_EXTRACTORS } from '../../shared/util/workspace-id';
 
 function toContextValue(context: ContextEntity): AgentContextValue {
@@ -76,7 +77,8 @@ export class InboundConnectionContextResolver {
   }
 
   /**
-   * @param rawEvent Raw inbound platform payload — used for workspace-scoped platforms.
+   * @param rawEvent Raw inbound platform payload — used for workspace-scoped platforms. A Slack event goes by the
+   *   workspace that received it, which on Slack Connect can differ from the author's own in the payload.
    * @param platformUserId The sender's platform identity (e.g. Telegram `chat.id`) — used for
    *   endpoint-scoped platforms.
    * @param storedWorkspaceId The workspace id captured on the conversation — used when the payload
@@ -92,12 +94,10 @@ export class InboundConnectionContextResolver {
       return this.resolveBySessionContextKeys(config, rawEvent);
     }
 
-    const extractWorkspaceId = WORKSPACE_ID_EXTRACTORS[config.platform];
-
-    if (extractWorkspaceId) {
+    if (WORKSPACE_ID_EXTRACTORS[config.platform]) {
       return this.resolveByWorkspaceAndEndpoint(
         config,
-        extractWorkspaceId(rawEvent) ?? storedWorkspaceId ?? null,
+        inboundWorkspaceIdOf(config.platform, rawEvent) ?? storedWorkspaceId ?? null,
         platformUserId ?? null
       );
     }

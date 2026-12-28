@@ -21,7 +21,7 @@ jobs:
         run: python3 .github/workflows/scripts/check-workflow-security.py
 
   deploy-plan-tests:
-    name: Test the Deploy to Novu Cloud plan script
+    name: Test the workflow plan scripts
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -32,3 +32,6 @@ jobs:
 
       - name: Run deploy plan tests
         run: node --test .github/workflows/scripts/deploy-plan.test.mjs
+
+      - name: Run API E2E plan tests
+        run: node --test .github/workflows/scripts/plan-api-e2e.test.mjs

@@ -3,38 +3,91 @@ import { ClerkSignInToken, type ClerkUser, ClerkUserList, decode, WithId } from 
 import { boxOfTestUser, boxOrigin, SEED_EMAIL, testUserEmail } from '../shared/names.ts';
 import type { HostEnv } from './env.ts';
 
-export interface TestUser {
+// A user the cleanup may delete: a box's test user, one of TesterArmy's sign-ups, or one on a Clerk test address.
+export interface ThrowawayUser {
   readonly id: string;
-  readonly email: string;
-  readonly box: string;
+  readonly emails: ReadonlyArray<string>;
+  // The box of `user create`; null for the other two, which belong to none.
+  readonly box: string | null;
   readonly createdAt: number;
+  readonly lastUsedAt: number;
+  // How long it stays after its last use; null while only its box counts.
+  readonly keepMs: number | null;
+}
+
+export type TestUser = ThrowawayUser & { readonly box: string };
+
+export interface ClerkUserbase {
+  // Everyone in the instance, people and the seed user too: Clerk's limit counts them all.
+  readonly total: number;
+  // Oldest first.
+  readonly throwaway: ReadonlyArray<ThrowawayUser>;
+}
+
+const HOUR_MS = 60 * 60_000;
+// TesterArmy's sign-up tests make a new user on this domain every run and delete it at the end; one that's an hour
+// old is a failed run's leftover.
+const SIGN_UP_DOMAIN = '@qa.box.novu-staging.co';
+// Clerk sends no email to these addresses, so only tests use them.
+const CLERK_TEST = /\+clerk_test@/;
+const CLERK_TEST_KEEP_MS = 7 * 24 * HOUR_MS;
+
+class ClerkError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
 async function clerk<T>(env: HostEnv, path: string, schema: z.ZodType<T>, init: RequestInit = {}): Promise<T> {
   if (!env.CLERK_SECRET_KEY) throw new Error('the host has no CLERK_SECRET_KEY');
   const what = `Clerk ${init.method ?? 'GET'} ${path.split('?')[0]}`;
-  const response = await fetch(`https://api.clerk.com/v1${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}`, 'Content-Type': 'application/json' },
-  });
-  const body = await response.text();
-  if (!response.ok) throw new Error(`${what} -> ${response.status}: ${body.slice(0, 300)}`);
-
-  return decode(schema, body, what);
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(`https://api.clerk.com/v1${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}`, 'Content-Type': 'application/json' },
+    });
+    const body = await response.text();
+    if (response.ok) return decode(schema, body, what);
+    // A development instance takes 100 requests per 10 s, which a big cleanup can reach.
+    if (response.status !== 429 || attempt === 3)
+      throw new ClerkError(`${what} -> ${response.status}: ${body.slice(0, 300)}`, response.status);
+    const seconds = Number(response.headers.get('Retry-After')) || 10;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(seconds, 15) * 1000));
+  }
 }
 
-// Only a user whose one email address is a test user's counts, so nothing else is ever deleted.
-function testUserOf(user: ClerkUser): TestUser | null {
-  const [address, ...more] = user.email_addresses;
-  const box = address && !more.length ? boxOfTestUser(address.email_address) : null;
+// Every address must be a throwaway one, so nobody's own account is ever deleted.
+function throwawayOf(user: ClerkUser): ThrowawayUser | null {
+  const emails = user.email_addresses.map((address) => address.email_address);
+  const [first, ...more] = emails;
+  if (!first) return null;
+  const box = more.length ? null : boxOfTestUser(first);
+  const isSignUp = emails.every((email) => email.endsWith(SIGN_UP_DOMAIN));
+  if (!box && !isSignUp && !emails.every((email) => CLERK_TEST.test(email))) return null;
 
-  return address && box ? { id: user.id, email: address.email_address, box, createdAt: user.created_at } : null;
+  return {
+    id: user.id,
+    emails,
+    box,
+    createdAt: user.created_at,
+    lastUsedAt: Math.max(user.created_at, user.last_sign_in_at ?? 0, user.last_active_at ?? 0),
+    keepMs: box ? null : isSignUp ? HOUR_MS : CLERK_TEST_KEEP_MS,
+  };
 }
+
+export async function clerkUsers(env: HostEnv): Promise<ClerkUserbase> {
+  const users = await clerk(env, '/users?limit=500&order_by=%2Bcreated_at', ClerkUserList);
+
+  return { total: users.length, throwaway: users.flatMap((user) => throwawayOf(user) ?? []) };
+}
+
+export const isTestUser = (user: ThrowawayUser): user is TestUser => user.box !== null;
 
 export async function testUsers(env: HostEnv): Promise<Array<TestUser>> {
-  const users = await clerk(env, '/users?email_address_query=agent%2B&limit=500', ClerkUserList);
-
-  return users.flatMap((user) => testUserOf(user) ?? []).sort((a, b) => a.createdAt - b.createdAt);
+  return (await clerkUsers(env)).throwaway.filter(isTestUser);
 }
 
 // The alphabet must have at most 64 characters: each byte is masked to 6 bits and rejected past its end.
@@ -81,52 +134,57 @@ export async function seedSignInUrl(env: HostEnv, box: string): Promise<string> 
   return `${boxOrigin(box)}/auth/sign-in?__clerk_ticket=${token}`;
 }
 
-export async function deleteTestUser(env: HostEnv, user: TestUser): Promise<void> {
-  await clerk(env, `/users/${user.id}`, z.unknown(), { method: 'DELETE' });
-}
-
-export async function deleteBoxUsers(env: HostEnv, box: string): Promise<Array<string>> {
-  const users = (await testUsers(env)).filter((user) => user.box === box);
-  for (const user of users) await deleteTestUser(env, user);
-
-  return users.map((user) => user.email);
-}
-
-// TesterArmy's sign-up tests make a new user on this domain every run, with an organization of its own, and delete
-// both at the end; a user that's an hour old is a failed run's leftover.
-const SIGN_UP_DOMAIN = '@qa.box.novu-staging.co';
 const Memberships = z.object({
   data: z.array(z.object({ organization: z.object({ id: z.string(), members_count: z.number() }) })),
 });
 
-export async function deleteSignUpUsers(env: HostEnv): Promise<Array<string>> {
-  const users = await clerk(
-    env,
-    `/users?email_address_query=${encodeURIComponent(SIGN_UP_DOMAIN)}&limit=500`,
-    ClerkUserList
+// With the organizations it's the only member of. Two cleanups can overlap, so one that's gone already is fine.
+export async function deleteThrowaway(env: HostEnv, user: ThrowawayUser): Promise<void> {
+  const { data: memberships } = await clerk(env, `/users/${user.id}/organization_memberships`, Memberships).catch(
+    unlessGone({ data: [] })
   );
-  const leftovers = users.filter(
-    ({ email_addresses: [address, ...more], created_at: createdAt }) =>
-      address?.email_address.endsWith(SIGN_UP_DOMAIN) && !more.length && Date.now() - createdAt > 60 * 60_000
-  );
-  for (const user of leftovers) {
-    const { data: memberships } = await clerk(env, `/users/${user.id}/organization_memberships`, Memberships);
-    for (const { organization } of memberships)
-      if (organization.members_count === 1)
-        await clerk(env, `/organizations/${organization.id}`, z.unknown(), { method: 'DELETE' });
-    await clerk(env, `/users/${user.id}`, z.unknown(), { method: 'DELETE' });
-  }
-
-  return leftovers.flatMap((user) => user.email_addresses.map((address) => address.email_address));
+  for (const { organization } of memberships)
+    if (organization.members_count === 1)
+      await clerk(env, `/organizations/${organization.id}`, z.unknown(), { method: 'DELETE' }).catch(unlessGone(null));
+  await clerk(env, `/users/${user.id}`, z.unknown(), { method: 'DELETE' }).catch(unlessGone(null));
 }
 
-// The users to delete before a create, when there are `limit` or more: every user of a box that's gone, then the
-// oldest, until under `limit`.
-export function toPrune(users: ReadonlyArray<TestUser>, live: ReadonlyArray<string>, limit: number): Array<TestUser> {
-  const excess = users.length - limit + 1;
-  if (excess <= 0) return [];
-  const dead = users.filter((user) => !live.includes(user.box));
-  const oldest = users.filter((user) => live.includes(user.box)).slice(0, Math.max(0, excess - dead.length));
+function unlessGone<T>(instead: T): (error: unknown) => T {
+  return (error) => {
+    if (error instanceof ClerkError && error.status === 404) return instead;
+    throw error;
+  };
+}
 
-  return [...dead, ...oldest];
+export async function deleteBoxUsers(env: HostEnv, box: string): Promise<Array<string>> {
+  const users = (await testUsers(env)).filter((user) => user.box === box);
+  for (const user of users) await deleteThrowaway(env, user);
+
+  return emailsOf(users);
+}
+
+export function emailsOf(users: ReadonlyArray<ThrowawayUser>): Array<string> {
+  return users.flatMap((user) => user.emails);
+}
+
+// Always the expired: test users of a box that's gone, and others unused for as long as they're kept. Then, while
+// the instance still holds `limit` users or more, those unused the longest, but none used within the hour: a test may
+// be running as it.
+export function toPrune(
+  { total, throwaway }: ClerkUserbase,
+  live: ReadonlyArray<string>,
+  limit: number,
+  now = Date.now()
+): Array<ThrowawayUser> {
+  const isExpired = (user: ThrowawayUser) =>
+    user.box === null ? now - user.lastUsedAt > (user.keepMs ?? Infinity) : !live.includes(user.box);
+  const expired = throwaway.filter(isExpired);
+  const excess = total - expired.length - limit + 1;
+  if (excess <= 0) return expired;
+  const idlest = throwaway
+    .filter((user) => !isExpired(user) && now - user.lastUsedAt > HOUR_MS)
+    .sort((a, b) => a.lastUsedAt - b.lastUsedAt)
+    .slice(0, excess);
+
+  return [...expired, ...idlest];
 }

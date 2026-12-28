@@ -10,7 +10,7 @@ export async function createUser(box: string, asJson: boolean): Promise<number> 
     method: 'POST',
     token: hubToken,
   });
-  if (pruned.length) log(`deleted older test users first, to stay under Clerk's limit: ${pruned.join(', ')}`);
+  if (pruned.length) log(`deleted throwaway users first, to stay under Clerk's limit: ${pruned.join(', ')}`);
   const url = boxOrigin(box);
   console.log(
     asJson
@@ -29,9 +29,11 @@ export async function seedUser(box: string, asJson: boolean): Promise<number> {
 }
 
 export async function listUsers(limit: number): Promise<number> {
-  const { users, prune } = await hostBoxes(`users?limit=${limit}`, TestUsers, { token: hubToken });
+  const { total, users, prune } = await hostBoxes(`users?limit=${limit}`, TestUsers, { token: hubToken });
   for (const user of users) console.log(`${user.email}  ${user.createdAt}${user.live ? '' : '  (its box is gone)'}`);
-  console.log(`${users.length} test users; at ${limit} or more, a create deletes first: ${prune.join(', ') || 'none'}`);
+  console.log(
+    `${total} Clerk users, ${users.length} of them boxes' test users; a create with a limit of ${limit} deletes first: ${prune.join(', ') || 'none'}`
+  );
 
   return 0;
 }

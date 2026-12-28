@@ -57,7 +57,49 @@ describe('runCopilot', () => {
       'Payload: orderNumber (required), note',
       'Trigger identifier: order-shipped',
       `Next: send a test with \`npx novu setup test order-shipped --subscriber-id <id> --payload '{"orderNumber":1001,"note":"it'\\''s here"}'\`.`,
+      "Replace <id> and the example values with the app's own through single-quoted variables, as the setup guide shows.",
     ]);
+  });
+
+  it('asks the Copilot to use the event name as the identifier, and says nothing more when it did', async () => {
+    const { api, lines, deps } = setup();
+
+    await runCopilot('Tell the customer their order shipped', { event: 'order-shipped' }, deps);
+
+    expect(api.send).toHaveBeenCalledWith(
+      'chat-1',
+      'Tell the customer their order shipped\n\nName the workflow "Order shipped", so that its identifier is exactly `order-shipped`.'
+    );
+    expect(lines.join('\n')).not.toContain('The Copilot named this workflow');
+  });
+
+  it('tells the agent which identifier to use when the Copilot chose another one', async () => {
+    const { lines, deps } = setup();
+
+    await runCopilot('Tell the customer their payment failed', { event: 'payment-failed' }, deps);
+
+    expect(lines[lines.length - 1]).toBe(
+      "The Copilot named this workflow order-shipped, not payment-failed. Use order-shipped in the app's code and in the test command, and tell the user."
+    );
+  });
+
+  it('refuses an event name that is not a plain name, before it asks the Copilot', async () => {
+    const { api, deps } = setup();
+
+    for (const event of ['Order Shipped', 'order_shipped', '$(whoami)', 'a`b']) {
+      await expect(runCopilot('Tell the customer their order shipped', { event }, deps)).rejects.toThrow(
+        /lowercase letters, digits and hyphens/
+      );
+    }
+    expect(api.createChat).not.toHaveBeenCalled();
+  });
+
+  it('refuses --event together with --workflow', async () => {
+    const { deps } = setup();
+
+    await expect(
+      runCopilot('Add a delay', { workflow: 'order-shipped', event: 'order-shipped' }, deps)
+    ).rejects.toThrow(/--event names a new workflow/);
   });
 
   it('changes the workflow named by --workflow', async () => {
@@ -181,7 +223,7 @@ describe('runCopilot', () => {
       }
     );
 
-    const next = lines[lines.length - 1];
+    const next = lines.find((line) => line.startsWith('Next:'));
     expect(next).toBe(
       'Next: send a test with `npx novu setup test order-shipped --subscriber-id <id> --api-url https://api.example.test --secret-key <the same key>`.'
     );
@@ -192,7 +234,7 @@ describe('runCopilot', () => {
 
     await runCopilot('Tell the customer their order shipped', {}, deps);
 
-    expect(lines[lines.length - 1]).toBe(
+    expect(lines.find((line) => line.startsWith('Next:'))).toBe(
       'Next: send a test with `npx novu setup test order-shipped --subscriber-id <id> --payload <json with the required fields>`.'
     );
   });

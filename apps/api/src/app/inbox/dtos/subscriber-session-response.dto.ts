@@ -23,4 +23,6 @@ export class SubscriberSessionResponseDto {
   readonly applicationIdentifier?: string;
   readonly schedule?: Schedule;
   readonly contextKeys: string[];
+  /** Set when Novu wants this app to report the look of its Inbox: it is the app that connected the Inbox. */
+  readonly reportTheme?: boolean;
 }

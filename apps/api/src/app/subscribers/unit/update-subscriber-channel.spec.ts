@@ -20,7 +20,8 @@ describe('Update Subscriber channel credentials', () => {
   const subscriberRepository = new SubscriberRepository();
   const integrationRepository = new IntegrationRepository();
 
-  beforeEach(async () => {
+  // Each test creates its own subscriber.
+  before(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [SharedModule],
       providers: [UpdateSubscriberChannel],

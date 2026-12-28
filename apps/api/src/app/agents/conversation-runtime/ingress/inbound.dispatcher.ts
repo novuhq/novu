@@ -8,6 +8,7 @@ import type { AgentEmailActionClaims } from '../../email/agent-email-action-toke
 import { WhatsAppFirstMessageStatus } from '../../human-relay/whatsapp-first-message-status.service';
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { sendWebResponse, toWebRequest } from '../../shared/util/express-to-web-request';
+import { runWithSlackEventWorkspace } from '../../shared/util/slack-event-workspace';
 import { PlatformEventIngress } from '../platform-events/platform-event.ingress';
 import { ChatInstanceRegistry, InboundCallbacks, platformAdapterKey } from './chat-instance.registry';
 import { isSlackAppHomeMessagesOpenedBody, SlackAppHomeOpenedIngress } from './slack-app-home-opened.ingress';
@@ -156,7 +157,9 @@ export class InboundDispatcher {
     const webhookOptions: WebChatWebhookOptions | undefined = options.verifiedSession
       ? { verifiedSession: options.verifiedSession }
       : undefined;
-    const webResponse = await handler(toWebRequest(req), webhookOptions);
+    const webResponse = await this.platformEventIngress.runAsWebhookReceiver(platform, req.body, () =>
+      runWithSlackEventWorkspace(platform, req.body, () => handler(toWebRequest(req), webhookOptions))
+    );
 
     // The adapter answers ok only for an authenticated request (a platform signature, or the session the Web Chat
     // controller verified), so an unsigned request to this public URL can never link an orphaned integration to the agent.

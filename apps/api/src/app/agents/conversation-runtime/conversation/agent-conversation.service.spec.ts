@@ -1,6 +1,11 @@
 import { InMemoryLRUCacheService, SensitiveFieldsReader } from '@novu/application-generic';
 import { ConversationParticipantTypeEnum, ConversationRepository, ConversationStatusEnum } from '@novu/dal';
-import { ApiServiceLevelEnum, EnvironmentTypeEnum, FeatureFlagsKeysEnum } from '@novu/shared';
+import {
+  AGENT_REPLY_METADATA_KEYS,
+  ApiServiceLevelEnum,
+  EnvironmentTypeEnum,
+  FeatureFlagsKeysEnum,
+} from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import {
@@ -201,6 +206,29 @@ describe('AgentConversationService', () => {
     expect(create.firstCall.args[0].title).to.equal(DEFAULT_CONVERSATION_TITLE);
   });
 
+  it('joins the conversation another message of the thread created in the meantime', async () => {
+    const winner = {
+      _id: 'winner',
+      status: ConversationStatusEnum.ACTIVE,
+      participants: [{ type: ConversationParticipantTypeEnum.SUBSCRIBER, id: 'sub-1' }],
+      channels: [],
+    };
+    const create = sinon.stub().rejects(Object.assign(new Error('E11000 duplicate key error'), { code: 11000 }));
+    const findByPlatformThread = sinon.stub().resolves(null);
+    findByPlatformThread.onSecondCall().resolves(winner);
+    const service = makeService({
+      findByPlatformThread,
+      create,
+      updateStatus: sinon.stub(),
+      updateParticipants: sinon.stub(),
+    });
+
+    const conversation = await service.createOrGetConversation(baseCreateParams());
+
+    expect(conversation._id).to.equal('winner');
+    expect(create.calledOnce).to.equal(true);
+  });
+
   it('stamps sorted contextKeys on create when provided', async () => {
     const create = sinon.stub().resolves({
       _id: 'new-conv',
@@ -376,6 +404,27 @@ describe('AgentConversationService', () => {
     expect(persistResolveSignal.firstCall.args[0]).to.include({
       content: 'done',
       summary: 'done',
+    });
+  });
+
+  it("keeps the agent's thread subscription when customer code clears the metadata", async () => {
+    const updateMetadata = sinon.stub().resolves();
+    const service = makeService({ updateMetadata }, {
+      persistMetadataSignal: sinon.stub().resolves(),
+    } as Partial<ConversationActivityLedger>);
+
+    await service.updateMetadata({
+      conversationId: 'conv-1',
+      environmentId: 'env-1',
+      organizationId: 'org-1',
+      agentIdentifier: 'agent-a',
+      channel: { platform: 'slack', _integrationId: 'integration-a', platformThreadId: 'slack:C1:1.1' },
+      currentMetadata: { score: 1, [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: true },
+      ops: [{ action: 'clear' }],
+    });
+
+    sinon.assert.calledOnceWithExactly(updateMetadata, 'env-1', 'org-1', 'conv-1', {
+      [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: true,
     });
   });
 

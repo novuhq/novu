@@ -86,5 +86,6 @@ export type {
   PlatformEventPayloads,
   SlackBlockActionsPayload,
   SlackLinkSharedPayload,
+  SlackMessagePayload,
   SlackSlashCommandPayload,
 } from './platform-event.types';

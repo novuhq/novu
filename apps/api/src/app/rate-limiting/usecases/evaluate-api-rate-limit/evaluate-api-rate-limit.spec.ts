@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { EnvironmentRepository } from '@novu/dal';
 import {
   ApiRateLimitAlgorithmEnum,
   ApiRateLimitCategoryEnum,
@@ -7,7 +8,6 @@ import {
   IApiRateLimitAlgorithm,
   IApiRateLimitCost,
 } from '@novu/shared';
-import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { SharedModule } from '../../../shared/shared.module';
@@ -36,7 +36,8 @@ const mockApiRateLimitCategory = ApiRateLimitCategoryEnum.GLOBAL;
 
 describe('EvaluateApiRateLimit', async () => {
   let useCase: EvaluateApiRateLimit;
-  let session: UserSession;
+  let organizationId: string;
+  let environmentId: string;
   let getApiRateLimitMaximum: GetApiRateLimitMaximum;
   let getApiRateLimitAlgorithmConfig: GetApiRateLimitAlgorithmConfig;
   let getApiRateLimitCostConfig: GetApiRateLimitCostConfig;
@@ -47,19 +48,22 @@ describe('EvaluateApiRateLimit', async () => {
   let getApiRateLimitCostConfigStub: sinon.SinonStub;
   let evaluateTokenBucketRateLimitStub: sinon.SinonStub;
 
-  beforeEach(async () => {
+  before(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [SharedModule, RateLimitingModule],
     }).compile();
-
-    session = new UserSession();
-    await session.initialize();
 
     useCase = moduleRef.get<EvaluateApiRateLimit>(EvaluateApiRateLimit);
     getApiRateLimitMaximum = moduleRef.get<GetApiRateLimitMaximum>(GetApiRateLimitMaximum);
     getApiRateLimitAlgorithmConfig = moduleRef.get<GetApiRateLimitAlgorithmConfig>(GetApiRateLimitAlgorithmConfig);
     getApiRateLimitCostConfig = moduleRef.get<GetApiRateLimitCostConfig>(GetApiRateLimitCostConfig);
     evaluateTokenBucketRateLimit = moduleRef.get<EvaluateTokenBucketRateLimit>(EvaluateTokenBucketRateLimit);
+  });
+
+  beforeEach(() => {
+    // The repositories are stubbed. New ids for each test keep the cached answers apart.
+    organizationId = EnvironmentRepository.createObjectId();
+    environmentId = EnvironmentRepository.createObjectId();
 
     getApiRateLimitMaximumStub = sinon
       .stub(getApiRateLimitMaximum, 'execute')
@@ -80,14 +84,15 @@ describe('EvaluateApiRateLimit', async () => {
     getApiRateLimitMaximumStub.restore();
     getApiRateLimitAlgorithmConfigStub.restore();
     getApiRateLimitCostConfigStub.restore();
+    evaluateTokenBucketRateLimitStub.restore();
   });
 
   describe('Evaluation Values', () => {
     it('should return a boolean success value', async () => {
       const result = await useCase.execute(
         EvaluateApiRateLimitCommand.create({
-          organizationId: session.organization._id,
-          environmentId: session.environment._id,
+          organizationId,
+          environmentId,
           apiRateLimitCategory: mockApiRateLimitCategory,
           apiRateLimitCost: mockApiRateLimitCost,
         })
@@ -99,8 +104,8 @@ describe('EvaluateApiRateLimit', async () => {
     it('should return a positive limit', async () => {
       const result = await useCase.execute(
         EvaluateApiRateLimitCommand.create({
-          organizationId: session.organization._id,
-          environmentId: session.environment._id,
+          organizationId,
+          environmentId,
           apiRateLimitCategory: mockApiRateLimitCategory,
           apiRateLimitCost: mockApiRateLimitCost,
         })
@@ -112,8 +117,8 @@ describe('EvaluateApiRateLimit', async () => {
     it('should return a positive remaining tokens ', async () => {
       const result = await useCase.execute(
         EvaluateApiRateLimitCommand.create({
-          organizationId: session.organization._id,
-          environmentId: session.environment._id,
+          organizationId,
+          environmentId,
           apiRateLimitCategory: mockApiRateLimitCategory,
           apiRateLimitCost: mockApiRateLimitCost,
         })
@@ -125,8 +130,8 @@ describe('EvaluateApiRateLimit', async () => {
     it('should return a positive reset', async () => {
       const result = await useCase.execute(
         EvaluateApiRateLimitCommand.create({
-          organizationId: session.organization._id,
-          environmentId: session.environment._id,
+          organizationId,
+          environmentId,
           apiRateLimitCategory: mockApiRateLimitCategory,
           apiRateLimitCost: mockApiRateLimitCost,
         })
@@ -140,8 +145,8 @@ describe('EvaluateApiRateLimit', async () => {
     it('should return a string type algorithm value', async () => {
       const result = await useCase.execute(
         EvaluateApiRateLimitCommand.create({
-          organizationId: session.organization._id,
-          environmentId: session.environment._id,
+          organizationId,
+          environmentId,
           apiRateLimitCategory: mockApiRateLimitCategory,
           apiRateLimitCost: mockApiRateLimitCost,
         })
@@ -153,8 +158,8 @@ describe('EvaluateApiRateLimit', async () => {
     it('should return the correct window duration', async () => {
       const result = await useCase.execute(
         EvaluateApiRateLimitCommand.create({
-          organizationId: session.organization._id,
-          environmentId: session.environment._id,
+          organizationId,
+          environmentId,
           apiRateLimitCategory: mockApiRateLimitCategory,
           apiRateLimitCost: mockApiRateLimitCost,
         })
@@ -168,8 +173,8 @@ describe('EvaluateApiRateLimit', async () => {
     it('should return the correct cost', async () => {
       const result = await useCase.execute(
         EvaluateApiRateLimitCommand.create({
-          organizationId: session.organization._id,
-          environmentId: session.environment._id,
+          organizationId,
+          environmentId,
           apiRateLimitCategory: mockApiRateLimitCategory,
           apiRateLimitCost: mockApiRateLimitCost,
         })
@@ -181,8 +186,8 @@ describe('EvaluateApiRateLimit', async () => {
     it('should return the correct refill rate', async () => {
       const result = await useCase.execute(
         EvaluateApiRateLimitCommand.create({
-          organizationId: session.organization._id,
-          environmentId: session.environment._id,
+          organizationId,
+          environmentId,
           apiRateLimitCategory: mockApiRateLimitCategory,
           apiRateLimitCost: mockApiRateLimitCost,
         })
@@ -196,8 +201,8 @@ describe('EvaluateApiRateLimit', async () => {
     it('should return the correct burst limit', async () => {
       const result = await useCase.execute(
         EvaluateApiRateLimitCommand.create({
-          organizationId: session.organization._id,
-          environmentId: session.environment._id,
+          organizationId,
+          environmentId,
           apiRateLimitCategory: mockApiRateLimitCategory,
           apiRateLimitCost: mockApiRateLimitCost,
         })
