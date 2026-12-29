@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { RiArrowDownSLine, RiArrowRightUpLine, RiBookMarkedLine, RiPlugLine } from 'react-icons/ri';
+import { openInAgent } from '@/components/onboarding/agent-setup/agent-prompt-card';
+import { CODING_AGENTS } from '@/components/onboarding/agent-setup/coding-agents';
 import { Button } from '@/components/primitives/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/primitives/collapsible';
 import { CopyableTerminalBlock } from '@/components/primitives/copyable-terminal-block';
@@ -10,7 +12,7 @@ import {
   SegmentedControlTrigger,
 } from '@/components/primitives/segmented-control';
 import { TabsContent } from '@/components/primitives/tabs';
-import { CopyPromptButton, CopyPromptLink } from '@/components/welcome/home/copy-prompt-link';
+import { CopyPromptLink } from '@/components/welcome/home/copy-prompt-link';
 import { buildConnectMcpPrompt, getMcpServerUrl, MCP_DOCS_URL } from '@/components/welcome/home/get-started-prompts';
 import { StepIndicator } from '@/components/welcome/home/setup-steps-card';
 import { useTelemetry } from '@/hooks/use-telemetry';
@@ -36,6 +38,7 @@ type ConnectMcpAction =
   | 'select-client'
   | 'install-skills'
   | 'install-server'
+  | 'open-in-agent'
   | 'open-docs'
   | 'copy-prompt'
   | 'copy-check-prompt';
@@ -145,6 +148,47 @@ function ClientIcon({ client }: { client: McpClient }) {
   return <img src={client.icon} alt="" className="size-3.5 shrink-0" />;
 }
 
+/** One prompt that has the agent do every step. It opens the agent's own app, which an install link often cannot. */
+function AgentSetup({
+  client,
+  prompt,
+  onAction,
+}: {
+  client: McpClient;
+  prompt: string;
+  onAction: (action: ConnectMcpAction) => void;
+}) {
+  const agent = CODING_AGENTS.find(({ id }) => id === client.id);
+
+  const handleOpen = () => {
+    onAction('open-in-agent');
+    if (agent) void openInAgent(agent, prompt);
+  };
+
+  return (
+    <Section label="Quick setup">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3">
+        <div className="flex min-w-[200px] flex-1 flex-col">
+          <h4 className="text-text-strong text-label-sm leading-5">Let {agent?.label ?? 'your agent'} set it up</h4>
+          <p className="text-text-soft text-paragraph-xs mt-1 leading-4">
+            {agent
+              ? 'Opens the app with the request typed in. Send it, then approve the sign-in to Novu.'
+              : 'Paste the prompt into your agent, then approve the sign-in to Novu.'}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <CopyPromptLink prompt={prompt} onCopied={() => onAction('copy-prompt')} />
+          {agent ? (
+            <Button variant="secondary" size="2xs" onClick={handleOpen}>
+              Open in {agent.label}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 function ClientGuide({
   client,
   serverUrl,
@@ -157,7 +201,7 @@ function ClientGuide({
   const steps = client.buildSteps(serverUrl);
 
   return (
-    <Section label={client.id === 'other' ? 'Set up your client' : `Set up ${client.label}`}>
+    <Section label="Or set it up yourself">
       <ol className="flex flex-col px-4 py-2">
         {steps.map((step, index) => {
           const { install } = step;
@@ -254,7 +298,10 @@ export function ConnectMcpDialog({ open, onOpenChange, source }: ConnectMcpDialo
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
             {MCP_CLIENTS.map((client) => (
               <TabsContent key={client.id} value={client.id}>
-                <ClientGuide client={client} serverUrl={serverUrl} onAction={track} />
+                <div className="flex flex-col gap-2.5">
+                  <AgentSetup client={client} prompt={buildConnectMcpPrompt(apiUrl)} onAction={track} />
+                  <ClientGuide client={client} serverUrl={serverUrl} onAction={track} />
+                </div>
               </TabsContent>
             ))}
           </div>
@@ -271,14 +318,6 @@ export function ConnectMcpDialog({ open, onOpenChange, source }: ConnectMcpDialo
             <RiBookMarkedLine className="size-3.5 shrink-0" aria-hidden />
             Learn more in docs
           </a>
-          <div className="flex items-center gap-2">
-            <span className="text-text-soft text-paragraph-xs">Or let your agent do it</span>
-            <CopyPromptButton
-              prompt={buildConnectMcpPrompt(apiUrl)}
-              onCopied={() => track('copy-prompt')}
-              className="w-auto"
-            />
-          </div>
         </div>
       </DialogContent>
     </Dialog>

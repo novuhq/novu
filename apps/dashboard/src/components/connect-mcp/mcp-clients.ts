@@ -71,7 +71,8 @@ export function buildVsCodeInstallLink(serverUrl: string): string {
 
 /**
  * Claude's "Add custom connector" dialog with the server filled in. Claude Code gets the connectors of the claude.ai
- * account it is signed in to. See https://claude.com/docs/connectors/building/directory-vs-custom.
+ * account it is signed in to. It opens in the browser: the desktop app's `claude://` link to the same dialog drops the
+ * server. See https://claude.com/docs/connectors/building/directory-vs-custom.
  */
 export function buildClaudeInstallLink(serverUrl: string): string {
   return `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Novu&connectorUrl=${encodeURIComponent(serverUrl)}`;
@@ -104,7 +105,7 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps'>> = {
         // The link of the "Add to Claude" button on https://claude.com/marketplace/plugins/novu.
         install: {
           target: 'skills',
-          label: 'Add to Claude',
+          label: 'Add on claude.ai',
           href: 'https://claude.ai/plugins/id/18f16563-ab56-495b-869f-1793420b9a58%40anthropic-plugin-directory',
         },
         alternative: {
@@ -115,8 +116,8 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps'>> = {
       {
         title: 'Add the Novu server',
         description:
-          'Opens Claude with the server filled in. Select Add there. On a Team or Enterprise plan, or with an API key, use the terminal.',
-        install: { target: 'server', label: 'Add to Claude', href: buildClaudeInstallLink(serverUrl) },
+          'Opens claude.ai with the server filled in. Select Add there. On a Team or Enterprise plan, or with an API key, use the terminal.',
+        install: { target: 'server', label: 'Add on claude.ai', href: buildClaudeInstallLink(serverUrl) },
         alternative: {
           label: 'Use the terminal instead',
           command: `claude mcp add --transport http --scope user ${SERVER_NAME} ${serverUrl} && claude mcp login ${SERVER_NAME}`,
