@@ -75,7 +75,7 @@ const auditEventSchema = new Schema<AuditEventDBModel>(
       bytes: Schema.Types.Number,
       open: Schema.Types.Boolean,
     },
-    // Left out when there are none, as on every event but a run of workflow saves.
+    // Left out when there are none, as on every event but a run of saves.
     saves: { type: [auditEventSaveSchema], default: undefined },
     ip: Schema.Types.String,
     userAgent: Schema.Types.String,
@@ -119,7 +119,7 @@ auditEventSchema.index(
 );
 
 /*
- * One open run per workflow and environment: saves sent at the same moment join one row, instead of each opening a row
+ * One open run per resource and environment: saves sent at the same moment join one row, instead of each opening a row
  * whose values before overlap the others'. A save that can't join ends the run before it opens its own.
  */
 auditEventSchema.index(

@@ -4,6 +4,7 @@ import {
   AuditActorTypeEnum,
   AuditResourceTypeEnum,
   AuditSourceEnum,
+  type IAuditEvent,
   type IAuditEventsPage,
   StepTypeEnum,
   WorkflowCreationSourceEnum,
@@ -197,7 +198,86 @@ describe('Audit log: translations #novu-v2', () => {
 
     const event = await expectOneAuditEvent(session(), AuditActionEnum.TRANSLATION_UPDATED);
     expectMemberFromDashboard(event, session());
-    expect(event.changes).to.deep.equal([{ field: 'content.welcome', before: 'Willkommen', after: 'Hallo' }]);
+    expect(changesByField(event)).to.deep.equal({
+      'content.welcome': { field: 'content.welcome', before: 'Willkommen', after: 'Hallo' },
+    });
+  });
+
+  describe('saves of the same locale in a row', () => {
+    /** What each save of a merged update changed the `welcome` key from and to, in the order the saves were kept. */
+    function welcomeOfSaves(event: Pick<IAuditEvent | AuditEventEntity, 'saves'>) {
+      return event.saves?.map(({ changes }) => {
+        expect(changes.map((change) => change.field)).to.deep.equal(['content.welcome']);
+
+        return [changes[0].before, changes[0].after];
+      });
+    }
+
+    it('become one row that keeps each save and is found by the id of any of them', async () => {
+      await saveTranslation({ welcome: '[welcome]' });
+
+      for (const welcome of ['W', 'Will', 'Willkommen']) {
+        await saveTranslation({ welcome });
+      }
+
+      const row = await expectOneAuditEvent(session(), AuditActionEnum.TRANSLATION_UPDATED);
+      const { body } = await session().testAgent.get(`/v2/audit-logs/${row.saves?.[1].id}`).expect(200);
+      const event: IAuditEvent = body.data;
+
+      expect(event.id).to.equal(String(row._id));
+      expect(event.run?.saves).to.equal(3);
+      expect(event.changes).to.deep.equal([{ field: 'content.welcome', before: '[welcome]', after: 'Willkommen' }]);
+      expect(welcomeOfSaves(event)).to.deep.equal([
+        ['[welcome]', 'W'],
+        ['W', 'Will'],
+        ['Will', 'Willkommen'],
+      ]);
+    });
+
+    it('stay apart from the saves of another locale', async () => {
+      const saveFrench = (welcome: string) =>
+        session()
+          .testAgent.post('/v2/translations')
+          .send({ resourceId: workflowId, resourceType: 'workflow', locale: 'fr_FR', content: { welcome } })
+          .expect(200);
+      await saveTranslation({ welcome: 'Hallo' });
+      await saveFrench('Salut');
+
+      await saveTranslation({ welcome: 'Willkommen' });
+      await saveFrench('Bienvenue');
+      await saveTranslation({ welcome: 'Servus' });
+
+      const rows = await findAuditEvents(session(), AuditActionEnum.TRANSLATION_UPDATED);
+      const saves = Object.fromEntries(rows.map((row) => [row.resource.name, row.run?.saves]));
+
+      expect(rows).to.have.length(2);
+      expect(saves).to.deep.equal({ 'Welcome email (de_DE)': 2, 'Welcome email (fr_FR)': 1 });
+    });
+
+    it('record the same content sent several times at the same moment once', async () => {
+      await saveTranslation({ welcome: 'Hallo' });
+
+      await Promise.all(Array.from({ length: 5 }, () => saveTranslation({ welcome: 'Willkommen' })));
+
+      const row = await expectOneAuditEvent(session(), AuditActionEnum.TRANSLATION_UPDATED);
+      expect(welcomeOfSaves(row)).to.deep.equal([['Hallo', 'Willkommen']]);
+    });
+
+    it('each record the value they replaced when they are sent at the same moment', async () => {
+      const burst = Array.from({ length: 10 }, (_, index) => `burst-${index}`);
+      await saveTranslation({ welcome: 'Hallo' });
+
+      await Promise.all(burst.map((welcome) => saveTranslation({ welcome })));
+
+      const row = await expectOneAuditEvent(session(), AuditActionEnum.TRANSLATION_UPDATED);
+      const saves = welcomeOfSaves(row) ?? [];
+      const befores = saves.map(([before]) => before);
+
+      // The saves land in no set order, but they form one chain: no two of them replaced the same value.
+      expect(saves.map(([, after]) => after)).to.have.members(burst);
+      expect(new Set(befores).size).to.equal(burst.length);
+      expect(befores).to.include('Hallo');
+    });
   });
 
   it('records a deleted locale', async () => {

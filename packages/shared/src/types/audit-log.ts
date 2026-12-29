@@ -425,8 +425,8 @@ export const AUDIT_CLI_USER_AGENT_PREFIX = 'novu-cli/';
 export const AUDIT_MCP_USER_AGENT_PREFIX = 'novu-mcp/';
 
 /**
- * A run of one actor's saves to one workflow, through one source and from one IP address, shown in the audit log as
- * one merged update. A row holds at most 50 saves or 1 MB of them; the next save starts a new row.
+ * A run of one actor's saves to one workflow or one locale's translation, through one source and from one IP address,
+ * shown in the audit log as one merged update. A row holds at most 50 saves or 1 MB of them; the next save starts a new row.
  */
 export interface IAuditEventRun {
   id: string;
