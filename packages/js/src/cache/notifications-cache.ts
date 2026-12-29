@@ -182,8 +182,8 @@ export class NotificationsCache {
    */
   #cache: Cache<ListNotificationsResponse>;
   #lastChangedIds?: string[];
-  /** For each list, the ids of the change that it was last loaded again for. */
-  #reloads = new Map<string, string[]>();
+  /** For each list, the ids of the change that it was last loaded again for, and its pages at that time. */
+  #reloads = new Map<string, { notificationIds: string[]; pages: Array<ListNotificationsResponse | undefined> }>();
   /** For each list request that is running, the ids that `applyChange` got in the meantime. */
   #changedWhileLoading = new Set<Set<string>>();
 
@@ -459,47 +459,69 @@ export class NotificationsCache {
     return this.syncNotificationInBucket(key, { ...notification, ...changes } as InboxNotification);
   }
 
-  /** Adds a notification that the change brought into the list at its place by date, unless that is not loaded yet. */
   /**
    * The request that loads the list of `filter` again, when the change only has the ids of notifications that can enter
    * it. It asks for the loaded notifications and the ones that can enter, so that the list does not get shorter.
    *
    * @internal
    */
-  startReload(
-    { notificationIds, changes, notification }: RemoteChange,
-    filter: NotificationFilter
-  ): ListNotificationsArgs | undefined {
-    const firstPage = this.getFirstPage(filter);
-    if (!firstPage || !changes || notification || !canEnter(changes, filter)) {
-      return undefined;
-    }
-
-    const listedIds = new Set(this.getAggregated(filter).notifications.map(({ id }) => id));
-    const missing = notificationIds.filter((id) => !listedIds.has(id)).length;
+  startReload(change: RemoteChange, filter: NotificationFilter): ListNotificationsArgs | undefined {
+    const { notificationIds, changes, notification } = change;
     // Another hook with the same filter gets the same event.
-    if (missing === 0 || this.#reloads.get(getFilterKey(filter)) === notificationIds) {
+    const isStarted = this.#reloads.get(getFilterKey(filter))?.notificationIds === notificationIds;
+    if (isStarted || !changes || notification || !canEnter(changes, filter)) {
       return undefined;
     }
 
-    this.#reloads.set(getFilterKey(filter), notificationIds);
-
-    return { ...firstPage, limit: Math.min(Math.max(listedIds.size, firstPage.limit ?? 0) + missing, MAX_LIMIT) };
+    return this.getReload(notificationIds, filter);
   }
 
   /**
-   * Shows the answer to the request of `startReload`, unless a later change or load overtook it.
+   * Shows the answer to the request of `startReload`, unless a later one overtook it. When the list changed in the
+   * meantime, the answer can miss that, so this returns the request to send again.
    *
    * @internal
    */
-  finishReload({ notificationIds }: RemoteChange, filter: NotificationFilter, data: ListNotificationsResponse): void {
+  finishReload(
+    { notificationIds }: RemoteChange,
+    filter: NotificationFilter,
+    data: ListNotificationsResponse
+  ): ListNotificationsArgs | undefined {
     const firstPage = this.getFirstPage(filter);
-    if (!firstPage || this.#reloads.get(getFilterKey(filter)) !== notificationIds) {
-      return;
+    const reload = this.#reloads.get(getFilterKey(filter));
+    if (!firstPage || reload?.notificationIds !== notificationIds) {
+      return undefined;
+    }
+
+    const pages = this.getPages(filter);
+    if (pages.length !== reload.pages.length || pages.some((page, index) => page !== reload.pages[index])) {
+      return this.getReload(notificationIds, filter);
     }
 
     this.clear(filter);
     this.update(firstPage, data);
+
+    return undefined;
+  }
+
+  private getReload(notificationIds: string[], filter: NotificationFilter): ListNotificationsArgs | undefined {
+    const firstPage = this.getFirstPage(filter);
+    const listedIds = new Set(this.getAggregated(filter).notifications.map(({ id }) => id));
+    const missing = notificationIds.filter((id) => !listedIds.has(id)).length;
+    if (!firstPage || missing === 0) {
+      return undefined;
+    }
+
+    this.#reloads.set(getFilterKey(filter), { notificationIds, pages: this.getPages(filter) });
+
+    return { ...firstPage, limit: Math.min(Math.max(listedIds.size, firstPage.limit ?? 0) + missing, MAX_LIMIT) };
+  }
+
+  private getPages(filter: NotificationFilter): Array<ListNotificationsResponse | undefined> {
+    return this.#cache
+      .keys()
+      .filter((key) => isSameFilter(getFilter(key), filter))
+      .map((key) => this.#cache.get(key));
   }
 
   private getFirstPage(filter: NotificationFilter): ListNotificationsArgs | undefined {
@@ -510,6 +532,7 @@ export class NotificationsCache {
       .find(({ after, offset }) => !after && !offset);
   }
 
+  /** Adds a notification that the change brought into the list at its place by date, unless that is not loaded yet. */
   private insertEntered(keys: string[], { notification, changes }: RemoteChange, filter: NotificationFilter): boolean {
     const isListed = ({ id }: Notification) => id === notification?.id;
     if (

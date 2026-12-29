@@ -822,6 +822,29 @@ describe('NotificationsCache', () => {
           expect(idsIn({ limit: 10, ...earlier })).toEqual(['2', '1']);
         });
 
+        it('should ask again when the list changed in the meantime, also with a page that was loaded', () => {
+          notificationsCache.set({ limit: 2, ...earlier }, page([listed('2'), listed('1')], true));
+          const change = seen('5', '3');
+          notificationsCache.startReload(change, earlier);
+
+          const entered = {
+            notificationIds: ['4'],
+            changes: { isSeen: true },
+            notification: listed('4', { isSeen: true }),
+          };
+          notificationsCache.applyChange(entered, earlier);
+          const old = page([listed('5'), listed('3'), listed('2'), listed('1')]);
+          expect(notificationsCache.finishReload(change, earlier, old)).toEqual({ limit: 5, ...earlier });
+          expect(idsIn({ limit: 2, ...earlier })).toEqual(['4', '2', '1']);
+
+          notificationsCache.set({ limit: 2, ...earlier, after: '1' }, page([listed('0')]));
+          expect(notificationsCache.finishReload(change, earlier, old)).toEqual({ limit: 6, ...earlier });
+
+          const latest = page(['5', '4', '3', '2', '1', '0'].map((id) => listed(id)));
+          expect(notificationsCache.finishReload(change, earlier, latest)).toBeUndefined();
+          expect(idsIn({ limit: 2, ...earlier })).toEqual(['5', '4', '3', '2', '1', '0']);
+        });
+
         it('should drop the answer when the list was cleared in the meantime', () => {
           notificationsCache.set({ limit: 10, ...earlier }, page([]));
           const change = seen('1');

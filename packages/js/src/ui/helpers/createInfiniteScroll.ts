@@ -94,7 +94,8 @@ export function createInfiniteScroll<T>(
 
     setInitialLoading(false);
     batch(() => {
-      if (!content.hasMore) setEnd(true);
+      // A list that was at its end can get more than it shows, when a change made elsewhere brings many in.
+      setEnd(!content.hasMore);
       setData(content.data);
 
       /*

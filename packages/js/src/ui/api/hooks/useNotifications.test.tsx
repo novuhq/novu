@@ -527,6 +527,24 @@ describe('the Inbox when the API or another client changes the status of notific
     await inbox.unmount();
   });
 
+  it('loads the next page when a list that was at its end gets more than one request brings', async () => {
+    serverInbox.set('alice', []);
+    const inbox = mountInbox({ view: { archived: true }, status: NotificationStatus.ARCHIVED });
+    await wait();
+    expect(inbox.shown()).toEqual([]);
+
+    const ids = Array.from({ length: 120 }, (_, index) => String(120 - index));
+    serverInbox.set('alice', ids);
+    await receive('notification_archived', { notificationIds: ids });
+    expect(inbox.shown()).toEqual(ids.slice(0, 100));
+
+    scrollToEnd();
+    await wait();
+
+    expect(inbox.shown()).toEqual(ids.slice(0, 110));
+    await inbox.unmount();
+  });
+
   it('takes a notification off the Snoozed view when its snooze ends', async () => {
     serverInbox.set('alice', ['2', '1']);
     const inbox = mountInbox({ view: { snoozed: true }, status: NotificationStatus.SNOOZED });

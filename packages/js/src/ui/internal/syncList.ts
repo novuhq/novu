@@ -23,10 +23,10 @@ export const syncList = async (novu: Novu, change: RemoteChange, filter: Notific
   const { cache } = notifications;
   const nextPage = cache.applyChange(change, filter);
   if (!nextPage) {
-    const reload = cache.startReload(change, filter);
-    const { data } = reload ? await notifications.list({ ...reload, useCache: false }) : {};
-    if (data) {
-      cache.finishReload(change, filter, data);
+    let reload = cache.startReload(change, filter);
+    while (reload) {
+      const { data } = await notifications.list({ ...reload, useCache: false });
+      reload = data && cache.finishReload(change, filter, data);
     }
 
     return;
