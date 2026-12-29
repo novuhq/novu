@@ -61,6 +61,7 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
     instructions: [
       'Do not send a notification yourself, and do not run the app code that triggers one. The user sends the first notification.',
       'Ask the user to send it from the Novu dashboard, with "Send notification" on the setup screen or "Test workflow" on the page of a workflow, and to look for it in the Inbox of their app.',
+      'For "Test workflow", tell the user which subscriber to select: the id that the app gives `<Inbox />` for the signed-in user. The form starts with the id of their Novu account, which the Inbox of the app does not show. If the app gives `<Inbox />` a `context`, the user must enter the same context.',
       'Your part ends here, so do not wait for the notification. Tell the user which workflows you created, which files you changed and anything you could not do.',
     ],
   },

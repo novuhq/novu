@@ -266,6 +266,7 @@ describe('novu setup next', () => {
     const output = lines.join('\n');
     expect(output).toContain('Do not send a notification yourself');
     expect(output).toContain('Ask the user to send it from the Novu dashboard');
+    expect(output).toContain('tell the user which subscriber to select');
     expect(output).not.toContain('npx novu setup test');
   });
 
