@@ -31,8 +31,10 @@ const ctx = {
 } as unknown as ExecutionContext;
 
 /** The Worker behind a real MCP client: only Clerk and the Novu API are stubbed. */
-async function connectClient(token: string, env: Env = OAUTH_ENV): Promise<Client> {
-	const app = createApp(serveMcp);
+async function connectClient(
+	token: string,
+	{ app = createApp(serveMcp), env = OAUTH_ENV } = {},
+): Promise<Client> {
 	const client = new Client({ name: "claude-code", version: "2.1.0" });
 	await client.connect(
 		new StreamableHTTPClientTransport(new URL(ORIGIN), {
@@ -106,10 +108,11 @@ describe("the stateless MCP endpoint", () => {
 		]);
 	});
 
-	it("keeps concurrent callers' credentials apart", async () => {
+	it("keeps concurrent callers' credentials apart in one Worker", async () => {
+		const app = createApp(serveMcp);
 		const [first, second] = await Promise.all([
-			connectClient("oat_first"),
-			connectClient("oat_second"),
+			connectClient("oat_first", { app }),
+			connectClient("oat_second", { app }),
 		]);
 		novuCalls = [];
 
@@ -220,7 +223,7 @@ describe("the stateless MCP endpoint", () => {
 			["without them (self-hosted)", API_KEY_ONLY_ENV],
 		])("serves an API key %s without telling Clerk", async (_name, env) => {
 			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-			const client = await connectClient("novu-api-key", env);
+			const client = await connectClient("novu-api-key", { env });
 
 			const result = await callTool(client, "get_environments");
 			await Promise.all(background);

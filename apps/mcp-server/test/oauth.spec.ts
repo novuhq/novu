@@ -232,6 +232,18 @@ describe("the MCP server's OAuth", () => {
 			expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
 		});
 
+		it("challenges a Clerk session token instead of treating it as an API key", async () => {
+			const encode = (part: object) => btoa(JSON.stringify(part)).replace(/=+$/, "");
+			const sessionToken = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ sid: "sess_1", sub: "user_1" })}.c2ln`;
+
+			const response = await app().fetch(mcpRequest(sessionToken), OAUTH_ENV, ctx);
+
+			expect(response.status).toBe(401);
+			expect(response.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
+			expect(calledUrls()).toEqual([]);
+			expect(serveMcp).not.toHaveBeenCalled();
+		});
+
 		it("checks an API key with the Novu API instead of asking Clerk", async () => {
 			routes[`${API_URL}/v1/users/me`] = () => json({ data: { _id: "user" } });
 

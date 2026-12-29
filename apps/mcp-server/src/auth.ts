@@ -110,6 +110,15 @@ function readBearerToken(header: string | undefined): string | null {
 }
 
 /**
+ * Whether Clerk judges the token: an OAuth access token, or any JWT, such as a
+ * Clerk session token sent by mistake, which Clerk refuses with a challenge.
+ * Novu API keys are hex strings, so they never look like a JWT.
+ */
+function isClerkToken(token: string): boolean {
+	return isOAuthToken(token) || /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token);
+}
+
+/**
  * Checks an API key against the live Novu API. Without sessions each request
  * stands alone, so each one is checked, as Clerk checks each OAuth token: the
  * tool list and `submit_feedback` never reach the Novu API, which would
@@ -132,8 +141,8 @@ async function rejectInvalidApiKey(token: string, apiUrl: string): Promise<Respo
  * Clerk's handler verifies OAuth access tokens, audience included, sends the
  * 401 challenge when there is no token, and reports the activity to the Clerk
  * instance's MCP Analytics (never tool arguments or results). Novu API keys
- * share the `Bearer` scheme, so any token that isn't a Clerk OAuth token is
- * checked with the Novu API instead; with OAuth off, that is every token.
+ * share the `Bearer` scheme, so any other token is checked with the Novu API
+ * instead; with OAuth off, that is every token.
  */
 export function mcpEndpoint(serveMcp: ServeMcp): (c: Context<AppEnv>) => Promise<Response> {
 	const clerkHandlerFor = perOrigin((origin, env) =>
@@ -147,7 +156,7 @@ export function mcpEndpoint(serveMcp: ServeMcp): (c: Context<AppEnv>) => Promise
 	return async (c) => {
 		const token = readBearerToken(c.req.header("authorization"));
 
-		if (isOAuthEnabled(c.env) && (!token || isOAuthToken(token))) {
+		if (isOAuthEnabled(c.env) && (!token || isClerkToken(token))) {
 			return clerkHandlerFor(c)(c);
 		}
 
