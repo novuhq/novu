@@ -24,9 +24,12 @@ export function LogsTableRow({ log, onClick, isSelected }: LogsTableRowProps) {
     >
       <TableCell className="px-2 py-1.5">
         <div className="flex items-center gap-2">
-          <HttpStatusBadge statusCode={log.statusCode} className="shrink-0 whitespace-nowrap" />
+          <HttpStatusBadge statusCode={log.statusCode} className="block min-w-0 truncate leading-5" />
           <MethodBadge method={log.method} className="shrink-0" />
-          <TruncatedText className="text-text-sub font-code text-label-xs min-w-0">{log.path}</TruncatedText>
+          {/* The path fills the free width. The status label shrinks only when the path is at its minimum width. */}
+          <TruncatedText className="text-text-sub font-code text-label-xs min-w-16 flex-1 basis-16">
+            {log.path}
+          </TruncatedText>
           {apiKeyEnding && (
             <span
               className="text-text-soft font-code text-label-xs ml-auto flex shrink-0 items-center gap-1"

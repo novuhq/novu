@@ -148,7 +148,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
             <div className="flex h-full flex-col overflow-hidden">
               <div className="flex-1 overflow-auto">
                 <Table
-                  className="table-fixed"
+                  className="min-w-[480px] table-fixed"
                   isLoading={isPending}
                   loadingRow={<LogsTableSkeletonRow />}
                   loadingRowsCount={8}
