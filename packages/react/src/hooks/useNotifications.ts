@@ -1,5 +1,5 @@
 import { checkNotificationMatchesFilter, isSameFilter, Notification, NotificationFilter, NovuError } from '@novu/js';
-import { ARCHIVED_CHANGES, syncList } from '@novu/js/internal';
+import { ARCHIVED_CHANGES, endedSnooze, syncList } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
@@ -177,6 +177,8 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
         // the first batch of notifications in the cache doesn't include the after prop and we want to push to the first batch
         const cacheKey = { ...currentFilter, limit: limitRef.current };
         novu.notifications.cache.unshift(cacheKey, notification);
+      } else {
+        void syncList(novu, endedSnooze(notification), currentFilter);
       }
     },
   });

@@ -1,19 +1,34 @@
 import type { RemoteChange } from '../../cache/notifications-cache';
+import type { Notification } from '../../notifications';
 import type { Novu } from '../../novu';
 import type { NotificationFilter } from '../../types';
 
 /** What archiving changes, for an event that only has the ids. */
 export const ARCHIVED_CHANGES = { isSeen: true, isRead: true, isArchived: true };
 
+/** A snoozed notification comes back as a received one when its snooze ends. This takes it off the snoozed list. */
+export const endedSnooze = (notification: Notification): RemoteChange => ({
+  notificationIds: [notification.id],
+  changes: { isSnoozed: false },
+  notification,
+});
+
 /**
  * Brings the loaded list of `filter` in step with a change that the API or another client made. When this empties its
- * last loaded page and the server has more, the next page is loaded.
+ * last loaded page and the server has more, the next page is loaded. When notifications enter the list and the change has
+ * only their ids, the loaded part of the list is loaded again.
  */
 export const syncList = async (novu: Novu, change: RemoteChange, filter: NotificationFilter): Promise<void> => {
   const { notifications } = novu;
   const { cache } = notifications;
   const nextPage = cache.applyChange(change, filter);
   if (!nextPage) {
+    const reload = cache.startReload(change, filter);
+    const { data } = reload ? await notifications.list({ ...reload, useCache: false }) : {};
+    if (data) {
+      cache.finishReload(change, filter, data);
+    }
+
     return;
   }
 

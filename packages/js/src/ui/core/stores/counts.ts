@@ -4,7 +4,7 @@ import { NOTIFICATION_COUNT_SYNC_EVENTS } from '../../../notifications/count-syn
 import type { Novu } from '../../../novu';
 import { Notification, NotificationFilter, SeverityLevelEnum } from '../../../types';
 import { checkNotificationMatchesFilter } from '../../../utils/notification-utils';
-import { ARCHIVED_CHANGES, syncList } from '../../internal/syncList';
+import { ARCHIVED_CHANGES, endedSnooze, syncList } from '../../internal/syncList';
 import type { Tab } from '../../types';
 import {
   createIdentitySwitchEffect,
@@ -279,6 +279,8 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
 
       createWebSocketEventEffect(novu, 'notifications.notification_received', async ({ result: notification }) => {
         if (inbox.filter().archived || inbox.filter().snoozed) {
+          applyRemoteChange(endedSnooze(notification));
+
           return;
         }
 

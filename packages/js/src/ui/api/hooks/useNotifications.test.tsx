@@ -3,11 +3,12 @@ import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Notification } from '../../../notifications';
 import { Novu } from '../../../novu';
+import type { NotificationFilter } from '../../../types';
 import { NovuProvider } from '../../context';
 import { createCountsStore, selectNewMessagesCount } from '../../core/stores/counts';
 import { createInboxStore } from '../../core/stores/inbox';
 import { FakeWebSocket } from '../../testing/fakes';
-import type { Tab } from '../../types';
+import { NotificationStatus, type Tab } from '../../types';
 import { useNotificationsInfiniteScroll } from './useNotifications';
 
 const toBase64Url = (value: object) =>
@@ -70,7 +71,10 @@ const answer = async (url: string, init: RequestInit) => {
   const start = after ? ids.indexOf(after) + 1 : 0;
   const end = start + Number(searchParams.get('limit'));
 
-  return json(200, { data: ids.slice(start, end).map(notificationOf), hasMore: ids.length > end, filter: {} });
+  const isSnoozed = searchParams.get('snoozed') === 'true';
+  const data = ids.slice(start, end).map((id) => ({ ...notificationOf(id), isSnoozed }));
+
+  return json(200, { data, hasMore: ids.length > end, filter: {} });
 };
 
 const fakeFetch = vi.fn(answer);
@@ -152,7 +156,17 @@ describe('the Inbox notification list', () => {
   });
 });
 
-const mountInbox = ({ limit = 10, tabs = [] }: { limit?: number; tabs?: Tab[] } = {}) => {
+const mountInbox = ({
+  limit = 10,
+  tabs = [],
+  view = { archived: false, snoozed: false },
+  status,
+}: {
+  limit?: number;
+  tabs?: Tab[];
+  view?: NotificationFilter;
+  status?: NotificationStatus;
+} = {}) => {
   const novu = new Novu({
     applicationIdentifier: 'app',
     getToken: async () => 'login:alice',
@@ -164,7 +178,7 @@ const mountInbox = ({ limit = 10, tabs = [] }: { limit?: number; tabs?: Tab[] } 
   let newCount: () => number = () => 0;
   const List = () => {
     const { data, end, setEl } = useNotificationsInfiniteScroll({
-      options: () => ({ archived: false, snoozed: false, limit }),
+      options: () => ({ ...view, limit }),
     });
     list = data;
 
@@ -185,6 +199,9 @@ const mountInbox = ({ limit = 10, tabs = [] }: { limit?: number; tabs?: Tab[] } 
       applicationIdentifier: () => 'app',
     });
     inbox.setLimit(limit);
+    if (status) {
+      inbox.setStatus(status);
+    }
     createEffect(() => inbox.setIsOpened(open()));
     const counts = createCountsStore({ novu: () => novu, inbox });
     onCleanup(counts.activate());
@@ -488,6 +505,37 @@ describe('the Inbox when the API or another client changes the status of notific
     await wait();
 
     expect([inbox.shown(), inbox.unread()]).toEqual([['3', '1'], ['1']]);
+    await inbox.unmount();
+  });
+
+  it('loads the Archived view once more when "archive all" brings many in, also with several tabs', async () => {
+    serverInbox.set('alice', ['3', '1']);
+    const inbox = mountInbox({
+      view: { archived: true },
+      status: NotificationStatus.ARCHIVED,
+      tabs: [{ label: 'All' }, { label: 'News', filter: { tags: ['news'] } }],
+    });
+    await wait();
+    expect(inbox.shown()).toEqual(['3', '1']);
+    fakeFetch.mockClear();
+
+    serverInbox.set('alice', ['4', '3', '2', '1']);
+    await receive('notification_archived', { notificationIds: ['4', '2'] });
+
+    expect(inbox.shown()).toEqual(['4', '3', '2', '1']);
+    expect(fakeFetch).toHaveBeenCalledTimes(1);
+    await inbox.unmount();
+  });
+
+  it('takes a notification off the Snoozed view when its snooze ends', async () => {
+    serverInbox.set('alice', ['2', '1']);
+    const inbox = mountInbox({ view: { snoozed: true }, status: NotificationStatus.SNOOZED });
+    await wait();
+
+    const message = { _id: '2', transactionId: 'tx', content: 'Back', channel: 'in_app', cta: {}, severity: 'none' };
+    await receive('notification_received', { message });
+
+    expect(inbox.shown()).toEqual(['1']);
     await inbox.unmount();
   });
 

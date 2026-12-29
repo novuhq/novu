@@ -329,7 +329,12 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
       if (page < 0 || page >= pages.length) throw new Error(`no page after ${after}`);
 
       return json({
-        data: pages[page].map((id) => ({ id, createdAt: id, isArchived: false, isSnoozed: false })),
+        data: pages[page].map((id) => ({
+          id,
+          createdAt: id,
+          isArchived: false,
+          isSnoozed: params.get('snoozed') === 'true',
+        })),
         hasMore: page < pages.length - 1,
         filter: {},
       });
@@ -1248,6 +1253,49 @@ describe('notifications changed by the API or another client', () => {
     expect(counted.map(({ url }) => JSON.parse(new URL(url).searchParams.get('filters') ?? ''))).toEqual([
       [{ seen: false }],
     ]);
+  });
+
+  it('takes a notification off the snoozed list when its snooze ends', async () => {
+    listPages.set('alice', [['2', '1']]);
+    const shown = await renderLists({ snoozed: true }, {}, { archived: true });
+
+    await act(async () => {
+      const message = { _id: '2', transactionId: 'tx', content: 'Back', channel: 'in_app', cta: {}, severity: 'none' };
+      for (const socket of FakeWebSocket.instances) {
+        socket.dispatchEvent(
+          new MessageEvent('message', { data: JSON.stringify({ event: 'notification_received', data: { message } }) })
+        );
+      }
+    });
+    await flush();
+
+    expect(shown).toEqual([['1'], ['2', '1'], ['2', '1']]);
+  });
+
+  it('loads a list again that many notifications enter at once, and shows them with the ones it had', async () => {
+    listPages.set('alice', [['3', '1']]);
+    const shown = await renderLists(
+      { seen: true },
+      { read: true },
+      { archived: true },
+      { realtime: false, seen: true }
+    );
+    requests.length = 0;
+    listPages.set('alice', [['4', '3', '2', '1']]);
+
+    await receive('notification_updated', ['4', '2'], { changes: { isSeen: true } });
+
+    expect(shown).toEqual([
+      ['4', '3', '2', '1'],
+      ['3', '1'],
+      ['3', '1'],
+      ['4', '3', '2', '1'],
+    ]);
+    expect(requests.filter(({ url }) => url.includes('/inbox/notifications?'))).toHaveLength(1);
+
+    await receive('notification_archived', ['4', '2']);
+
+    expect(shown[2]).toEqual(['4', '3', '2', '1']);
   });
 
   it('leaves the list to the app with realtime off, also next to a list with realtime on', async () => {

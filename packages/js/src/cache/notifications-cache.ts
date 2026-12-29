@@ -153,6 +153,19 @@ const hasEntered = (notification: Notification, changes: NotificationChanges, fi
   );
 };
 
+/** Whether the change can bring notifications into the list of `filter`. */
+const canEnter = (changes: NotificationChanges, { seen, read, archived, snoozed }: NotificationFilter): boolean => {
+  const wanted = { isSeen: seen, isRead: read, isArchived: archived, isSnoozed: snoozed };
+  const fields = (Object.keys(wanted) as Array<keyof typeof wanted>).filter(
+    (field) => wanted[field] !== undefined && changes[field] !== undefined
+  );
+
+  return fields.length > 0 && fields.every((field) => wanted[field] === changes[field]);
+};
+
+/** The API does not list more in one request. */
+const MAX_LIMIT = 100;
+
 /** A change that the API or another client made. Without `changes`, the notifications were deleted. */
 export type RemoteChange = {
   notificationIds: string[];
@@ -168,6 +181,9 @@ export class NotificationsCache {
    * The key is the stringified notifications filter, the values are the paginated notifications.
    */
   #cache: Cache<ListNotificationsResponse>;
+  #lastChangedIds?: string[];
+  /** For each list, the ids of the change that it was last loaded again for. */
+  #reloads = new Map<string, string[]>();
   /** For each list request that is running, the ids that `applyChange` got in the meantime. */
   #changedWhileLoading = new Set<Set<string>>();
 
@@ -400,7 +416,11 @@ export class NotificationsCache {
    */
   applyChange(change: RemoteChange, filter: NotificationFilter): ListNotificationsArgs | undefined {
     const { notificationIds } = change;
-    this.#changedWhileLoading.forEach((ids) => notificationIds.forEach((id) => ids.add(id)));
+    // One change is applied to each list in turn. A list request that it started already has it.
+    if (this.#lastChangedIds !== notificationIds) {
+      this.#lastChangedIds = notificationIds;
+      this.#changedWhileLoading.forEach((ids) => notificationIds.forEach((id) => ids.add(id)));
+    }
 
     const keys = this.#cache.keys().filter((key) => isSameFilter(getFilter(key), filter));
     let isChanged = false;
@@ -440,6 +460,56 @@ export class NotificationsCache {
   }
 
   /** Adds a notification that the change brought into the list at its place by date, unless that is not loaded yet. */
+  /**
+   * The request that loads the list of `filter` again, when the change only has the ids of notifications that can enter
+   * it. It asks for the loaded notifications and the ones that can enter, so that the list does not get shorter.
+   *
+   * @internal
+   */
+  startReload(
+    { notificationIds, changes, notification }: RemoteChange,
+    filter: NotificationFilter
+  ): ListNotificationsArgs | undefined {
+    const firstPage = this.getFirstPage(filter);
+    if (!firstPage || !changes || notification || !canEnter(changes, filter)) {
+      return undefined;
+    }
+
+    const listedIds = new Set(this.getAggregated(filter).notifications.map(({ id }) => id));
+    const missing = notificationIds.filter((id) => !listedIds.has(id)).length;
+    // Another hook with the same filter gets the same event.
+    if (missing === 0 || this.#reloads.get(getFilterKey(filter)) === notificationIds) {
+      return undefined;
+    }
+
+    this.#reloads.set(getFilterKey(filter), notificationIds);
+
+    return { ...firstPage, limit: Math.min(Math.max(listedIds.size, firstPage.limit ?? 0) + missing, MAX_LIMIT) };
+  }
+
+  /**
+   * Shows the answer to the request of `startReload`, unless a later change or load overtook it.
+   *
+   * @internal
+   */
+  finishReload({ notificationIds }: RemoteChange, filter: NotificationFilter, data: ListNotificationsResponse): void {
+    const firstPage = this.getFirstPage(filter);
+    if (!firstPage || this.#reloads.get(getFilterKey(filter)) !== notificationIds) {
+      return;
+    }
+
+    this.clear(filter);
+    this.update(firstPage, data);
+  }
+
+  private getFirstPage(filter: NotificationFilter): ListNotificationsArgs | undefined {
+    return this.#cache
+      .keys()
+      .filter((key) => isSameFilter(getFilter(key), filter))
+      .map((key): ListNotificationsArgs => JSON.parse(key))
+      .find(({ after, offset }) => !after && !offset);
+  }
+
   private insertEntered(keys: string[], { notification, changes }: RemoteChange, filter: NotificationFilter): boolean {
     const isListed = ({ id }: Notification) => id === notification?.id;
     if (
@@ -535,6 +605,7 @@ export class NotificationsCache {
   }
 
   clear(filter: NotificationFilter): void {
+    this.#reloads.delete(getFilterKey(filter));
     const keys = this.#cache.keys();
     keys.forEach((key) => {
       if (isSameFilter(getFilter(key), filter)) {
@@ -544,6 +615,7 @@ export class NotificationsCache {
   }
 
   clearAll(): void {
+    this.#reloads.clear();
     this.#cache.clear();
   }
 }

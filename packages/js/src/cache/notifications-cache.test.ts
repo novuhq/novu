@@ -782,6 +782,85 @@ describe('NotificationsCache', () => {
         expect(mockEmitter.emit).not.toHaveBeenCalled();
       });
 
+      describe('of notifications that only have their ids', () => {
+        const earlier = { seen: true };
+        const seen = (...notificationIds: string[]) => ({ notificationIds, changes: { isSeen: true } });
+
+        it('should load all the loaded ones again with the ones that entered, and show them at once', () => {
+          notificationsCache.set({ limit: 1, ...earlier }, page([listed('4')], true));
+          notificationsCache.set({ limit: 1, ...earlier, after: '4' }, page([listed('2')], true));
+
+          const change = seen('5', '3');
+          expect(notificationsCache.startReload(change, earlier)).toEqual({ limit: 4, ...earlier });
+          notificationsCache.finishReload(
+            change,
+            earlier,
+            page([listed('5'), listed('4'), listed('3'), listed('2')], true)
+          );
+
+          expect(idsIn({ limit: 1, ...earlier })).toEqual(['5', '4', '3', '2']);
+          expect(mockEmitter.emit).toHaveBeenCalledTimes(1);
+        });
+
+        it('should ask for at most what the API lists in one request', () => {
+          notificationsCache.set({ limit: 10, ...earlier }, page([]));
+
+          const ids = Array.from({ length: 500 }, (_, index) => String(index));
+          expect(notificationsCache.startReload(seen(...ids), earlier)?.limit).toBe(100);
+        });
+
+        it('should ask once for two hooks with the same list, and keep only the answer to the last change', () => {
+          notificationsCache.set({ limit: 10, ...earlier }, page([]));
+          const [first, second] = [seen('1'), seen('2')];
+
+          expect(notificationsCache.startReload(first, earlier)).toBeDefined();
+          expect(notificationsCache.startReload(first, earlier)).toBeUndefined();
+          expect(notificationsCache.startReload(second, earlier)).toBeDefined();
+          notificationsCache.finishReload(second, earlier, page([listed('2'), listed('1')]));
+          notificationsCache.finishReload(first, earlier, page([listed('1')]));
+
+          expect(idsIn({ limit: 10, ...earlier })).toEqual(['2', '1']);
+        });
+
+        it('should drop the answer when the list was cleared in the meantime', () => {
+          notificationsCache.set({ limit: 10, ...earlier }, page([]));
+          const change = seen('1');
+          notificationsCache.startReload(change, earlier);
+
+          notificationsCache.clearAll();
+          notificationsCache.finishReload(change, earlier, page([listed('1')]));
+
+          expect(idsIn({ limit: 10, ...earlier })).toBeUndefined();
+        });
+
+        it.each([
+          { name: 'they leave the list', filter: { seen: false } },
+          { name: 'the list does not depend on the change', filter: current },
+          {
+            name: 'another part of the filter keeps them out',
+            filter: { seen: true, archived: false },
+            archived: true,
+          },
+        ])('should not load the list again when $name', ({ filter, archived }) => {
+          notificationsCache.set({ limit: 10, ...filter }, page([]));
+          const change = seen('1');
+
+          expect(
+            notificationsCache.startReload(
+              { ...change, changes: { ...change.changes, ...(archived && { isArchived: true }) } },
+              filter
+            )
+          ).toBeUndefined();
+        });
+
+        it('should not load the list again when it already has them, or was never loaded', () => {
+          notificationsCache.set({ limit: 10, ...earlier }, page([listed('1')]));
+
+          expect(notificationsCache.startReload(seen('1'), earlier)).toBeUndefined();
+          expect(notificationsCache.startReload(seen('2'), { seen: true, read: true })).toBeUndefined();
+        });
+      });
+
       it('should not add one that this change did not bring into the list', () => {
         const high = { ...current, severity: SeverityLevelEnum.HIGH };
         const news = { ...current, tags: ['news'] };
