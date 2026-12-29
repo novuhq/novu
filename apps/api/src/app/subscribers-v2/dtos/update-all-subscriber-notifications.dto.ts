@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { type TagsFilter } from '@novu/shared';
+import { Transform } from 'class-transformer';
 import { IsArray, IsOptional, IsString } from 'class-validator';
 import { IsTagsFilter } from '../../inbox/validators/is-tags-filter.validator';
 
@@ -20,6 +21,7 @@ export class UpdateAllSubscriberNotificationsDto {
   data?: string;
 
   @IsOptional()
+  @Transform(({ value }) => value ?? undefined)
   @IsArray()
   @IsString({ each: true })
   @ApiPropertyOptional({

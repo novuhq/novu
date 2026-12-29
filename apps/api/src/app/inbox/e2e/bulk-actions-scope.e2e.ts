@@ -114,6 +114,11 @@ describe('Scope of the notification bulk actions #novu-v2', () => {
       changes: Object.keys(MESSAGES).filter((name) => name.startsWith('in-app')),
     },
     {
+      name: 'an API request with null as the context keys',
+      send: (path, body) => subscriberApi(path, { ...body, contextKeys: null }),
+      changes: Object.keys(MESSAGES).filter((name) => name.startsWith('in-app')),
+    },
+    {
       name: 'an API request with an empty list of context keys',
       send: (path, body) => subscriberApi(path, { ...body, contextKeys: [] }),
       changes: ['in-app', 'in-app from before contexts'],

@@ -813,18 +813,19 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     snoozedUntil?: Date | null;
     contextKeys?: string[];
   }): Promise<MessageEntity[]> {
-    const query: MessageQuery & EnforceEnvId = this.withContextKeysFilter(
-      {
-        _environmentId: environmentId,
-        _subscriberId: subscriberId,
-        ...(channel && { channel }),
-        _id: { $in: ids.map((id) => new Types.ObjectId(id)) },
+    const query: MessageQuery & EnforceEnvId = {
+      _environmentId: environmentId,
+      _subscriberId: subscriberId,
+      ...(channel && { channel }),
+      _id: {
+        $in: ids.map((id) => {
+          return new Types.ObjectId(id);
+        }),
       },
-      contextKeys
-    );
+    };
 
     return await this.updateMessagesStatus({
-      query,
+      query: this.withContextKeysFilter(query, contextKeys),
       seen,
       read,
       archived,
