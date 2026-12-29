@@ -208,6 +208,11 @@ export function SkipSetup({ onSkip }: { onSkip: () => void }) {
   );
 }
 
+// The design is 1512 x 982: a 942px panel, then the 570px drawing. On larger windows both panels grow in that
+// proportion, and the copy and its backdrop move together to keep the design's place around the middle of their panel.
+const LARGE_SCREEN_ARTBOARD = 'left-0 top-0 xl:left-[max(0px,calc(50%-471px))] xl:top-[max(0px,calc(50vh-491px))]';
+const LARGE_SCREEN_COPY = 'xl:pb-10 xl:ml-[max(0px,calc(50%-471px))] xl:pt-[max(112px,calc(50vh-379px))]';
+
 /** The page of both setups: the status, the title and the steps on the left, the drawing on the right. */
 export function SetupPage({
   status,
@@ -223,9 +228,14 @@ export function SetupPage({
   return (
     <div className={cn('flex min-h-screen w-full self-stretch bg-[#fafafa]', INTER_FEATURES)}>
       <div className="relative z-10 flex min-w-0 flex-1 flex-col bg-white">
-        <StoryBackdrop artboardClassName="left-0 top-0" />
+        <StoryBackdrop artboardClassName={LARGE_SCREEN_ARTBOARD} />
         <PanelEdge className="w-9 md:hidden xl:block" />
-        <main className="relative flex w-full max-w-[776px] flex-col px-6 py-10 lg:pb-16 lg:pl-[88px] lg:pr-6 lg:pt-[112px]">
+        <main
+          className={cn(
+            'relative flex w-full max-w-[776px] flex-col px-6 py-10 lg:pb-16 lg:pl-[88px] lg:pr-6 lg:pt-[112px]',
+            LARGE_SCREEN_COPY
+          )}
+        >
           <header className="flex flex-col gap-2">
             <StatusLine status={status} />
             <div className="flex flex-col gap-1.5">
@@ -239,7 +249,7 @@ export function SetupPage({
         </main>
       </div>
 
-      <div className="sticky top-0 hidden h-screen w-[570px] shrink-0 pl-9 xl:block">{figure}</div>
+      <div className="sticky top-0 hidden h-screen w-[max(570px,37.7vw)] shrink-0 pl-9 xl:block">{figure}</div>
     </div>
   );
 }
