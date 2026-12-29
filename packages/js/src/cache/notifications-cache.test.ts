@@ -741,6 +741,18 @@ describe('NotificationsCache', () => {
         expect(idsIn({ limit: 1, ...current })).toEqual(expected);
       });
 
+      it('should keep the actions of one that another browser tab passed on as plain data', () => {
+        notificationsCache.set({ limit: 10, ...current }, page([]));
+
+        const notification = structuredClone(listed('1'));
+        notificationsCache.applyChange(
+          { notificationIds: ['1'], changes: { isSnoozed: false }, notification },
+          current
+        );
+
+        expect(notificationsCache.get({ limit: 10, ...current })?.notifications[0]).toBeInstanceOf(Notification);
+      });
+
       it('should leave one that belongs after the loaded pages to the next page', () => {
         notificationsCache.set({ limit: 1, ...current }, page([listed('3')], true));
 

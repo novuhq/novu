@@ -456,7 +456,11 @@ export class NotificationsCache {
       const index = page?.notifications.findIndex(({ createdAt }) => createdAt < notification.createdAt) ?? -1;
       if (page && (index !== -1 || !page.hasMore)) {
         const notifications = [...page.notifications];
-        notifications.splice(index === -1 ? notifications.length : index, 0, notification);
+        notifications.splice(
+          index === -1 ? notifications.length : index,
+          0,
+          this.#toNotificationInstance(notification)
+        );
         this.#cache.set(key, { ...page, notifications });
 
         return true;
