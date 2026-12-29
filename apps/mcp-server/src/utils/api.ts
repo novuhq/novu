@@ -57,7 +57,7 @@ export class NovuApiUtils {
 
 	/**
 	 * Fetch the authenticated user from the Novu API. Shared by the whoami tool
-	 * and the initialize-time credential probe.
+	 * and the MCP endpoint's API key check.
 	 */
 	static fetchCurrentUser(token: string, apiUrl: string): Promise<Response> {
 		return fetch(`${apiUrl}/v1/users/me`, {

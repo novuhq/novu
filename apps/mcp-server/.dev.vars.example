@@ -15,6 +15,7 @@ NOVU_REGION="local"
 # self-hosted story).
 CLERK_PUBLISHABLE_KEY=""
 
-# Also stores agent feedback: when set, the server registers Clerk's
-# `submit_feedback` tool; leave empty to omit it.
+# Also receives agent feedback and usage reports: when set, the server registers
+# Clerk's `submit_feedback` tool, and with both keys set it reports OAuth users'
+# tool calls to the instance's MCP Analytics. Leave empty to omit both.
 CLERK_SECRET_KEY=""

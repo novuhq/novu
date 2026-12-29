@@ -6,6 +6,7 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"compatibility_date": "2025-03-10",
 	"compatibility_flags": ["nodejs_compat"],
+	// Unused, here and in each environment: kept for one release so a rollback works. See `src/server/NovuMCP.ts`.
 	"durable_objects": {
 		"bindings": [
 			{

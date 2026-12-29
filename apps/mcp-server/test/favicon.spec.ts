@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp, type ServeMcp } from "../src/app";
+import { createApp } from "../src/app";
+import type { ServeMcp } from "../src/server/serve-mcp";
 
 const BASE_URL = "https://mcp.example.com";
 const FAVICON_URL = "https://www.novu.co/favicon/favicon-512x512.png";

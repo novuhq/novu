@@ -18,6 +18,13 @@ export type NovuProps = {
 	region: string;
 };
 
+/**
+ * @deprecated Unused since `serveMcp` serves each request without a session.
+ * It stays deployed for one release so `wrangler rollback` to a version that
+ * needs it still works. Remove it with its binding and a `deleted_classes`
+ * migration in `wrangler.jsonc`, which also erases the stored credentials but
+ * rules out that rollback.
+ */
 export class NovuMCP extends McpAgent<Env, unknown, NovuProps> {
 	server = new McpServer(FEEDBACK_SERVER_INFO);
 

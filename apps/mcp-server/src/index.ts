@@ -1,8 +1,7 @@
 import { createApp } from "./app";
-import { NovuMCP } from "./server/NovuMCP";
+import { serveMcp } from "./server/serve-mcp";
 
-export { NovuMCP };
+// Unused, but `wrangler.jsonc` still binds it. See the class.
+export { NovuMCP } from "./server/NovuMCP";
 
-const mcpHandler = NovuMCP.serve("/");
-
-export default createApp((request, env, ctx) => mcpHandler.fetch(request, env, ctx));
+export default createApp(serveMcp);

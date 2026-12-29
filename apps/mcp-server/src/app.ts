@@ -1,18 +1,14 @@
-import { type Context, Hono, type MiddlewareHandler } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import {
 	type AppEnv,
-	authenticate,
 	authorizationServerMetadata,
+	mcpEndpoint,
 	protectedResourceMetadata,
 	requireOAuth,
 } from "./auth";
-import { REGION_HOSTS } from "./regions";
-import type { NovuProps } from "./server/NovuMCP";
-import { assignMcpProps, syncSessionProps } from "./server/props";
-
-/** Forwards an MCP request to the session's Durable Object. */
-export type ServeMcp = (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>;
+import { REGION_HOSTS, resolveRegion } from "./regions";
+import type { ServeMcp } from "./server/serve-mcp";
 
 const PRM_PATH = "/.well-known/oauth-protected-resource";
 const AS_METADATA_PATHS = [
@@ -23,10 +19,6 @@ const OPENAI_APPS_CHALLENGE_PATH = "/.well-known/openai-apps-challenge";
 const DOCS_URL = "https://docs.novu.co/platform/additional-resources/mcp";
 const FAVICON_PATH = "/favicon.ico";
 const FAVICON_URL = "https://www.novu.co/favicon/favicon-512x512.png";
-
-function resolveRegion(env: Env): string {
-	return env.NOVU_REGION?.trim() || "us";
-}
 
 const validateRegion: MiddlewareHandler<AppEnv> = async (c, next) => {
 	const region = resolveRegion(c.env);
@@ -46,23 +38,6 @@ const validateRegion: MiddlewareHandler<AppEnv> = async (c, next) => {
 	);
 };
 
-function handleMcpRequest(serveMcp: ServeMcp) {
-	return async (c: Context<AppEnv>): Promise<Response> => {
-		// Hono types the Worker's own context with a narrower interface of its own.
-		const ctx = c.executionCtx as ExecutionContext;
-		const props: NovuProps = {
-			apiUrl: c.env.NOVU_API_URL,
-			region: resolveRegion(c.env),
-			token: c.get("token"),
-		};
-		assignMcpProps(ctx, props);
-
-		await syncSessionProps(c.env, c.req.raw, props);
-
-		return serveMcp(c.req.raw, c.env, ctx);
-	};
-}
-
 export function createApp(serveMcp: ServeMcp): Hono<AppEnv> {
 	const app = new Hono<AppEnv>();
 
@@ -72,12 +47,13 @@ export function createApp(serveMcp: ServeMcp): Hono<AppEnv> {
 			allowHeaders: [
 				"Authorization",
 				"Content-Type",
+				// The server has no sessions, but a client that got an ID from an older deployment still sends it.
 				"mcp-session-id",
 				"mcp-protocol-version",
 			],
 			allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
 			// Browser-based MCP clients can only start sign-in if they can read the challenge.
-			exposeHeaders: ["mcp-session-id", "WWW-Authenticate"],
+			exposeHeaders: ["WWW-Authenticate"],
 			maxAge: 86400,
 			origin: "*",
 		}),
@@ -94,7 +70,7 @@ export function createApp(serveMcp: ServeMcp): Hono<AppEnv> {
 	// Claude's connector directory reads the favicon for the listing icon.
 	app.get(FAVICON_PATH, () => Response.redirect(FAVICON_URL, 302));
 
-	app.all("/", authenticate, handleMcpRequest(serveMcp));
+	app.all("/", mcpEndpoint(serveMcp));
 
 	app.all("*", () => Response.redirect(DOCS_URL, 302));
 
