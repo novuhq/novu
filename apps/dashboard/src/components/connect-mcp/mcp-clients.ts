@@ -26,9 +26,9 @@ export type McpClientStep = McpStepContent & {
 
 /** A page about Novu in the client's own marketplace. */
 export type McpClientListing = {
+  marketplace: string;
   title: string;
   description: string;
-  label: string;
   href: string;
 };
 
@@ -75,7 +75,7 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps' | 'listi
         description: 'Opens Grok Build with the server filled in. Approve it there.',
         install: { label: 'Add to Grok Build', href: buildGrokBuildInstallLink(serverUrl) },
         alternative: {
-          label: 'Or add it to the config file:',
+          label: 'Add it to the config file instead',
           configFile: {
             path: '~/.cursor/mcp.json',
             code: toJson({ mcpServers: { [SERVER_NAME]: { url: serverUrl } } }),
@@ -95,9 +95,9 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps' | 'listi
       { title: 'Sign in to Novu', description: SIGN_IN, command: `claude mcp login ${SERVER_NAME}` },
     ],
     listing: {
+      marketplace: 'Claude Marketplace',
       title: 'Add the Novu plugin too',
-      description: 'It teaches Claude how to design workflows and add the Inbox. The steps above connect your account.',
-      label: 'Open in Claude Marketplace',
+      description: 'It teaches Claude how to design workflows and add the Inbox.',
       href: 'https://claude.com/marketplace/plugins/novu',
     },
   },
@@ -118,7 +118,7 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps' | 'listi
         description: 'Opens VS Code with the server filled in. Select Install there.',
         install: { label: 'Add to VS Code', href: buildVsCodeInstallLink(serverUrl) },
         alternative: {
-          label: 'Or, if you use Copilot CLI:',
+          label: 'Use Copilot CLI instead',
           command: `copilot mcp add --transport http ${SERVER_NAME} ${serverUrl}`,
         },
       },

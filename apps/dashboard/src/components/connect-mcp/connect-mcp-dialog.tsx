@@ -1,37 +1,63 @@
-import * as TabsPrimitive from '@radix-ui/react-tabs';
-import { useState } from 'react';
-import { RiArrowRightUpLine, RiBookMarkedLine, RiPlugLine } from 'react-icons/ri';
+import { type ReactNode, useState } from 'react';
+import { RiArrowDownSLine, RiArrowRightUpLine, RiBookMarkedLine, RiPlugLine } from 'react-icons/ri';
 import { Button } from '@/components/primitives/button';
-import { CodeBlock } from '@/components/primitives/code-block';
-import { CopyButton } from '@/components/primitives/copy-button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/primitives/collapsible';
 import { CopyableTerminalBlock } from '@/components/primitives/copyable-terminal-block';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/primitives/dialog';
-import { CopyPromptLink } from '@/components/welcome/home/copy-prompt-link';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/primitives/dialog';
+import {
+  SegmentedControl,
+  SegmentedControlList,
+  SegmentedControlTrigger,
+} from '@/components/primitives/segmented-control';
+import { TabsContent } from '@/components/primitives/tabs';
+import { CopyPromptButton, CopyPromptLink } from '@/components/welcome/home/copy-prompt-link';
 import { buildConnectMcpPrompt, getMcpServerUrl, MCP_DOCS_URL } from '@/components/welcome/home/get-started-prompts';
+import { StepIndicator } from '@/components/welcome/home/setup-steps-card';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
 import { TelemetryEvent } from '@/utils/telemetry';
+import { cn } from '@/utils/ui';
 import {
   getDefaultMcpClientId,
   getMcpClient,
   MCP_CLIENTS,
   type McpClient,
   type McpClientId,
-  type McpClientListing,
   type McpClientStep,
   type McpStepContent,
 } from './mcp-clients';
 
 const CHECK_PROMPT = 'List my Novu workflows.';
 
-type ConnectMcpAction = 'select-client' | 'install' | 'open-listing' | 'open-docs' | 'copy-prompt';
+const CARD_SHADOW =
+  'shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]';
+
+type ConnectMcpAction =
+  | 'select-client'
+  | 'install'
+  | 'open-listing'
+  | 'open-docs'
+  | 'copy-prompt'
+  | 'copy-check-prompt';
+
+/** The grey tray with a label and a white card in it, as on the Get started screen. */
+function Section({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section className="bg-bg-weak flex flex-col rounded-[10px] p-1">
+      <h3 className="text-text-soft text-code-xs font-code px-2 py-1.5 font-medium uppercase leading-4 tracking-wider">
+        {label}
+      </h3>
+      <div className={cn('bg-bg-white rounded-md', CARD_SHADOW)}>{children}</div>
+    </section>
+  );
+}
 
 function ExternalLinkButton({ label, href, onClick }: { label: string; href: string; onClick: () => void }) {
   return (
-    <Button asChild variant="secondary" mode="outline" size="xs" className="w-fit">
+    <Button asChild variant="secondary" mode="outline" size="2xs" className="shrink-0">
       <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}>
         {label}
-        <RiArrowRightUpLine className="size-4" aria-hidden />
+        <RiArrowRightUpLine className="size-3.5" aria-hidden />
       </a>
     </Button>
   );
@@ -40,63 +66,139 @@ function ExternalLinkButton({ label, href, onClick }: { label: string; href: str
 function StepContent({ content: { command, configFile, serverUrl } }: { content: McpStepContent }) {
   return (
     <>
-      {command ? <CopyableTerminalBlock displayCommand={command} copyCommand={command} /> : null}
-      {configFile ? <CodeBlock title={configFile.path} code={configFile.code} language="json" theme="light" /> : null}
+      {command ? (
+        <CopyableTerminalBlock
+          displayCommand={command}
+          copyCommand={command}
+          commandClassName="min-w-0 whitespace-pre-wrap break-words"
+        />
+      ) : null}
+      {configFile ? (
+        <CopyableTerminalBlock title={configFile.path} displayCommand={configFile.code} copyCommand={configFile.code} />
+      ) : null}
       {serverUrl ? (
-        <div className="border-stroke-soft flex items-center justify-between gap-2 rounded-lg border py-1.5 pl-3 pr-1.5">
-          <code className="text-text-strong text-code-xs font-code min-w-0 truncate">{serverUrl}</code>
-          <CopyButton valueToCopy={serverUrl} size="xs" ariaLabel="Copy the server URL" />
-        </div>
+        <CopyableTerminalBlock title="Server URL" displayCommand={serverUrl} copyCommand={serverUrl} />
       ) : null}
     </>
   );
 }
 
-function ClientStep({ number, step, onInstall }: { number: number; step: McpClientStep; onInstall: () => void }) {
+/** The other way to do a step. It stays closed, so the step shows one thing to do. */
+function StepAlternative({ alternative }: { alternative: NonNullable<McpClientStep['alternative']> }) {
   return (
-    <li className="flex gap-3">
-      <span
-        aria-hidden
-        className="bg-bg-weak text-text-sub text-label-xs flex size-5 shrink-0 items-center justify-center rounded-full"
-      >
-        {number}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex flex-col gap-0.5">
-          <h3 className="text-text-strong text-label-sm">{step.title}</h3>
-          {step.description ? <p className="text-text-sub text-paragraph-xs">{step.description}</p> : null}
+    <Collapsible className="flex flex-col gap-2">
+      <CollapsibleTrigger className="text-text-sub hover:text-text-strong text-label-xs group flex w-fit cursor-pointer items-center gap-0.5 transition-colors">
+        {alternative.label}
+        <RiArrowDownSLine className="size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <StepContent content={alternative} />
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+function ClientStep({
+  index,
+  step,
+  isLast = false,
+  action,
+}: {
+  index: number;
+  step: McpClientStep;
+  isLast?: boolean;
+  action?: ReactNode;
+}) {
+  const hasContent = Boolean(step.command || step.configFile || step.serverUrl || step.alternative);
+
+  return (
+    <li className="flex items-stretch gap-4">
+      <div className="flex w-5 shrink-0 flex-col items-center self-stretch">
+        <div className={cn('h-2 w-px', index === 1 ? 'bg-transparent' : 'bg-stroke-soft')} />
+        <StepIndicator status="pending" index={index} />
+        <div className={cn('w-px flex-1', isLast ? 'bg-transparent' : 'bg-stroke-soft')} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-3 py-2.5">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-[200px] flex-1 flex-col">
+            <h4 className="text-text-strong text-label-sm leading-5">{step.title}</h4>
+            {step.description ? (
+              <p className="text-text-soft text-paragraph-xs mt-1 leading-4">{step.description}</p>
+            ) : null}
+          </div>
+          {action}
         </div>
-        {step.install ? (
-          <ExternalLinkButton label={step.install.label} href={step.install.href} onClick={onInstall} />
-        ) : null}
-        <StepContent content={step} />
-        {step.alternative ? (
-          <>
-            <p className="text-text-sub text-paragraph-xs">{step.alternative.label}</p>
-            <StepContent content={step.alternative} />
-          </>
+        {hasContent ? (
+          <div className="flex flex-col gap-2">
+            <StepContent content={step} />
+            {step.alternative ? <StepAlternative alternative={step.alternative} /> : null}
+          </div>
         ) : null}
       </div>
     </li>
   );
 }
 
-function ClientListing({ listing, onOpen }: { listing: McpClientListing; onOpen: () => void }) {
-  return (
-    <div className="border-stroke-soft bg-bg-weak flex flex-col gap-2 rounded-lg border p-3">
-      <div className="flex flex-col gap-0.5">
-        <h3 className="text-text-strong text-label-sm">{listing.title}</h3>
-        <p className="text-text-sub text-paragraph-xs">{listing.description}</p>
-      </div>
-      <ExternalLinkButton label={listing.label} href={listing.href} onClick={onOpen} />
-    </div>
-  );
+function ClientIcon({ client }: { client: McpClient }) {
+  if (!client.icon) return <RiPlugLine className="size-3.5 shrink-0" aria-hidden />;
+
+  return <img src={client.icon} alt="" className="size-3.5 shrink-0" />;
 }
 
-function ClientIcon({ client }: { client: McpClient }) {
-  if (!client.icon) return <RiPlugLine className="text-text-sub size-5" aria-hidden />;
+function ClientGuide({
+  client,
+  serverUrl,
+  onAction,
+}: {
+  client: McpClient;
+  serverUrl: string;
+  onAction: (action: ConnectMcpAction) => void;
+}) {
+  const steps = client.buildSteps(serverUrl);
+  const { listing } = client;
 
-  return <img src={client.icon} alt="" className="size-5" />;
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Section label={client.id === 'other' ? 'Set up your client' : `Set up ${client.label}`}>
+        <ol className="flex flex-col px-4 py-2">
+          {steps.map((step, index) => (
+            <ClientStep
+              key={step.title}
+              index={index + 1}
+              step={step}
+              action={
+                step.install ? (
+                  <ExternalLinkButton
+                    label={step.install.label}
+                    href={step.install.href}
+                    onClick={() => onAction('install')}
+                  />
+                ) : null
+              }
+            />
+          ))}
+          <ClientStep
+            index={steps.length + 1}
+            step={{ title: 'Check that it works', description: `Ask your agent: “${CHECK_PROMPT}”` }}
+            isLast
+            action={<CopyPromptLink prompt={CHECK_PROMPT} onCopied={() => onAction('copy-check-prompt')} />}
+          />
+        </ol>
+      </Section>
+
+      {listing ? (
+        <Section label={`On ${listing.marketplace}`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+            <div className="flex min-w-[200px] flex-1 flex-col">
+              <h4 className="text-text-strong text-label-sm leading-5">{listing.title}</h4>
+              <p className="text-text-soft text-paragraph-xs mt-1 leading-4">{listing.description}</p>
+            </div>
+            <ExternalLinkButton label="View plugin" href={listing.href} onClick={() => onAction('open-listing')} />
+          </div>
+        </Section>
+      ) : null}
+    </div>
+  );
 }
 
 type ConnectMcpDialogProps = {
@@ -126,71 +228,67 @@ export function ConnectMcpDialog({ open, onOpenChange, source }: ConnectMcpDialo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] w-[640px] flex-col gap-0 overflow-hidden p-0">
-        <DialogHeader className="p-4 pr-12">
-          <DialogTitle>Connect Novu MCP</DialogTitle>
-          <DialogDescription className="text-text-sub text-paragraph-xs">
-            Let your coding agent create and edit your workflows for you. Choose your agent to see its steps.
-          </DialogDescription>
-        </DialogHeader>
+      {/* Held at the top, not centered: the guides differ in height, and the picker must not move between them.
+          `&&` outranks the `!important` centering of DialogContent. */}
+      <DialogContent className="[&&]:top-[12vh]! [&&]:translate-y-0! flex max-h-[76vh] w-[680px] flex-col gap-0 overflow-hidden rounded-xl p-0">
+        <div className="flex items-center gap-3 p-4 pb-3 pr-12">
+          <div
+            className={cn('bg-bg-white flex size-10 shrink-0 items-center justify-center rounded-xl', CARD_SHADOW)}
+            aria-hidden
+          >
+            <img src="/images/novu.svg" alt="" className="size-6" />
+          </div>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <DialogTitle className="text-text-strong text-label-sm tracking-normal">Connect Novu MCP</DialogTitle>
+            <DialogDescription className="text-text-soft text-paragraph-xs">
+              Let your coding agent create and edit your workflows for you.
+            </DialogDescription>
+          </div>
+        </div>
 
-        <TabsPrimitive.Root value={clientId} onValueChange={handleSelect} className="flex min-h-0 flex-1 flex-col">
-          <TabsPrimitive.List aria-label="Your agent" className="grid grid-cols-3 gap-2 px-4 pb-4 sm:grid-cols-6">
+        <SegmentedControl value={clientId} onValueChange={handleSelect} className="flex min-h-0 flex-1 flex-col">
+          <div className="shrink-0 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
+            <SegmentedControlList aria-label="Your agent" className="min-w-max auto-cols-auto">
+              {MCP_CLIENTS.map((client) => (
+                <SegmentedControlTrigger
+                  key={client.id}
+                  value={client.id}
+                  className="text-label-xs focus-visible:ring-stroke-strong cursor-pointer px-2 focus-visible:ring-1"
+                >
+                  <ClientIcon client={client} />
+                  {client.label}
+                </SegmentedControlTrigger>
+              ))}
+            </SegmentedControlList>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
             {MCP_CLIENTS.map((client) => (
-              <TabsPrimitive.Trigger
-                key={client.id}
-                value={client.id}
-                className="border-stroke-soft text-text-sub text-label-xs hover:bg-bg-weak data-[state=active]:border-stroke-strong data-[state=active]:text-text-strong focus-visible:ring-ring flex cursor-pointer flex-col items-center gap-1.5 whitespace-nowrap rounded-lg border px-1 py-2.5 transition-colors focus-visible:outline-hidden focus-visible:ring-2"
-              >
-                <ClientIcon client={client} />
-                {client.label}
-              </TabsPrimitive.Trigger>
+              <TabsContent key={client.id} value={client.id}>
+                <ClientGuide client={client} serverUrl={serverUrl} onAction={track} />
+              </TabsContent>
             ))}
-          </TabsPrimitive.List>
+          </div>
+        </SegmentedControl>
 
-          {MCP_CLIENTS.map((client) => {
-            const steps = client.buildSteps(serverUrl);
-
-            return (
-              <TabsPrimitive.Content
-                key={client.id}
-                value={client.id}
-                className="border-stroke-soft min-h-0 flex-1 overflow-y-auto border-t p-4 focus-visible:outline-hidden"
-              >
-                <ol className="flex flex-col gap-5">
-                  {steps.map((step, index) => (
-                    <ClientStep key={step.title} number={index + 1} step={step} onInstall={() => track('install')} />
-                  ))}
-                  <ClientStep
-                    number={steps.length + 1}
-                    step={{ title: 'Check that it works', description: `Ask your agent: “${CHECK_PROMPT}”` }}
-                    onInstall={() => track('install')}
-                  />
-                </ol>
-                {client.listing ? (
-                  <div className="mt-5">
-                    <ClientListing listing={client.listing} onOpen={() => track('open-listing')} />
-                  </div>
-                ) : null}
-              </TabsPrimitive.Content>
-            );
-          })}
-        </TabsPrimitive.Root>
-
-        <div className="border-stroke-soft bg-bg-weak flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+        <div className="border-stroke-weak flex shrink-0 flex-wrap items-center justify-between gap-2 border-t bg-[#fbfbfb] px-4 py-3">
           <a
             href={MCP_DOCS_URL}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => track('open-docs')}
-            className="text-text-sub hover:text-text-strong text-label-xs flex items-center gap-1 transition-colors"
+            className="text-text-sub hover:text-text-strong text-paragraph-xs flex items-center gap-2 underline underline-offset-2 transition-colors"
           >
-            <RiBookMarkedLine className="size-3.5" aria-hidden />
+            <RiBookMarkedLine className="size-3.5 shrink-0" aria-hidden />
             Learn more in docs
           </a>
-          <div className="text-text-soft text-paragraph-xs flex items-center gap-1.5">
-            Or let your agent do it:
-            <CopyPromptLink prompt={buildConnectMcpPrompt(apiUrl)} onCopied={() => track('copy-prompt')} />
+          <div className="flex items-center gap-2">
+            <span className="text-text-soft text-paragraph-xs">Or let your agent do it</span>
+            <CopyPromptButton
+              prompt={buildConnectMcpPrompt(apiUrl)}
+              onCopied={() => track('copy-prompt')}
+              className="w-auto"
+            />
           </div>
         </div>
       </DialogContent>
