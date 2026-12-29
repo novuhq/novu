@@ -1,3 +1,4 @@
+import { SubscriberRepository } from '@novu/dal';
 import { ChatProviderIdEnum, HIDDEN_VALUE, PushProviderIdEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
@@ -58,13 +59,132 @@ describe('Saving masked subscriber values under Hide - /v2/subscribers, /v1/subs
     });
   });
 
-  it('refuses a masked email, which fails its format check, and keeps the stored one', async () => {
+  it('keeps the stored email an Author sends back masked on a PATCH, and saves what they changed', async () => {
     const { subscriberId } = await createSubscriber(session);
     await signInAsAuthor(session);
 
-    await session.testAgent.patch(`/v2/subscribers/${subscriberId}`).send({ email: H }).expect(422);
+    await session.testAgent
+      .patch(`/v2/subscribers/${subscriberId}`)
+      .send({ firstName: 'Augusta', email: H })
+      .expect(200);
+
+    expect(await readAsOwner(subscriberId)).to.deep.include({ firstName: 'Augusta', email: PROFILE.email });
+  });
+
+  it('refuses a masked email with none stored, or with dots inside a longer text, naming it', async () => {
+    const { subscriberId } = await createSubscriber(session);
+    await session.testAgent.post('/v2/subscribers').send({ subscriberId: 'no-email' }).expect(201);
+    await signInAsAuthor(session);
+
+    for (const [id, email] of [
+      ['no-email', H],
+      [subscriberId, `${H}@example.com`],
+    ]) {
+      const { body } = await session.testAgent.patch(`/v2/subscribers/${id}`).send({ email }).expect(400);
+      expect(body.message).to.equal("Hidden values can't be saved: email. Leave hidden fields out.");
+    }
 
     expect((await readAsOwner(subscriberId)).email).to.equal(PROFILE.email);
+  });
+
+  it('keeps a stored email that is not valid, without showing it to the Author in an error', async () => {
+    const { subscriberId } = await createSubscriber(session);
+    await new SubscriberRepository().update(
+      { _environmentId: session.environment._id, subscriberId },
+      { $set: { email: 'legacy-email' } }
+    );
+    await signInAsAuthor(session);
+
+    await session.testAgent
+      .patch(`/v2/subscribers/${subscriberId}`)
+      .send({ firstName: 'Augusta', email: H })
+      .expect(200);
+
+    expect(await readAsOwner(subscriberId)).to.deep.include({ firstName: 'Augusta', email: 'legacy-email' });
+  });
+
+  it('saves an email holding dots that is valid when an Owner sends it, as their own value', async () => {
+    const { subscriberId } = await createSubscriber(session);
+    const email = `${H}@example.com`;
+
+    await session.testAgent.patch(`/v2/subscribers/${subscriberId}`).send({ email }).expect(200);
+
+    expect((await readAsOwner(subscriberId)).email).to.equal(email);
+  });
+
+  it('still checks the format of an email: an invalid one for an Author, and dots for an Owner', async () => {
+    const { subscriberId } = await createSubscriber(session);
+    const patchEmail = (email: string) =>
+      session.testAgent.patch(`/v2/subscribers/${subscriberId}`).send({ email }).expect(422);
+
+    const { body: ownerDots } = await patchEmail(H);
+    const { body: ownerInvalid } = await patchEmail('not-an-email');
+    await signInAsAuthor(session);
+    const { body: authorInvalid } = await patchEmail('not-an-email');
+
+    expect(ownerInvalid.errors).to.be.an('object').that.is.not.empty;
+    expect(ownerDots.message).to.equal(ownerInvalid.message);
+    expect(ownerDots.errors).to.deep.equal(ownerInvalid.errors);
+    expect(authorInvalid.errors).to.deep.equal(ownerInvalid.errors);
+    expect((await readAsOwner(subscriberId)).email).to.equal(PROFILE.email);
+  });
+
+  it('keeps the stored custom data when an Author posts an existing subscriber without it', async () => {
+    const { subscriberId } = await createSubscriber(session);
+    await signInAsAuthor(session);
+
+    await session.testAgent.post('/v2/subscribers').send({ subscriberId, firstName: 'Augusta' }).expect(201);
+
+    expect(await readAsOwner(subscriberId)).to.deep.include({ firstName: 'Augusta', data: PROFILE.data });
+  });
+
+  it('replaces the stored custom data with what an Author posts, an empty object included', async () => {
+    const { subscriberId } = await createSubscriber(session);
+
+    await signInAsAuthor(session);
+    await session.testAgent
+      .post('/v2/subscribers')
+      .send({ subscriberId, data: { plan: 'free' } })
+      .expect(201);
+    expect((await readAsOwner(subscriberId)).data).to.deep.equal({ plan: 'free' });
+
+    await signInAsAuthor(session);
+    await session.testAgent.post('/v2/subscribers').send({ subscriberId, data: {} }).expect(201);
+    expect(await readAsOwner(subscriberId)).to.not.have.property('data');
+  });
+
+  it('clears the stored custom data when the Owner posts an existing subscriber without it', async () => {
+    const { subscriberId } = await createSubscriber(session);
+
+    await session.testAgent.post('/v2/subscribers').send({ subscriberId, firstName: 'Augusta' }).expect(201);
+
+    const stored = await readAsOwner(subscriberId);
+    expect(stored.firstName).to.equal('Augusta');
+    expect(stored).to.not.have.property('data');
+  });
+
+  it('creates a subscriber without custom data the same for an Author and the Owner', async () => {
+    await session.testAgent.post('/v2/subscribers').send({ subscriberId: 'by-owner' }).expect(201);
+    await signInAsAuthor(session);
+    await session.testAgent.post('/v2/subscribers').send({ subscriberId: 'by-author' }).expect(201);
+
+    const byAuthor = await readAsOwner('by-author');
+    const byOwner = await readAsOwner('by-owner');
+    expect(Object.keys(byAuthor)).to.deep.equal(Object.keys(byOwner));
+    expect(byAuthor.data).to.deep.equal(byOwner.data);
+  });
+
+  it('names custom data whole when an Author posts part of it masked, and saves nothing', async () => {
+    const { subscriberId } = await createSubscriber(session);
+    await signInAsAuthor(session);
+
+    const { body } = await session.testAgent
+      .post('/v2/subscribers')
+      .send({ subscriberId, lastName: 'Byron', data: { plan: H, seats: H, region: 'eu' } })
+      .expect(400);
+
+    expect(body.message).to.equal("Hidden values can't be saved: data. Leave hidden fields out.");
+    expect(await readAsOwner(subscriberId)).to.deep.include({ lastName: PROFILE.lastName, data: PROFILE.data });
   });
 
   it('refuses a create that holds a masked value, naming it', async () => {
@@ -75,7 +195,7 @@ describe('Saving masked subscriber values under Hide - /v2/subscribers, /v1/subs
       .send({ subscriberId: 'masked-create', firstName: H, data: { plan: H } })
       .expect(400);
 
-    expect(body.message).to.equal("Hidden values can't be saved: firstName, data.plan. Leave hidden fields out.");
+    expect(body.message).to.equal("Hidden values can't be saved: firstName, data. Leave hidden fields out.");
     await signInAsOwner(session);
     await session.testAgent.get('/v2/subscribers/masked-create').expect(404);
   });

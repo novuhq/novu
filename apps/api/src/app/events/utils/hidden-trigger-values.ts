@@ -1,4 +1,10 @@
-import { assertHiddenValuesRestored, containsHiddenValue, type IRedactionService } from '@novu/application-generic';
+import { BadRequestException } from '@nestjs/common';
+import {
+  assertHiddenValuesRestored,
+  containsHiddenValue,
+  findHiddenValuePaths,
+  type IRedactionService,
+} from '@novu/application-generic';
 import {
   type ISubscribersDefine,
   type TriggerRecipient,
@@ -8,10 +14,15 @@ import {
   type UserSessionData,
 } from '@novu/shared';
 
-/** The recipients of one trigger, as its request body names them. A broadcast names no `to`. */
-export type TriggerRecipientFields = { to?: TriggerRecipientsPayload; actor?: TriggerRecipientSubscriber };
+/** The fields of one trigger a caller may have copied from a masked response. A broadcast names no `to`. */
+export type TriggerFields = {
+  to?: TriggerRecipientsPayload;
+  actor?: TriggerRecipientSubscriber;
+  payload?: object;
+  overrides?: object;
+};
 
-type HiddenRecipientValuesOptions = {
+type HiddenTriggerValuesOptions = {
   user: UserSessionData;
   /** The Enterprise policy service; none in Community, where nobody is restricted. */
   redactionService?: IRedactionService;
@@ -20,22 +31,49 @@ type HiddenRecipientValuesOptions = {
 };
 
 /**
- * The triggers without the recipient and actor fields that a caller Hide restricts sent back as `••••••`. The worker
- * saves a trigger's `to` and `actor` onto the subscriber, so a request copied from a masked response (Requests, or the
- * Copilot acting for an Author) would overwrite the stored values; left out, the stored values stay. A recipient with
- * no subscriber ID left, or a topic holding a `••••••`, is a 400. An unrestricted caller's `••••••` is their own
- * value, and the caller's policy is looked up only when a recipient holds one.
+ * The triggers a caller Hide restricts may send, when they copied a `••••••` from a masked response (Requests, or the
+ * Copilot acting for an Author):
+ *
+ * - `to` and `actor` lose the masked fields. The worker saves both onto the subscriber, so a `••••••` would overwrite
+ *   the stored value; left out, it stays. A recipient with no subscriber ID left, or a topic holding a `••••••`, is a
+ *   400.
+ * - `payload` and `overrides` holding one are a 400. They have nothing stored to restore, and the message would show
+ *   the dots.
+ *
+ * An unrestricted caller's `••••••` is their own value. Every trigger passes here, so the caller's policy is looked up
+ * only when one holds a `••••••`.
  */
-export async function withoutHiddenRecipientValues<T extends TriggerRecipientFields>(
+export async function withoutHiddenTriggerValues<T extends TriggerFields>(
   triggers: T[],
-  { user, redactionService, listPath }: HiddenRecipientValuesOptions
+  options: HiddenTriggerValuesOptions
 ): Promise<T[]> {
-  const holdsHiddenValue = triggers.some(({ to, actor }) => containsHiddenValue(to) || containsHiddenValue(actor));
+  const { user, redactionService, listPath } = options;
 
-  if (!holdsHiddenValue || !redactionService || !(await redactionService.getPolicy(user)).restricted) {
+  if (!redactionService || !triggers.some(holdsHiddenValue) || !(await redactionService.getPolicy(user)).restricted) {
     return triggers;
   }
 
+  const kept = withoutHiddenRecipients(triggers, listPath);
+  assertNoHiddenContent(triggers, listPath);
+
+  return kept;
+}
+
+function holdsHiddenValue({ to, actor, payload, overrides }: TriggerFields): boolean {
+  return [to, actor, payload, overrides].some(containsHiddenValue);
+}
+
+/** Refuses a `payload` or `overrides` holding a `••••••`, naming each path as the request has it. */
+function assertNoHiddenContent(triggers: TriggerFields[], listPath?: string): void {
+  const content = triggers.map(({ payload, overrides }) => ({ payload, overrides }));
+  const paths = findHiddenValuePaths(listPath ? { [listPath]: content } : content[0]);
+
+  if (paths.length > 0) {
+    throw new BadRequestException(`Hidden values can't be sent: ${paths.join(', ')}. Send the real value instead.`);
+  }
+}
+
+function withoutHiddenRecipients<T extends TriggerFields>(triggers: T[], listPath?: string): T[] {
   const unresolvedPaths: string[] = [];
   const value = triggers.map((trigger, index) => {
     if (!containsHiddenValue(trigger.to) && !containsHiddenValue(trigger.actor)) {

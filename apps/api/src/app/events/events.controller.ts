@@ -45,7 +45,7 @@ import { ParseEventRequest, ParseEventRequestMulticastCommand } from './usecases
 import { ProcessBulkTrigger, ProcessBulkTriggerCommand } from './usecases/process-bulk-trigger';
 import { SendTestEmail, SendTestEmailCommand } from './usecases/send-test-email';
 import { TriggerEventToAll, TriggerEventToAllCommand } from './usecases/trigger-event-to-all';
-import { withoutHiddenRecipientValues } from './utils/hidden-recipient-values';
+import { withoutHiddenTriggerValues } from './utils/hidden-trigger-values';
 import { checkTriggerKillSwitch } from './utils/trigger-kill-switch';
 
 @ThrottlerCategory(ApiRateLimitCategoryEnum.TRIGGER)
@@ -65,7 +65,7 @@ export class EventsController {
     private parseEventRequest: ParseEventRequest,
     private processBulkTriggerUsecase: ProcessBulkTrigger,
     private featureFlagsService: FeatureFlagsService,
-    // Enterprise only: whether Hide restricts the caller, asked only when a trigger's recipients hold a ••••••.
+    // Enterprise only: whether Hide restricts the caller, asked only when a trigger holds a ••••••.
     @Optional() @Inject(REDACTION_SERVICE) private redactionService?: IRedactionService
   ) {}
 
@@ -96,7 +96,7 @@ export class EventsController {
     @Body() body: TriggerEventRequestDto
   ): Promise<TriggerEventResponseDto> {
     await checkTriggerKillSwitch(this.featureFlagsService, user);
-    const [{ to, actor }] = await withoutHiddenRecipientValues([body], {
+    const [{ to, actor }] = await withoutHiddenTriggerValues([body], {
       user,
       redactionService: this.redactionService,
     });
@@ -154,7 +154,7 @@ export class EventsController {
     @Req() req: RequestWithReqId
   ): Promise<TriggerEventResponseDto[]> {
     await checkTriggerKillSwitch(this.featureFlagsService, user);
-    const events = await withoutHiddenRecipientValues(body.events, {
+    const events = await withoutHiddenTriggerValues(body.events, {
       user,
       redactionService: this.redactionService,
       listPath: 'events',
@@ -199,7 +199,7 @@ export class EventsController {
     @Req() req: RequestWithReqId
   ): Promise<TriggerEventResponseDto> {
     await checkTriggerKillSwitch(this.featureFlagsService, user);
-    const [{ actor }] = await withoutHiddenRecipientValues([body], { user, redactionService: this.redactionService });
+    const [{ actor }] = await withoutHiddenTriggerValues([body], { user, redactionService: this.redactionService });
 
     return this.triggerEventToAll.execute(
       TriggerEventToAllCommand.create({

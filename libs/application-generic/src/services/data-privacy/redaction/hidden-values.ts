@@ -50,6 +50,11 @@ export function restoreHiddenValues<T extends RedactableValue>(
   return { value, unresolvedPaths };
 }
 
+/** Where a value holds a `••••••`, each path as a 400 names it: `payload.items.0.note`. */
+export function findHiddenValuePaths(value: RedactableValue): string[] {
+  return restoreHiddenValues(value, undefined).unresolvedPaths;
+}
+
 /** The restored value, or a 400 naming the hidden values that couldn't be restored. */
 export function assertHiddenValuesRestored<T>({ value, unresolvedPaths }: HiddenValuesRestoration<T>): T {
   if (unresolvedPaths.length > 0) {

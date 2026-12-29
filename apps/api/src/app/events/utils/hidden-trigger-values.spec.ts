@@ -12,7 +12,7 @@ import {
   type UserSessionData,
 } from '@novu/shared';
 import { expect } from 'chai';
-import { type TriggerRecipientFields, withoutHiddenRecipientValues } from './hidden-recipient-values';
+import { type TriggerFields, withoutHiddenTriggerValues } from './hidden-trigger-values';
 
 const H = HIDDEN_VALUE;
 const user = { _id: 'user-1', organizationId: 'organization-1', environmentId: 'environment-1' } as UserSessionData;
@@ -44,14 +44,14 @@ async function refusal(promise: Promise<unknown>): Promise<string> {
   throw new Error('expected a 400');
 }
 
-describe('withoutHiddenRecipientValues', () => {
-  const masked: TriggerRecipientFields = {
+describe('withoutHiddenTriggerValues', () => {
+  const masked: TriggerFields = {
     to: { subscriberId: 'sub-1', email: H, firstName: H, lastName: 'Byron', locale: 'en', data: { plan: H } },
     actor: { subscriberId: 'actor-1', firstName: H, avatar: 'https://example.com/a.png' },
   };
 
   it('leaves out each recipient and actor field holding a masked value, custom data whole, for a restricted caller', async () => {
-    const [kept] = await withoutHiddenRecipientValues([masked], {
+    const [kept] = await withoutHiddenTriggerValues([masked], {
       user,
       redactionService: redactionService(RESTRICTED),
     });
@@ -64,7 +64,7 @@ describe('withoutHiddenRecipientValues', () => {
     const topic = { type: TriggerRecipientsTypeEnum.TOPIC, topicKey: 'news', exclude: ['sub-9'] };
     const trigger = { to: ['sub-2', topic, { subscriberId: 'sub-3', phone: H, channels: [{ credentials: H }] }] };
 
-    const [kept] = await withoutHiddenRecipientValues([trigger] as TriggerRecipientFields[], {
+    const [kept] = await withoutHiddenTriggerValues([trigger] as TriggerFields[], {
       user,
       redactionService: redactionService(RESTRICTED),
     });
@@ -74,8 +74,8 @@ describe('withoutHiddenRecipientValues', () => {
 
   it('refuses a masked subscriber ID, a subscriber left without one and a topic holding a masked value', async () => {
     const service = redactionService(RESTRICTED);
-    const refuse = (trigger: TriggerRecipientFields) =>
-      refusal(withoutHiddenRecipientValues([trigger], { user, redactionService: service }));
+    const refuse = (trigger: TriggerFields) =>
+      refusal(withoutHiddenTriggerValues([trigger], { user, redactionService: service }));
     const message = (paths: string) => `Hidden values can't be saved: ${paths}. Leave hidden fields out.`;
 
     expect(await refuse({ to: H })).to.equal(message('to'));
@@ -84,7 +84,7 @@ describe('withoutHiddenRecipientValues', () => {
     expect(
       await refuse({
         to: [{ type: TriggerRecipientsTypeEnum.TOPIC, topicKey: 'news', exclude: [H] }],
-      } as TriggerRecipientFields)
+      } as TriggerFields)
     ).to.equal(message('to'));
     expect(await refuse({ to: 'sub-1', actor: H })).to.equal(message('actor'));
   });
@@ -95,11 +95,11 @@ describe('withoutHiddenRecipientValues', () => {
 
     expect(
       await refusal(
-        withoutHiddenRecipientValues([plain, { to: H }], { user, redactionService: service, listPath: 'events' })
+        withoutHiddenTriggerValues([plain, { to: H }], { user, redactionService: service, listPath: 'events' })
       )
     ).to.equal("Hidden values can't be saved: events.1.to. Leave hidden fields out.");
 
-    const kept = await withoutHiddenRecipientValues([plain, masked], {
+    const kept = await withoutHiddenTriggerValues([plain, masked], {
       user,
       redactionService: service,
       listPath: 'events',
@@ -107,20 +107,59 @@ describe('withoutHiddenRecipientValues', () => {
     expect(kept[0]).to.equal(plain);
   });
 
-  it("keeps an unrestricted caller's masked values, which are their own", async () => {
-    const triggers = [masked, { to: H }];
+  it('refuses masked values in the payload and overrides, naming each path once', async () => {
+    const service = redactionService(RESTRICTED);
+    const plain = { to: 'sub-1', payload: { code: '424242' }, overrides: {} };
+    const content = { to: 'sub-1', payload: { code: H, text: `Your code is ${H}` }, overrides: { sms: { from: H } } };
 
+    expect(await refusal(withoutHiddenTriggerValues([content], { user, redactionService: service }))).to.equal(
+      "Hidden values can't be sent: payload.code, payload.text, overrides.sms.from. Send the real value instead."
+    );
     expect(
-      await withoutHiddenRecipientValues(triggers, { user, redactionService: redactionService(UNRESTRICTED_POLICY) })
-    ).to.equal(triggers);
-    expect(await withoutHiddenRecipientValues(triggers, { user })).to.equal(triggers);
+      await refusal(
+        withoutHiddenTriggerValues([plain, content], { user, redactionService: service, listPath: 'events' })
+      )
+    ).to.equal(
+      "Hidden values can't be sent: events.1.payload.code, events.1.payload.text, events.1.overrides.sms.from. " +
+        'Send the real value instead.'
+    );
+    expect(service.lookups).to.equal(2);
   });
 
-  it('looks up the policy only when a recipient or the actor holds a masked value', async () => {
+  it('refuses a masked payload next to masked recipient fields it could leave out, and names recipients first', async () => {
     const service = redactionService(RESTRICTED);
-    const triggers = [{ to: { subscriberId: 'sub-1', email: 'ada@example.com' }, actor: 'actor-1' }];
+    const refuse = (trigger: TriggerFields) =>
+      refusal(withoutHiddenTriggerValues([trigger], { user, redactionService: service }));
 
-    expect(await withoutHiddenRecipientValues(triggers, { user, redactionService: service })).to.equal(triggers);
+    expect(await refuse({ ...masked, payload: { code: H } })).to.equal(
+      "Hidden values can't be sent: payload.code. Send the real value instead."
+    );
+    expect(await refuse({ to: H, payload: { code: H } })).to.equal(
+      "Hidden values can't be saved: to. Leave hidden fields out."
+    );
+  });
+
+  it("keeps an unrestricted caller's masked values, which are their own", async () => {
+    const triggers = [masked, { to: H, payload: { code: H }, overrides: { sms: { from: H } } }];
+
+    expect(
+      await withoutHiddenTriggerValues(triggers, { user, redactionService: redactionService(UNRESTRICTED_POLICY) })
+    ).to.equal(triggers);
+    expect(await withoutHiddenTriggerValues(triggers, { user })).to.equal(triggers);
+  });
+
+  it('looks up the policy only when a trigger holds a masked value', async () => {
+    const service = redactionService(RESTRICTED);
+    const triggers = [
+      {
+        to: { subscriberId: 'sub-1', email: 'ada@example.com' },
+        actor: 'actor-1',
+        payload: { code: '424242' },
+        overrides: { sms: { from: 'Acme' } },
+      },
+    ];
+
+    expect(await withoutHiddenTriggerValues(triggers, { user, redactionService: service })).to.equal(triggers);
     expect(service.lookups).to.equal(0);
   });
 });

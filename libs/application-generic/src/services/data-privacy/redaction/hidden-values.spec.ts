@@ -12,6 +12,7 @@ import {
   assertHiddenValuesRestored,
   assertNoHiddenValues,
   containsHiddenValue,
+  findHiddenValuePaths,
   restoreHiddenValues,
   restoreHiddenValuesFrom,
 } from './hidden-values';
@@ -99,6 +100,18 @@ describe('restoreHiddenValues', () => {
     expect(restoreHiddenValues(incoming, { data: { config: '{"otp":"1","region":"eu"}' } }).unresolvedPaths).toEqual([
       'data.config',
     ]);
+  });
+});
+
+describe('findHiddenValuePaths', () => {
+  it('names each place that holds a hidden value, inside a longer string too', () => {
+    const body = { payload: { name: 'Ada', items: [{ note: `Ref ${H}` }] }, overrides: { sms: { from: H } } };
+
+    expect(findHiddenValuePaths(body)).toEqual(['payload.items.0.note', 'overrides.sms.from']);
+  });
+
+  it('finds none in a value without hidden values', () => {
+    expect(findHiddenValuePaths({ payload: { name: 'Ada' }, overrides: undefined })).toEqual([]);
   });
 });
 
