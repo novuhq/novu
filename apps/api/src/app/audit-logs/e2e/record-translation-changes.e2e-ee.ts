@@ -209,7 +209,7 @@ describe('Audit log: translations #novu-v2', () => {
       return event.saves?.map(({ changes }) => {
         expect(changes.map((change) => change.field)).to.deep.equal(['content.welcome']);
 
-        return [changes[0].before, changes[0].after];
+        return [changes[0].before, changes[0].after] as const;
       });
     }
 
