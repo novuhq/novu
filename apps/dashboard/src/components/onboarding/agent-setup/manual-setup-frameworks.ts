@@ -230,6 +230,14 @@ export function describeTokenRoute(frameworkId: ManualSetupFrameworkId): { fileN
   return TOKEN_ROUTES[frameworkId];
 }
 
+/** The Prism language of a snippet's file. Svelte has no grammar of its own there, and is close to HTML. */
+export function languageOfFile(fileName: string): 'markup' | 'jsx' | 'tsx' {
+  if (fileName.endsWith('.svelte')) return 'markup';
+  if (fileName.endsWith('.js')) return 'jsx';
+
+  return 'tsx';
+}
+
 export type CodeSegment = { text: string; isFilled: boolean };
 
 /** The code cut at the filled-in values, so the screen can show them brighter. */

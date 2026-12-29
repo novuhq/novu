@@ -14,6 +14,7 @@ import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
 import { AgentSetupFigure, type AgentSetupFigureInbox, type AgentSetupFigureWorkflow } from './agent-setup-figure';
 import { formatAppHost } from './first-notification';
+import { HighlightedCode } from './highlighted-code';
 import { type LiveInbox, liveInboxOf } from './live-inbox';
 import {
   buildInboxSnippet,
@@ -26,7 +27,6 @@ import {
   type ManualSetupFrameworkId,
   PACKAGE_MANAGERS,
   type PackageManager,
-  splitAtFilledValues,
 } from './manual-setup-frameworks';
 import {
   FirstNotificationSteps,
@@ -214,18 +214,7 @@ function SourceCode({
       <span aria-hidden className="shrink-0 whitespace-pre text-right text-[#ffffff4d]">
         {Array.from({ length: lineCount }, (_, index) => index + 1).join('\n')}
       </span>
-      <pre className="font-code min-w-0 flex-1 whitespace-pre text-[#ffffffb8]">
-        {splitAtFilledValues(code, filledValues).map((segment, index) =>
-          segment.isFilled ? (
-            // The same value can be in the code twice, and the segments are never reordered.
-            <span key={`${segment.text}-${index}`} className="font-medium text-white">
-              {segment.text}
-            </span>
-          ) : (
-            segment.text
-          )
-        )}
-      </pre>
+      <HighlightedCode fileName={fileName} code={code} filledValues={filledValues} />
     </CodeBlock>
   );
 }
