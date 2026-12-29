@@ -1223,6 +1223,33 @@ describe('notifications changed by the API or another client', () => {
     ]);
   });
 
+  it('moves the seen ones out of an unseen list, and refreshes only the counts that depend on seen', async () => {
+    listPages.set('alice', [['3', '2', '1']]);
+    const Probe = () => {
+      useCounts({ filters: [{ seen: false }] });
+      useCounts({ filters: [{ read: false }] });
+      useCounts({ filters: [{ seen: false, archived: false }], realtime: false });
+
+      return null;
+    };
+    render(
+      <SignedInAs user="alice">
+        <Probe />
+      </SignedInAs>
+    );
+    const shown = await renderLists({ seen: false });
+    requests.length = 0;
+
+    await receive('notification_updated', ['3', '2'], { changes: { isSeen: true } });
+    await receive('unseen_count_changed', []);
+
+    expect(shown).toEqual([['1']]);
+    const counted = requests.filter(({ url }) => url.includes('/notifications/count'));
+    expect(counted.map(({ url }) => JSON.parse(new URL(url).searchParams.get('filters') ?? ''))).toEqual([
+      [{ seen: false }],
+    ]);
+  });
+
   it('leaves the list to the app with realtime off, also next to a list with realtime on', async () => {
     listPages.set('alice', [['2', '1']]);
     const shown = await renderLists({ realtime: false }, { read: false });

@@ -1,6 +1,6 @@
 import type { IWebSocketBulkJobDto, IWebSocketDataDto } from '@novu/application-generic';
 import type { MessageRef } from '@novu/dal';
-import { ChannelTypeEnum, WebSocketEventEnum } from '@novu/shared';
+import { ChannelTypeEnum, MessagesStatusEnum, WebSocketEventEnum } from '@novu/shared';
 import { chunk, groupBy } from 'es-toolkit';
 import type { InboxNotificationDto } from '../dtos/inbox-notification.dto';
 
@@ -23,19 +23,23 @@ type InboxUpdate = {
   notification?: InboxNotificationDto;
 };
 
+type InboxCountEvent = WebSocketEventEnum.UNREAD | WebSocketEventEnum.UNSEEN;
+
 type InboxJobsArgs =
   | [event: WebSocketEventEnum.ARCHIVED | WebSocketEventEnum.DELETED, messages: MessageRef[]]
-  | [event: WebSocketEventEnum.UPDATED, messages: MessageRef[], update: InboxUpdate];
+  | [event: WebSocketEventEnum.UPDATED, messages: MessageRef[], update: InboxUpdate, countEvent?: InboxCountEvent];
 
 /** Keeps one socket message small when a subscriber reads, archives or deletes everything. */
 const MAX_IDS_PER_EVENT = 500;
 
 /**
- * Builds the socket jobs that tell open Inboxes which notifications changed and refresh their unread count.
+ * Builds the socket jobs that tell open Inboxes which notifications changed and refresh their unread (or unseen) count.
  * An Inbox receives only the events of its own context. So each message is announced in the context it belongs to,
  * which an API request can leave out.
  */
-export function buildInboxJobs(...[event, messages, update]: InboxJobsArgs): IWebSocketBulkJobDto[] {
+export function buildInboxJobs(
+  ...[event, messages, update, countEvent = WebSocketEventEnum.UNREAD]: InboxJobsArgs
+): IWebSocketBulkJobDto[] {
   const inAppMessages = messages.filter((message) => message.channel === ChannelTypeEnum.IN_APP);
   const messagesByInbox = groupBy(inAppMessages, (message) =>
     JSON.stringify([message._subscriberId, [...(message.contextKeys ?? [])].sort()])
@@ -59,7 +63,7 @@ export function buildInboxJobs(...[event, messages, update]: InboxJobsArgs): IWe
       ...chunk(inboxMessages, MAX_IDS_PER_EVENT).map((batch) =>
         toJob({ event, payload: { notificationIds: batch.map((message) => message._id), ...update } })
       ),
-      toJob({ event: WebSocketEventEnum.UNREAD }),
+      toJob({ event: countEvent }),
     ];
   });
 }
@@ -76,8 +80,24 @@ export function getStatusChanges(before: InboxNotificationDto, after: InboxNotif
   return changes;
 }
 
-/** The jobs for messages that were marked as read or unread together, without a snapshot of each. */
-export function buildReadStatusJobs(messages: MessageRef[], isRead: boolean): IWebSocketBulkJobDto[] {
+/** The jobs for messages that were marked together, or for a single one that is given as `notification`. */
+export function buildStatusJobs(
+  messages: MessageRef[],
+  status: MessagesStatusEnum,
+  notification?: InboxNotificationDto
+): IWebSocketBulkJobDto[] {
+  if (status === MessagesStatusEnum.SEEN || status === MessagesStatusEnum.UNSEEN) {
+    const changes = { isSeen: status === MessagesStatusEnum.SEEN };
+
+    return buildInboxJobs(
+      WebSocketEventEnum.UPDATED,
+      messages,
+      { changes, ...(notification && { notification }) },
+      WebSocketEventEnum.UNSEEN
+    );
+  }
+
+  const isRead = status === MessagesStatusEnum.READ;
   const readAt = isRead ? new Date().toISOString() : null;
 
   return buildInboxJobs(WebSocketEventEnum.UPDATED, messages, { changes: { isSeen: true, isRead, readAt } });

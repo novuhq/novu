@@ -9,8 +9,7 @@ import {
 } from '@novu/application-generic';
 import { EnvironmentRepository, MessageRepository, SubscriberRepository } from '@novu/dal';
 import { ChannelTypeEnum, MessagesStatusEnum, WebhookEventEnum, WebhookObjectTypeEnum } from '@novu/shared';
-import { buildReadStatusJobs } from '../../../inbox/utils/inbox-jobs';
-import { mapMarkMessageToWebSocketEvent } from '../../../shared/helpers';
+import { buildStatusJobs } from '../../../inbox/utils/inbox-jobs';
 import { MarkAllMessagesAsCommand } from './mark-all-messages-as.command';
 
 @Injectable()
@@ -84,25 +83,7 @@ export class MarkAllMessagesAs {
       await Promise.all(webhookPromises);
     }
 
-    const eventMessage = mapMarkMessageToWebSocketEvent(command.markAs);
-
-    if (command.markAs === MessagesStatusEnum.READ || command.markAs === MessagesStatusEnum.UNREAD) {
-      void this.webSocketsQueueService.addBulk(
-        buildReadStatusJobs(updatedMessages, command.markAs === MessagesStatusEnum.READ)
-      );
-    } else if (eventMessage !== undefined) {
-      void this.webSocketsQueueService.add({
-        name: 'sendMessage',
-        data: {
-          event: eventMessage,
-          userId: subscriber._id,
-          _environmentId: command.environmentId,
-          _organizationId: subscriber._organizationId,
-          contextKeys: [],
-        },
-        groupId: subscriber._organizationId,
-      });
-    }
+    void this.webSocketsQueueService.addBulk(buildStatusJobs(updatedMessages, command.markAs));
 
     this.analyticsService.track(
       `Mark all messages as ${command.markAs}- [Notification Center]`,

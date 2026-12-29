@@ -34,15 +34,16 @@ const MESSAGE_REF_FIELDS = [
   '_subscriberId',
   'channel',
   'contextKeys',
+  'seen',
 ] as const satisfies ReadonlyArray<keyof MessageEntity>;
 
-/** Identifies a message and the Inbox that shows it. */
+/** Identifies a message and the Inbox that shows it, with whether it was seen when it was read from the database. */
 export type MessageRef = Pick<MessageEntity, (typeof MESSAGE_REF_FIELDS)[number]>;
 
 export type UpdatedMessages = {
   /** The updated messages, at most the first 100. */
   messages: MessageEntity[];
-  /** Every updated message. */
+  /** Every updated message, as it was before the update. */
   refs: MessageRef[];
 };
 
@@ -829,7 +830,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     archived?: boolean;
     snoozedUntil?: Date | null;
     contextKeys?: string[];
-  }): Promise<MessageEntity[]> {
+  }): Promise<UpdatedMessages> {
     const query: MessageQuery & EnforceEnvId = {
       _environmentId: environmentId,
       _subscriberId: subscriberId,
@@ -841,15 +842,13 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
       },
     };
 
-    const { messages } = await this.updateMessagesStatus({
+    return await this.updateMessagesStatus({
       query,
       seen,
       read,
       archived,
       snoozedUntil,
     });
-
-    return messages;
   }
 
   async updateMessagesFromToStatus({

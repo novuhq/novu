@@ -726,6 +726,23 @@ describe('NotificationsCache', () => {
         expect(idsIn({ limit: 10, ...unread })).toEqual(['2']);
       });
 
+      it('should move the ones that were seen between the lists of a custom Inbox', () => {
+        const [fresh, earlier] = [{ seen: false }, { seen: true }];
+        notificationsCache.set({ limit: 10, ...fresh }, page([listed('3'), listed('2')]));
+        notificationsCache.set({ limit: 10, ...earlier }, page([listed('1', { isSeen: true })]));
+
+        const change = {
+          notificationIds: ['2'],
+          changes: { isSeen: true },
+          notification: listed('2', { isSeen: true }),
+        };
+        notificationsCache.applyChange(change, fresh);
+        notificationsCache.applyChange(change, earlier);
+
+        expect(idsIn({ limit: 10, ...fresh })).toEqual(['3']);
+        expect(idsIn({ limit: 10, ...earlier })).toEqual(['2', '1']);
+      });
+
       it.each([
         { entered: '4', expected: ['4', '3', '1'] },
         { entered: '2', expected: ['3', '2', '1'] },

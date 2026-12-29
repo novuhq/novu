@@ -5,7 +5,7 @@ import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
 
-const { ARCHIVED, DELETED, UNREAD, UPDATED } = WebSocketEventEnum;
+const { ARCHIVED, DELETED, UNREAD, UNSEEN, UPDATED } = WebSocketEventEnum;
 
 describe('Socket events for changed notifications #novu-v2', () => {
   const messageRepository = new MessageRepository();
@@ -239,6 +239,37 @@ describe('Socket events for changed notifications #novu-v2', () => {
     expect(others).to.deep.equal([]);
   });
 
+  for (const { name, send } of [
+    {
+      name: 'by id through the Inbox API',
+      send: () => inbox('post', '/seen').send({ notificationIds: [unread._id, read._id] }),
+    },
+    {
+      name: 'all through the subscribers API',
+      send: () => subscriberApi('post', '/seen'),
+    },
+  ]) {
+    it(`should tell the open Inbox only what was not seen before: ${name}`, async () => {
+      await messageRepository.update(
+        { _id: read._id, _environmentId: session.environment._id },
+        { $set: { seen: true } }
+      );
+
+      await send();
+
+      const [{ data: update }, { data: count }] = sentJobs();
+      expect(update).to.deep.include({ event: UPDATED, contextKeys: [] });
+      const { notification, ...payload } = (update?.payload ?? {}) as Record<string, unknown>;
+      expect(notification).to.deep.include({ id: unread._id, isSeen: true });
+      expect(payload).to.deep.equal({ notificationIds: [unread._id], changes: { isSeen: true } });
+      expect(count).to.deep.include({ event: UNSEEN, contextKeys: [] });
+
+      addBulk.resetHistory();
+      await send();
+      expect(sentJobs()).to.deep.equal([]);
+    });
+  }
+
   it('should tell the open Inbox about notifications marked through the v1 API', async () => {
     const v1 = (path: string, body: object) =>
       session.testAgent.post(`/v1/subscribers/${session.subscriberId}/messages/${path}`).send(body);
@@ -251,5 +282,15 @@ describe('Socket events for changed notifications #novu-v2', () => {
     expect(marked.changes).to.include({ isRead: true });
     expect(all.notificationIds).to.have.members([unread._id, read._id]);
     expect(all.changes).to.deep.equal({ isSeen: true, isRead: false, readAt: null });
+
+    addBulk.resetHistory();
+    await v1('mark-as', { messageId: read._id, markAs: 'unseen' });
+    await v1('mark-all', { markAs: 'seen' });
+
+    expect(sentUpdates()).to.deep.equal([
+      { notificationIds: [read._id], changes: { isSeen: false } },
+      { notificationIds: [read._id], changes: { isSeen: true } },
+    ]);
+    expect(sentJobs().filter(({ data }) => data?.event === UNSEEN)).to.have.length(2);
   });
 });

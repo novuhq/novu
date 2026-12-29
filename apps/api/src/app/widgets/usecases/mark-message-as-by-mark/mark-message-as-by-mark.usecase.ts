@@ -17,8 +17,7 @@ import {
   SubscriberRepository,
 } from '@novu/dal';
 import { MessagesStatusEnum, sanitizeMessageCta, WebhookEventEnum, WebhookObjectTypeEnum } from '@novu/shared';
-import { buildReadStatusJobs } from '../../../inbox/utils/inbox-jobs';
-import { mapMarkMessageToWebSocketEvent } from '../../../shared/helpers';
+import { buildStatusJobs } from '../../../inbox/utils/inbox-jobs';
 import { MessageResponseDto } from '../../dtos/message-response.dto';
 import { MarkMessageAsByMarkCommand } from './mark-message-as-by-mark.command';
 
@@ -67,7 +66,7 @@ export class MarkMessageAsByMark {
       contextKeys: command.contextKeys,
     });
 
-    await this.updateServices(command, subscriber, updatedMessages, command.markAs);
+    await this.updateServices(command, updatedMessages, command.markAs);
 
     if (command.markAs !== MessagesStatusEnum.UNSEEN) {
       let eventType = WebhookEventEnum.MESSAGE_SEEN;
@@ -96,12 +95,12 @@ export class MarkMessageAsByMark {
     return updatedMessages.map(mapMessageEntityToResponseDto);
   }
 
-  private async updateServices(command: MarkMessageAsByMarkCommand, subscriber, messages, markAs: MessagesStatusEnum) {
-    if (markAs === MessagesStatusEnum.READ || markAs === MessagesStatusEnum.UNREAD) {
-      void this.webSocketsQueueService.addBulk(buildReadStatusJobs(messages, markAs === MessagesStatusEnum.READ));
-    } else {
-      this.updateSocketCount(subscriber, markAs);
-    }
+  private async updateServices(
+    command: MarkMessageAsByMarkCommand,
+    messages: MessageEntity[],
+    markAs: MessagesStatusEnum
+  ) {
+    void this.webSocketsQueueService.addBulk(buildStatusJobs(messages, markAs));
 
     // "[Notification Center]" analytics event removed; the "[API]" one is kept
     if (command.__source !== 'notification_center') {
@@ -113,26 +112,6 @@ export class MarkMessageAsByMark {
         });
       }
     }
-  }
-
-  private updateSocketCount(subscriber: SubscriberEntity, markAs: MessagesStatusEnum) {
-    const eventMessage = mapMarkMessageToWebSocketEvent(markAs);
-
-    if (eventMessage === undefined) {
-      return;
-    }
-
-    void this.webSocketsQueueService.add({
-      name: 'sendMessage',
-      data: {
-        event: eventMessage,
-        userId: subscriber._id,
-        _environmentId: subscriber._environmentId,
-        _organizationId: subscriber._organizationId,
-        contextKeys: [],
-      },
-      groupId: subscriber._organizationId,
-    });
   }
 
   @CachedResponse({

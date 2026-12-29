@@ -13,17 +13,20 @@ import {
   StepType,
   WebSocketsQueueService,
 } from '@novu/application-generic';
-import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageRepository } from '@novu/dal';
+import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageRef, MessageRepository } from '@novu/dal';
 import {
+  ChannelTypeEnum,
   DeliveryLifecycleStatusEnum,
+  MessagesStatusEnum,
   normalizeTagGroups,
   WebhookEventEnum,
   WebhookObjectTypeEnum,
-  WebSocketEventEnum,
 } from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
 import { AnalyticsEventsEnum } from '../../utils';
+import { buildStatusJobs } from '../../utils/inbox-jobs';
+import { mapToDto } from '../../utils/notification-mapper';
 import { validateDataStructure } from '../../utils/validate-data';
 import { MarkNotificationsAsSeenCommand } from './mark-notifications-as-seen.command';
 
@@ -44,7 +47,7 @@ export class MarkNotificationsAsSeen {
   }
 
   async execute(command: MarkNotificationsAsSeenCommand): Promise<void> {
-    const { notificationIds, contextKeys } = command;
+    const { notificationIds } = command;
 
     // Return early if notificationIds is an empty array
     if (notificationIds && notificationIds.length === 0) {
@@ -71,21 +74,19 @@ export class MarkNotificationsAsSeen {
     }
 
     // If notificationIds are provided, use them; otherwise use filters
-    if (notificationIds && notificationIds.length > 0) {
-      await this.markByIds({
-        command,
-        notificationIds,
-        environment,
-        subscriberId: subscriber.subscriberId,
-        _subscriberId: subscriber._id,
-      });
-    } else {
-      await this.markByFilters({
-        command,
-        subscriberId: subscriber.subscriberId,
-        _subscriberId: subscriber._id,
-      });
-    }
+    const refs = notificationIds?.length
+      ? await this.markByIds({
+          command,
+          notificationIds,
+          environment,
+          subscriberId: subscriber.subscriberId,
+          _subscriberId: subscriber._id,
+        })
+      : await this.markByFilters({
+          command,
+          subscriberId: subscriber.subscriberId,
+          _subscriberId: subscriber._id,
+        });
 
     await Promise.all([
       this.invalidateCache.invalidateQuery({
@@ -96,17 +97,24 @@ export class MarkNotificationsAsSeen {
       }),
     ]);
 
-    void this.webSocketsQueueService.add({
-      name: 'sendMessage',
-      data: {
-        event: WebSocketEventEnum.UNSEEN,
-        userId: subscriber._id,
-        _environmentId: command.environmentId,
-        _organizationId: subscriber._organizationId,
-        contextKeys: contextKeys ?? [],
-      },
-      groupId: subscriber._organizationId,
-    });
+    await this.updateOpenInboxes(refs);
+  }
+
+  /** An Inbox marks what it shows as seen each time it opens, so only what was not seen before is announced. */
+  private async updateOpenInboxes(refs: MessageRef[]): Promise<void> {
+    const changed = refs.filter(({ channel, seen }) => channel === ChannelTypeEnum.IN_APP && !seen);
+    const [single] = changed.length === 1 ? changed : [];
+    const message =
+      single &&
+      (await this.messageRepository.findOneForInbox({
+        _environmentId: single._environmentId,
+        _subscriberId: single._subscriberId,
+        _id: single._id,
+      }));
+
+    void this.webSocketsQueueService.addBulk(
+      buildStatusJobs(changed, MessagesStatusEnum.SEEN, message ? mapToDto(message) : undefined)
+    );
   }
 
   private async markByIds({
@@ -121,19 +129,21 @@ export class MarkNotificationsAsSeen {
     environment: EnvironmentEntity;
     subscriberId: string;
     _subscriberId: string;
-  }): Promise<void> {
+  }): Promise<MessageRef[]> {
     const BATCH_SIZE = 50;
     const updatedMessages: MessageEntity[] = [];
+    const updatedRefs: MessageRef[] = [];
 
     for (const idChunk of this.chunkArray(notificationIds, BATCH_SIZE)) {
-      const batchResults = await this.messageRepository.updateMessagesStatusByIds({
+      const { messages, refs } = await this.messageRepository.updateMessagesStatusByIds({
         environmentId: command.environmentId,
         subscriberId: _subscriberId,
         contextKeys: command.contextKeys,
         ids: idChunk,
         seen: true,
       });
-      updatedMessages.push(...batchResults);
+      updatedMessages.push(...messages);
+      updatedRefs.push(...refs);
     }
 
     await this.processWebhooksInBatches(updatedMessages, command, subscriberId, environment);
@@ -151,6 +161,8 @@ export class MarkNotificationsAsSeen {
       method: 'by_ids',
       count: notificationIds.length,
     });
+
+    return updatedRefs;
   }
 
   private async markByFilters({
@@ -161,7 +173,7 @@ export class MarkNotificationsAsSeen {
     command: MarkNotificationsAsSeenCommand;
     subscriberId: string;
     _subscriberId: string;
-  }): Promise<void> {
+  }): Promise<MessageRef[]> {
     const fromFilters: Record<string, unknown> = {};
 
     if (command.tags) {
@@ -173,7 +185,7 @@ export class MarkNotificationsAsSeen {
       fromFilters.data = parsedData;
     }
 
-    const { messages } = await this.messageRepository.updateMessagesFromToStatus({
+    const { messages, refs } = await this.messageRepository.updateMessagesFromToStatus({
       environmentId: command.environmentId,
       subscriberId: _subscriberId,
       contextKeys: command.contextKeys,
@@ -196,6 +208,8 @@ export class MarkNotificationsAsSeen {
       method: 'by_filters',
       filters: fromFilters,
     });
+
+    return refs;
   }
 
   private parseData(data?: string): unknown {

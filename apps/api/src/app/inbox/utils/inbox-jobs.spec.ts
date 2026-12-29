@@ -1,8 +1,8 @@
 import type { MessageRef } from '@novu/dal';
-import { ChannelTypeEnum, WebSocketEventEnum } from '@novu/shared';
+import { ChannelTypeEnum, MessagesStatusEnum, WebSocketEventEnum } from '@novu/shared';
 import { expect } from 'chai';
 import type { InboxNotificationDto } from '../dtos/inbox-notification.dto';
-import { buildInboxJobs, getStatusChanges } from './inbox-jobs';
+import { buildInboxJobs, buildStatusJobs, getStatusChanges } from './inbox-jobs';
 
 const _environmentId = 'environment-1';
 const _organizationId = 'organization-1';
@@ -13,6 +13,7 @@ const message = (_id: string, overrides: Partial<MessageRef> = {}): MessageRef =
   _organizationId,
   _subscriberId: 'subscriber-1',
   channel: ChannelTypeEnum.IN_APP,
+  seen: false,
   ...overrides,
 });
 
@@ -77,6 +78,23 @@ describe('buildInboxJobs', () => {
       messages.map(({ _id }) => _id)
     );
   });
+});
+
+describe('buildStatusJobs', () => {
+  for (const { status, isSeen } of [
+    { status: MessagesStatusEnum.SEEN, isSeen: true },
+    { status: MessagesStatusEnum.UNSEEN, isSeen: false },
+  ]) {
+    it(`should send only the seen status and refresh the unseen count: ${status}`, () => {
+      expect(buildStatusJobs([message('1'), message('2')], status)).to.deep.equal([
+        job({
+          event: WebSocketEventEnum.UPDATED,
+          payload: { notificationIds: ['1', '2'], changes: { isSeen } },
+        }),
+        job({ event: WebSocketEventEnum.UNSEEN }),
+      ]);
+    });
+  }
 });
 
 describe('getStatusChanges', () => {

@@ -96,7 +96,7 @@ describe('MarkManyNotificationsAs', () => {
     };
 
     getSubscriberMock.execute.resolves(mockSubscriber);
-    messageRepositoryMock.updateMessagesStatusByIds.resolves(mockMessage);
+    messageRepositoryMock.updateMessagesStatusByIds.resolves({ messages: mockMessage, refs: mockMessage });
     environmentRepositoryMock.findOne.resolves(mockEnvironment);
 
     await markManyNotificationsAs.execute(command);

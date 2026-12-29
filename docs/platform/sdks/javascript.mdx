@@ -666,7 +666,7 @@ The Novu client provides real-time event handling through WebSocket connections.
 - `notifications.notification_received`: Triggered when a new notification is received.
 - `notifications.notification_archived`: Triggered when notifications are archived, through the Novu API or by any client of the subscriber. `result.notificationIds` has their ids.
 - `notifications.notification_deleted`: Triggered when notifications are deleted, through the Novu API or by any client of the subscriber. `result.notificationIds` has their ids.
-- `notifications.notification_updated`: Triggered when notifications are read, unread, snoozed, unsnoozed or unarchived, through the Novu API or by any client of the subscriber. `result.notificationIds` has their ids and `result.changes` has the fields that changed, such as `isRead` or `isSnoozed`. When a single notification changed, `result.notification` has it. When a snooze ends, `notifications.notification_received` is triggered instead.
+- `notifications.notification_updated`: Triggered when notifications are seen, read, unread, snoozed, unsnoozed or unarchived, through the Novu API or by any client of the subscriber. `result.notificationIds` has their ids and `result.changes` has the fields that changed, such as `isSeen`, `isRead` or `isSnoozed`. When a single notification changed, `result.notification` has it. When a snooze ends, `notifications.notification_received` is triggered instead.
 - `notifications.unread_count_changed`: Triggered when the unread count changes.
 - `notifications.unseen_count_changed`: Triggered when the unseen count changes.
 - `preferences.schedule.get.pending`: Triggered when fetching a schedule starts.

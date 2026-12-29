@@ -8,11 +8,17 @@ import {
   WebSocketsQueueService,
 } from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageRepository } from '@novu/dal';
-import { normalizeTagGroups, WebhookEventEnum, WebhookObjectTypeEnum, WebSocketEventEnum } from '@novu/shared';
+import {
+  MessagesStatusEnum,
+  normalizeTagGroups,
+  WebhookEventEnum,
+  WebhookObjectTypeEnum,
+  WebSocketEventEnum,
+} from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
 import { AnalyticsEventsEnum } from '../../utils';
-import { buildInboxJobs, buildReadStatusJobs } from '../../utils/inbox-jobs';
+import { buildInboxJobs, buildStatusJobs } from '../../utils/inbox-jobs';
 import { validateDataStructure } from '../../utils/validate-data';
 import { UpdateAllNotificationsCommand } from './update-all-notifications.command';
 
@@ -95,7 +101,7 @@ export class UpdateAllNotifications {
     void this.webSocketsQueueService.addBulk(
       command.to.archived
         ? buildInboxJobs(WebSocketEventEnum.ARCHIVED, refs)
-        : buildReadStatusJobs(refs, Boolean(command.to.read))
+        : buildStatusJobs(refs, command.to.read ? MessagesStatusEnum.READ : MessagesStatusEnum.UNREAD)
     );
   }
 

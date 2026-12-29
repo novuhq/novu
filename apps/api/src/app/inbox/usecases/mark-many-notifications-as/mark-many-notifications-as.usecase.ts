@@ -42,7 +42,7 @@ export class MarkManyNotificationsAs {
       throw new BadRequestException(`Subscriber with id: ${command.subscriberId} is not found.`);
     }
 
-    const updatedMessages = await this.messageRepository.updateMessagesStatusByIds({
+    const { messages: updatedMessages } = await this.messageRepository.updateMessagesStatusByIds({
       environmentId: command.environmentId,
       subscriberId: subscriber._id,
       ids: command.ids,
