@@ -270,13 +270,19 @@ describe('Audit log: translations #novu-v2', () => {
       await Promise.all(burst.map((welcome) => saveTranslation({ welcome })));
 
       const row = await expectOneAuditEvent(session(), AuditActionEnum.TRANSLATION_UPDATED);
-      const saves = welcomeOfSaves(row) ?? [];
-      const befores = saves.map(([before]) => before);
+      const replacedBy = new Map(welcomeOfSaves(row));
 
-      // The saves land in no set order, but they form one chain: no two of them replaced the same value.
-      expect(saves.map(([, after]) => after)).to.have.members(burst);
-      expect(new Set(befores).size).to.equal(burst.length);
-      expect(befores).to.include('Hallo');
+      // The saves land in no set order, but they form one chain that starts at the value before the burst.
+      const chain: unknown[] = [];
+      for (let value = replacedBy.get('Hallo'); value && !chain.includes(value); value = replacedBy.get(value)) {
+        chain.push(value);
+      }
+
+      expect(row.saves).to.have.length(burst.length);
+      expect(chain).to.have.members(burst);
+
+      const { body } = await session().testAgent.get(`/v2/translations/workflow/${workflowId}/de_DE`).expect(200);
+      expect(body.data.content).to.deep.equal({ welcome: chain.at(-1) });
     });
   });
 
