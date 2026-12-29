@@ -12,7 +12,7 @@ import {
   SubscriberRepository,
   Types,
 } from '@novu/dal';
-import { ChannelTypeEnum, ENDPOINT_TYPES } from '@novu/shared';
+import { ChannelTypeEnum, ChatProviderIdEnum, ENDPOINT_TYPES } from '@novu/shared';
 import { testServer } from '@novu/testing';
 import { expect } from 'chai';
 import type { EmojiValue } from 'chat';
@@ -585,6 +585,100 @@ describe('Agent Webhook - inbound flow #novu-v2', () => {
 
       expect(bridgeCalls.length).to.equal(1);
       expect(bridgeCalls[0].bridgeUrlOverride).to.equal(undefined);
+    });
+  });
+
+  describe('Several connections in one Slack workspace', () => {
+    const channelConnectionRepository = new ChannelConnectionRepository();
+    const channelEndpointRepository = new ChannelEndpointRepository();
+    const contextRepository = new ContextRepository();
+
+    function tenantScope() {
+      return { _environmentId: ctx.session.environment._id, _organizationId: ctx.session.organization._id };
+    }
+
+    async function createTenant(id: string): Promise<string> {
+      await contextRepository.create({ ...tenantScope(), type: 'tenant', id, key: `tenant:${id}`, data: {} });
+
+      return `tenant:${id}`;
+    }
+
+    /** The setup's connection for W_TEAM, the older one. Writing it makes it newer, so call this first. */
+    async function setUpOlderConnection(contextKeys: string[]) {
+      const workspaceScope = {
+        ...tenantScope(),
+        integrationIdentifier: ctx.integrationIdentifier,
+        'workspace.id': 'W_TEAM',
+      };
+      await channelConnectionRepository.update(workspaceScope, {
+        $set: { contextKeys, auth: { accessToken: 'xoxb-revoked' } },
+      });
+
+      return must(await channelConnectionRepository.findOne(workspaceScope), 'setup connection');
+    }
+
+    /** Written after the setup's connection, as another organization's connect would be. */
+    async function createNewerConnection(name: string, contextKeys: string[]) {
+      return channelConnectionRepository.create({
+        ...tenantScope(),
+        identifier: `conn-e2e-${name}-${Date.now()}`,
+        integrationIdentifier: ctx.integrationIdentifier,
+        providerId: ChatProviderIdEnum.Slack,
+        channel: ChannelTypeEnum.CHAT,
+        contextKeys,
+        workspace: { id: 'W_TEAM', name: 'Test Workspace' },
+        auth: { accessToken: 'xoxb-newer' },
+      });
+    }
+
+    function workspaceMessage(userId: string) {
+      return { ...mockMessage({ userId, text: 'hello' }), raw: { team_id: 'W_TEAM' } };
+    }
+
+    it("uses the newest connection's bot token and tenant", async () => {
+      await setUpOlderConnection([await createTenant('older-org')]);
+      await createNewerConnection('newer', [await createTenant('newer-org')]);
+
+      const token = await configResolver.resolveSlackBotToken(
+        ctx.session.environment._id,
+        ctx.session.organization._id,
+        ctx.integrationIdentifier,
+        'W_TEAM'
+      );
+      expect(token).to.equal('xoxb-newer');
+
+      await invokeInbound(`T_NEWEST_${Date.now()}`, workspaceMessage('U_UNLINKED') as any);
+
+      expect(bridgeCalls.length).to.equal(1);
+      expect(bridgeCalls[0].context).to.deep.equal({ tenant: 'newer-org' });
+    });
+
+    it('uses the connection the author is linked under, not the oldest or the newest', async () => {
+      await setUpOlderConnection([await createTenant('oldest-org')]);
+      const linked = await createNewerConnection('linked', [await createTenant('linked-org')]);
+      const subscriber = await new SubscriberRepository().create({
+        ...tenantScope(),
+        subscriberId: `sub-e2e-linked-${Date.now()}`,
+      });
+      await channelEndpointRepository.create({
+        ...tenantScope(),
+        identifier: `ep-e2e-linked-${Date.now()}`,
+        integrationIdentifier: ctx.integrationIdentifier,
+        connectionIdentifier: linked.identifier,
+        providerId: ChatProviderIdEnum.Slack,
+        channel: ChannelTypeEnum.CHAT,
+        subscriberId: subscriber.subscriberId,
+        contextKeys: [],
+        type: ENDPOINT_TYPES.SLACK_USER,
+        endpoint: { userId: 'U_LINKED_OLDER' },
+      });
+      await createNewerConnection('newest', [await createTenant('newest-org')]);
+
+      await invokeInbound(`T_LINKED_${Date.now()}`, workspaceMessage('U_LINKED_OLDER') as any);
+
+      expect(bridgeCalls.length).to.equal(1);
+      expect(bridgeCalls[0].context).to.deep.equal({ tenant: 'linked-org' });
+      expect(bridgeCalls[0].subscriber?.subscriberId).to.equal(subscriber.subscriberId);
     });
   });
 

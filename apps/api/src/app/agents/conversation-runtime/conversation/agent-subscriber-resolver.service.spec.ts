@@ -1021,6 +1021,20 @@ describe('AgentSubscriberResolver', () => {
       });
     });
 
+    it('takes the link under the newest connection when the user is linked under several', async () => {
+      const findEndpoints = sinon.stub().resolves([
+        { subscriberId: 'sub-older', connectionIdentifier: 'conn-older' },
+        { subscriberId: 'sub-newest', connectionIdentifier: 'conn-newest' },
+      ]);
+      const findConnections = sinon.stub().resolves([{ identifier: 'conn-newest' }, { identifier: 'conn-older' }]);
+      const { resolver } = makeResolver({ findEndpoints, findConnections });
+
+      const result = await resolver.resolveSubscriber({ ...slackLookup, platformWorkspaceId: 'T-A' });
+
+      expect(result).to.deep.equal({ outcome: 'resolved', subscriberId: 'sub-newest' });
+      expect(findConnections.firstCall.args[2]).to.deep.equal({ sort: { updatedAt: -1, _id: -1 } });
+    });
+
     it('falls back to a link not tied to any workspace', async () => {
       const findEndpoints = sinon
         .stub()
@@ -1154,6 +1168,16 @@ describe('AgentSubscriberResolver', () => {
       expect(inA).to.not.deep.equal(inB);
       expect(createChannelEndpoint.execute.firstCall.args[0].connectionIdentifier).to.equal('conn-a');
       expect(createChannelEndpoint.execute.secondCall.args[0].connectionIdentifier).to.equal('conn-b');
+    });
+
+    it("ties a provisioned user to the workspace's newest connection", async () => {
+      const findConnection = connectionsStub([connB]);
+      const { resolver } = makeResolver({ findConnection });
+
+      await resolver.resolveOrProvision(inboundLookup);
+
+      const workspaceLookup = findConnection.getCalls().find((call) => call.args[0]['workspace.id'] === 'T-B');
+      expect(workspaceLookup?.args[2]).to.deep.equal({ query: { sort: { updatedAt: -1, _id: -1 } } });
     });
 
     it('keeps the id it always had when the workspace has no connection', async () => {
