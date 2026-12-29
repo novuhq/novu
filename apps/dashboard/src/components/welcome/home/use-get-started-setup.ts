@@ -13,7 +13,6 @@ import { useTelemetry } from '@/hooks/use-telemetry';
 import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
-import { MCP_DOCS_URL } from './get-started-prompts';
 import {
   buildGetStartedSteps,
   type GetStartedStep,
@@ -32,8 +31,7 @@ export type UseGetStartedSetupResult = {
   isLoading: boolean;
   runStepAction: (stepId: GetStartedStepId) => void;
   trackPromptCopied: (id: string) => void;
-  /** Opens the docs page that shows how to connect each MCP client. */
-  openMcpDocs: () => void;
+  trackConnectMcpOpened: () => void;
   openDocs: () => void;
 };
 
@@ -139,9 +137,8 @@ export function useGetStartedSetup({ enabled }: { enabled: boolean }): UseGetSta
     [telemetry]
   );
 
-  const openMcpDocs = useCallback(() => {
+  const trackConnectMcpOpened = useCallback(() => {
     telemetry(TelemetryEvent.WELCOME_STEP_CLICKED, { stepId: 'connect-mcp', variant: 'get-started' });
-    window.open(MCP_DOCS_URL, '_blank', 'noopener,noreferrer');
   }, [telemetry]);
 
   const openDocs = useCallback(() => {
@@ -154,7 +151,7 @@ export function useGetStartedSetup({ enabled }: { enabled: boolean }): UseGetSta
     isLoading: workflowsQuery.isLoading || integrations === undefined,
     runStepAction,
     trackPromptCopied,
-    openMcpDocs,
+    trackConnectMcpOpened,
     openDocs,
   };
 }

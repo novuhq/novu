@@ -11,6 +11,7 @@ export enum TelemetryEvent {
   WELCOME_PAGE_VIEWED = 'Welcome page viewed - [Welcome]',
   WELCOME_STEP_CLICKED = 'Welcome step clicked - [Welcome]',
   WELCOME_STEP_COMPLETED = 'Welcome step completed - [Welcome]',
+  CONNECT_MCP_ACTION = 'Connect MCP action - [Connect MCP]',
   WELCOME_MENU_HIDDEN = 'Welcome menu hidden - [Welcome]',
   INBOX_NOTIFICATION_SENT = 'Inbox notification sent - [Onboarding]',
   INBOX_NEXT_STEP_CLICKED = 'Inbox next step clicked - [Onboarding]',

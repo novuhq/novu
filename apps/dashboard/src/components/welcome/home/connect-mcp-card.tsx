@@ -45,13 +45,13 @@ function McpPicture() {
 type ConnectMcpCardProps = {
   /** The prompt that has a coding agent connect the Novu MCP server. */
   prompt: string;
-  /** Opens the docs page that shows how to connect each MCP client. */
-  onOpenDocs: () => void;
+  /** Opens the dialog with the steps for each coding agent. */
+  onConnect: () => void;
   onPromptCopied: () => void;
 };
 
-/** Surfaces the Novu MCP: the docs explain how to connect each client, and the prompt has a coding agent do it. */
-export function ConnectMcpCard({ prompt, onOpenDocs, onPromptCopied }: ConnectMcpCardProps) {
+/** Surfaces the Novu MCP: the dialog has the steps for each client, and the prompt has a coding agent do it. */
+export function ConnectMcpCard({ prompt, onConnect, onPromptCopied }: ConnectMcpCardProps) {
   return (
     <div className="flex flex-col rounded-[10px] p-1">
       <div className="flex items-center gap-1 px-2 py-1.5">
@@ -72,7 +72,7 @@ export function ConnectMcpCard({ prompt, onOpenDocs, onPromptCopied }: ConnectMc
             size="xs"
             className="flex-1"
             trailingIcon={RiArrowRightSLine}
-            onClick={onOpenDocs}
+            onClick={onConnect}
           >
             Connect agent
           </Button>
