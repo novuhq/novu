@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { CODING_AGENTS } from '@/components/onboarding/agent-setup/coding-agents';
 import {
+  buildClaudeInstallLink,
   buildGrokBuildInstallLink,
   buildVsCodeInstallLink,
   getMcpClient,
@@ -15,8 +16,9 @@ const EU = 'https://eu.mcp.novu.co/';
 
 /** Everything a step gives the user to open, run or paste, with the config of the install links decoded. */
 function contentOf(step: McpClientStep): string {
-  const config = step.install?.target === 'server' ? (new URL(step.install.href).searchParams.get('config') ?? '') : '';
-  const decoded = config.startsWith('{') ? config : atob(config);
+  const params = step.install?.target === 'server' ? new URL(step.install.href).searchParams : new URLSearchParams();
+  const config = params.get('config') ?? '';
+  const decoded = params.get('connectorUrl') ?? (config.startsWith('{') ? config : atob(config));
 
   const contents = [step, step.alternative].flatMap((content) => [
     content?.command,
@@ -65,5 +67,15 @@ describe('install links', () => {
 
     expect(searchParams.get('name')).toBe('novu');
     expect(JSON.parse(searchParams.get('config') ?? '')).toEqual({ type: 'http', url: EU });
+  });
+
+  it('gives Claude the server as a custom connector', () => {
+    const { searchParams } = new URL(buildClaudeInstallLink(EU));
+
+    expect(Object.fromEntries(searchParams)).toEqual({
+      modal: 'add-custom-connector',
+      connectorName: 'Novu',
+      connectorUrl: EU,
+    });
   });
 });

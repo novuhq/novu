@@ -69,6 +69,14 @@ export function buildVsCodeInstallLink(serverUrl: string): string {
   return `https://vscode.dev/redirect/mcp/install?name=${SERVER_NAME}&config=${encodeURIComponent(config)}`;
 }
 
+/**
+ * Claude's "Add custom connector" dialog with the server filled in. Claude Code gets the connectors of the claude.ai
+ * account it is signed in to. See https://claude.com/docs/connectors/building/directory-vs-custom.
+ */
+export function buildClaudeInstallLink(serverUrl: string): string {
+  return `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Novu&connectorUrl=${encodeURIComponent(serverUrl)}`;
+}
+
 const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps'>> = {
   'grok-build': {
     buildSteps: (serverUrl) => [
@@ -92,8 +100,7 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps'>> = {
     buildSteps: (serverUrl) => [
       {
         title: 'Add the Novu plugin',
-        description:
-          'It teaches Claude how to build with Novu. Add it with the account you use in Claude Code, then restart Claude Code.',
+        description: 'It teaches Claude how to build with Novu. Use the same Claude account as in Claude Code.',
         // The link of the "Add to Claude" button on https://claude.com/marketplace/plugins/novu.
         install: {
           target: 'skills',
@@ -107,10 +114,18 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps'>> = {
       },
       {
         title: 'Add the Novu server',
-        description: 'Run this in your terminal. It adds the server to all your projects.',
-        command: `claude mcp add --transport http --scope user ${SERVER_NAME} ${serverUrl}`,
+        description:
+          'Opens Claude with the server filled in. Select Add there. On a Team or Enterprise plan, or with an API key, use the terminal.',
+        install: { target: 'server', label: 'Add to Claude', href: buildClaudeInstallLink(serverUrl) },
+        alternative: {
+          label: 'Use the terminal instead',
+          command: `claude mcp add --transport http --scope user ${SERVER_NAME} ${serverUrl} && claude mcp login ${SERVER_NAME}`,
+        },
       },
-      { title: 'Sign in to Novu', description: SIGN_IN, command: `claude mcp login ${SERVER_NAME}` },
+      {
+        title: 'Sign in to Novu',
+        description: 'Select Connect on the Novu connector and approve access. Then restart Claude Code.',
+      },
     ],
   },
   codex: {
