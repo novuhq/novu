@@ -1,12 +1,12 @@
 import type { AgentSetupFirstNotification } from '@novu/shared';
 import { useEffect, useState } from 'react';
 import { RiCheckLine } from 'react-icons/ri';
+import { ConnectMcpDialog } from '@/components/connect-mcp/connect-mcp-dialog';
 import { cn } from '@/utils/ui';
 import { formatDeliveredAgo } from './first-notification';
 import type { FirstNotificationState } from './use-first-notification';
 
 const ASSETS = '/images/onboarding/agent-setup';
-const MCP_DOCS_URL = 'https://docs.novu.co/platform/build-with-ai/mcp';
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18181b]';
 // The highlight inside the edge is an inset shadow: under a border the gradient would repeat.
 const DARK_BUTTON =
@@ -151,6 +151,12 @@ export function DeliveredFirstNotification({
   onNextStep?: () => void;
 }) {
   const now = useNow();
+  const [isConnectMcpOpen, setIsConnectMcpOpen] = useState(false);
+
+  const handleConnectMcp = () => {
+    onNextStep?.();
+    setIsConnectMcpOpen(true);
+  };
 
   return (
     <div className="flex flex-col pt-3">
@@ -182,18 +188,17 @@ export function DeliveredFirstNotification({
         </button>
         <div className="flex items-center gap-2 text-xs font-medium leading-4">
           <span className="text-[#525866]">Next step:</span>
-          <a
-            href={MCP_DOCS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onNextStep}
+          <button
+            type="button"
+            onClick={handleConnectMcp}
             className={cn('flex items-center gap-1 rounded text-[#0e121b] hover:underline', FOCUS_RING)}
           >
             Connect the Novu MCP
             <img src={`${ASSETS}/arrow-right.svg`} alt="" className="size-5 shrink-0" />
-          </a>
+          </button>
         </div>
       </div>
+      <ConnectMcpDialog open={isConnectMcpOpen} onOpenChange={setIsConnectMcpOpen} source="agent-setup" />
     </div>
   );
 }
