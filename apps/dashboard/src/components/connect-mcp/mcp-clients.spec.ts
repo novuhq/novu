@@ -46,12 +46,12 @@ describe('MCP_CLIENTS', () => {
     expect(content.split(EU).join('')).not.toContain('mcp.novu');
   });
 
-  it.each(MCP_CLIENTS)('$label adds the skills first and the server after them', ({ buildSteps }) => {
-    const [skills, server] = buildSteps(EU).map(contentOf);
+  it.each(MCP_CLIENTS)('$label connects without the skills, which are a step of their own', (client) => {
+    const connect = client.buildSteps(EU).map(contentOf).join('\n');
 
-    expect(skills).toContain('novuhq/skills');
-    expect(skills).not.toContain(EU);
-    expect(server).toContain(EU);
+    expect(connect).not.toContain('novuhq/skills');
+    expect(contentOf(client.skillsStep)).toContain('novuhq/skills');
+    expect(contentOf(client.skillsStep)).not.toContain('mcp.novu');
   });
 
   it('gives the other clients steps for an id it does not know', () => {

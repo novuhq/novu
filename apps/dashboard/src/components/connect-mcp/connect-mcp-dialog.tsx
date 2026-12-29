@@ -105,12 +105,14 @@ function ClientStep({
   index,
   step,
   isLast = false,
+  isOptional = false,
   action,
   onInstall,
 }: {
   index: number;
   step: McpClientStep;
   isLast?: boolean;
+  isOptional?: boolean;
   action?: ReactNode;
   onInstall: (install: McpInstall) => void;
 }) {
@@ -126,7 +128,10 @@ function ClientStep({
       <div className="flex min-w-0 flex-1 flex-col gap-3 py-2.5">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-[200px] flex-1 flex-col">
-            <h4 className="text-text-strong text-label-sm leading-5">{step.title}</h4>
+            <h4 className="text-text-strong text-label-sm leading-5">
+              {step.title}{' '}
+              {isOptional ? <span className="text-text-soft text-paragraph-xs ml-0.5">(optional)</span> : null}
+            </h4>
             {step.description ? (
               <p className="text-text-soft text-paragraph-xs mt-1 leading-4">{step.description}</p>
             ) : null}
@@ -174,10 +179,10 @@ function ClientGuide({
             title: 'Check that it works',
             description: `Start a new chat in your agent and ask: “${CHECK_PROMPT}”`,
           }}
-          isLast
           onInstall={handleInstall}
           action={<CopyPromptLink prompt={CHECK_PROMPT} onCopied={() => onAction('copy-check-prompt')} />}
         />
+        <ClientStep index={steps.length + 2} step={client.skillsStep} isLast isOptional onInstall={handleInstall} />
       </ol>
     </Section>
   );
