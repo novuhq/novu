@@ -795,6 +795,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
   async updateMessagesStatusByIds({
     environmentId,
     subscriberId,
+    channel,
     ids,
     seen,
     read,
@@ -804,6 +805,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
   }: {
     environmentId: string;
     subscriberId: string;
+    channel?: ChannelTypeEnum;
     ids: string[];
     seen?: boolean;
     read?: boolean;
@@ -811,16 +813,15 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     snoozedUntil?: Date | null;
     contextKeys?: string[];
   }): Promise<MessageEntity[]> {
-    const query: MessageQuery & EnforceEnvId = {
-      _environmentId: environmentId,
-      _subscriberId: subscriberId,
-      ...(contextKeys && contextKeys?.length > 0 && { contextKeys: { $in: contextKeys } }),
-      _id: {
-        $in: ids.map((id) => {
-          return new Types.ObjectId(id);
-        }),
+    const query: MessageQuery & EnforceEnvId = this.withContextKeysFilter(
+      {
+        _environmentId: environmentId,
+        _subscriberId: subscriberId,
+        ...(channel && { channel }),
+        _id: { $in: ids.map((id) => new Types.ObjectId(id)) },
       },
-    };
+      contextKeys
+    );
 
     return await this.updateMessagesStatus({
       query,
@@ -834,12 +835,14 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
   async updateMessagesFromToStatus({
     environmentId,
     subscriberId,
+    channel,
     contextKeys,
     from,
     to,
   }: {
     environmentId: string;
     subscriberId: string;
+    channel: ChannelTypeEnum;
     contextKeys?: string[];
     from: {
       tagGroups?: string[][];
@@ -858,11 +861,10 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     const isFromRead = from.read !== undefined;
     const isFromArchived = from.archived !== undefined;
 
-    let query: MessageQuery & EnforceEnvId = {
-      _environmentId: environmentId,
-      _subscriberId: subscriberId,
-      ...(contextKeys && contextKeys?.length > 0 && { contextKeys: { $in: contextKeys } }),
-    };
+    let query: MessageQuery & EnforceEnvId = this.withContextKeysFilter(
+      { _environmentId: environmentId, _subscriberId: subscriberId, channel },
+      contextKeys
+    );
 
     if (from.data) {
       query = mergeDataMongoFragment(query, buildDataFilterQuery(from.data));
@@ -1219,11 +1221,13 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
   async deleteMessagesWithFilters({
     environmentId,
     subscriberId,
+    channel,
     filters,
     contextKeys,
   }: {
     environmentId: string;
     subscriberId: string;
+    channel: ChannelTypeEnum;
     filters: {
       tagGroups?: string[][];
       data?: Record<string, unknown>;
@@ -1232,11 +1236,10 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     };
     contextKeys?: string[];
   }): Promise<MessageEntity[]> {
-    let query: MessageQuery & EnforceEnvId = {
-      _environmentId: environmentId,
-      _subscriberId: subscriberId,
-      ...(contextKeys && contextKeys?.length > 0 && { contextKeys: { $in: contextKeys } }),
-    };
+    let query: MessageQuery & EnforceEnvId = this.withContextKeysFilter(
+      { _environmentId: environmentId, _subscriberId: subscriberId, channel },
+      contextKeys
+    );
 
     if (filters.data) {
       query = mergeDataMongoFragment(query, buildDataFilterQuery(filters.data));

@@ -15,6 +15,7 @@ import {
 } from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageRepository } from '@novu/dal';
 import {
+  ChannelTypeEnum,
   DeliveryLifecycleStatusEnum,
   normalizeTagGroups,
   WebhookEventEnum,
@@ -129,6 +130,7 @@ export class MarkNotificationsAsSeen {
       const batchResults = await this.messageRepository.updateMessagesStatusByIds({
         environmentId: command.environmentId,
         subscriberId: _subscriberId,
+        channel: ChannelTypeEnum.IN_APP,
         contextKeys: command.contextKeys,
         ids: idChunk,
         seen: true,
@@ -176,6 +178,7 @@ export class MarkNotificationsAsSeen {
     const updatedMessages = await this.messageRepository.updateMessagesFromToStatus({
       environmentId: command.environmentId,
       subscriberId: _subscriberId,
+      channel: ChannelTypeEnum.IN_APP,
       contextKeys: command.contextKeys,
       from: fromFilters,
       to: {

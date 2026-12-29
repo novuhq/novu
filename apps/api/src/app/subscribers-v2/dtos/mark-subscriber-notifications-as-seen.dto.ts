@@ -32,7 +32,8 @@ export class MarkSubscriberNotificationsAsSeenDto {
   @IsArray()
   @IsString({ each: true })
   @ApiPropertyOptional({
-    description: 'Context keys for filtering notifications',
+    description:
+      'Filter by exact context keys, order insensitive (format: "type:id"). Leave out to cover every context, or pass an empty list for notifications without a context.',
     type: [String],
   })
   contextKeys?: string[];
