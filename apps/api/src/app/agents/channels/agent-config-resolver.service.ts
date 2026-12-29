@@ -231,7 +231,7 @@ export class AgentConfigResolver {
       return connection ? decryptChannelConnectionAuth(connection.auth)?.accessToken : undefined;
     }
 
-    const botToken = await this.resolveSlackBotToken(environmentId, organizationId, integrationIdentifier);
+    const botToken = await this.findStoredSlackBotToken(environmentId, organizationId, integrationIdentifier);
 
     if (source === 'webhook_message') {
       if (!credentials.signingSecret) {
@@ -248,6 +248,21 @@ export class AgentConfigResolver {
     }
 
     return botToken;
+  }
+
+  /**
+   * The stored token of an installed workspace, not refreshed. `resolve` only needs to know that a workspace is
+   * installed, and keys the adapter on it; each event and send refreshes the token of its own workspace. A refresh here
+   * would hit any connection of the integration, so one with a revoked refresh token would fail every webhook.
+   */
+  private async findStoredSlackBotToken(
+    environmentId: string,
+    organizationId: string,
+    integrationIdentifier: string
+  ): Promise<string | undefined> {
+    const connection = await this.findSlackConnectionWithToken(environmentId, organizationId, integrationIdentifier);
+
+    return connection ? decryptChannelConnectionAuth(connection.auth)?.accessToken : undefined;
   }
 
   async resolve(

@@ -1,3 +1,4 @@
+import { ChatProviderIdEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { AgentConfigResolver } from './agent-config-resolver.service';
@@ -11,23 +12,24 @@ const connection = (workspaceId: string | undefined, accessToken: string) => ({
 describe('AgentConfigResolver Slack token lookup', () => {
   let findOne: sinon.SinonStub;
   let find: sinon.SinonStub;
+  let getConnectionToken: sinon.SinonStub;
   let resolver: AgentConfigResolver;
 
   beforeEach(() => {
     findOne = sinon.stub().resolves(null);
     find = sinon.stub().resolves([]);
-    const rotatingConnectionTokenService = {
-      getConnectionToken: sinon.stub().callsFake(async (c: { auth: { accessToken: string } }) => c.auth.accessToken),
-    };
-    const logger = { setContext: sinon.stub(), warn: sinon.stub() };
+    getConnectionToken = sinon.stub().callsFake(async (c: { auth: { accessToken: string } }) => c.auth.accessToken);
+    const agent = { _id: 'agent-1', active: true, _environmentId: 'env-1', _organizationId: 'org-1' };
+    const integration = { _id: 'integration-1', identifier: 'slack-1', providerId: ChatProviderIdEnum.Slack };
+    const logger = { setContext: sinon.stub(), warn: sinon.stub(), info: sinon.stub() };
 
     resolver = new AgentConfigResolver(
-      {} as never,
-      {} as never,
-      {} as never,
+      { findByIdForWebhook: sinon.stub().resolves(agent) } as never,
+      { findOne: sinon.stub().resolves({ _id: 'link-1' }) } as never,
+      { findOne: sinon.stub().resolves({ ...integration, credentials: {} }) } as never,
       { findOne, find } as never,
-      {} as never,
-      rotatingConnectionTokenService as never,
+      { findById: sinon.stub().resolves({ _id: 'org-1' }) } as never,
+      { getConnectionToken } as never,
       logger as never
     );
   });
@@ -67,5 +69,16 @@ describe('AgentConfigResolver Slack token lookup', () => {
 
     expect(await lookup()).to.equal('xoxb-other');
     expect(findOne.called).to.equal(false);
+  });
+
+  // Any connection of the integration can come first, and one with a revoked refresh token would fail every webhook.
+  it('resolves the agent config without refreshing a connection token', async () => {
+    find.resolves([connection('T_OLD', 'xoxe.xoxb-expired')]);
+    getConnectionToken.rejects(new Error('Slack token refresh failed: invalid_refresh_token.'));
+
+    const config = await resolver.resolve('agent-1', 'slack-1');
+
+    expect(config.connectionAccessToken).to.equal('xoxe.xoxb-expired');
+    expect(getConnectionToken.called).to.equal(false);
   });
 });
