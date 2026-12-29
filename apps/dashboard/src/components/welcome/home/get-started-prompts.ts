@@ -36,7 +36,7 @@ function withHint(prompt: string, hint?: string): string {
 }
 
 export function buildConnectMcpPrompt(apiUrl: string): string {
-  return `Connect the Novu MCP server to this coding agent. It is a remote MCP server over Streamable HTTP at ${getMcpServerUrl(apiUrl)}, and it signs in with OAuth: I will approve the sign-in in the browser. The steps for each client are at ${MCP_DOCS_URL}. When it is connected, list my Novu workflows to check that it works.`;
+  return `Add the Novu skills with \`npx skills add novuhq/skills\`, then connect the Novu MCP server to this coding agent. The server is a remote MCP server over Streamable HTTP at ${getMcpServerUrl(apiUrl)}, and it signs in with OAuth: I will approve the sign-in in the browser. The steps for each client are at ${MCP_DOCS_URL}. When it is connected, list my Novu workflows to check that it works.`;
 }
 
 export type GoLivePrompt = {

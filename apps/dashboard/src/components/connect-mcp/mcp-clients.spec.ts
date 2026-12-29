@@ -15,7 +15,7 @@ const EU = 'https://eu.mcp.novu.co/';
 
 /** Everything a step gives the user to open, run or paste, with the config of the install links decoded. */
 function contentOf(step: McpClientStep): string {
-  const config = step.install ? (new URL(step.install.href).searchParams.get('config') ?? '') : '';
+  const config = step.install?.target === 'server' ? (new URL(step.install.href).searchParams.get('config') ?? '') : '';
   const decoded = config.startsWith('{') ? config : atob(config);
 
   const contents = [step, step.alternative].flatMap((content) => [
@@ -37,6 +37,14 @@ describe('MCP_CLIENTS', () => {
 
     expect(content).toContain(EU);
     expect(content.split(EU).join('')).not.toContain('mcp.novu');
+  });
+
+  it.each(MCP_CLIENTS)('$label adds the skills first and the server after them', ({ buildSteps }) => {
+    const [skills, server] = buildSteps(EU).map(contentOf);
+
+    expect(skills).toContain('novuhq/skills');
+    expect(skills).not.toContain(EU);
+    expect(server).toContain(EU);
   });
 
   it('gives the other clients steps for an id it does not know', () => {

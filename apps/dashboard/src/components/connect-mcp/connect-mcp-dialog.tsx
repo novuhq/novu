@@ -34,8 +34,8 @@ const CARD_SHADOW =
 
 type ConnectMcpAction =
   | 'select-client'
-  | 'install'
-  | 'open-listing'
+  | 'install-skills'
+  | 'install-server'
   | 'open-docs'
   | 'copy-prompt'
   | 'copy-check-prompt';
@@ -155,53 +155,38 @@ function ClientGuide({
   onAction: (action: ConnectMcpAction) => void;
 }) {
   const steps = client.buildSteps(serverUrl);
-  const { listing } = client;
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <Section label={client.id === 'other' ? 'Set up your client' : `Set up ${client.label}`}>
-        <ol className="flex flex-col px-4 py-2">
-          {steps.map((step, index) => (
+    <Section label={client.id === 'other' ? 'Set up your client' : `Set up ${client.label}`}>
+      <ol className="flex flex-col px-4 py-2">
+        {steps.map((step, index) => {
+          const { install } = step;
+
+          return (
             <ClientStep
               key={step.title}
               index={index + 1}
               step={step}
               action={
-                step.install ? (
+                install ? (
                   <ExternalLinkButton
-                    label={step.install.label}
-                    href={step.install.href}
-                    onClick={() => onAction('install')}
+                    label={install.label}
+                    href={install.href}
+                    onClick={() => onAction(`install-${install.target}`)}
                   />
                 ) : null
               }
             />
-          ))}
-          <ClientStep
-            index={steps.length + 1}
-            step={{ title: 'Check that it works', description: `Ask your agent: “${CHECK_PROMPT}”` }}
-            isLast
-            action={<CopyPromptLink prompt={CHECK_PROMPT} onCopied={() => onAction('copy-check-prompt')} />}
-          />
-        </ol>
-      </Section>
-
-      {listing ? (
-        <Section label={`On ${listing.marketplace}`}>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-            <div className="flex min-w-[200px] flex-1 flex-col">
-              <h4 className="text-text-strong text-label-sm leading-5">{listing.title}</h4>
-              <p className="text-text-soft text-paragraph-xs mt-1 leading-4">{listing.description}</p>
-            </div>
-            <ExternalLinkButton
-              label={listing.install.label}
-              href={listing.install.href}
-              onClick={() => onAction('open-listing')}
-            />
-          </div>
-        </Section>
-      ) : null}
-    </div>
+          );
+        })}
+        <ClientStep
+          index={steps.length + 1}
+          step={{ title: 'Check that it works', description: `Ask your agent: “${CHECK_PROMPT}”` }}
+          isLast
+          action={<CopyPromptLink prompt={CHECK_PROMPT} onCopied={() => onAction('copy-check-prompt')} />}
+        />
+      </ol>
+    </Section>
   );
 }
 
