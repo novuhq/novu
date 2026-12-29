@@ -8,8 +8,9 @@ import type { FirstNotificationState } from './use-first-notification';
 const ASSETS = '/images/onboarding/agent-setup';
 const MCP_DOCS_URL = 'https://docs.novu.co/platform/build-with-ai/mcp';
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18181b]';
+// The highlight inside the edge is an inset shadow: under a border the gradient would repeat.
 const DARK_BUTTON =
-  'flex items-center justify-center gap-0.5 overflow-hidden rounded-md border border-[#ffffff1f] py-1.5 shadow-[0_1px_2px_0_#1b1c1d7a,0_0_0_1px_#242628] hover:brightness-125';
+  'flex items-center justify-center gap-0.5 overflow-hidden rounded-md py-1.5 shadow-[inset_0_0_0_1px_#ffffff1f,0_1px_2px_0_#1b1c1d7a,0_0_0_1px_#242628] hover:brightness-125';
 // The neutral button of the prompt card.
 const NEUTRAL_BUTTON_STYLE = {
   backgroundImage:

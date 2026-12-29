@@ -24,6 +24,8 @@ const STROKE_BUTTON_STYLE = {
   backgroundImage: 'linear-gradient(180deg, #00000000 30%, #00000005 100%), linear-gradient(90deg, #fff 0%, #fff 100%)',
 } as const;
 
+// The highlight inside the edge is an inset shadow. As a border it would make the button taller than the one
+// beside it, and the gradient would repeat under it.
 const NEUTRAL_BUTTON_STYLE = {
   backgroundImage:
     'linear-gradient(180deg, #ffffff29 0%, #ffffff00 100%), linear-gradient(90deg, #0e121b 0%, #0e121b 100%)',
@@ -250,7 +252,7 @@ export function CopyPromptButton({
         'flex items-center justify-center gap-0.5 overflow-hidden rounded-md',
         isStroke
           ? 'px-1.5 py-1 shadow-[0_1px_3px_0_#0e121b1f,0_0_0_1px_#e1e4ea] hover:bg-[#fafafa]'
-          : 'border border-[#ffffff1f] py-1 pl-1.5 pr-1 shadow-[0_1px_2px_0_#1b1c1d7a,0_0_0_1px_#242628] hover:brightness-125',
+          : 'py-1 pl-1.5 pr-1 shadow-[inset_0_0_0_1px_#ffffff1f,0_1px_2px_0_#1b1c1d7a,0_0_0_1px_#242628] hover:brightness-125',
         FOCUS_RING
       )}
       style={isStroke ? STROKE_BUTTON_STYLE : NEUTRAL_BUTTON_STYLE}
