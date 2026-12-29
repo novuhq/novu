@@ -16,11 +16,11 @@ const H = HIDDEN_VALUE;
 
 /**
  * An Author sees a subscriber masked, and a trigger copied from what they see would save the masks onto the subscriber
- * (the worker saves `to` and `actor`), so the API leaves the masked fields out of the trigger it queues. No worker runs
- * here, so the tests check what the API hands the trigger use case. Each test starts in Production with Hide on, as
- * the Owner.
+ * (the worker saves `to` and `actor`), so the API leaves the masked fields out of the trigger it queues. Masked values
+ * in `payload` or `overrides` would reach the message, so the API refuses them. No worker runs here, so the tests check
+ * what the API hands the trigger use case. Each test starts in Production with Hide on, as the Owner.
  */
-describe('Triggering with masked recipients under Hide - /v1/events/trigger #novu-v2', () => {
+describe('Triggering with masked values under Hide - /v1/events/trigger #novu-v2', () => {
   useDataPrivacyEnv();
   let session: UserSession;
   let workflowId: string;
@@ -118,16 +118,48 @@ describe('Triggering with masked recipients under Hide - /v1/events/trigger #nov
     expect(triggers()).to.deep.equal([]);
   });
 
+  it("refuses an Author's masked payload and overrides, naming each path", async () => {
+    const triggers = watchTriggers();
+    const refuse = async (path: string, body: object) =>
+      (await session.testAgent.post(path).send(body).expect(400)).body.message;
+    const masked = {
+      name: workflowId,
+      payload: { name: 'Ada', code: H, items: [{ note: `Ref ${H}` }] },
+      overrides: { email: { subject: H } },
+    };
+    const paths = (prefix = '') =>
+      ['payload.code', 'payload.items.0.note', 'overrides.email.subject'].map((path) => `${prefix}${path}`).join(', ');
+
+    expect(await refuse('/v1/events/trigger', { ...masked, to: subscriberId })).to.equal(
+      `Hidden values can't be sent: ${paths()}. Send the real value instead.`
+    );
+    expect(await refuse('/v1/events/trigger/broadcast', masked)).to.equal(
+      `Hidden values can't be sent: ${paths()}. Send the real value instead.`
+    );
+    expect(
+      await refuse('/v1/events/trigger/bulk', {
+        events: [
+          { name: workflowId, to: subscriberId, payload: { code: '424242' } },
+          { ...masked, to: subscriberId },
+        ],
+      })
+    ).to.equal(`Hidden values can't be sent: ${paths('events.1.')}. Send the real value instead.`);
+    expect(triggers()).to.deep.equal([]);
+  });
+
   it('keeps what an API key sends, as its own values', async () => {
     const triggers = watchTriggers();
 
     await session.testAgent
       .post('/v1/events/trigger')
       .set('Authorization', apiKeyHeader(session))
-      .send({ name: workflowId, to: maskedRecipient })
+      .send({ name: workflowId, to: maskedRecipient, payload: { code: H }, overrides: { email: { subject: H } } })
       .expect(201);
 
-    expect(triggers()[0].to).to.deep.equal(maskedRecipient);
+    const [command] = triggers();
+    expect(command.to).to.deep.equal(maskedRecipient);
+    expect(command.payload).to.deep.include({ code: H });
+    expect(command.overrides).to.deep.equal({ email: { subject: H } });
     expect(maskedRecipient).to.deep.include({ firstName: H, email: H });
   });
 });

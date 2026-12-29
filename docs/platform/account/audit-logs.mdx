@@ -92,7 +92,7 @@ Each event is named after a resource and what happened to it, such as `workflow.
 | `environment.published` | Publishing from the Dashboard records this one event. It lists the workflows, layouts, and agents that changed, up to 100. A publish that changes nothing isn't recorded. |
 | `workflow.published` | Comes only from the API, when you publish one workflow with [Sync a workflow](/api-reference/workflows/sync-a-workflow). |
 | `layout.default_set`, `translation_group.created`, `translation_group.updated` | Come only from the older v1 API. Turning on translations in the Dashboard records an update to the workflow or layout, and `translation.created` for the default language. |
-| `workflow.updated` | Can stand for [several saves](#workflow-saves-that-show-as-one-event). A save that changes nothing isn't recorded. |
+| `workflow.updated`, `translation.updated` | Can stand for [several saves](#saves-that-show-as-one-event). A save that changes nothing isn't recorded. |
 | `environment_variable.*` | Belong to the organization, because one variable has a value in each environment. Each event names the environments it touched, so **Scope** finds it under each of them. |
 | `webhook_endpoint.*` | Cover the endpoints of both your environment webhooks and your [audit webhooks](#audit-webhooks). Novu Cloud only. |
 | `user.*` | Show in the audit log of every organization the person belongs to. |
@@ -113,15 +113,15 @@ Each event is named after a resource and what happened to it, such as `workflow.
 
 People who left your organization and resources that were deleted stay in the log, with their names crossed out.
 
-### Workflow saves that show as one event
+### Saves that show as one event
 
-The workflow editor saves while you work. To keep the log readable, saves to the same workflow by the same actor become one `workflow.updated` event. Open it to see how many saves it holds, what each one changed, and the overall change.
+The workflow editor saves while you work. To keep the log readable, saves to the same workflow by the same actor become one `workflow.updated` event. Saves to the same language of a translation become one `translation.updated` event in the same way. Open the event to see how many saves it holds, what each one changed, and the overall change.
 
 The next save starts a new event when:
 
 - 15 minutes have passed since the last save.
 - 1 hour has passed since the first save.
-- Someone else saved the workflow in between, or the same person saved it from another source or IP address.
+- Someone else saved the workflow or translation in between, or the same person saved it from another source or IP address.
 - The event already holds 50 saves or 1 MB of changes.
 
 The event keeps its place in the list by the time of its first save.
@@ -224,7 +224,7 @@ Every audit webhook has the type `audit_event.recorded`. The audit event is in `
 
 - `id` is the audit event's ID. Use it to skip an event you have already processed.
 - `timestamp` is when Novu sent the webhook. `data.occurredAt` is when the change happened.
-- Each workflow save is sent on its own, right away, even when the log shows [several saves as one event](#workflow-saves-that-show-as-one-event). Saves that belong together have the same `data.run.id`.
+- Each workflow or translation save is sent on its own, right away, even when the log shows [several saves as one event](#saves-that-show-as-one-event). Saves that belong together have the same `data.run.id`.
 
 ### Event fields
 
@@ -243,7 +243,7 @@ The [API](#read-the-log-from-the-api) returns events in the same format. Fields 
 | `resource` | What was changed: its `type`, `id`, `identifier`, and `name`. |
 | `changes` | The fields that changed, each with `field`, `before`, and `after`. `secret` marks a secret, `truncated` a value cut after 4,000 characters, and `omitted` a field listed without its values. |
 | `details` | More about the event. What it holds depends on the action, such as the published items for `environment.published`. |
-| `run` | For a workflow save, the group of saves it belongs to: its `id`, the number of `saves`, `firstSaveAt`, and `lastSaveAt`. |
+| `run` | For a workflow or translation save, the group of saves it belongs to: its `id`, the number of `saves`, `firstSaveAt`, and `lastSaveAt`. |
 | `ip`, `userAgent` | The IP address and the browser or client the change came from. |
 
 ## Self-hosted Enterprise
@@ -327,7 +327,7 @@ The response holds the events in `data`. To read further back, pass `next` as th
   <Accordion title="Why can't I find a change?">
     1. Widen the time range. The list starts with the last 30 days.
     2. Select **Reset** to clear the other filters.
-    3. For a workflow, look at the time of the first save. [Several saves can show as one event](#workflow-saves-that-show-as-one-event).
+    3. For a workflow or a translation, look at the time of the first save. [Several saves can show as one event](#saves-that-show-as-one-event).
     4. Check that the change is something the log [records](#what-gets-recorded), and that it happened after audit logs were turned on.
   </Accordion>
   <Accordion title="Why do all events have the same IP address?">

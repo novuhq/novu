@@ -9,7 +9,7 @@ import { ChangePropsValueType } from '../../types/helpers';
 import { EnvironmentId } from '../environment';
 import { OrganizationId } from '../organization';
 
-/** A run of one actor's saves to one workflow, kept as one row of the audit log. */
+/** A run of one actor's saves to one workflow or one locale's translation, kept as one row of the audit log. */
 export type AuditEventRun = {
   id: string;
   saves: number;
@@ -17,7 +17,7 @@ export type AuditEventRun = {
   lastSaveAt: Date;
   /** Bytes of the changes its saves kept, as JSON, counted as each save joins, so a full row takes no more. */
   bytes?: number;
-  /** Set on the one row of a workflow and environment that the next save may join; removed once the run ends. */
+  /** Set on the one row of a resource and environment that the next save may join; removed once the run ends. */
   open?: true;
 };
 
@@ -33,7 +33,8 @@ export type AuditEventSave = {
 
 /**
  * The record of one config or access change in an organization: who made it, from where, when, and what
- * changed. A run of workflow saves is one row, updated in place while the run lasts.
+ * changed. A run of workflow or translation saves is one row, updated in place while the run
+ * lasts.
  */
 export class AuditEventEntity {
   _id: string;
@@ -70,7 +71,7 @@ export class AuditEventEntity {
   changes: IAuditEventChange[];
 
   /**
-   * For a run of workflow saves, each save, in the order they were made. Rows recorded before saves were kept have
+   * For a run of saves, each save, in the order they were made. Rows recorded before saves were kept have
    * none.
    */
   saves?: AuditEventSave[];

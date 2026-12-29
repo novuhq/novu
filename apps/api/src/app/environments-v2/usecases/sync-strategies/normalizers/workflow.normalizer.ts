@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { StepResponseDto, WorkflowResponseDto } from '@novu/application-generic';
+import {
+  isStepResolverActive,
+  resolveChatEditorType,
+  StepResponseDto,
+  WorkflowResponseDto,
+} from '@novu/application-generic';
+import { ResourceOriginEnum, StepTypeEnum } from '@novu/shared';
 import { INormalizedStep, INormalizedWorkflow } from '../types/workflow-sync.types';
 
 @Injectable()
@@ -36,6 +42,30 @@ export class WorkflowNormalizer {
   normalizeStep(step: StepResponseDto): INormalizedStep {
     const { _id, slug, origin, workflowId, workflowDatabaseId, issues, controls, variables, ...normalizedStep } = step;
 
-    return normalizedStep;
+    if (!this.isDashboardChatStep(step) || !normalizedStep.controlValues) {
+      return normalizedStep;
+    }
+
+    return { ...normalizedStep, controlValues: this.withResolvedEditorType(normalizedStep.controlValues) };
+  }
+
+  /** The chat steps whose `editorType` UpsertWorkflowUseCase resolves on save. */
+  private isDashboardChatStep(step: StepResponseDto): boolean {
+    return (
+      step.type === StepTypeEnum.CHAT &&
+      (step.origin === ResourceOriginEnum.NOVU_CLOUD || step.origin === ResourceOriginEnum.NOVU_CLOUD_V1) &&
+      !isStepResolverActive(step.stepResolverHash)
+    );
+  }
+
+  /**
+   * Chat steps saved before `editorType` was introduced don't store one, but publishing saves the resolved value in the
+   * target. Resolving it on both sides keeps a published step from showing as changed forever.
+   */
+  private withResolvedEditorType(controlValues: Record<string, unknown>): Record<string, unknown> {
+    const { editorType, ...rest } = controlValues;
+    const resolvedEditorType = resolveChatEditorType(rest.body, editorType);
+
+    return resolvedEditorType ? { ...rest, editorType: resolvedEditorType } : rest;
   }
 }
