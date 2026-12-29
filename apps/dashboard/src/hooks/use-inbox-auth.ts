@@ -19,7 +19,7 @@ export function useInboxAuth(environment: IEnvironment | undefined, savedHmac?: 
   });
 }
 
-function useSavedInboxHmac(environmentId: string | undefined): boolean | undefined {
+export function useSavedInboxHmac(environmentId: string | undefined): boolean | undefined {
   const { integrations } = useFetchIntegrations();
   const inbox = integrations?.find(
     (item) =>

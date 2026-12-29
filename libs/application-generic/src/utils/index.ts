@@ -38,6 +38,7 @@ export * from './notification-template-mapper';
 export * from './novu-integrations';
 export * from './object';
 export * from './object-id-created-at';
+export * from './parse-cron-expression';
 export * from './parse-payload-schema';
 export * from './parse-step-variables';
 export * from './payload';
