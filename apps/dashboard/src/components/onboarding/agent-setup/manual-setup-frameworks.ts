@@ -1,4 +1,5 @@
-import type { GuideIdentity } from '@/utils/subscriber-token-setup';
+import { type IEnvironment, isSubscriberTokensRequired } from '@novu/shared';
+import { type GuideIdentity, INBOX_IDENTITY, type InboxAuth } from '@/utils/subscriber-token-setup';
 
 /** The frameworks of the manual setup, in the order the picker shows them. */
 export const MANUAL_SETUP_FRAMEWORKS = [
@@ -33,6 +34,19 @@ export function buildInstallCommand(
   const packages = identity === 'token' ? `${framework.packageName} ${TOKEN_PACKAGE}` : framework.packageName;
 
   return `${INSTALL_COMMANDS[packageManager]} ${packages}`;
+}
+
+/**
+ * The setup runs on Development, which accepts a plain subscriber id. The token route is a step only when the
+ * environment refuses an Inbox without a token.
+ */
+export function manualSetupIdentity(
+  auth: InboxAuth,
+  environment: Pick<IEnvironment, 'subscriberTokens'> | undefined
+): GuideIdentity {
+  const needsToken = auth === 'token' && isSubscriberTokensRequired(environment);
+
+  return INBOX_IDENTITY[needsToken ? 'token' : 'none'].guide;
 }
 
 export type InboxSnippetInput = {

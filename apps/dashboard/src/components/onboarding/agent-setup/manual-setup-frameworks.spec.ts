@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { describe, expect, it } from 'vitest';
 import {
   buildInboxSnippet,
@@ -6,6 +9,7 @@ import {
   describeTokenRoute,
   type InboxSnippetInput,
   MANUAL_SETUP_FRAMEWORKS,
+  manualSetupIdentity,
   splitAtFilledValues,
 } from './manual-setup-frameworks';
 
@@ -126,6 +130,16 @@ describe('manual setup frameworks', () => {
     expect(jsx.code).not.toContain('6838227ab3');
     expect(jsx.filledValues).toEqual(['cGY4FPjq5VtT']);
     expect(describeInboxSnippet('nextjs', 'token')).toContain('token route');
+  });
+
+  it('asks for the token route only when the environment requires tokens', () => {
+    const requiresTokens = { subscriberTokens: { requiredAt: '2026-12-01T00:00:00.000Z' } };
+
+    expect(manualSetupIdentity('token', {}).kind).toBe('subscriberId');
+    expect(manualSetupIdentity('token', undefined).kind).toBe('subscriberId');
+    expect(manualSetupIdentity('token', requiresTokens).kind).toBe('token');
+    // The API does not enforce the requirement while subscriber tokens are off.
+    expect(manualSetupIdentity('none', requiresTokens).kind).toBe('subscriberId');
   });
 
   it('says where the token route goes for each framework', () => {
