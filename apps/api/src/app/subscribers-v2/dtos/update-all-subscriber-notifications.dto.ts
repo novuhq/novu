@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { type TagsFilter } from '@novu/shared';
+import { Transform } from 'class-transformer';
 import { IsArray, IsOptional, IsString } from 'class-validator';
 import { IsTagsFilter } from '../../inbox/validators/is-tags-filter.validator';
 
@@ -22,8 +23,11 @@ export class UpdateAllSubscriberNotificationsDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
+  // As in the list, null is the same as leaving it out.
+  @Transform(({ value }) => value ?? undefined)
   @ApiPropertyOptional({
-    description: 'Context keys for filtering notifications',
+    description:
+      'Filter by exact context keys, order insensitive (format: "type:id"). An empty list matches only notifications without a context. Leave `contextKeys` out to match the notifications of every context.',
     type: [String],
   })
   contextKeys?: string[];
