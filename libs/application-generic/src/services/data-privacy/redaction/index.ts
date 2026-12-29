@@ -4,6 +4,7 @@ export {
   assertHiddenValuesRestored,
   assertNoHiddenValues,
   containsHiddenValue,
+  findHiddenValuePaths,
   restoreHiddenValuesFrom,
 } from './hidden-values';
 export * from './no-customer-data.decorator';
