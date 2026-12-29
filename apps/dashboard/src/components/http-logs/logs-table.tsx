@@ -147,7 +147,12 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
           <ResizablePanel defaultSize="50%" minSize="50%" id="logs-table-panel">
             <div className="flex h-full flex-col overflow-hidden">
               <div className="flex-1 overflow-auto">
-                <Table isLoading={isPending} loadingRow={<LogsTableSkeletonRow />} loadingRowsCount={8}>
+                <Table
+                  className="table-fixed"
+                  isLoading={isPending}
+                  loadingRow={<LogsTableSkeletonRow />}
+                  loadingRowsCount={8}
+                >
                   <TableHeader>
                     <TableRow>
                       <TableHead className="text-text-strong h-8 px-2 py-0">Requests</TableHead>

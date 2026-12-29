@@ -1,6 +1,7 @@
 import { RiKey2Line } from 'react-icons/ri';
 import { TableCell, TableRow } from '@/components/primitives/table';
 import { TimeDisplayHoverCard } from '@/components/time-display-hover-card';
+import TruncatedText from '@/components/truncated-text';
 import { formatDateSimple } from '@/utils/format-date';
 import { RequestLog } from '../../types/logs';
 import { formatApiKeyEnding } from './api-key-ending';
@@ -23,9 +24,9 @@ export function LogsTableRow({ log, onClick, isSelected }: LogsTableRowProps) {
     >
       <TableCell className="px-2 py-1.5">
         <div className="flex items-center gap-2">
-          <HttpStatusBadge statusCode={log.statusCode} />
-          <MethodBadge method={log.method} />
-          <span className="text-text-sub font-code text-label-xs">{log.path}</span>
+          <HttpStatusBadge statusCode={log.statusCode} className="shrink-0 whitespace-nowrap" />
+          <MethodBadge method={log.method} className="shrink-0" />
+          <TruncatedText className="text-text-sub font-code text-label-xs min-w-0">{log.path}</TruncatedText>
           {apiKeyEnding && (
             <span
               className="text-text-soft font-code text-label-xs ml-auto flex shrink-0 items-center gap-1"
