@@ -2,7 +2,13 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it } from 'vitest';
-import { AGENT_SETUP_PROMPT, AGENT_SETUP_URL, CODING_AGENTS, getCodingAgent } from './coding-agents';
+import {
+  AGENT_SETUP_PROMPT,
+  AGENT_SETUP_URL,
+  buildAgentSetupPrompt,
+  CODING_AGENTS,
+  getCodingAgent,
+} from './coding-agents';
 
 describe('coding agents', () => {
   it('lists the agents in the order of the picker, Grok Build first', () => {
@@ -59,5 +65,32 @@ describe('coding agents', () => {
   it('points the prompt at agent-setup.md on novu.co when no website is set in the environment', () => {
     expect(AGENT_SETUP_URL).toBe('https://novu.co/agent-setup.md');
     expect(AGENT_SETUP_PROMPT).toContain(`Fetch ${AGENT_SETUP_URL} and`);
+  });
+
+  it('names no region on US Cloud, or when the API is not a Novu Cloud one', () => {
+    expect(buildAgentSetupPrompt('https://api.novu.co')).not.toContain('--region');
+    expect(buildAgentSetupPrompt('http://localhost:3000')).not.toContain('--region');
+    expect(buildAgentSetupPrompt(undefined)).not.toContain('--region');
+  });
+
+  it('tells the agent to sign in to the EU region from the EU dashboard', () => {
+    const prompt = buildAgentSetupPrompt('https://eu.api.novu.co');
+
+    expect(prompt).toContain('pass `--region eu` to `npx novu init --onboarding`');
+    expect(prompt).not.toContain('novu@rc');
+  });
+
+  it('tells the agent to sign in to staging with the release candidate from the staging dashboard', () => {
+    const prompt = buildAgentSetupPrompt('https://api.novu-staging.co/');
+
+    expect(prompt).toContain('use `npx novu@rc` in place of `npx novu`');
+    expect(prompt).toContain('pass `--region staging` to `npx novu init --onboarding`');
+  });
+
+  it('adds the region after the shared text, which stays the same on every deployment', () => {
+    const shared = buildAgentSetupPrompt('https://api.novu.co');
+
+    expect(buildAgentSetupPrompt('https://eu.api.novu.co').startsWith(`${shared} `)).toBe(true);
+    expect(buildAgentSetupPrompt('https://api.novu-staging.co').startsWith(`${shared} `)).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import { IntegrationRepository, TopicRepository } from '@novu/dal';
 import { ChannelTypeEnum, InAppProviderIdEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
+import { withPastClock } from '../../shared/helpers/e2e/with-past-clock';
 
 const integrationRepository = new IntegrationRepository();
 const topicRepository = new TopicRepository();
@@ -99,8 +100,7 @@ describe('Subscribe with a topic grant - /inbox/topics/:topicKey/subscriptions (
   });
 
   it('should refuse an expired grant as expired, and an expired grant for another topic as invalid', async () => {
-    const topicGrant = await mint(session, 'sub-ada', { topic: 'ticket:1', expiresIn: 1 });
-    await new Promise((resolve) => setTimeout(resolve, 2100));
+    const topicGrant = await withPastClock(60_000, () => mint(session, 'sub-ada', { topic: 'ticket:1', expiresIn: 1 }));
 
     const expired = await subscribe('ticket:1', { topicGrant });
     const otherTopic = await subscribe('ticket:2', { topicGrant });

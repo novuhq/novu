@@ -26,6 +26,7 @@ import {
   NormalizeVariables,
   NormalizeVariablesCommand,
   PinoLogger,
+  parseCronExpression,
   RedisThrottleService,
   RunFinalizer,
   resolveThrottleGrouping,
@@ -65,7 +66,6 @@ import {
   IWorkflowStepMetadata,
   StepTypeEnum,
 } from '@novu/shared';
-import { parseExpression as parseCronExpression } from 'cron-parser';
 import { differenceInMilliseconds } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 import _ from 'lodash';

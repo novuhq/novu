@@ -9,6 +9,8 @@ import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { readBridgeLiveReplies } from './bridge-live-replies.service';
 
 const TURN_ID = 'conv-1:msg-1';
+/** How often the reader checks whether the turn was stopped. */
+const ABORT_CHECK_INTERVAL_MS = 500;
 let sequence = 0;
 
 function frame(event: AgentEvent): string {
@@ -56,7 +58,10 @@ function read(body: PassThrough, isTurnAborted: () => Promise<boolean>) {
 }
 
 describe('readBridgeLiveReplies', () => {
+  afterEach(() => sinon.restore());
+
   it('ends an open reply with the text streamed so far once its turn is stopped, and ignores the rest', async () => {
+    const clock = sinon.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let stopped = false;
     const body = new PassThrough();
     const { replies, done } = read(body, async () => stopped);
@@ -66,7 +71,7 @@ describe('readBridgeLiveReplies', () => {
     body.write(delta('an email step'));
     await new Promise((resolve) => setTimeout(resolve, 50));
     stopped = true;
-    await new Promise((resolve) => setTimeout(resolve, 650));
+    await clock.tickAsync(ABORT_CHECK_INTERVAL_MS);
 
     body.write(delta(' and more after the stop'));
     body.end();
@@ -185,6 +190,7 @@ describe('readBridgeLiveReplies with the live reply streamer', () => {
   }
 
   it('delivers the partial text of a stopped reply over the preview, as a finished reply is', async () => {
+    const clock = sinon.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let stopped = false;
     const { previewText, deliver, outboundGateway, streamer, read } = setup();
     const body = new PassThrough();
@@ -195,7 +201,7 @@ describe('readBridgeLiveReplies with the live reply streamer', () => {
     body.write(delta('comprehensive guide'));
     await new Promise((resolve) => setTimeout(resolve, 50));
     stopped = true;
-    await new Promise((resolve) => setTimeout(resolve, 650));
+    await clock.tickAsync(ABORT_CHECK_INTERVAL_MS);
     body.end();
     await done;
     await streamer.onApplicationShutdown();

@@ -5,6 +5,7 @@ import { ApiAuthSchemeEnum, EnvironmentTypeEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { withPastClock } from '../helpers/e2e/with-past-clock';
 import { ACCESS_LOG_MESSAGE } from './access-log.middleware';
 
 describe('Access log #novu-v2', () => {
@@ -326,8 +327,7 @@ describe('Access log #novu-v2', () => {
 
     it('records an expired subscriber token with the environment it was made for', async () => {
       const subscriberId = `access-log-expired-${randomUUID()}`;
-      const subscriberToken = await mintLoginToken(subscriberId, 1);
-      await new Promise((resolve) => setTimeout(resolve, 2100));
+      const subscriberToken = await withPastClock(60_000, () => mintLoginToken(subscriberId, 1));
 
       const response = await signIn({ applicationIdentifier: session.environment.identifier, subscriberToken });
       const [line] = await accessLines(1);

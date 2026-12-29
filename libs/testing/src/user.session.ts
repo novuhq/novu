@@ -478,6 +478,14 @@ export class UserSession {
     return this.jobsService.waitForStandardQueueCompletion(maxWaitTime);
   }
 
+  public async fastForwardToJobCompletion(templateId?: string | string[], maxWaitTime?: number) {
+    return this.jobsService.fastForwardToJobCompletion({
+      templateId,
+      organizationId: this.organization._id,
+      maxWaitTime,
+    });
+  }
+
   public async runStandardQueueDelayedJobsImmediately() {
     return this.jobsService.runStandardQueueDelayedJobsImmediately();
   }

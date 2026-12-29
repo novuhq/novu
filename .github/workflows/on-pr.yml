@@ -421,12 +421,14 @@ jobs:
       - uses: ./.github/actions/setup-redis-cluster
 
       # `build` depends on `^build`, so Nx builds the project's own dependencies first
-      # (@novu/api for @novu/api-service).
+      # (@novu/api for @novu/api-service). The API's tests run from source, so its job builds the dependencies
+      # and the metadata only; "Type check tests" still compiles the API.
       - name: Build
         env:
           NX_NO_CLOUD: ${{ secrets.NX_CLOUD_ACCESS_TOKEN == '' && 'true' || 'false' }}
           PROJECT_NAME: ${{ matrix.projectName }}
-        run: npx nx run-many -t build --projects="$PROJECT_NAME" --parallel=3
+          BUILD_TARGET: ${{ matrix.projectName == '@novu/api-service' && 'build-metadata' || 'build' }}
+        run: npx nx run-many -t "$BUILD_TARGET" --projects="$PROJECT_NAME" --parallel=3
 
       - name: Test
         env:

@@ -1,4 +1,3 @@
-import cronParser from 'cron-parser';
 import { useEffect, useMemo, useRef } from 'react';
 import { RiInformation2Line } from 'react-icons/ri';
 import { Hint, HintIcon } from '@/components/primitives/hint';
@@ -10,8 +9,8 @@ import {
   getPeriodFromCronParts,
   PeriodValues,
   parseCronString,
+  parseCronToUiFields,
   toCronFields,
-  toUiFields,
   UiCronFields,
 } from '@/components/workflow-editor/steps/digest-delay-tabs/utils';
 
@@ -43,9 +42,7 @@ export const ScheduledType = ({
 
   const { second, month, dayOfMonth, dayOfWeek, hour, minute, fieldsError } = useMemo(() => {
     try {
-      const expression = cronParser.parseExpression(value);
-
-      return { ...toUiFields(expression.fields), fieldsError: null };
+      return { ...parseCronToUiFields(value), fieldsError: null };
     } catch (e) {
       return {
         second: [],
@@ -77,7 +74,7 @@ export const ScheduledType = ({
       ...fields,
     });
 
-    onValueChange(cronParser.fieldsToExpression(cronFields).stringify());
+    onValueChange(cronFields.stringify());
   };
 
   const handlePeriodChange = (period: string) => {
