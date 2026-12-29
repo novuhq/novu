@@ -227,7 +227,8 @@ function assertRealFolderInside(projectDir: string, envPath: string, chosen: str
 function isInside(parentDir: string, target: string): boolean {
   const relative = path.relative(parentDir, target);
 
-  return !relative.startsWith('..') && !path.isAbsolute(relative);
+  // A name inside the folder can itself start with two dots, such as `..data`.
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
 function usesNext(projectDir: string): boolean {

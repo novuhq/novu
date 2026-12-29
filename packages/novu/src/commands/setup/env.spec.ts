@@ -260,6 +260,28 @@ describe('novu setup env', () => {
       expect(read('real/existing.env')).toBe(`A=1\nNOVU_SECRET_KEY=${SECRET_KEY}\n`);
     });
 
+    it('does not write when the link leads to the parent of the project', async () => {
+      const nestedProject = path.join(outsideDir, 'project');
+      fs.mkdirSync(nestedProject);
+      fs.symlinkSync(outsideDir, path.join(nestedProject, 'config'), 'junction');
+      const { deps } = makeDeps({ projectDir: nestedProject });
+
+      await expect(runWriteEnv({ file: 'config/new.env' }, deps)).rejects.toThrow(
+        'config/new.env leads outside the project'
+      );
+      expect(fs.readdirSync(outsideDir)).toEqual(['project']);
+    });
+
+    it('writes when the link leads to a project folder whose name starts with two dots', async () => {
+      fs.mkdirSync(path.join(projectDir, '..data'));
+      fs.symlinkSync(path.join(projectDir, '..data'), path.join(projectDir, 'config'), 'junction');
+      const { deps } = makeDeps();
+
+      await runWriteEnv({ file: 'config/new.env' }, deps);
+
+      expect(read('..data/new.env')).toBe(`NOVU_SECRET_KEY=${SECRET_KEY}\n`);
+    });
+
     it('writes when the project itself is reached through a link', async () => {
       fs.mkdirSync(path.join(projectDir, 'config'));
       const linkedProject = path.join(outsideDir, 'project');
@@ -270,6 +292,15 @@ describe('novu setup env', () => {
 
       expect(read('config/new.env')).toBe(`NOVU_SECRET_KEY=${SECRET_KEY}\n`);
     });
+  });
+
+  it('writes a --file in a project folder whose name starts with two dots', async () => {
+    fs.mkdirSync(path.join(projectDir, '..data'));
+    const { deps } = makeDeps();
+
+    await runWriteEnv({ file: '..data/new.env' }, deps);
+
+    expect(read('..data/new.env')).toBe(`NOVU_SECRET_KEY=${SECRET_KEY}\n`);
   });
 
   it('says so when the folder of --file does not exist', async () => {
