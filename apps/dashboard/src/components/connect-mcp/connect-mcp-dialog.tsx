@@ -193,7 +193,11 @@ function ClientGuide({
               <h4 className="text-text-strong text-label-sm leading-5">{listing.title}</h4>
               <p className="text-text-soft text-paragraph-xs mt-1 leading-4">{listing.description}</p>
             </div>
-            <ExternalLinkButton label="View plugin" href={listing.href} onClick={() => onAction('open-listing')} />
+            <ExternalLinkButton
+              label={listing.install.label}
+              href={listing.install.href}
+              onClick={() => onAction('open-listing')}
+            />
           </div>
         </Section>
       ) : null}

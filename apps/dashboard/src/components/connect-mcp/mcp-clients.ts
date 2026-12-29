@@ -29,7 +29,8 @@ export type McpClientListing = {
   marketplace: string;
   title: string;
   description: string;
-  href: string;
+  /** The link of the marketplace's own install button, not the page about the plugin. */
+  install: { label: string; href: string };
 };
 
 export type McpClient = {
@@ -97,8 +98,12 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps' | 'listi
     listing: {
       marketplace: 'Claude Marketplace',
       title: 'Add the Novu plugin too',
-      description: 'It teaches Claude how to design workflows and add the Inbox.',
-      href: 'https://claude.com/marketplace/plugins/novu',
+      description:
+        'It teaches Claude how to design workflows and add the Inbox. Claude Code gets it the next time you start it with the same account.',
+      install: {
+        label: 'Add to Claude',
+        href: 'https://claude.ai/plugins/id/18f16563-ab56-495b-869f-1793420b9a58%40anthropic-plugin-directory',
+      },
     },
   },
   codex: {
