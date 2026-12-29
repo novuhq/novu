@@ -5,7 +5,7 @@ RUN apk add g++ make py3-pip
 ENV NX_DAEMON=false
 
 RUN npm i pm2@6.0.14 -g
-RUN npm --no-update-notifier --no-fund --global install pnpm@11.28.2
+RUN npm --no-update-notifier --no-fund --global install pnpm@12.31.0
 RUN pnpm --version
 
 USER 1000
