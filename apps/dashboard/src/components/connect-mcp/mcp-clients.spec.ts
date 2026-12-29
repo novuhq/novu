@@ -16,17 +16,22 @@ const EU = 'https://eu.mcp.novu.co/';
 
 /** Everything a step gives the user to open, run or paste, with the config of the install links decoded. */
 function contentOf(step: McpClientStep): string {
-  const params = step.install?.target === 'server' ? new URL(step.install.href).searchParams : new URLSearchParams();
-  const config = params.get('config') ?? '';
-  const decoded = params.get('connectorUrl') ?? (config.startsWith('{') ? config : atob(config));
+  return [step, step.alternative]
+    .flatMap((content) => [
+      content?.install && decodeInstallLink(content.install.href),
+      content?.command,
+      content?.configFile?.code,
+      content?.serverUrl,
+    ])
+    .filter(Boolean)
+    .join('\n');
+}
 
-  const contents = [step, step.alternative].flatMap((content) => [
-    content?.command,
-    content?.configFile?.code,
-    content?.serverUrl,
-  ]);
+function decodeInstallLink(href: string): string {
+  const { searchParams } = new URL(href);
+  const config = searchParams.get('config') ?? '';
 
-  return [decoded, ...contents].filter(Boolean).join('\n');
+  return searchParams.get('connectorUrl') ?? (config.startsWith('{') ? config : atob(config));
 }
 
 describe('MCP_CLIENTS', () => {

@@ -1,7 +1,5 @@
 import { type ReactNode, useState } from 'react';
 import { RiArrowDownSLine, RiArrowRightUpLine, RiBookMarkedLine, RiPlugLine } from 'react-icons/ri';
-import { openInAgent } from '@/components/onboarding/agent-setup/agent-prompt-card';
-import { CODING_AGENTS } from '@/components/onboarding/agent-setup/coding-agents';
 import { Button } from '@/components/primitives/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/primitives/collapsible';
 import { CopyableTerminalBlock } from '@/components/primitives/copyable-terminal-block';
@@ -13,7 +11,7 @@ import {
 } from '@/components/primitives/segmented-control';
 import { TabsContent } from '@/components/primitives/tabs';
 import { CopyPromptLink } from '@/components/welcome/home/copy-prompt-link';
-import { buildConnectMcpPrompt, getMcpServerUrl, MCP_DOCS_URL } from '@/components/welcome/home/get-started-prompts';
+import { getMcpServerUrl, MCP_DOCS_URL } from '@/components/welcome/home/get-started-prompts';
 import { StepIndicator } from '@/components/welcome/home/setup-steps-card';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
@@ -34,14 +32,7 @@ const CHECK_PROMPT = 'List my Novu workflows.';
 const CARD_SHADOW =
   'shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]';
 
-type ConnectMcpAction =
-  | 'select-client'
-  | 'install-skills'
-  | 'install-server'
-  | 'open-in-agent'
-  | 'open-docs'
-  | 'copy-prompt'
-  | 'copy-check-prompt';
+type ConnectMcpAction = 'select-client' | 'install-skills' | 'install-server' | 'open-docs' | 'copy-check-prompt';
 
 /** The grey tray with a label and a white card in it, as on the Get started screen. */
 function Section({ label, children }: { label: string; children: ReactNode }) {
@@ -55,11 +46,13 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function ExternalLinkButton({ label, href, onClick }: { label: string; href: string; onClick: () => void }) {
+type McpInstall = NonNullable<McpStepContent['install']>;
+
+function InstallButton({ install, onInstall }: { install: McpInstall; onInstall: (install: McpInstall) => void }) {
   return (
-    <Button asChild variant="secondary" mode="outline" size="2xs" className="shrink-0">
-      <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}>
-        {label}
+    <Button asChild variant="secondary" mode="outline" size="2xs" className="w-fit shrink-0">
+      <a href={install.href} target="_blank" rel="noopener noreferrer" onClick={() => onInstall(install)}>
+        {install.label}
         <RiArrowRightUpLine className="size-3.5" aria-hidden />
       </a>
     </Button>
@@ -87,7 +80,13 @@ function StepContent({ content: { command, configFile, serverUrl } }: { content:
 }
 
 /** The other way to do a step. It stays closed, so the step shows one thing to do. */
-function StepAlternative({ alternative }: { alternative: NonNullable<McpClientStep['alternative']> }) {
+function StepAlternative({
+  alternative,
+  onInstall,
+}: {
+  alternative: NonNullable<McpClientStep['alternative']>;
+  onInstall: (install: McpInstall) => void;
+}) {
   return (
     <Collapsible className="flex flex-col gap-2">
       <CollapsibleTrigger className="text-text-sub hover:text-text-strong text-label-xs group flex w-fit cursor-pointer items-center gap-0.5 transition-colors">
@@ -96,6 +95,7 @@ function StepAlternative({ alternative }: { alternative: NonNullable<McpClientSt
       </CollapsibleTrigger>
       <CollapsibleContent>
         <StepContent content={alternative} />
+        {alternative.install ? <InstallButton install={alternative.install} onInstall={onInstall} /> : null}
       </CollapsibleContent>
     </Collapsible>
   );
@@ -106,11 +106,13 @@ function ClientStep({
   step,
   isLast = false,
   action,
+  onInstall,
 }: {
   index: number;
   step: McpClientStep;
   isLast?: boolean;
   action?: ReactNode;
+  onInstall: (install: McpInstall) => void;
 }) {
   const hasContent = Boolean(step.command || step.configFile || step.serverUrl || step.alternative);
 
@@ -129,12 +131,12 @@ function ClientStep({
               <p className="text-text-soft text-paragraph-xs mt-1 leading-4">{step.description}</p>
             ) : null}
           </div>
-          {action}
+          {step.install ? <InstallButton install={step.install} onInstall={onInstall} /> : action}
         </div>
         {hasContent ? (
           <div className="flex flex-col gap-2">
             <StepContent content={step} />
-            {step.alternative ? <StepAlternative alternative={step.alternative} /> : null}
+            {step.alternative ? <StepAlternative alternative={step.alternative} onInstall={onInstall} /> : null}
           </div>
         ) : null}
       </div>
@@ -148,47 +150,6 @@ function ClientIcon({ client }: { client: McpClient }) {
   return <img src={client.icon} alt="" className="size-3.5 shrink-0" />;
 }
 
-/** One prompt that has the agent do every step. It opens the agent's own app, which an install link often cannot. */
-function AgentSetup({
-  client,
-  prompt,
-  onAction,
-}: {
-  client: McpClient;
-  prompt: string;
-  onAction: (action: ConnectMcpAction) => void;
-}) {
-  const agent = CODING_AGENTS.find(({ id }) => id === client.id);
-
-  const handleOpen = () => {
-    onAction('open-in-agent');
-    if (agent) void openInAgent(agent, prompt);
-  };
-
-  return (
-    <Section label="Quick setup">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3">
-        <div className="flex min-w-[200px] flex-1 flex-col">
-          <h4 className="text-text-strong text-label-sm leading-5">Let {agent?.label ?? 'your agent'} set it up</h4>
-          <p className="text-text-soft text-paragraph-xs mt-1 leading-4">
-            {agent
-              ? 'Opens the app with the request typed in. Send it, then approve the sign-in to Novu.'
-              : 'Paste the prompt into your agent, then approve the sign-in to Novu.'}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          <CopyPromptLink prompt={prompt} onCopied={() => onAction('copy-prompt')} />
-          {agent ? (
-            <Button variant="secondary" size="2xs" onClick={handleOpen}>
-              Open in {agent.label}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    </Section>
-  );
-}
-
 function ClientGuide({
   client,
   serverUrl,
@@ -199,34 +160,22 @@ function ClientGuide({
   onAction: (action: ConnectMcpAction) => void;
 }) {
   const steps = client.buildSteps(serverUrl);
+  const handleInstall = ({ target }: McpInstall) => onAction(`install-${target}`);
 
   return (
-    <Section label="Or set it up yourself">
+    <Section label={client.id === 'other' ? 'Set up your agent' : `Set up ${client.label}`}>
       <ol className="flex flex-col px-4 py-2">
-        {steps.map((step, index) => {
-          const { install } = step;
-
-          return (
-            <ClientStep
-              key={step.title}
-              index={index + 1}
-              step={step}
-              action={
-                install ? (
-                  <ExternalLinkButton
-                    label={install.label}
-                    href={install.href}
-                    onClick={() => onAction(`install-${install.target}`)}
-                  />
-                ) : null
-              }
-            />
-          );
-        })}
+        {steps.map((step, index) => (
+          <ClientStep key={step.title} index={index + 1} step={step} onInstall={handleInstall} />
+        ))}
         <ClientStep
           index={steps.length + 1}
-          step={{ title: 'Check that it works', description: `Ask your agent: “${CHECK_PROMPT}”` }}
+          step={{
+            title: 'Check that it works',
+            description: `Start a new chat in your agent and ask: “${CHECK_PROMPT}”`,
+          }}
           isLast
+          onInstall={handleInstall}
           action={<CopyPromptLink prompt={CHECK_PROMPT} onCopied={() => onAction('copy-check-prompt')} />}
         />
       </ol>
@@ -298,10 +247,7 @@ export function ConnectMcpDialog({ open, onOpenChange, source }: ConnectMcpDialo
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
             {MCP_CLIENTS.map((client) => (
               <TabsContent key={client.id} value={client.id}>
-                <div className="flex flex-col gap-2.5">
-                  <AgentSetup client={client} prompt={buildConnectMcpPrompt(apiUrl)} onAction={track} />
-                  <ClientGuide client={client} serverUrl={serverUrl} onAction={track} />
-                </div>
+                <ClientGuide client={client} serverUrl={serverUrl} onAction={track} />
               </TabsContent>
             ))}
           </div>

@@ -7,6 +7,8 @@ import {
 export type McpClientId = CodingAgentId | 'other';
 
 export type McpStepContent = {
+  /** A link that opens the client with the skills or the MCP server ready to add. */
+  install?: { target: 'skills' | 'server'; label: string; href: string };
   /** What the user runs in a terminal. */
   command?: string;
   /** What the user adds to a config file. */
@@ -18,8 +20,6 @@ export type McpStepContent = {
 export type McpClientStep = McpStepContent & {
   title: string;
   description?: string;
-  /** A link that opens the client with the skills or the MCP server ready to add. */
-  install?: { target: 'skills' | 'server'; label: string; href: string };
   /** Another way to do the same step, for when the first one does not fit. */
   alternative?: McpStepContent & { label: string };
 };
@@ -38,7 +38,7 @@ export type McpClient = {
 
 const SERVER_NAME = 'novu';
 
-const SIGN_IN = 'Your browser opens so you can approve access to your Novu organization.';
+const APPROVE = 'Your browser opens. Sign in to Novu and approve access.';
 
 const SKILLS_COMMAND = 'npx skills add novuhq/skills';
 
@@ -46,8 +46,9 @@ const SKILLS_COMMAND = 'npx skills add novuhq/skills';
 function skillsStep(skillsAgent: string): McpClientStep {
   return {
     title: 'Add the Novu skills',
-    description: 'They teach your agent how to build with Novu. Run this in your terminal.',
-    command: `${SKILLS_COMMAND} --global --agent ${skillsAgent}`,
+    description: 'Open your terminal and paste this. It teaches your agent how to build with Novu.',
+    // `--yes` skips the installer's questions, so the step is one paste.
+    command: `${SKILLS_COMMAND} --global --agent ${skillsAgent} --yes`,
   };
 }
 
@@ -84,48 +85,51 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps'>> = {
       skillsStep('grok'),
       {
         title: 'Add the Novu server',
-        description: 'Opens Grok Build with the server filled in. Approve it there.',
+        description: 'Click the button. Grok Build opens with the server filled in. Approve it there.',
         install: { target: 'server', label: 'Add to Grok Build', href: buildGrokBuildInstallLink(serverUrl) },
         alternative: {
-          label: 'Add it to the config file instead',
+          label: 'Button not working? Edit the config file',
           configFile: {
             path: '~/.cursor/mcp.json',
             code: toJson({ mcpServers: { [SERVER_NAME]: { url: serverUrl } } }),
           },
         },
       },
-      { title: 'Sign in to Novu', description: `Select Connect next to novu in the MCP settings. ${SIGN_IN}` },
+      {
+        title: 'Sign in to Novu',
+        description: `In Grok Build, open the MCP servers in the settings and select Connect next to ${SERVER_NAME}. ${APPROVE}`,
+      },
     ],
   },
   'claude-code': {
     buildSteps: (serverUrl) => [
       {
         title: 'Add the Novu plugin',
-        description: 'It teaches Claude how to build with Novu. Use the same Claude account as in Claude Code.',
-        // The link of the "Add to Claude" button on https://claude.com/marketplace/plugins/novu.
-        install: {
-          target: 'skills',
-          label: 'Add on claude.ai',
-          href: 'https://claude.ai/plugins/id/18f16563-ab56-495b-869f-1793420b9a58%40anthropic-plugin-directory',
-        },
+        description: 'Open your terminal and paste this. It teaches Claude how to build with Novu.',
+        command: 'claude plugin install novu --marketplace novuhq/skills',
         alternative: {
-          label: 'Use the terminal instead',
-          command: 'claude plugin install novu --marketplace novuhq/skills',
+          label: 'No claude command? Add it on claude.ai',
+          // The link of the "Add to Claude" button on https://claude.com/marketplace/plugins/novu.
+          install: {
+            target: 'skills',
+            label: 'Open claude.ai',
+            href: 'https://claude.ai/plugins/id/18f16563-ab56-495b-869f-1793420b9a58%40anthropic-plugin-directory',
+          },
         },
       },
       {
         title: 'Add the Novu server',
-        description:
-          'Opens claude.ai with the server filled in. Select Add there. On a Team or Enterprise plan, or with an API key, use the terminal.',
-        install: { target: 'server', label: 'Add on claude.ai', href: buildClaudeInstallLink(serverUrl) },
+        description: 'Paste this in the same terminal. It works in all your projects.',
+        command: `claude mcp add --transport http --scope user ${SERVER_NAME} ${serverUrl}`,
         alternative: {
-          label: 'Use the terminal instead',
-          command: `claude mcp add --transport http --scope user ${SERVER_NAME} ${serverUrl} && claude mcp login ${SERVER_NAME}`,
+          label: 'No claude command? Add it on claude.ai',
+          install: { target: 'server', label: 'Open claude.ai', href: buildClaudeInstallLink(serverUrl) },
         },
       },
       {
         title: 'Sign in to Novu',
-        description: 'Select Connect on the Novu connector and approve access. Then restart Claude Code.',
+        description: `Paste this too. ${APPROVE} If you used claude.ai, select Connect on the Novu connector there instead.`,
+        command: `claude mcp login ${SERVER_NAME}`,
       },
     ],
   },
@@ -134,10 +138,14 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps'>> = {
       skillsStep('codex'),
       {
         title: 'Add the Novu server',
-        description: 'Run this in your terminal. It also works for the Codex app and IDE extension.',
+        description: 'Paste this in the same terminal. It also adds the server to the Codex app and IDE extension.',
         command: `codex mcp add ${SERVER_NAME} --url ${serverUrl}`,
       },
-      { title: 'Sign in to Novu', description: SIGN_IN, command: `codex mcp login ${SERVER_NAME}` },
+      {
+        title: 'Sign in to Novu',
+        description: `Paste this too. ${APPROVE}`,
+        command: `codex mcp login ${SERVER_NAME}`,
+      },
     ],
   },
   'github-copilot': {
@@ -145,14 +153,17 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps'>> = {
       skillsStep('github-copilot'),
       {
         title: 'Add the Novu server',
-        description: 'Opens VS Code with the server filled in. Select Install there.',
+        description: 'Click the button. VS Code opens with the server filled in. Select Install there.',
         install: { target: 'server', label: 'Add to VS Code', href: buildVsCodeInstallLink(serverUrl) },
         alternative: {
-          label: 'Use Copilot CLI instead',
+          label: 'Using Copilot CLI? Paste this in your terminal',
           command: `copilot mcp add --transport http ${SERVER_NAME} ${serverUrl}`,
         },
       },
-      { title: 'Sign in to Novu', description: `Start the server and accept the sign-in prompt. ${SIGN_IN}` },
+      {
+        title: 'Sign in to Novu',
+        description: `When the server starts, accept the sign-in prompt. ${APPROVE}`,
+      },
     ],
   },
   zed: {
@@ -160,13 +171,17 @@ const CLIENT_SETUPS: Record<CodingAgentId, Pick<McpClient, 'buildSteps'>> = {
       skillsStep('zed'),
       {
         title: 'Add the Novu server',
-        description: 'Add this to your Zed settings.',
-        configFile: {
-          path: 'settings.json',
-          code: toJson({ context_servers: { [SERVER_NAME]: { url: serverUrl } } }),
+        description: `In Zed, open Settings → AI → MCP Servers. Select Add Server, then Add Remote Server. Name it ${SERVER_NAME} and paste this URL.`,
+        serverUrl,
+        alternative: {
+          label: 'Prefer the settings file? Add this to it',
+          configFile: {
+            path: 'settings.json',
+            code: toJson({ context_servers: { [SERVER_NAME]: { url: serverUrl } } }),
+          },
         },
       },
-      { title: 'Sign in to Novu', description: `Zed asks you to sign in when it connects. ${SIGN_IN}` },
+      { title: 'Sign in to Novu', description: `Zed asks you to sign in to the server. Accept it. ${APPROVE}` },
     ],
   },
 };
@@ -177,15 +192,16 @@ const OTHER_CLIENT: McpClient = {
   buildSteps: (serverUrl) => [
     {
       title: 'Add the Novu skills',
-      description: 'For coding agents. Chat apps such as ChatGPT need only the server in the next step.',
+      description:
+        'For coding agents: open your terminal, paste this and select your agent. For chat apps such as ChatGPT, skip this step.',
       command: SKILLS_COMMAND,
     },
     {
-      title: 'Add a remote MCP server',
-      description: 'Use this URL in Claude, ChatGPT or any client that supports remote MCP servers.',
+      title: 'Add the Novu server',
+      description: `In your app's settings, find MCP servers or connectors and add a remote server. Name it ${SERVER_NAME} and paste this URL.`,
       serverUrl,
     },
-    { title: 'Sign in to Novu', description: `Choose OAuth if the client asks. ${SIGN_IN}` },
+    { title: 'Sign in to Novu', description: `If the app asks how to sign in, choose OAuth. ${APPROVE}` },
   ],
 };
 

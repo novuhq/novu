@@ -80,10 +80,7 @@ function openAppLink(link: string): Promise<boolean> {
 // Every path also leaves the prompt on the clipboard, so the user can paste it when the agent does not take it.
 // The copy and the link both start inside the click, before anything is awaited: browsers allow them only there.
 // The result says what the user now has: the agent with the prompt, the prompt on the clipboard, or neither.
-export async function openInAgent(
-  agent: CodingAgent,
-  prompt: string
-): Promise<{ isOpened: boolean; isCopied: boolean }> {
+async function openInAgent(agent: CodingAgent, prompt: string): Promise<{ isOpened: boolean; isCopied: boolean }> {
   const copying = copyPrompt(prompt);
   const link = agent.buildPromptLink(prompt);
 
