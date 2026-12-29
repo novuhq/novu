@@ -8,9 +8,8 @@ import type { ToolAccessors } from "../src/utils/tool-accessors";
 export const API_URL = "https://api.example.test";
 
 /**
- * Registers the hosted server's tools with the function `NovuMCP` uses, without
- * the Durable Object (which needs the Workers runtime), and connects a client
- * over an in-memory transport.
+ * Registers the hosted server's tools with the function `serveMcp` uses and
+ * connects a client over an in-memory transport.
  */
 export async function connectAllTools(accessors: ToolAccessors, region = "us"): Promise<Client> {
 	const server = new McpServer({ name: "Novu MCP Server", version: "1.0.0" });

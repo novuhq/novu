@@ -88,7 +88,7 @@ handles this flow for you — just add the server URL with no header.
 Authorization: Bearer <your-novu-api-key>
 ```
 
-When you present an API key, the server treats the session as API-key mode and
+When you present an API key, the server treats the request as API-key mode and
 will **not** trigger the OAuth sign-in flow — even on the hosted endpoints. The
 key is bound to a single environment (and thus region), so no extra configuration
 is needed; just connect to the endpoint for the region your account lives in.
@@ -317,8 +317,8 @@ deployments live under named environments:
 - `pnpm deploy:staging` → `--env staging` (binds `mcp.novu-staging.co`, `NOVU_API_URL=https://api.novu-staging.co`)
 
 Use staging to test changes against the Novu staging API before deploying US or
-EU. It is a separate worker (`novu-mcp-server-staging`) with its own Durable
-Object sessions, so deploying it never touches production. For OAuth on staging,
+EU. It is a separate worker (`novu-mcp-server-staging`), so deploying it never
+touches production. For OAuth on staging,
 set `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` once with
 `wrangler secret put <name> --env staging` to the keys of the Clerk instance the
 staging dashboard signs in with; until then staging accepts API keys only.
@@ -354,16 +354,30 @@ Novu API trusts; leave them unset for API-key-only.
 
 ```text
 src/
-├── index.ts            # Worker entry — wires the app to the Durable Object
-├── app.ts              # Hono app — routing, CORS, OAuth discovery, forwarding
-├── auth.ts             # Clerk token verification (`@clerk/mcp-tools`), API-key probe
-├── server/NovuMCP.ts   # Durable Object hosting the MCP agent
+├── index.ts            # Worker entry
+├── app.ts              # Hono app — routing, CORS, OAuth discovery
+├── auth.ts             # Clerk token verification and reporting (`@clerk/mcp-tools`), API-key check
+├── server/serve-mcp.ts # Builds the MCP server for one request and answers it
+├── server/NovuMCP.ts   # Unused Durable Object, kept for one release for rollbacks
 ├── tools/              # One file per tool group (workflows, subscribers, …)
 ├── utils/              # API client, validation, tool factory
 └── types/              # Shared TypeScript types
 ```
 
-Add new tools by creating a `register*Tools` function under `src/tools/` and wiring it in `src/server/NovuMCP.ts`.
+Add new tools by creating a `register*Tools` function under `src/tools/` and wiring it in `src/server/hosted-tools.ts`.
+
+The server is stateless: each request builds its own MCP server, runs and is
+forgotten, so there are no session IDs, and `GET` and `DELETE` answer `405`.
+Keep anything that must outlive a request in the Novu API.
+
+### Usage reports
+
+With the Clerk keys set, each request from a signed-in (OAuth) user is reported to
+that Clerk instance and shows under **Agents → MCP Analytics** in its dashboard:
+the tool, whether it failed, how long it took, the MCP client and the Clerk user
+ID. Refused sign-ins are reported too. Tool arguments, results and error messages
+never are. Requests with an API key, and deployments without Clerk keys, report
+nothing.
 
 ### In-process use (`@novu/mcp-server/tools`)
 
@@ -384,14 +398,13 @@ import Worker-only modules (Biome enforces this).
   Clerk authorization server and verifies every OAuth access token with Clerk,
   including that the token was issued for this server's URL, before forwarding
   the caller's token to the Novu API, which validates it again and resolves the
-  org/permissions. API keys are checked against the Novu API when a session
-  starts.
+  org/permissions. API keys are checked against the Novu API on every request.
 - OAuth access tokens (Clerk opaque `oat_…` tokens) are short-lived and revocable
   from the Novu side, so they are far safer than a long-lived API key.
-- Whether OAuth token or legacy API key, the credential is scoped to your MCP
-  session: it is handed to the session's Durable Object via the runtime's props
-  channel — never placed in URLs, where it would leak into request logs — and is
-  discarded with the session. The server holds no ambient credentials.
+- Whether OAuth token or legacy API key, the credential lives only as long as the
+  request that carries it: the server never stores it, and never places it in
+  URLs, where it would leak into request logs. The server holds no ambient
+  credentials.
 - Never commit API keys or Clerk keys. Use `.dev.vars` for local values
   (already gitignored).
 - Treat your Novu API key like a password — rotate it from the dashboard if you

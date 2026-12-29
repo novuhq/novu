@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp, type ServeMcp } from "../src/app";
+import { createApp } from "../src/app";
+import type { ServeMcp } from "../src/server/serve-mcp";
 
 const CHALLENGE_URL = "https://mcp.example.com/.well-known/openai-apps-challenge";
 const TOKEN = "challenge_token_1";

@@ -1,14 +1,14 @@
 import {
 	authorizationServerMetadataHandler,
+	clerkInstrumentHandler,
 	type McpAuthOptions,
-	mcpAuth,
 	protectedResourceMetadataHandler,
 } from "@clerk/mcp-tools/hono";
 import type { Context, MiddlewareHandler } from "hono";
+import type { ServeMcp } from "./server/serve-mcp";
 import { isOAuthToken, NovuApiUtils } from "./utils/api";
 
-/** `token` is the credential the Durable Object session relays to the Novu API. */
-export type AppEnv = { Bindings: Env; Variables: { token: string | null } };
+export type AppEnv = { Bindings: Env };
 
 // Scopes the 401 challenge asks for, and the protected resource metadata
 // lists. user:org:read first so clients that truncate scope lists still pick
@@ -27,14 +27,13 @@ function isOAuthEnabled(env: Env): boolean {
 }
 
 /**
- * Options shared by `mcpAuth` and the protected resource metadata, so the
- * metadata lists the scopes the challenge asks for.
+ * Options shared by the MCP endpoint and the protected resource metadata, so
+ * the metadata lists the scopes the challenge asks for.
  */
 function clerkAuthOptions(origin: string): McpAuthOptions {
 	return {
 		challengeScopes: [...OAUTH_SCOPES],
-		// An unauthenticated `initialize` would open a Durable Object session with
-		// no credential, so every MCP request needs a token.
+		// Every MCP request needs a token, `initialize` and the lists included.
 		discoverable: false,
 		// RFC 9728: the resource is the MCP endpoint, which is the origin root.
 		// Clerk accepts a token whose `aud` is this URL with or without the slash.
@@ -44,22 +43,24 @@ function clerkAuthOptions(origin: string): McpAuthOptions {
 
 /**
  * One Clerk handler per origin the Worker answers on (its custom domain, and
- * localhost in `wrangler dev`), since the origin is the resource.
+ * localhost in `wrangler dev`), since the origin is the resource. Kept per
+ * `env` too, which is the same object for every request of an isolate.
  */
-function perOrigin<T>(build: (origin: string) => T): (c: Context) => T {
-	const built = new Map<string, T>();
+function perOrigin<T>(build: (origin: string, env: Env) => T): (c: Context<AppEnv>) => T {
+	const builtByEnv = new WeakMap<Env, Map<string, T>>();
 	return (c) => {
 		const { origin } = new URL(c.req.url);
+		const built = builtByEnv.get(c.env) ?? new Map<string, T>();
+		builtByEnv.set(c.env, built);
 		let value = built.get(origin);
 		if (value === undefined) {
-			value = build(origin);
+			value = build(origin, c.env);
 			built.set(origin, value);
 		}
 		return value;
 	};
 }
 
-const clerkAuthFor = perOrigin((origin) => mcpAuth(clerkAuthOptions(origin)));
 const protectedResourceMetadataFor = perOrigin((origin) =>
 	protectedResourceMetadataHandler(clerkAuthOptions(origin)),
 );
@@ -102,72 +103,69 @@ function serviceUnavailableResponse(): Response {
 	);
 }
 
-/** Reads a bearer token the way Clerk's `mcpAuth` does: any case, any whitespace. */
+/** Reads a bearer token the way Clerk's handler does: any case, any whitespace. */
 function readBearerToken(header: string | undefined): string | null {
 	const [scheme, token, ...rest] = (header ?? "").trim().split(/\s+/);
 	return scheme?.toLowerCase() === "bearer" && token && rest.length === 0 ? token : null;
 }
 
-function isInitializeRequest(bodyText: string): boolean {
-	try {
-		const parsed = JSON.parse(bodyText);
-		const messages = Array.isArray(parsed) ? parsed : [parsed];
-		return messages.some((m) => m && typeof m === "object" && m.method === "initialize");
-	} catch {
-		return false;
-	}
+/**
+ * Whether Clerk judges the token: an OAuth access token, or any JWT, such as a
+ * Clerk session token sent by mistake, which Clerk refuses with a challenge.
+ * Novu API keys are hex strings, so they never look like a JWT.
+ */
+function isClerkToken(token: string): boolean {
+	return isOAuthToken(token) || /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token);
 }
 
 /**
- * Validates an API key against the live Novu API at initialize time so a bad
- * key fails fast. Reads a copy of the body, so the request forwards unchanged.
+ * Checks an API key against the live Novu API. Without sessions each request
+ * stands alone, so each one is checked, as Clerk checks each OAuth token: the
+ * tool list and `submit_feedback` never reach the Novu API, which would
+ * otherwise be the only thing to reject a made-up key.
  */
-async function probeApiKey(
-	request: Request,
-	token: string,
-	apiUrl: string,
-): Promise<Response | null> {
-	if (request.method !== "POST" || !isInitializeRequest(await request.clone().text())) {
-		return null;
-	}
-
+async function rejectInvalidApiKey(token: string, apiUrl: string): Promise<Response | null> {
 	try {
-		const response = await NovuApiUtils.fetchCurrentUser(token, apiUrl);
-		if (response.status === 401 || response.status === 403) return apiKeyUnauthorizedResponse();
-		if (!response.ok) return serviceUnavailableResponse();
+		const { ok, status } = await NovuApiUtils.fetchCurrentUser(token, apiUrl);
+		if (status === 401 || status === 403) return apiKeyUnauthorizedResponse();
+		// The API rate-limits after it authenticates, so a 429 is a valid key.
+		// The tool's own API call reports the limit, with its `Retry-After`.
+		return ok || status === 429 ? null : serviceUnavailableResponse();
 	} catch {
 		return serviceUnavailableResponse();
 	}
-
-	return null;
 }
 
 /**
- * Decides how the request authenticates and sets `token` for the session.
- * Clerk's `mcpAuth` verifies OAuth access tokens, audience included, and sends
- * the 401 challenge when there is no token. Novu API keys share the `Bearer`
- * scheme, so any token that isn't a Clerk OAuth token is probed against the
- * Novu API instead; with OAuth off, that is every token.
+ * The MCP endpoint: decides how the request authenticates, then serves it.
+ * Clerk's handler verifies OAuth access tokens, audience included, sends the
+ * 401 challenge when there is no token, and reports the activity to the Clerk
+ * instance's MCP Analytics (never tool arguments or results). Novu API keys
+ * share the `Bearer` scheme, so any other token is checked with the Novu API
+ * instead; with OAuth off, that is every token.
  */
-export const authenticate: MiddlewareHandler<AppEnv> = async (c, next) => {
-	const token = readBearerToken(c.req.header("authorization"));
+export function mcpEndpoint(serveMcp: ServeMcp): (c: Context<AppEnv>) => Promise<Response> {
+	const clerkHandlerFor = perOrigin((origin, env) =>
+		clerkInstrumentHandler(
+			(request, { authInfo }) =>
+				serveMcp(request, env, { authInfo, token: authInfo?.token ?? null }),
+			clerkAuthOptions(origin),
+		),
+	);
 
-	if (isOAuthEnabled(c.env) && (!token || isOAuthToken(token))) {
-		return clerkAuthFor(c)(c, async () => {
-			c.set("token", c.get("mcpAuth")?.token ?? null);
-			await next();
-		});
-	}
+	return async (c) => {
+		const token = readBearerToken(c.req.header("authorization"));
 
-	if (!token) {
-		return apiKeyUnauthorizedResponse();
-	}
+		if (isOAuthEnabled(c.env) && (!token || isClerkToken(token))) {
+			return clerkHandlerFor(c)(c);
+		}
 
-	const rejection = await probeApiKey(c.req.raw, token, c.env.NOVU_API_URL);
-	if (rejection) {
-		return rejection;
-	}
+		if (!token) {
+			return apiKeyUnauthorizedResponse();
+		}
 
-	c.set("token", token);
-	return next();
-};
+		const rejection = await rejectInvalidApiKey(token, c.env.NOVU_API_URL);
+
+		return rejection ?? serveMcp(c.req.raw, c.env, { token });
+	};
+}

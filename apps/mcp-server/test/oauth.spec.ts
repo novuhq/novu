@@ -1,22 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp, type ServeMcp } from "../src/app";
+import { createApp } from "../src/app";
+import type { ServeMcp } from "../src/server/serve-mcp";
+import {
+	API_KEY_ONLY_ENV,
+	CLERK_EVENTS_URL,
+	CLERK_VERIFY_URL,
+	clerkToken,
+	FAPI_URL,
+	json,
+	OAUTH_ENV,
+	ORIGIN,
+	SCOPES,
+} from "./fixtures/clerk";
 
-const ORIGIN = "https://mcp.example.com";
-const FAPI_URL = "https://clerk.mcp.example.test";
-const PUBLISHABLE_KEY = `pk_test_${btoa("clerk.mcp.example.test$")}`;
-const API_URL = "https://api.example.test";
-const CLERK_VERIFY_URL = "https://api.clerk.com/oauth_applications/access_tokens/verify";
-const SCOPES = "user:org:read email profile offline_access";
+const API_URL = OAUTH_ENV.NOVU_API_URL;
 const PRM_URL = `${ORIGIN}/.well-known/oauth-protected-resource`;
-
-const OAUTH_ENV = {
-	CLERK_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
-	CLERK_SECRET_KEY: "sk_test_mcp",
-	NOVU_API_URL: API_URL,
-	NOVU_REGION: "us",
-} as Env;
-
-const API_KEY_ONLY_ENV = { NOVU_API_URL: API_URL, NOVU_REGION: "us" } as Env;
 
 const ctx = {
 	passThroughOnException() {},
@@ -35,37 +33,13 @@ const INITIALIZE = JSON.stringify({
 	},
 });
 
+const TOOLS_LIST = JSON.stringify({ id: 2, jsonrpc: "2.0", method: "tools/list" });
+
 type Route = (init?: RequestInit) => Response | Promise<Response>;
 
 let routes: Record<string, Route>;
 let fetchMock: ReturnType<typeof vi.fn>;
 let serveMcp: ReturnType<typeof vi.fn<ServeMcp>>;
-
-function json(body: unknown, status = 200): Response {
-	return new Response(JSON.stringify(body), {
-		headers: { "Content-Type": "application/json" },
-		status,
-	});
-}
-
-/** What Clerk's Backend API returns for an OAuth access token it issued. */
-function clerkToken(aud: string[]) {
-	return {
-		aud,
-		client_id: "client_cursor",
-		created_at: 1,
-		expiration: null,
-		expired: false,
-		id: "oat_id_1",
-		object: "clerk_idp_oauth_access_token",
-		revocation_reason: null,
-		revoked: false,
-		scopes: SCOPES.split(" "),
-		subject: "user_1",
-		type: "oauth_token",
-		updated_at: 1,
-	};
-}
 
 function mcpRequest(token?: string, init: RequestInit = {}): Request {
 	const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -74,13 +48,16 @@ function mcpRequest(token?: string, init: RequestInit = {}): Request {
 	return new Request(`${ORIGIN}/`, { body: INITIALIZE, headers, method: "POST", ...init });
 }
 
+/** The requests made to authenticate; the activity reports are covered in `serve-mcp.spec.ts`. */
 function calledUrls(): string[] {
-	return fetchMock.mock.calls.map(([url]) => String(url));
+	return fetchMock.mock.calls
+		.map(([url]) => String(url))
+		.filter((url) => url !== CLERK_EVENTS_URL);
 }
 
 describe("the MCP server's OAuth", () => {
 	beforeEach(() => {
-		routes = {};
+		routes = { [CLERK_EVENTS_URL]: () => json({ accepted: 1 }) };
 		fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
 			const url = input instanceof Request ? input.url : String(input);
 			const route = Object.entries(routes).find(([prefix]) => url.startsWith(prefix));
@@ -167,15 +144,14 @@ describe("the MCP server's OAuth", () => {
 			expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
 				access_token: "oat_valid",
 			});
-			expect(serveMcp.mock.calls[0][2]).toBe(ctx);
-			expect((ctx as unknown as { props: unknown }).props).toEqual({
-				apiUrl: API_URL,
-				region: "us",
-				token: "oat_valid",
-			});
+			expect(serveMcp).toHaveBeenCalledWith(
+				expect.any(Request),
+				OAUTH_ENV,
+				expect.objectContaining({ token: "oat_valid" }),
+			);
 		});
 
-		it("hands the session the token Clerk verified when the scheme isn't capitalized", async () => {
+		it("relays the token Clerk verified when the scheme isn't capitalized", async () => {
 			routes[CLERK_VERIFY_URL] = () => json(clerkToken([`${ORIGIN}/`]));
 
 			const response = await app().fetch(
@@ -190,7 +166,7 @@ describe("the MCP server's OAuth", () => {
 			);
 
 			expect(response.status).toBe(200);
-			expect((ctx as unknown as { props: { token: unknown } }).props.token).toBe("oat_valid");
+			expect(serveMcp.mock.calls[0][2].token).toBe("oat_valid");
 		});
 
 		it("accepts a token whose audience is the origin without the trailing slash", async () => {
@@ -214,22 +190,30 @@ describe("the MCP server's OAuth", () => {
 			expect(serveMcp).not.toHaveBeenCalled();
 		});
 
-		it("rejects a token Clerk doesn't know", async () => {
+		it.each(["POST", "GET", "DELETE"])("rejects a revoked token on a %s", async (method) => {
 			routes[CLERK_VERIFY_URL] = () =>
-				json(
-					{
-						errors: [
-							{
-								code: "resource_not_found",
-								long_message: "not found",
-								message: "not found",
-							},
-						],
-					},
-					404,
-				);
+				json({ errors: [{ code: "resource_not_found", message: "not found" }] }, 404);
 
-			const response = await app().fetch(mcpRequest("oat_unknown"), OAUTH_ENV, ctx);
+			const response = await app().fetch(
+				mcpRequest("oat_revoked", {
+					body: method === "POST" ? TOOLS_LIST : undefined,
+					method,
+				}),
+				OAUTH_ENV,
+				ctx,
+			);
+
+			expect(response.status).toBe(401);
+			expect(response.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
+			expect(serveMcp).not.toHaveBeenCalled();
+		});
+
+		// Clerk checks expiry itself, so what matters here is that its refusal becomes a challenge.
+		it.each([400, 404])("rejects a token Clerk refuses with a %i", async (status) => {
+			routes[CLERK_VERIFY_URL] = () =>
+				json({ errors: [{ code: "refused", message: "refused" }] }, status);
+
+			const response = await app().fetch(mcpRequest("oat_refused"), OAUTH_ENV, ctx);
 
 			expect(response.status).toBe(401);
 			expect(response.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
@@ -248,7 +232,19 @@ describe("the MCP server's OAuth", () => {
 			expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
 		});
 
-		it("probes the API with an API key on initialize instead of asking Clerk", async () => {
+		it("challenges a Clerk session token instead of treating it as an API key", async () => {
+			const encode = (part: object) => btoa(JSON.stringify(part)).replace(/=+$/, "");
+			const sessionToken = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ sid: "sess_1", sub: "user_1" })}.c2ln`;
+
+			const response = await app().fetch(mcpRequest(sessionToken), OAUTH_ENV, ctx);
+
+			expect(response.status).toBe(401);
+			expect(response.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
+			expect(calledUrls()).toEqual([]);
+			expect(serveMcp).not.toHaveBeenCalled();
+		});
+
+		it("checks an API key with the Novu API instead of asking Clerk", async () => {
 			routes[`${API_URL}/v1/users/me`] = () => json({ data: { _id: "user" } });
 
 			const response = await app().fetch(mcpRequest("novu-api-key"), OAUTH_ENV, ctx);
@@ -261,13 +257,34 @@ describe("the MCP server's OAuth", () => {
 			});
 		});
 
-		it("rejects a bad API key without offering OAuth", async () => {
+		it.each([
+			["initialize", INITIALIZE],
+			["tools/list", TOOLS_LIST],
+		])("rejects a bad API key on %s without offering OAuth", async (_method, body) => {
 			routes[`${API_URL}/v1/users/me`] = () => json({ message: "Unauthorized" }, 401);
 
-			const response = await app().fetch(mcpRequest("bad-api-key"), OAUTH_ENV, ctx);
+			const response = await app().fetch(mcpRequest("bad-api-key", { body }), OAUTH_ENV, ctx);
 
 			expect(response.status).toBe(401);
 			expect(response.headers.get("WWW-Authenticate")).toBe("Bearer");
+			expect(serveMcp).not.toHaveBeenCalled();
+		});
+
+		it("lets a rate-limited API key through, since the API limits only keys it accepted", async () => {
+			routes[`${API_URL}/v1/users/me`] = () => json({ message: "Too many requests" }, 429);
+
+			const response = await app().fetch(mcpRequest("novu-api-key"), OAUTH_ENV, ctx);
+
+			expect(response.status).toBe(200);
+			expect(serveMcp).toHaveBeenCalledOnce();
+		});
+
+		it("answers 503 when the Novu API can't check an API key", async () => {
+			routes[`${API_URL}/v1/users/me`] = () => json({ message: "boom" }, 500);
+
+			const response = await app().fetch(mcpRequest("novu-api-key"), OAUTH_ENV, ctx);
+
+			expect(response.status).toBe(503);
 			expect(serveMcp).not.toHaveBeenCalled();
 		});
 
@@ -280,101 +297,6 @@ describe("the MCP server's OAuth", () => {
 
 			expect(response.status).toBe(204);
 			expect(response.headers.get("Access-Control-Allow-Methods")).toContain("POST");
-		});
-
-		describe("on a request that continues a session", () => {
-			/** An initialized session's Durable Object, recording the credentials it is handed. */
-			function sessionEnv() {
-				const updateSessionProps = vi.fn(async () => {});
-				const env = {
-					...OAUTH_ENV,
-					MCP_OBJECT: {
-						get: () => ({
-							getInitializeRequest: async () => ({ method: "initialize" }),
-							updateSessionProps,
-						}),
-						idFromName: (name: string) => name,
-					},
-				} as unknown as Env;
-
-				return { env, updateSessionProps };
-			}
-
-			function sessionRequest(method: string, token: string): Request {
-				return new Request(`${ORIGIN}/`, {
-					body:
-						method === "POST"
-							? JSON.stringify({ id: 2, jsonrpc: "2.0", method: "tools/list" })
-							: undefined,
-					headers: {
-						Authorization: `Bearer ${token}`,
-						"Content-Type": "application/json",
-						"mcp-session-id": "session-1",
-					},
-					method,
-				});
-			}
-
-			it("verifies a refreshed OAuth token again and stores it on the session", async () => {
-				routes[CLERK_VERIFY_URL] = () => json(clerkToken([ORIGIN]));
-				const { env, updateSessionProps } = sessionEnv();
-
-				const response = await app().fetch(
-					sessionRequest("POST", "oat_refreshed"),
-					env,
-					ctx,
-				);
-
-				expect(response.status).toBe(200);
-				expect(calledUrls()).toEqual([CLERK_VERIFY_URL]);
-				expect(updateSessionProps).toHaveBeenCalledWith({
-					apiUrl: API_URL,
-					region: "us",
-					token: "oat_refreshed",
-				});
-				expect(serveMcp).toHaveBeenCalledOnce();
-			});
-
-			it.each(["POST", "GET", "DELETE"])(
-				"rejects a revoked OAuth token on a %s without touching the session",
-				async (method) => {
-					routes[CLERK_VERIFY_URL] = () =>
-						json(
-							{ errors: [{ code: "resource_not_found", message: "not found" }] },
-							404,
-						);
-					const { env, updateSessionProps } = sessionEnv();
-
-					const response = await app().fetch(
-						sessionRequest(method, "oat_revoked"),
-						env,
-						ctx,
-					);
-
-					expect(response.status).toBe(401);
-					expect(response.headers.get("WWW-Authenticate")).toContain(
-						'error="invalid_token"',
-					);
-					expect(updateSessionProps).not.toHaveBeenCalled();
-					expect(serveMcp).not.toHaveBeenCalled();
-				},
-			);
-
-			it("forwards an API key's later requests without probing the API again", async () => {
-				const { env, updateSessionProps } = sessionEnv();
-
-				const response = await app().fetch(
-					sessionRequest("POST", "novu-api-key"),
-					env,
-					ctx,
-				);
-
-				expect(response.status).toBe(200);
-				expect(calledUrls()).toEqual([]);
-				expect(updateSessionProps).toHaveBeenCalledWith(
-					expect.objectContaining({ token: "novu-api-key" }),
-				);
-			});
 		});
 	});
 
