@@ -21,6 +21,12 @@ describe('getMcpServerUrl', () => {
   });
 });
 
+describe('buildConnectMcpPrompt', () => {
+  it('installs the skills without questions, which an agent without an interactive terminal cannot answer', () => {
+    expect(buildConnectMcpPrompt(US)).toMatch(/npx skills add novuhq\/skills [^`]*--agent <your id> --yes`/);
+  });
+});
+
 describe('buildGoLivePrompts', () => {
   it('names no region on US Cloud', () => {
     for (const { prompt } of buildGoLivePrompts({ apiUrl: US })) {
