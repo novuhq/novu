@@ -32,7 +32,7 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
       "For each chosen event, run `NOVU_DESCRIPTION='<what the notification tells the user and what data it shows>'` and `npx novu copilot \"$NOVU_DESCRIPTION\" --event <event>`, with the event's name in lowercase letters, digits and hyphens.",
       QUOTING_RULE,
       'If the Copilot is not available, run `npx novu setup workflow <event>` instead.',
-      "In the app's server code, trigger each workflow where its event happens, with the trigger identifier and the payload fields the command printed.",
+      "In the app's server code, trigger each workflow where its event happens, with the trigger identifier and the payload fields the command printed. The server client reads the key from `process.env.NOVU_SECRET_KEY`, which the sign-in wrote to the app's env file. If it is not there, run `npx novu setup env` in the app's folder; do not ask the user for the key.",
       'Then run `npx novu setup next`.',
     ],
   },

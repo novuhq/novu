@@ -33,6 +33,7 @@ import { AgentInactiveException } from '../shared/errors/agent-inactive.exceptio
 import { AgentIntegrationDisconnectedException } from '../shared/errors/agent-integration-disconnected.exception';
 import { esmImport } from '../shared/util/esm-import';
 import { resolveAgentPlatform } from '../shared/util/provider-to-platform';
+import { NEWEST_WORKSPACE_CONNECTION_FIRST } from '../shared/util/workspace-id';
 
 let cachedEmojiNames: Set<string> | null = null;
 
@@ -230,7 +231,7 @@ export class AgentConfigResolver {
       return connection ? decryptChannelConnectionAuth(connection.auth)?.accessToken : undefined;
     }
 
-    const botToken = await this.resolveSlackBotToken(environmentId, organizationId, integrationIdentifier);
+    const botToken = await this.findStoredSlackBotToken(environmentId, organizationId, integrationIdentifier);
 
     if (source === 'webhook_message') {
       if (!credentials.signingSecret) {
@@ -247,6 +248,21 @@ export class AgentConfigResolver {
     }
 
     return botToken;
+  }
+
+  /**
+   * The stored token of an installed workspace, not refreshed. `resolve` only needs to know that a workspace is
+   * installed, and keys the adapter on it; each event and send refreshes the token of its own workspace. A refresh here
+   * would hit any connection of the integration, so one with a revoked refresh token would fail every webhook.
+   */
+  private async findStoredSlackBotToken(
+    environmentId: string,
+    organizationId: string,
+    integrationIdentifier: string
+  ): Promise<string | undefined> {
+    const connection = await this.findSlackConnectionWithToken(environmentId, organizationId, integrationIdentifier);
+
+    return connection ? decryptChannelConnectionAuth(connection.auth)?.accessToken : undefined;
   }
 
   async resolve(
@@ -481,7 +497,7 @@ export class AgentConfigResolver {
   }
 
   /**
-   * Select the Slack channel connection whose stored auth carries an access token: the one bound to
+   * Select the Slack channel connection whose stored auth carries an access token: the newest one bound to
    * `workspaceId` when provided, else a legacy one with no workspace id. Token rotation/refresh is applied by the caller
    * via `RotatingConnectionTokenService`, so the projection includes the fields that service needs
    * (`providerId`, `_environmentId`, `_organizationId`).
@@ -502,7 +518,8 @@ export class AgentConfigResolver {
           integrationIdentifier,
           'workspace.id': workspaceId,
         },
-        projection
+        projection,
+        { query: { sort: NEWEST_WORKSPACE_CONNECTION_FIRST } }
       );
 
       const decryptedAuth = connection ? decryptChannelConnectionAuth(connection.auth) : undefined;

@@ -852,6 +852,16 @@ overrides:
   # with Node >=20.19.0; repo engines require Node >=22 which supports sync
   # require(esm) for CJS consumers (cheerio-select, css-select, svgo).
   css-what@<8.1.0: ^8.1.0
+  # CVE-2026-145168 / GHSA-qx47-vpjg-465w (moderate): domutils find() and findAll()
+  # take quadratic time on deeply nested documents, reachable through juice > cheerio
+  # in libs/maily-render. GHSA-42h4-gpjh-8xhf / GHSA-67qx-9g9r-35qr (high) and
+  # GHSA-f3vc-4w2g-4762 / GHSA-5pwf-qwq7-cwxj / GHSA-pvqx-4ghw-x6gp (moderate) also
+  # cover the 2.x and 3.x lines. All are patched in 4.1.0 with no backport.
+  # 4.x is ESM-only (loaded through Node's sync require(esm)) and dropped the
+  # domhandler re-exports (isTag, ...) that cheerio-select and css-select still call,
+  # so patches/domutils@4.1.2.patch restores them. Pinned exactly: an unpatched
+  # version breaks every cheerio selector, and allowUnusedPatches hides the mismatch.
+  domutils@<4.1.0: 4.1.2
   # GHSA-wp8c-jm64-5g84 (high): two consecutive low surrogates (U+DC00 U+DC00)
   # make every parse5 7.x / 8.x entry point throw a RangeError, which can crash
   # the process. Patched in 8.1.1 with no 7.x backport. 8.x is ESM-only, which
@@ -908,3 +918,4 @@ allowUnusedPatches: true
 
 patchedDependencies:
   '@stoplight/spectral-core@1.20.0': patches/@stoplight__spectral-core@1.20.0.patch
+  domutils@4.1.2: patches/domutils@4.1.2.patch

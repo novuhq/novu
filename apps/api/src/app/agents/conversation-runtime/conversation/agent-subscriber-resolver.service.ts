@@ -42,6 +42,7 @@ import {
   isOpenAccessIdentityPlatform,
   PLATFORM_ENDPOINT_CONFIG,
 } from '../../shared/util/platform-endpoint-config';
+import { NEWEST_WORKSPACE_CONNECTION_FIRST } from '../../shared/util/workspace-id';
 import { AgentSubscriberAdoptionService } from './agent-subscriber-adoption.service';
 
 export interface ResolveSubscriberParams {
@@ -307,8 +308,9 @@ export class AgentSubscriberResolver {
   }
 
   /**
-   * The platform user's endpoint linked under a connection of the workspace, else one linked to no connection. Starts
-   * from the user's own endpoints, so a workspace with many connections (one per subscriber) costs nothing extra.
+   * The platform user's endpoint linked under the newest connection of the workspace that has one, else one linked to
+   * no connection. The inbound context picks the same connection, so the tenant matches the subscriber. Starts from the
+   * user's own endpoints, so a workspace with many connections (one per subscriber) costs nothing extra.
    */
   private async findEndpointInWorkspace(
     identity: Parameters<ChannelEndpointRepository['findByPlatformIdentity']>[0],
@@ -340,14 +342,14 @@ export class AgentSubscriberResolver {
           identifier: { $in: connectionIds },
           'workspace.id': platformWorkspaceId,
         },
-        ['identifier']
+        ['identifier'],
+        { sort: NEWEST_WORKSPACE_CONNECTION_FIRST }
       );
-      const workspaceConnections = new Set(inWorkspace.map((connection) => connection.identifier));
-      const linked = endpoints.find(
-        (endpoint) => endpoint.connectionIdentifier && workspaceConnections.has(endpoint.connectionIdentifier)
-      );
-      if (linked) {
-        return linked;
+      for (const { identifier } of inWorkspace) {
+        const linked = endpoints.find((endpoint) => endpoint.connectionIdentifier === identifier);
+        if (linked) {
+          return linked;
+        }
       }
     }
 
@@ -1054,7 +1056,10 @@ export class AgentSubscriberResolver {
     return provisioned.outcome === 'resolved';
   }
 
-  /** A connection of the workspace the turn happened in, so the new link is tied to that workspace. */
+  /**
+   * The newest connection of the workspace the turn happened in, so the new link is tied to that workspace and to the
+   * connection the inbound context picks for an unlinked user.
+   */
   private async findWorkspaceConnection(params: ResolveOrProvisionParams) {
     if (!params.inboundWorkspaceId) {
       return null;
@@ -1067,7 +1072,8 @@ export class AgentSubscriberResolver {
         integrationIdentifier: params.integrationIdentifier,
         'workspace.id': params.inboundWorkspaceId,
       },
-      ['identifier']
+      ['identifier'],
+      { query: { sort: NEWEST_WORKSPACE_CONNECTION_FIRST } }
     );
   }
 

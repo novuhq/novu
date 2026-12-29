@@ -17,7 +17,6 @@ import {
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
-  assertNoHiddenValues,
   CreateOrUpdateSubscriberCommand,
   CreateOrUpdateSubscriberUseCase,
   ExternalApiAccessible,
@@ -79,7 +78,11 @@ import {
 } from '../subscribers/usecases/get-subscriber-global-preference';
 import { assertGetPreferencesEnabled } from '../subscribers/utils/assert-get-preferences-enabled';
 import { assertPreferencesUpdateEnabled } from '../subscribers/utils/assert-preferences-update-enabled';
-import { restoreHiddenSubscriberFields } from '../subscribers/utils/hidden-subscriber-values';
+import {
+  assertNoHiddenSubscriberValues,
+  restoreHiddenSubscriberFields,
+  withCheckedEmail,
+} from '../subscribers/utils/hidden-subscriber-values';
 import { ListSubscriberSubscriptionsQueryDto } from '../topics-v2/dtos/list-subscriber-subscriptions-query.dto';
 import { ListTopicSubscriptionsResponseDto } from '../topics-v2/dtos/list-topic-subscriptions-response.dto';
 import { ListTopicSubscriptionsResponseDtoRedactor } from '../topics-v2/dtos/list-topic-subscriptions-response.dto.redactor';
@@ -244,7 +247,9 @@ export class SubscribersController {
     @Body() body: CreateSubscriberRequestDto,
     @Query('failIfExists') failIfExists?: boolean
   ): Promise<SubscriberResponseDto> {
-    assertNoHiddenValues(request, body);
+    assertNoHiddenSubscriberValues(request, body);
+    // A create without `data` clears an existing subscriber's. A caller Hide restricts may only see it masked, so it stays.
+    const keepsStoredData = body.data === undefined && request.redactionPolicy?.restricted;
 
     const subscriberEntity = await this.createOrUpdateSubscriberUsecase.execute(
       CreateOrUpdateSubscriberCommand.create({
@@ -259,7 +264,7 @@ export class SubscribersController {
         locale: body.locale,
         timezone: body.timezone,
         // TODO: Change shared type to
-        data: (body.data || {}) as SubscriberCustomData,
+        data: keepsStoredData ? undefined : ((body.data || {}) as SubscriberCustomData),
         /*
          * TODO: In Subscriber V2 API endpoint we haven't added channels yet.
          * channels: body.channels || [],
@@ -290,7 +295,7 @@ export class SubscribersController {
     @Param('subscriberId') subscriberId: string,
     @Body() body: PatchSubscriberRequestDto
   ): Promise<SubscriberResponseDto> {
-    const patch = await restoreHiddenSubscriberFields(request, body, () =>
+    const restored = await restoreHiddenSubscriberFields(request, body, () =>
       this.getSubscriberUsecase.execute(
         GetSubscriberCommand.create({
           environmentId: user.environmentId,
@@ -305,7 +310,7 @@ export class SubscribersController {
         subscriberId,
         environmentId: user.environmentId,
         organizationId: user.organizationId,
-        patchSubscriberRequestDto: patch,
+        patchSubscriberRequestDto: withCheckedEmail(body, restored),
         userId: user._id,
       })
     );

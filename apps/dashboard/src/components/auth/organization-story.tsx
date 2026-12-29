@@ -23,12 +23,12 @@ type Testimonial = {
   logo: { src: string; alt: string; className: string };
 };
 
-// From novu.co/customers. Deriv comes second so it is the featured quote on first load, as on the design.
+// Verbatim from the customer stories on novu.co/customers. Deriv comes second so it is the featured quote on first load, as on the design.
 const TESTIMONIALS: Testimonial[] = [
   {
     id: 'unified',
     quote:
-      'Novu’s UI lets us handle configuration without reinventing the wheel, that’s a huge savings on development and maintenance.',
+      'We used to build notifications ourselves, but that wasn’t our business. With Novu, we get scalability, flexibility, and insight.',
     name: 'Tin Nguyen',
     role: 'Lead Engineer at Unified',
     logo: { src: `${TESTIMONIAL_ASSETS}/unified-logo.svg`, alt: 'Unified', className: 'h-6 w-[91px]' },
@@ -43,14 +43,16 @@ const TESTIMONIALS: Testimonial[] = [
   },
   {
     id: 'ebury',
-    quote: 'It went from days of work to just a couple of hours.',
+    quote:
+      'What I really like is that Novu evolves fast. We needed a feature, and the same week you released it. That’s amazing.',
     name: 'Leandro Gomes',
     role: 'Engineering Manager at Ebury',
     logo: { src: `${TESTIMONIAL_ASSETS}/ebury-logo.svg`, alt: 'Ebury', className: 'h-5 w-[133px]' },
   },
   {
     id: 'veritext',
-    quote: 'Novu is already working successfully across multiple teams.',
+    quote:
+      'We’re removing the need for stored procedures and triggers. Now we’re doing everything through code, and Novu is a big part of that.',
     name: 'Jared Millman',
     role: 'Software Engineer at Veritext',
     logo: { src: `${TESTIMONIAL_ASSETS}/veritext-logo.svg`, alt: 'Veritext', className: 'h-[30px] w-[101.25px]' },

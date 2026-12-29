@@ -1,4 +1,5 @@
-import type { GuideIdentity } from '@/utils/subscriber-token-setup';
+import { type IEnvironment, isSubscriberTokensRequired } from '@novu/shared';
+import { type GuideIdentity, INBOX_IDENTITY, type InboxAuth } from '@/utils/subscriber-token-setup';
 
 /** The frameworks of the manual setup, in the order the picker shows them. */
 export const MANUAL_SETUP_FRAMEWORKS = [
@@ -33,6 +34,20 @@ export function buildInstallCommand(
   const packages = identity === 'token' ? `${framework.packageName} ${TOKEN_PACKAGE}` : framework.packageName;
 
   return `${INSTALL_COMMANDS[packageManager]} ${packages}`;
+}
+
+/**
+ * The setup runs on Development, which accepts a plain subscriber id. The token route is a step only when the
+ * environment refuses a plain subscriber id: it requires tokens, or its Inbox integration requires a hash.
+ */
+export function manualSetupIdentity(
+  auth: InboxAuth,
+  environment: Pick<IEnvironment, 'subscriberTokens'> | undefined,
+  requiresHash = false
+): GuideIdentity {
+  const needsToken = auth === 'token' && (requiresHash || isSubscriberTokensRequired(environment));
+
+  return INBOX_IDENTITY[needsToken ? 'token' : 'none'].guide;
 }
 
 export type InboxSnippetInput = {
@@ -228,6 +243,14 @@ const TOKEN_ROUTES: Record<ManualSetupFrameworkId, { fileName: string; note: str
 /** Where the token route goes in an app of this framework, and how the app serves it at the path the Inbox calls. */
 export function describeTokenRoute(frameworkId: ManualSetupFrameworkId): { fileName: string; note: string } {
   return TOKEN_ROUTES[frameworkId];
+}
+
+/** The Prism language of a snippet's file. Svelte has no grammar of its own there, and is close to HTML. */
+export function languageOfFile(fileName: string): 'markup' | 'jsx' | 'tsx' {
+  if (fileName.endsWith('.svelte')) return 'markup';
+  if (fileName.endsWith('.js')) return 'jsx';
+
+  return 'tsx';
 }
 
 export type CodeSegment = { text: string; isFilled: boolean };

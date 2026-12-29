@@ -1,19 +1,21 @@
+import { SUBSCRIBER_TOKENS_DOCS_URL } from '@novu/shared';
 import { type ReactNode, useEffect, useState } from 'react';
 import { RiCheckLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useAuth } from '@/context/auth/hooks';
 import { useAgentSetupProgress } from '@/hooks/use-agent-setup-progress';
-import { useInboxAuth } from '@/hooks/use-inbox-auth';
+import { useInboxAuth, useSavedInboxHmac } from '@/hooks/use-inbox-auth';
 import { useSaveAgentSetupPath } from '@/hooks/use-save-agent-setup-path';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
 import { buildRoute, ROUTES } from '@/utils/routes';
-import { type GuideIdentity, INBOX_IDENTITY, tokenRouteSnippet } from '@/utils/subscriber-token-setup';
+import { type GuideIdentity, tokenRouteSnippet } from '@/utils/subscriber-token-setup';
 import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
 import { AgentSetupFigure, type AgentSetupFigureInbox, type AgentSetupFigureWorkflow } from './agent-setup-figure';
 import { formatAppHost } from './first-notification';
+import { HighlightedCode } from './highlighted-code';
 import { type LiveInbox, liveInboxOf } from './live-inbox';
 import {
   buildInboxSnippet,
@@ -24,9 +26,9 @@ import {
   MANUAL_SETUP_FRAMEWORKS,
   type ManualSetupFramework,
   type ManualSetupFrameworkId,
+  manualSetupIdentity,
   PACKAGE_MANAGERS,
   type PackageManager,
-  splitAtFilledValues,
 } from './manual-setup-frameworks';
 import {
   FirstNotificationSteps,
@@ -214,18 +216,7 @@ function SourceCode({
       <span aria-hidden className="shrink-0 whitespace-pre text-right text-[#ffffff4d]">
         {Array.from({ length: lineCount }, (_, index) => index + 1).join('\n')}
       </span>
-      <pre className="font-code min-w-0 flex-1 whitespace-pre text-[#ffffffb8]">
-        {splitAtFilledValues(code, filledValues).map((segment, index) =>
-          segment.isFilled ? (
-            // The same value can be in the code twice, and the segments are never reordered.
-            <span key={`${segment.text}-${index}`} className="font-medium text-white">
-              {segment.text}
-            </span>
-          ) : (
-            segment.text
-          )
-        )}
-      </pre>
+      <HighlightedCode fileName={fileName} code={code} filledValues={filledValues} />
     </CodeBlock>
   );
 }
@@ -240,10 +231,12 @@ const STROKE_BUTTON_STYLE = {
 function InstallSteps({
   framework,
   snippetInput,
+  showProductionTokensNote,
   sendStepProblem,
 }: {
   framework: ManualSetupFramework;
   snippetInput: InboxSnippetInput;
+  showProductionTokensNote: boolean;
   sendStepProblem?: SendStepProblem;
 }) {
   const identity = snippetInput.identity.kind;
@@ -272,6 +265,20 @@ function InstallSteps({
             <p className="text-xs leading-4 text-[#525866]">{tokenRoute.note}</p>
             <SourceCode fileName={tokenRoute.fileName} code={tokenRouteSnippet()} />
           </>
+        ) : null}
+        {showProductionTokensNote ? (
+          <p className="text-xs leading-4 text-[#525866]">
+            This works in Development. Before you go live,{' '}
+            <a
+              href={SUBSCRIBER_TOKENS_DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn('rounded-sm underline underline-offset-2 hover:text-[#0e121b]', FOCUS_RING)}
+            >
+              sign users in with subscriber tokens
+            </a>
+            .
+          </p>
         ) : null}
       </Step>
       <Step
@@ -339,6 +346,8 @@ type ManualSetupProps = {
 type ManualSetupViewProps = ManualSetupProps & {
   /** The keys of the Development environment, as the Inbox code shows them. */
   snippetInput: InboxSnippetInput;
+  /** Production needs subscriber tokens and the code on the screen does not use them. */
+  showProductionTokensNote: boolean;
   isInboxConnected: boolean;
   /** Present once the Inbox is connected and the demo workflow is ready: the screen then shows the send step. */
   firstNotification?: FirstNotificationState;
@@ -356,6 +365,7 @@ type ManualSetupViewProps = ManualSetupProps & {
 /** The manual setup screen without its data: the container below gives it the keys and the actions. */
 export function ManualSetupView({
   snippetInput,
+  showProductionTokensNote,
   isInboxConnected,
   firstNotification,
   sendStepProblem,
@@ -402,7 +412,12 @@ export function ManualSetupView({
           <div className="mt-9 flex flex-col gap-6">
             <MethodSwitch method="manual" onChange={onAgentSetup} />
             <FrameworkPicker selected={frameworkId} onSelect={setFrameworkId} />
-            <InstallSteps framework={framework} snippetInput={snippetInput} sendStepProblem={sendStepProblem} />
+            <InstallSteps
+              framework={framework}
+              snippetInput={snippetInput}
+              showProductionTokensNote={showProductionTokensNote}
+              sendStepProblem={sendStepProblem}
+            />
           </div>
 
           <SkipSetup onSkip={onSkip} />
@@ -461,6 +476,7 @@ export function ManualSetup({ onAgentSetup }: ManualSetupProps) {
   // The keys are the Development ones, and that environment is watched, whichever one the user has selected.
   const { progress, environment } = useAgentSetupProgress({ enabled: isPathSaved });
   const auth = useInboxAuth(environment);
+  const identity = manualSetupIdentity(auth, environment, useSavedInboxHmac(environment?._id));
   const demoWorkflow = useManualSetupWorkflow(environment, isInboxConnected);
 
   const firstNotification = useFirstNotification({
@@ -490,9 +506,10 @@ export function ManualSetup({ onAgentSetup }: ManualSetupProps) {
       snippetInput={{
         applicationIdentifier: environment?.identifier ?? '',
         subscriberId: currentUser?._id ?? '',
-        identity: INBOX_IDENTITY[auth].guide,
+        identity,
         ...nonDefaultHosts(),
       }}
+      showProductionTokensNote={auth === 'token' && identity.kind !== 'token'}
       isInboxConnected={isInboxConnected}
       firstNotification={firstNotification}
       sendStepProblem={

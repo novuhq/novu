@@ -54,7 +54,7 @@ export function NavigationLink({ to, matchPaths, isExternal, className, children
   }
 
   return (
-    <RouterLink to={to ?? '/'} className={classNames}>
+    <RouterLink to={to ?? '/'} className={classNames} aria-current={isSelected ? 'page' : undefined}>
       {children}
     </RouterLink>
   );

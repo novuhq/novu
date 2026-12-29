@@ -52,6 +52,17 @@ describe('novu init --onboarding', () => {
     expect(lines.join('\n')).not.toContain(APPROVED.secretKey);
   });
 
+  it('writes the key to the env file and says what it did, without the key', async () => {
+    const writeEnv = vi.fn(() => ['Wrote NOVU_SECRET_KEY to .env.local.']);
+    const { deps, lines } = makeDeps({ writeEnv });
+
+    await runSetup({}, deps);
+
+    expect(writeEnv).toHaveBeenCalledWith(APPROVED.secretKey);
+    expect(lines.indexOf('Wrote NOVU_SECRET_KEY to .env.local.')).toBeGreaterThan(lines.indexOf('Signed in to Novu.'));
+    expect(lines.join('\n')).not.toContain(APPROVED.secretKey);
+  });
+
   it('keeps the session for the commands that follow', async () => {
     const { deps, saved } = makeDeps();
 

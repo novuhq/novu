@@ -1,14 +1,42 @@
-import { WEBSITE_URL } from '@/config';
+import { isNovuEuApiUrl, isNovuStagingApiUrl } from '@novu/shared';
+import { API_HOSTNAME, WEBSITE_URL } from '@/config';
 import { loadFromStorage, saveToStorage } from '@/utils/local-storage';
 
 /** Where the agent fetches the setup instructions. The host comes from the environment (`VITE_WEBSITE_URL`). */
 export const AGENT_SETUP_URL = `${WEBSITE_URL}/agent-setup.md`;
 
+const SETUP_PROMPT = `Set up Novu notifications in this project. Fetch ${AGENT_SETUP_URL} and use it as the steps. I am signed in to the Novu dashboard and will approve the sign-in when you ask. Use the Novu Development environment only, and show me the changes before you edit files or install packages.`;
+
 /**
- * The setup prompt. Its source is `agent-setup-prompt.md` in novuhq/skills, the same text the website and the docs
- * show. Change it there first, then copy it here word for word; only the host of the link differs by environment.
+ * The line the prompt needs when the dashboard is not on US Cloud. The instructions tell the agent to run plain
+ * `npx novu init --onboarding`, which signs in to US Cloud. Only the sign-in needs the flag: the commands after it
+ * use the sign-in it saved.
  */
-export const AGENT_SETUP_PROMPT = `Set up Novu notifications in this project. Fetch ${AGENT_SETUP_URL} and use it as the steps. I am signed in to the Novu dashboard and will approve the sign-in when you ask. Use the Novu Development environment only, and show me the changes before you edit files or install packages.`;
+function buildSetupRegionHint(apiUrl: string | null | undefined): string | undefined {
+  if (isNovuEuApiUrl(apiUrl)) {
+    return 'My Novu account is in the EU region: pass `--region eu` to `npx novu init --onboarding`.';
+  }
+
+  if (isNovuStagingApiUrl(apiUrl)) {
+    return 'My Novu account is on staging: use `npx novu@rc` in place of `npx novu`, and pass `--region staging` to `npx novu init --onboarding`.';
+  }
+
+  return undefined;
+}
+
+/**
+ * The setup prompt for the deployment that `apiUrl` is on. Its source is `agent-setup-prompt.md` in novuhq/skills,
+ * the same text the website and the docs show. Change it there first, then copy it here word for word; only the host
+ * of the link differs by environment, and the EU and staging dashboards add a line that names their region.
+ */
+export function buildAgentSetupPrompt(apiUrl: string | null | undefined): string {
+  const hint = buildSetupRegionHint(apiUrl);
+
+  return hint ? `${SETUP_PROMPT} ${hint}` : SETUP_PROMPT;
+}
+
+/** The setup prompt of the deployment this dashboard is on. */
+export const AGENT_SETUP_PROMPT = buildAgentSetupPrompt(API_HOSTNAME);
 
 export type CodingAgentId = 'grok-build' | 'claude-code' | 'codex' | 'github-copilot' | 'zed';
 
