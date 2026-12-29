@@ -76,15 +76,14 @@ function ChannelIcon({ type }: { type: StepTypeEnum }) {
   );
 }
 
-// A setup creates a handful of workflows. An organization with many more shows the newest ones and a count.
-const MAX_LISTED_WORKFLOWS = 5;
+// A setup finds a handful of events and creates as many workflows. A row with many more shows the first ones and a
+// count, so the open rows stay short.
+const MAX_LISTED_ITEMS = 5;
 
 function WorkflowList({ workflows }: { workflows: AgentSetupWorkflowPreview[] }) {
-  const hidden = workflows.length - MAX_LISTED_WORKFLOWS;
-
   return (
-    <DetailList>
-      {workflows.slice(0, MAX_LISTED_WORKFLOWS).map((workflow) => {
+    <DetailList total={workflows.length}>
+      {workflows.slice(0, MAX_LISTED_ITEMS).map((workflow) => {
         const channels = CHANNEL_STEP_TYPES.filter((type) => workflow.stepTypes.includes(type));
 
         return (
@@ -101,16 +100,21 @@ function WorkflowList({ workflows }: { workflows: AgentSetupWorkflowPreview[] })
           </li>
         );
       })}
-      {hidden > 0 ? <li className="py-1 text-xs leading-4 text-[#99a0ae]">and {hidden} more</li> : null}
     </DetailList>
   );
 }
 
-function DetailList({ children }: { children: ReactNode }) {
+/** `total` counts all the items, also those past `MAX_LISTED_ITEMS` that the caller leaves out. */
+function DetailList({ total, children }: { total: number; children: ReactNode }) {
+  const hidden = total - MAX_LISTED_ITEMS;
+
   return (
     <div className="flex w-full items-start pb-1.5 pl-[21px] pr-[38px]">
       <span aria-hidden className="w-px self-stretch bg-[#71717a] opacity-25" />
-      <ul className="flex min-w-0 flex-1 flex-col pl-[18px]">{children}</ul>
+      <ul className="flex min-w-0 flex-1 flex-col pl-[18px]">
+        {children}
+        {hidden > 0 ? <li className="py-1 text-xs leading-4 text-[#99a0ae]">and {hidden} more</li> : null}
+      </ul>
     </div>
   );
 }
@@ -119,9 +123,9 @@ function ProgressRow({ row, workflows }: { row: AgentProgressRow; workflows: Age
   const isWorkflowsRow = row.id === AgentSetupStepEnum.WORKFLOWS_CREATED;
   const hasWorkflows = isWorkflowsRow && row.status === 'completed' && workflows.length > 0;
   const canOpen = hasWorkflows || row.details.length > 0;
-  // The workflows row starts open only when the workflows are there as the card first shows, as after a reload.
-  // When they come in live the row stays closed until the user opens it, so the rows below it do not move.
-  const [isOpen, setIsOpen] = useState(hasWorkflows);
+  // A row opens by itself as soon as it has something to show, so the user does not miss what the agent did. It stays
+  // closed once the user closes it.
+  const [isOpen, setIsOpen] = useState(true);
   const isShown = canOpen && isOpen;
 
   const line = (
@@ -178,8 +182,8 @@ function ProgressRow({ row, workflows }: { row: AgentProgressRow; workflows: Age
       )}
       {isShown && hasWorkflows ? <WorkflowList workflows={workflows} /> : null}
       {isShown && !hasWorkflows ? (
-        <DetailList>
-          {row.details.map((detail) => (
+        <DetailList total={row.details.length}>
+          {row.details.slice(0, MAX_LISTED_ITEMS).map((detail) => (
             <li key={detail} className="font-code truncate py-1 text-xs leading-4 text-[#52525b]">
               {detail}
             </li>
