@@ -497,7 +497,7 @@ program
 const setupGroup = program
   .command('setup')
   .description(
-    'Commands a coding agent runs after `novu init --onboarding`: read the setup state, create workflows, send a test'
+    'Commands a coding agent runs after `novu init --onboarding`: read the setup state, create workflows, report steps'
   );
 
 /** The setup commands share how they get credentials: a flag, `NOVU_SECRET_KEY`, or the saved sign-in. */
@@ -551,7 +551,10 @@ setupSubcommandOf('workflow <event>', 'Create one In-app + Email workflow for an
     }
   );
 
-setupSubcommandOf('test <workflow>', 'Send one test notification of a workflow to one subscriber')
+setupSubcommandOf(
+  'test <workflow>',
+  'Send one test notification of a workflow to one subscriber. Only when the user asks for it: in the setup, the user sends the first notification from the Novu dashboard'
+)
   .option('--subscriber-id <id>', 'The subscriber to notify: the id your app gives <Inbox />')
   .option('--email <email>', 'The email address of the subscriber, for the Email step')
   .option('--payload <json>', 'The payload as a JSON object')
@@ -604,10 +607,7 @@ Examples:
   )
   .action(
     async (request: string, options: CopilotOptions & { secretKey?: string; apiUrl?: string }, command: Command) => {
-      await copilotCommand(withSavedSession(options, command), (deps) => runCopilot(request, options, deps), {
-        apiUrl: command.getOptionValueSource('apiUrl') === 'cli',
-        secretKey: command.getOptionValueSource('secretKey') === 'cli',
-      });
+      await copilotCommand(withSavedSession(options, command), (deps) => runCopilot(request, options, deps));
     }
   );
 
