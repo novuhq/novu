@@ -16,11 +16,12 @@ import type {
   UnsnoozeArgs,
 } from '../notifications';
 import { ensureNotificationInstance } from '../notifications/helpers';
-import type { InboxNotification, NotificationFilter, TagsFilter } from '../types';
+import type { InboxNotification, NotificationChanges, NotificationFilter, TagsFilter } from '../types';
 import {
   areDataEqual,
   areTagsEqual,
   checkBasicFilters,
+  checkNotificationMatchesFilter,
   checkNotificationTagFilter,
   isSameFilter,
 } from '../utils/notification-utils';
@@ -136,6 +137,30 @@ type NotificationEventArgs =
   | { notificationIds: string[] } // for seen_all operations
   | Record<string, never>; // for empty args
 
+/** Whether the change brought the notification into the list of `filter`. */
+const hasEntered = (notification: Notification, changes: NotificationChanges, filter: NotificationFilter): boolean => {
+  const flags = Object.entries(changes).filter(([, value]) => typeof value === 'boolean');
+  const before: Notification = Object.assign(
+    { ...notification },
+    ...flags.map(([field, value]) => ({ [field]: !value }))
+  );
+  const severities = [filter.severity ?? []].flat();
+
+  return (
+    !checkBasicFilters(before, filter) &&
+    checkNotificationMatchesFilter(notification, filter) &&
+    (severities.length === 0 || severities.includes(notification.severity))
+  );
+};
+
+/** A change that the API or another client made. Without `changes`, the notifications were deleted. */
+export type RemoteChange = {
+  notificationIds: string[];
+  changes?: NotificationChanges;
+  /** The notification after the change, to add it to a list that it enters. */
+  notification?: Notification;
+};
+
 export class NotificationsCache {
   #emitter: NovuEventEmitter;
   #inboxService: InboxService;
@@ -143,8 +168,8 @@ export class NotificationsCache {
    * The key is the stringified notifications filter, the values are the paginated notifications.
    */
   #cache: Cache<ListNotificationsResponse>;
-  /** For each list request that is running, the ids that `removeByIds` got in the meantime. */
-  #removedWhileLoading = new Set<Set<string>>();
+  /** For each list request that is running, the ids that `applyChange` got in the meantime. */
+  #changedWhileLoading = new Set<Set<string>>();
 
   constructor({ emitter, inboxService }: { emitter: NovuEventEmitter; inboxService: InboxService }) {
     this.#emitter = emitter;
@@ -350,38 +375,41 @@ export class NotificationsCache {
   }
 
   /**
-   * Sends a list request, and sends it again when a removal overtook it: the answer can still have what was removed.
+   * Sends a list request, and sends it again when a change overtook it: the answer can have what was there before.
    *
    * @internal
    */
   async load<T extends { data: Array<{ id: string }> }>(request: () => Promise<T>): Promise<T> {
-    const removedIds = new Set<string>();
-    this.#removedWhileLoading.add(removedIds);
+    const changedIds = new Set<string>();
+    this.#changedWhileLoading.add(changedIds);
     try {
       const response = await request();
 
-      return response.data.some(({ id }) => removedIds.has(id)) ? await this.load(request) : response;
+      return response.data.some(({ id }) => changedIds.has(id)) ? await this.load(request) : response;
     } finally {
-      this.#removedWhileLoading.delete(removedIds);
+      this.#changedWhileLoading.delete(changedIds);
     }
   }
 
   /**
-   * Takes notifications off the cached list of `filter`. When this empties its last page although the server has more,
-   * returns the next page to load.
+   * Brings the cached list of `filter` in step with a change made elsewhere: updates the notifications that stay in the
+   * list, takes off the ones that left it, and adds the one that entered it. When this empties the last page although
+   * the server has more, returns the next page to load.
    *
    * @internal
    */
-  removeByIds(notificationIds: string[], filter: NotificationFilter): ListNotificationsArgs | undefined {
-    this.#removedWhileLoading.forEach((ids) => notificationIds.forEach((id) => ids.add(id)));
+  applyChange(change: RemoteChange, filter: NotificationFilter): ListNotificationsArgs | undefined {
+    const { notificationIds } = change;
+    this.#changedWhileLoading.forEach((ids) => notificationIds.forEach((id) => ids.add(id)));
 
     const keys = this.#cache.keys().filter((key) => isSameFilter(getFilter(key), filter));
     let isChanged = false;
     for (const key of keys) {
       for (const id of notificationIds) {
-        isChanged = this.removeNotification(key, { id }) || isChanged;
+        isChanged = this.changeNotification(key, id, change.changes) || isChanged;
       }
     }
+    isChanged = this.insertEntered(keys, change, filter) || isChanged;
     if (!isChanged) {
       return undefined;
     }
@@ -394,6 +422,48 @@ export class NotificationsCache {
     }
 
     return emptiedPage && { ...emptiedPage, offset: undefined, after: last?.id };
+  }
+
+  private changeNotification(key: string, id: string, changes?: NotificationChanges): boolean {
+    if (!changes) {
+      return this.removeNotification(key, { id });
+    }
+
+    const notification = this.#cache.get(key)?.notifications.find((el) => el.id === id);
+    const changedFields = Object.keys(changes) as Array<keyof NotificationChanges>;
+    // The client that made the change already has it.
+    if (!notification || changedFields.every((field) => notification[field] === changes[field])) {
+      return false;
+    }
+
+    return this.syncNotificationInBucket(key, { ...notification, ...changes } as InboxNotification);
+  }
+
+  /** Adds a notification that the change brought into the list at its place by date, unless that is not loaded yet. */
+  private insertEntered(keys: string[], { notification, changes }: RemoteChange, filter: NotificationFilter): boolean {
+    const isListed = ({ id }: Notification) => id === notification?.id;
+    if (
+      !notification ||
+      !changes ||
+      this.getAggregated(filter).notifications.some(isListed) ||
+      !hasEntered(notification, changes, filter)
+    ) {
+      return false;
+    }
+
+    for (const key of keys) {
+      const page = this.#cache.get(key);
+      const index = page?.notifications.findIndex(({ createdAt }) => createdAt < notification.createdAt) ?? -1;
+      if (page && (index !== -1 || !page.hasMore)) {
+        const notifications = [...page.notifications];
+        notifications.splice(index === -1 ? notifications.length : index, 0, notification);
+        this.#cache.set(key, { ...page, notifications });
+
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /** Drops the empty pages at the end of a list that the server has more of, and returns the first one of them. */

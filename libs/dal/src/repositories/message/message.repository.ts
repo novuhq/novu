@@ -905,9 +905,11 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
       query.seen = from.seen;
     }
 
-    // Archiving a message again would reset its `archivedAt` and report it as archived just now.
+    // Changing a message again would reset its `archivedAt` or `lastReadDate` and report it as changed just now.
     if (to.archived && !isFromArchived) {
       query.archived = { $ne: true };
+    } else if (to.read && !to.archived && !isFromRead) {
+      query.read = { $ne: true };
     }
 
     return await this.updateMessagesStatus({

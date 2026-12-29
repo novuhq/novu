@@ -17,7 +17,7 @@ import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageReposit
 import { DeliveryLifecycleStatusEnum, WebhookEventEnum, WebhookObjectTypeEnum, WebSocketEventEnum } from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
-import { buildInboxRemovalJobs } from '../../utils/inbox-removal-jobs';
+import { buildInboxJobs } from '../../utils/inbox-jobs';
 import { DeleteManyNotificationsCommand } from './delete-many-notifications.command';
 
 @Injectable()
@@ -77,7 +77,7 @@ export class DeleteManyNotifications {
 
     await this.processWebhooksInBatches([WebhookEventEnum.MESSAGE_DELETED], deletedMessages, command, environment);
 
-    void this.webSocketsQueueService.addBulk(buildInboxRemovalJobs(WebSocketEventEnum.DELETED, deletedMessages));
+    void this.webSocketsQueueService.addBulk(buildInboxJobs(WebSocketEventEnum.DELETED, deletedMessages));
   }
 
   private async processWebhooksInBatches(

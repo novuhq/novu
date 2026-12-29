@@ -1,9 +1,10 @@
 import { Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup } from 'solid-js';
+import type { RemoteChange } from '../../../cache/notifications-cache';
 import { NOTIFICATION_COUNT_SYNC_EVENTS } from '../../../notifications/count-sync-events';
 import type { Novu } from '../../../novu';
 import { Notification, NotificationFilter, SeverityLevelEnum } from '../../../types';
 import { checkNotificationMatchesFilter } from '../../../utils/notification-utils';
-import { removeFromList } from '../../internal/removeFromList';
+import { ARCHIVED_CHANGES, syncList } from '../../internal/syncList';
 import type { Tab } from '../../types';
 import {
   createIdentitySwitchEffect,
@@ -211,17 +212,21 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
     });
   };
 
-  /** Keeps the lists of the Inbox and the banner in step with what the API or another client archived or deleted. */
-  const removeNotifications = (notificationIds: string[], { isArchived }: { isArchived: boolean }) => {
-    setNewNotificationIds(
-      (oldMap) => new Map(Array.from(oldMap, ([key, ids]) => [key, ids.filter((id) => !notificationIds.includes(id))]))
-    );
+  /** Keeps the lists of the Inbox and the banner in step with what the API or another client changed. */
+  const applyRemoteChange = (change: RemoteChange) => {
+    const { notificationIds, changes } = change;
+    if (!changes || changes.isArchived || changes.isSnoozed) {
+      setNewNotificationIds(
+        (oldMap) =>
+          new Map(Array.from(oldMap, ([key, ids]) => [key, ids.filter((id) => !notificationIds.includes(id))]))
+      );
+    }
 
     const status = inbox.filter();
     const currentTabs = inbox.tabs();
     const filters = currentTabs.length > 0 ? currentTabs.map((tab) => tabFilter(tab, status)) : [status];
     for (const filter of filters) {
-      void removeFromList(novu(), { notificationIds, isArchived, filter });
+      void syncList(novu(), change, filter);
     }
   };
 
@@ -290,11 +295,10 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
       });
 
       createWebSocketEventEffect(novu, 'notifications.notification_archived', ({ result }) =>
-        removeNotifications(result.notificationIds, { isArchived: true })
+        applyRemoteChange({ ...result, changes: ARCHIVED_CHANGES })
       );
-      createWebSocketEventEffect(novu, 'notifications.notification_deleted', ({ result }) =>
-        removeNotifications(result.notificationIds, { isArchived: false })
-      );
+      createWebSocketEventEffect(novu, 'notifications.notification_deleted', ({ result }) => applyRemoteChange(result));
+      createWebSocketEventEffect(novu, 'notifications.notification_updated', ({ result }) => applyRemoteChange(result));
 
       return disposeRoot;
     });

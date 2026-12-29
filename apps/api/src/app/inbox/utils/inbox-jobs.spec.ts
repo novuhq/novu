@@ -1,7 +1,8 @@
 import type { MessageRef } from '@novu/dal';
 import { ChannelTypeEnum, WebSocketEventEnum } from '@novu/shared';
 import { expect } from 'chai';
-import { buildInboxRemovalJobs } from './inbox-removal-jobs';
+import type { InboxNotificationDto } from '../dtos/inbox-notification.dto';
+import { buildInboxJobs, getStatusChanges } from './inbox-jobs';
 
 const _environmentId = 'environment-1';
 const _organizationId = 'organization-1';
@@ -21,16 +22,16 @@ const job = (data: Record<string, unknown>) => ({
   groupId: _organizationId,
 });
 
-describe('buildInboxRemovalJobs', () => {
+describe('buildInboxJobs', () => {
   it('should send the removed ids and an unread count refresh to the Inbox', () => {
-    expect(buildInboxRemovalJobs(WebSocketEventEnum.ARCHIVED, [message('1'), message('2')])).to.deep.equal([
+    expect(buildInboxJobs(WebSocketEventEnum.ARCHIVED, [message('1'), message('2')])).to.deep.equal([
       job({ event: WebSocketEventEnum.ARCHIVED, payload: { notificationIds: ['1', '2'] } }),
       job({ event: WebSocketEventEnum.UNREAD }),
     ]);
   });
 
   it('should send each Inbox only its own notifications', () => {
-    const jobs = buildInboxRemovalJobs(WebSocketEventEnum.DELETED, [
+    const jobs = buildInboxJobs(WebSocketEventEnum.DELETED, [
       message('1'),
       message('2', { _subscriberId: 'subscriber-2' }),
       message('3', { contextKeys: ['tenant:a', 'app:b'] }),
@@ -56,16 +57,16 @@ describe('buildInboxRemovalJobs', () => {
   });
 
   it('should send nothing when no Inbox notification was removed', () => {
-    expect(buildInboxRemovalJobs(WebSocketEventEnum.DELETED, [])).to.deep.equal([]);
+    expect(buildInboxJobs(WebSocketEventEnum.DELETED, [])).to.deep.equal([]);
     expect(
-      buildInboxRemovalJobs(WebSocketEventEnum.DELETED, [message('1', { channel: ChannelTypeEnum.EMAIL })])
+      buildInboxJobs(WebSocketEventEnum.DELETED, [message('1', { channel: ChannelTypeEnum.EMAIL })])
     ).to.deep.equal([]);
   });
 
   it('should split a long list of ids and refresh the unread count once', () => {
     const messages = Array.from({ length: 501 }, (_, index) => message(String(index)));
 
-    const jobs = buildInboxRemovalJobs(WebSocketEventEnum.ARCHIVED, messages);
+    const jobs = buildInboxJobs(WebSocketEventEnum.ARCHIVED, messages);
 
     expect(jobs.map(({ data }) => data?.event)).to.deep.equal([
       WebSocketEventEnum.ARCHIVED,
@@ -75,5 +76,30 @@ describe('buildInboxRemovalJobs', () => {
     expect(jobs.flatMap(({ data }) => data?.payload?.notificationIds ?? [])).to.deep.equal(
       messages.map(({ _id }) => _id)
     );
+  });
+});
+
+describe('getStatusChanges', () => {
+  const notification = { isSeen: true, isRead: true, isArchived: false, isSnoozed: false, readAt: 'then' };
+  const changesTo = (after: Partial<InboxNotificationDto>, before: Partial<InboxNotificationDto> = {}) =>
+    getStatusChanges(
+      { ...notification, ...before } as InboxNotificationDto,
+      { ...notification, ...after } as InboxNotificationDto
+    );
+
+  it('should have only what changed', () => {
+    expect(changesTo({})).to.deep.equal({});
+    expect(changesTo({ body: 'other', isArchived: true, archivedAt: 'now' })).to.deep.equal({
+      isArchived: true,
+      archivedAt: 'now',
+    });
+  });
+
+  it('should have null for what was cleared, so that it is not lost on the way to the Inbox', () => {
+    expect(changesTo({ readAt: undefined, isRead: false })).to.deep.equal({ isRead: false, readAt: null });
+    expect(changesTo({}, { isSnoozed: true, snoozedUntil: 'later' })).to.deep.equal({
+      isSnoozed: false,
+      snoozedUntil: null,
+    });
   });
 });

@@ -5,9 +5,9 @@ import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
 
-const { ARCHIVED, DELETED, UNREAD } = WebSocketEventEnum;
+const { ARCHIVED, DELETED, UNREAD, UPDATED } = WebSocketEventEnum;
 
-describe('Socket events for archived and deleted notifications #novu-v2', () => {
+describe('Socket events for changed notifications #novu-v2', () => {
   const messageRepository = new MessageRepository();
   let session: UserSession;
   let addBulk: sinon.SinonStub<[IWebSocketBulkJobDto[]], Promise<void>>;
@@ -175,5 +175,81 @@ describe('Socket events for archived and deleted notifications #novu-v2', () => 
     await session.testAgent.delete(`/v1/messages/transaction/${unread.transactionId}?channel=email`);
 
     expect(sentJobs()).to.deep.equal([]);
+  });
+
+  const sentUpdates = () =>
+    sentJobs().flatMap(({ data }) => (data?.event === UPDATED ? [data.payload as Record<string, any>] : []));
+
+  const updates: Array<{
+    name: string;
+    send: () => PromiseLike<{ status: number }>;
+    changes: Record<string, unknown>;
+  }> = [
+    {
+      name: 'read through the Inbox API',
+      send: () => inbox('patch', `/${unread._id}/read`),
+      changes: { isRead: true, isSeen: true },
+    },
+    {
+      name: 'read through the subscribers API',
+      send: () => subscriberApi('patch', `/${unread._id}/read`),
+      changes: { isRead: true, isSeen: true },
+    },
+    {
+      name: 'unread through the subscribers API',
+      send: () => subscriberApi('patch', `/${read._id}/unread`),
+      changes: { isRead: false, isSeen: true },
+    },
+    {
+      name: 'unarchive through the subscribers API',
+      send: async () => {
+        await subscriberApi('patch', `/${read._id}/archive`);
+
+        return subscriberApi('patch', `/${read._id}/unarchive`);
+      },
+      changes: { isArchived: false, archivedAt: null },
+    },
+  ];
+
+  for (const { name, send, changes } of updates) {
+    it(`should tell the open Inbox what changed, with the notification: ${name}`, async () => {
+      const { status } = await send();
+
+      expect(status).to.equal(200);
+      const [{ changes: sent, notification, notificationIds }, ...others] = sentUpdates();
+      const { readAt, ...statusChanges } = sent;
+      expect(statusChanges).to.deep.equal(changes);
+      expect(notificationIds).to.deep.equal([notification.id]);
+      expect(notification).to.include(sent.isRead === undefined ? { isArchived: false } : { isRead: sent.isRead });
+      expect(others).to.deep.equal([]);
+      expect(sentJobs().at(-1)?.data?.event).to.equal(UNREAD);
+    });
+  }
+
+  it('should tell the open Inbox about every notification that "read all" changed, and only about those', async () => {
+    await Promise.all(Array.from({ length: 120 }, () => createMessage()));
+
+    await subscriberApi('post', '/read');
+
+    const [update, ...others] = sentUpdates();
+    expect(update.notificationIds).to.have.lengthOf(121);
+    expect(update.notificationIds).to.not.include(read._id);
+    expect(update.changes).to.include({ isSeen: true, isRead: true });
+    expect(update.notification).to.equal(undefined);
+    expect(others).to.deep.equal([]);
+  });
+
+  it('should tell the open Inbox about notifications marked through the v1 API', async () => {
+    const v1 = (path: string, body: object) =>
+      session.testAgent.post(`/v1/subscribers/${session.subscriberId}/messages/${path}`).send(body);
+
+    await v1('mark-as', { messageId: unread._id, markAs: 'read' });
+    await v1('mark-all', { markAs: 'unread' });
+
+    const [marked, all] = sentUpdates();
+    expect(marked).to.deep.include({ notificationIds: [unread._id] });
+    expect(marked.changes).to.include({ isRead: true });
+    expect(all.notificationIds).to.have.members([unread._id, read._id]);
+    expect(all.changes).to.deep.equal({ isSeen: true, isRead: false, readAt: null });
   });
 });

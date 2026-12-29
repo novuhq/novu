@@ -328,7 +328,11 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
       const page = after ? pages.findIndex((ids) => ids.at(-1) === after) + 1 : 0;
       if (page < 0 || page >= pages.length) throw new Error(`no page after ${after}`);
 
-      return json({ data: pages[page].map((id) => ({ id })), hasMore: page < pages.length - 1, filter: {} });
+      return json({
+        data: pages[page].map((id) => ({ id, createdAt: id, isArchived: false, isSnoozed: false })),
+        hasMore: page < pages.length - 1,
+        filter: {},
+      });
     }
     const prefix = `${tenant ? `${tenant}_` : ''}${caller}${read === 'true' ? '_read' : ''}`;
     const ids = [...newNotificationsOf(caller), `${prefix}_notification`];
@@ -1134,12 +1138,12 @@ describe('hooks after the socket was down', () => {
   });
 });
 
-describe('notifications archived or deleted by the API or another client', () => {
-  const receive = async (event: string, notificationIds: string[]) => {
+describe('notifications changed by the API or another client', () => {
+  const receive = async (event: string, notificationIds: string[], change = {}) => {
     await act(async () => {
       for (const socket of FakeWebSocket.instances) {
         socket.dispatchEvent(
-          new MessageEvent('message', { data: JSON.stringify({ event, data: { notificationIds } }) })
+          new MessageEvent('message', { data: JSON.stringify({ event, data: { notificationIds, ...change } }) })
         );
       }
     });
@@ -1187,6 +1191,36 @@ describe('notifications archived or deleted by the API or another client', () =>
 
     await receive('notification_deleted', ['2']);
     expect(shown).toEqual([['1']]);
+  });
+
+  it('moves a notification between the lists that it leaves and enters', async () => {
+    const status = { isRead: false, isSeen: true, isArchived: false, isSnoozed: false };
+    listPages.set('alice', [['3', '1']]);
+    const shown = await renderLists({}, { read: false }, { realtime: false, seen: true });
+
+    await receive('notification_updated', ['2'], {
+      changes: { isSnoozed: false },
+      notification: { ...status, id: '2', createdAt: '2' },
+    });
+    expect(shown).toEqual([
+      ['3', '2', '1'],
+      ['3', '2', '1'],
+      ['3', '1'],
+    ]);
+
+    await receive('notification_updated', ['2'], { changes: { isRead: true } });
+    expect(shown).toEqual([
+      ['3', '2', '1'],
+      ['3', '1'],
+      ['3', '1'],
+    ]);
+
+    await receive('notification_updated', ['2'], { changes: { isSnoozed: true } });
+    expect(shown).toEqual([
+      ['3', '1'],
+      ['3', '1'],
+      ['3', '1'],
+    ]);
   });
 
   it('leaves the list to the app with realtime off, also next to a list with realtime on', async () => {

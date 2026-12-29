@@ -23,6 +23,15 @@ const signedOut = new Set<string>();
 const serverInbox = new Map<string, string[]>();
 const inboxOf = (subscriberId: string) => serverInbox.get(subscriberId) ?? [`${subscriberId}_notification`];
 
+const notificationOf = (id: string) => ({
+  id,
+  createdAt: id,
+  isRead: false,
+  isSeen: false,
+  isArchived: false,
+  isSnoozed: false,
+});
+
 const json = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body }) as Response;
 
 const answer = async (url: string, init: RequestInit) => {
@@ -61,7 +70,7 @@ const answer = async (url: string, init: RequestInit) => {
   const start = after ? ids.indexOf(after) + 1 : 0;
   const end = start + Number(searchParams.get('limit'));
 
-  return json(200, { data: ids.slice(start, end).map((id) => ({ id })), hasMore: ids.length > end, filter: {} });
+  return json(200, { data: ids.slice(start, end).map(notificationOf), hasMore: ids.length > end, filter: {} });
 };
 
 const fakeFetch = vi.fn(answer);
@@ -202,6 +211,7 @@ const mountInbox = ({ limit = 10, tabs = [] }: { limit?: number; tabs?: Tab[] } 
   return {
     novu,
     shown: () => list().map((notification) => notification.id),
+    unread: () => list().flatMap(({ id, isRead }) => (isRead ? [] : [id])),
     unreadTotal: () => unreadTotal(),
     newCount: () => newCount(),
     setOpen,
@@ -431,6 +441,66 @@ describe('the Inbox when the API or another client archives or deletes notificat
 
     await receive('notification_deleted', { notificationIds: ['new'] });
 
+    expect(inbox.newCount()).toBe(1);
+    await inbox.unmount();
+  });
+});
+
+describe('the Inbox when the API or another client changes the status of notifications', () => {
+  const update = (id: string, changes: Record<string, unknown>) =>
+    receive('notification_updated', {
+      notificationIds: [id],
+      changes,
+      notification: { ...notificationOf(id), ...changes },
+    });
+
+  it('shows the change in the open list, without loading the list again', async () => {
+    serverInbox.set('alice', ['3', '2', '1']);
+    const inbox = mountInbox();
+    await wait();
+    fakeFetch.mockClear();
+
+    await update('2', { isSeen: true, isRead: true });
+    expect(inbox.unread()).toEqual(['3', '1']);
+    await update('2', { isRead: false });
+    expect(inbox.unread()).toEqual(['3', '2', '1']);
+    await update('2', { isSnoozed: true });
+    expect(inbox.shown()).toEqual(['3', '1']);
+    await update('2', { isSnoozed: false });
+    expect(inbox.shown()).toEqual(['3', '2', '1']);
+    await receive('notification_updated', { notificationIds: ['3', '2', '1'], changes: { isRead: true } });
+    expect(inbox.unread()).toEqual([]);
+
+    expect(inbox.shown()).toEqual(['3', '2', '1']);
+    expect(fakeFetch).not.toHaveBeenCalled();
+    await inbox.unmount();
+  });
+
+  it('shows the change when the closed Inbox is opened again', async () => {
+    serverInbox.set('alice', ['3', '2', '1']);
+    const inbox = mountInbox();
+    await wait();
+    inbox.setOpen(false);
+
+    await update('3', { isRead: true });
+    await update('2', { isSnoozed: true });
+    inbox.setOpen(true);
+    await wait();
+
+    expect([inbox.shown(), inbox.unread()]).toEqual([['3', '1'], ['1']]);
+    await inbox.unmount();
+  });
+
+  it('counts a snoozed notification out of the "new notifications" banner, and keeps a read one', async () => {
+    const inbox = mountInbox();
+    await wait();
+    const message = { transactionId: 'tx', content: 'New', channel: 'in_app', cta: {}, severity: 'none' };
+    await receive('notification_received', { message: { ...message, _id: 'new' } });
+    await receive('notification_received', { message: { ...message, _id: 'newer' } });
+
+    await update('new', { isRead: true });
+    expect(inbox.newCount()).toBe(2);
+    await update('newer', { isSnoozed: true });
     expect(inbox.newCount()).toBe(1);
     await inbox.unmount();
   });

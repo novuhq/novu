@@ -9,6 +9,7 @@ import {
 } from '@novu/application-generic';
 import { EnvironmentRepository, MessageRepository, SubscriberRepository } from '@novu/dal';
 import { ChannelTypeEnum, MessagesStatusEnum, WebhookEventEnum, WebhookObjectTypeEnum } from '@novu/shared';
+import { buildReadStatusJobs } from '../../../inbox/utils/inbox-jobs';
 import { mapMarkMessageToWebSocketEvent } from '../../../shared/helpers';
 import { MarkAllMessagesAsCommand } from './mark-all-messages-as.command';
 
@@ -85,7 +86,11 @@ export class MarkAllMessagesAs {
 
     const eventMessage = mapMarkMessageToWebSocketEvent(command.markAs);
 
-    if (eventMessage !== undefined) {
+    if (command.markAs === MessagesStatusEnum.READ || command.markAs === MessagesStatusEnum.UNREAD) {
+      void this.webSocketsQueueService.addBulk(
+        buildReadStatusJobs(updatedMessages, command.markAs === MessagesStatusEnum.READ)
+      );
+    } else if (eventMessage !== undefined) {
       void this.webSocketsQueueService.add({
         name: 'sendMessage',
         data: {

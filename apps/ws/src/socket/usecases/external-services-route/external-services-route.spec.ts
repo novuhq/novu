@@ -97,7 +97,7 @@ describe('ExternalServicesRoute', () => {
       });
     });
 
-    for (const event of [WebSocketEventEnum.ARCHIVED, WebSocketEventEnum.DELETED]) {
+    for (const event of [WebSocketEventEnum.ARCHIVED, WebSocketEventEnum.DELETED, WebSocketEventEnum.UPDATED]) {
       it(`should forward the notification ids of ${event} to the Inbox of the same context`, async () => {
         const payload = { notificationIds: ['notification-id-1', 'notification-id-2'] };
 

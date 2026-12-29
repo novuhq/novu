@@ -5,7 +5,7 @@ import { EnforceEnvId, MessageEntity, MessageRepository } from '@novu/dal';
 import { ChannelTypeEnum, WebSocketEventEnum } from '@novu/shared';
 import { chunk } from 'es-toolkit';
 
-import { buildInboxRemovalJobs } from '../../../inbox/utils/inbox-removal-jobs';
+import { buildInboxJobs } from '../../../inbox/utils/inbox-jobs';
 import { RemoveMessagesByTransactionIdCommand } from './remove-messages-by-transactionId.command';
 
 const SOCKET_JOBS_BATCH_SIZE = 100;
@@ -61,7 +61,7 @@ export class RemoveMessagesByTransactionId {
 
   /** A broadcast can reach thousands of Inboxes, so the jobs go out in batches after the response. */
   private async updateOpenInboxes(deletedMessages: MessageEntity[]): Promise<void> {
-    const jobs = buildInboxRemovalJobs(WebSocketEventEnum.DELETED, deletedMessages);
+    const jobs = buildInboxJobs(WebSocketEventEnum.DELETED, deletedMessages);
 
     for (const batch of chunk(jobs, SOCKET_JOBS_BATCH_SIZE)) {
       await this.webSocketsQueueService.addBulk(batch);

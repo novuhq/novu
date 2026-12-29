@@ -45,7 +45,7 @@ import type {
   UpdateSubscriptionArgs,
   UpdateSubscriptionPreferenceArgs,
 } from '../subscriptions/types';
-import type { TagsFilter } from '../types';
+import type { NotificationChanges, TagsFilter } from '../types';
 import { Session, WebSocketEvent } from '../types';
 
 type NovuPendingEvent<A, D = undefined> = {
@@ -184,6 +184,7 @@ type SocketDisconnectEvents = {
 export type NotificationReceivedEvent = `notifications.${WebSocketEvent.RECEIVED}`;
 export type NotificationArchivedEvent = `notifications.${WebSocketEvent.ARCHIVED}`;
 export type NotificationDeletedEvent = `notifications.${WebSocketEvent.DELETED}`;
+export type NotificationUpdatedEvent = `notifications.${WebSocketEvent.UPDATED}`;
 export type NotificationUnseenEvent = `notifications.${WebSocketEvent.UNSEEN}`;
 export type NotificationUnreadEvent = `notifications.${WebSocketEvent.UNREAD}`;
 export type WebChatAgentEvent = 'web_chat.agent_event';
@@ -191,6 +192,15 @@ type SocketEvents = {
   [key in NotificationReceivedEvent]: { result: Notification };
 } & {
   [key in NotificationArchivedEvent | NotificationDeletedEvent]: { result: { notificationIds: string[] } };
+} & {
+  [key in NotificationUpdatedEvent]: {
+    result: {
+      notificationIds: string[];
+      changes: NotificationChanges;
+      /** The notification after the change. Only there when a single one was changed. */
+      notification?: Notification;
+    };
+  };
 } & {
   [key in NotificationUnseenEvent]: { result: number };
 } & {

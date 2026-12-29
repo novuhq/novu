@@ -1,5 +1,5 @@
 import { checkNotificationMatchesFilter, isSameFilter, Notification, NotificationFilter, NovuError } from '@novu/js';
-import { removeFromList } from '@novu/js/internal';
+import { ARCHIVED_CHANGES, syncList } from '@novu/js/internal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataRef } from './internal/useDataRef';
 import { useIdentitySwitch } from './internal/useIdentitySwitch';
@@ -54,8 +54,9 @@ export type UseNotificationsProps = {
   limit?: number;
   /**
    * When `false`, disables the WebSocket subscriptions that add newly
-   * received notifications to the list and remove the ones that the API or
-   * another client archived or deleted. Built-in mutations like
+   * received notifications to the list and apply what the API or another
+   * client changed, such as read, snoozed, archived or deleted
+   * notifications. Built-in mutations like
    * `readAll`, `seenAll`, `archiveAll`, and `archiveAllRead` continue to
    * update local state. Use this when you want to drive these updates yourself (e.g.
    * via your own `novu.on('notifications.notification_received', ...)`
@@ -183,15 +184,19 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
   useWebSocketEvent({
     event: 'notifications.notification_archived',
     enabled: realtime,
-    eventHandler: ({ result: { notificationIds } }) =>
-      void removeFromList(novu, { notificationIds, isArchived: true, filter: filterRef.current }),
+    eventHandler: ({ result }) => void syncList(novu, { ...result, changes: ARCHIVED_CHANGES }, filterRef.current),
   });
 
   useWebSocketEvent({
     event: 'notifications.notification_deleted',
     enabled: realtime,
-    eventHandler: ({ result: { notificationIds } }) =>
-      void removeFromList(novu, { notificationIds, isArchived: false, filter: filterRef.current }),
+    eventHandler: ({ result }) => void syncList(novu, result, filterRef.current),
+  });
+
+  useWebSocketEvent({
+    event: 'notifications.notification_updated',
+    enabled: realtime,
+    eventHandler: ({ result }) => void syncList(novu, result, filterRef.current),
   });
 
   const { begin } = useIdentitySwitch(novu, {

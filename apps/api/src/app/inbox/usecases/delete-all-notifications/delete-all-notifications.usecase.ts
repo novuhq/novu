@@ -12,7 +12,7 @@ import { normalizeTagGroups, WebhookEventEnum, WebhookObjectTypeEnum, WebSocketE
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
 import { AnalyticsEventsEnum } from '../../utils';
-import { buildInboxRemovalJobs } from '../../utils/inbox-removal-jobs';
+import { buildInboxJobs } from '../../utils/inbox-jobs';
 import { validateDataStructure } from '../../utils/validate-data';
 import { DeleteAllNotificationsCommand } from './delete-all-notifications.command';
 
@@ -89,7 +89,7 @@ export class DeleteAllNotifications {
       contextKeys: command.contextKeys,
     });
 
-    void this.webSocketsQueueService.addBulk(buildInboxRemovalJobs(WebSocketEventEnum.DELETED, deletedMessages));
+    void this.webSocketsQueueService.addBulk(buildInboxJobs(WebSocketEventEnum.DELETED, deletedMessages));
   }
 
   private async sendWebhookEvents(command: DeleteAllNotificationsCommand, deletedMessages: MessageEntity[]) {

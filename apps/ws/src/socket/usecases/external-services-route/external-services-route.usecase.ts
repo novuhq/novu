@@ -11,6 +11,7 @@ const LOG_CONTEXT = 'ExternalServicesRoute';
 const PASSTHROUGH_EVENTS: string[] = [
   WebSocketEventEnum.ARCHIVED,
   WebSocketEventEnum.DELETED,
+  WebSocketEventEnum.UPDATED,
   WebSocketEventEnum.AGENT_EVENT,
 ];
 

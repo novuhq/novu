@@ -11,20 +11,17 @@ import {
   PinoLogger,
   SendWebhookMessage,
   StepType,
-  WebSocketsQueueService,
 } from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageRepository } from '@novu/dal';
-import { DeliveryLifecycleStatusEnum, WebhookEventEnum, WebhookObjectTypeEnum, WebSocketEventEnum } from '@novu/shared';
+import { DeliveryLifecycleStatusEnum, WebhookEventEnum, WebhookObjectTypeEnum } from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
-import { buildInboxRemovalJobs } from '../../utils/inbox-removal-jobs';
 import { MarkManyNotificationsAsCommand } from './mark-many-notifications-as.command';
 
 @Injectable()
 export class MarkManyNotificationsAs {
   constructor(
     private invalidateCacheService: InvalidateCacheService,
-    private webSocketsQueueService: WebSocketsQueueService,
     private getSubscriber: GetSubscriber,
     private messageRepository: MessageRepository,
     private messageInteractionService: MessageInteractionService,
@@ -97,24 +94,6 @@ export class MarkManyNotificationsAs {
     }
 
     await this.processWebhooksInBatches(eventTypes, updatedMessages, command, environment);
-
-    if (command.archived) {
-      void this.webSocketsQueueService.addBulk(buildInboxRemovalJobs(WebSocketEventEnum.ARCHIVED, updatedMessages));
-
-      return;
-    }
-
-    void this.webSocketsQueueService.add({
-      name: 'sendMessage',
-      data: {
-        event: WebSocketEventEnum.UNREAD,
-        userId: subscriber._id,
-        _environmentId: subscriber._environmentId,
-        _organizationId: subscriber._organizationId,
-        contextKeys: command.contextKeys ?? [],
-      },
-      groupId: subscriber._organizationId,
-    });
   }
 
   private async processWebhooksInBatches(

@@ -17,6 +17,7 @@ import {
   SubscriberRepository,
 } from '@novu/dal';
 import { MessagesStatusEnum, sanitizeMessageCta, WebhookEventEnum, WebhookObjectTypeEnum } from '@novu/shared';
+import { buildReadStatusJobs } from '../../../inbox/utils/inbox-jobs';
 import { mapMarkMessageToWebSocketEvent } from '../../../shared/helpers';
 import { MessageResponseDto } from '../../dtos/message-response.dto';
 import { MarkMessageAsByMarkCommand } from './mark-message-as-by-mark.command';
@@ -96,7 +97,11 @@ export class MarkMessageAsByMark {
   }
 
   private async updateServices(command: MarkMessageAsByMarkCommand, subscriber, messages, markAs: MessagesStatusEnum) {
-    this.updateSocketCount(subscriber, markAs);
+    if (markAs === MessagesStatusEnum.READ || markAs === MessagesStatusEnum.UNREAD) {
+      void this.webSocketsQueueService.addBulk(buildReadStatusJobs(messages, markAs === MessagesStatusEnum.READ));
+    } else {
+      this.updateSocketCount(subscriber, markAs);
+    }
 
     // "[Notification Center]" analytics event removed; the "[API]" one is kept
     if (command.__source !== 'notification_center') {

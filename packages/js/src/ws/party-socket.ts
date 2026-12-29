@@ -9,6 +9,7 @@ import {
   NotificationReceivedEvent,
   NotificationUnreadEvent,
   NotificationUnseenEvent,
+  NotificationUpdatedEvent,
   NovuEventEmitter,
   SocketEventNames,
   WebChatAgentEvent,
@@ -32,6 +33,7 @@ const HIBERNATION_PING_PAYLOAD = 'ping';
 const NOTIFICATION_RECEIVED: NotificationReceivedEvent = 'notifications.notification_received';
 const NOTIFICATION_ARCHIVED: NotificationArchivedEvent = 'notifications.notification_archived';
 const NOTIFICATION_DELETED: NotificationDeletedEvent = 'notifications.notification_deleted';
+const NOTIFICATION_UPDATED: NotificationUpdatedEvent = 'notifications.notification_updated';
 const UNSEEN_COUNT_CHANGED: NotificationUnseenEvent = 'notifications.unseen_count_changed';
 const UNREAD_COUNT_CHANGED: NotificationUnreadEvent = 'notifications.unread_count_changed';
 const WEB_CHAT_AGENT_EVENT: WebChatAgentEvent = 'web_chat.agent_event';
@@ -157,6 +159,15 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
           break;
         case WebSocketEvent.DELETED:
           this.#emitter.emit(NOTIFICATION_DELETED, { result: data.data });
+          break;
+        case WebSocketEvent.UPDATED:
+          this.#emitter.emit(NOTIFICATION_UPDATED, {
+            result: {
+              ...data.data,
+              notification:
+                data.data.notification && new Notification(data.data.notification, this.#emitter, this._inboxService),
+            },
+          });
           break;
         case WebSocketEvent.UNSEEN:
           this.#unseenCountChanged(event);
@@ -345,6 +356,7 @@ export class PartySocketClient extends BaseModule implements BaseSocketInterface
       eventName === NOTIFICATION_RECEIVED ||
       eventName === NOTIFICATION_ARCHIVED ||
       eventName === NOTIFICATION_DELETED ||
+      eventName === NOTIFICATION_UPDATED ||
       eventName === UNSEEN_COUNT_CHANGED ||
       eventName === UNREAD_COUNT_CHANGED ||
       eventName === WEB_CHAT_AGENT_EVENT

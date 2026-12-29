@@ -1,25 +1,18 @@
+import type { RemoteChange } from '../../cache/notifications-cache';
 import type { Novu } from '../../novu';
 import type { NotificationFilter } from '../../types';
 
-/**
- * Takes notifications that the API or another client archived or deleted off the loaded list of `filter`. When this
- * empties its last loaded page and the server has more, the next page is loaded.
- */
-export const removeFromList = async (
-  novu: Novu,
-  {
-    notificationIds,
-    isArchived,
-    filter,
-  }: { notificationIds: string[]; isArchived: boolean; filter: NotificationFilter }
-): Promise<void> => {
-  if (isArchived && filter.archived) {
-    return;
-  }
+/** What archiving changes, for an event that only has the ids. */
+export const ARCHIVED_CHANGES = { isSeen: true, isRead: true, isArchived: true };
 
+/**
+ * Brings the loaded list of `filter` in step with a change that the API or another client made. When this empties its
+ * last loaded page and the server has more, the next page is loaded.
+ */
+export const syncList = async (novu: Novu, change: RemoteChange, filter: NotificationFilter): Promise<void> => {
   const { notifications } = novu;
   const { cache } = notifications;
-  const nextPage = cache.removeByIds(notificationIds, filter);
+  const nextPage = cache.applyChange(change, filter);
   if (!nextPage) {
     return;
   }

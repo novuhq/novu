@@ -3,7 +3,7 @@ import { buildMessageCountKey, InvalidateCacheService, WebSocketsQueueService } 
 import { MessageRepository } from '@novu/dal';
 import { WebSocketEventEnum } from '@novu/shared';
 
-import { buildInboxRemovalJobs } from '../../../inbox/utils/inbox-removal-jobs';
+import { buildInboxJobs } from '../../../inbox/utils/inbox-jobs';
 import { RemoveMessageCommand } from './remove-message.command';
 
 @Injectable()
@@ -38,7 +38,7 @@ export class RemoveMessage {
       _id: command.messageId,
     });
 
-    void this.webSocketsQueueService.addBulk(buildInboxRemovalJobs(WebSocketEventEnum.DELETED, [message]));
+    void this.webSocketsQueueService.addBulk(buildInboxJobs(WebSocketEventEnum.DELETED, [message]));
 
     return {
       acknowledged: true,

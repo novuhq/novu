@@ -236,7 +236,7 @@ The response will be of type:
 
 With `useCache` enabled (the default), `list` stores each result in memory and returns it for later calls with the same arguments, without calling the API.
 
-The cached list stays in sync when you change a notification through the SDK, for example with `read`, `archive`, `snooze` or `delete`. It is not updated when a new notification arrives, or when the Novu API or another client archives or deletes one. The `@novu/react` hooks and the `<Inbox />` component add and remove these notifications for you, but when you call `@novu/js` directly, `list` keeps returning the earlier result until you clear the cache.
+The cached list stays in sync when you change a notification through the SDK, for example with `read`, `archive`, `snooze` or `delete`. It is not updated when a new notification arrives, or when the Novu API or another client changes one. The `@novu/react` hooks and the `<Inbox />` component update their lists for you, but when you call `@novu/js` directly, `list` keeps returning the earlier result until you clear the cache.
 
 To keep your list up to date, clear the cache when one of these events fires and fetch the list again:
 
@@ -249,6 +249,7 @@ const refreshList = async () => {
 novu.on('notifications.notification_received', refreshList);
 novu.on('notifications.notification_archived', refreshList);
 novu.on('notifications.notification_deleted', refreshList);
+novu.on('notifications.notification_updated', refreshList);
 ```
 
 You can also skip the cache for a single call, or turn it off for the whole client:
@@ -665,6 +666,7 @@ The Novu client provides real-time event handling through WebSocket connections.
 - `notifications.notification_received`: Triggered when a new notification is received.
 - `notifications.notification_archived`: Triggered when notifications are archived, through the Novu API or by any client of the subscriber. `result.notificationIds` has their ids.
 - `notifications.notification_deleted`: Triggered when notifications are deleted, through the Novu API or by any client of the subscriber. `result.notificationIds` has their ids.
+- `notifications.notification_updated`: Triggered when notifications are read, unread, snoozed, unsnoozed or unarchived, through the Novu API or by any client of the subscriber. `result.notificationIds` has their ids and `result.changes` has the fields that changed, such as `isRead` or `isSnoozed`. When a single notification changed, `result.notification` has it. When a snooze ends, `notifications.notification_received` is triggered instead.
 - `notifications.unread_count_changed`: Triggered when the unread count changes.
 - `notifications.unseen_count_changed`: Triggered when the unseen count changes.
 - `preferences.schedule.get.pending`: Triggered when fetching a schedule starts.
@@ -722,6 +724,10 @@ novu.on('notifications.notification_archived', ({ result }) => {
 
 novu.on('notifications.notification_deleted', ({ result }) => {
   console.log('Deleted notifications:', result.notificationIds);
+});
+
+novu.on('notifications.notification_updated', ({ result }) => {
+  console.log('Updated notifications:', result.notificationIds, result.changes);
 });
 
 novu.on('notifications.unread_count_changed', (data) => {

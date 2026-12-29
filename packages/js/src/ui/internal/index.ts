@@ -5,5 +5,5 @@ export * from './buildSubscriptionIdentifier';
 export * from './createNotification';
 export * from './identity';
 export * from './parseMarkdown';
-export * from './removeFromList';
 export * from './socketReconnect';
+export * from './syncList';

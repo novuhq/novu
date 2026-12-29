@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxService } from '../api';
 import { NovuEventEmitter } from '../event-emitter';
+import { Notification } from '../notifications';
 import type { Session } from '../types';
 import { PartySocketClient } from './party-socket';
 
@@ -119,6 +120,28 @@ describe('PartySocketClient', () => {
       await client.disconnect();
     }
   );
+
+  it('connects for notification_updated and emits the change with the notification', async () => {
+    const { client, emitter } = createClient();
+    const listener = vi.fn();
+    emitter.on('notifications.notification_updated', listener);
+    expect(client.isSocketEvent('notifications.notification_updated')).toBe(true);
+
+    await client.connect();
+    await wait();
+    const change = { notificationIds: ['1'], changes: { isSnoozed: false } };
+    for (const data of [change, { ...change, notification: { id: '1', isSnoozed: false } }]) {
+      openSockets()[0].dispatchEvent(
+        new MessageEvent('message', { data: JSON.stringify({ event: 'notification_updated', data }) })
+      );
+    }
+
+    const [bulk, single] = listener.mock.calls.map(([{ result }]) => result);
+    expect(bulk).toEqual(change);
+    expect(single).toMatchObject({ ...change, notification: { id: '1' } });
+    expect(single.notification).toBeInstanceOf(Notification);
+    await client.disconnect();
+  });
 
   it('provides the MessageEvent that partysocket builds messages with on React Native, whose Hermes has none', async () => {
     vi.stubGlobal('MessageEvent', undefined);
