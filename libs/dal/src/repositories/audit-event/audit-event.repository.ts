@@ -82,7 +82,7 @@ const SUMMARY_PROJECTION = { changes: 0, saves: 0 } as const;
 /** A row's place in time for "last changed": a run's last save, any other event's own time. */
 const LAST_CHANGED_AT = { $ifNull: ['$run.lastSaveAt', '$occurredAt'] };
 
-/** What a save needs to know about the open run of its workflow, to join it or end it. */
+/** What a save needs to know about the open run of its resource, to join it or end it. */
 export type OpenAuditRun = Pick<AuditEventEntity, '_id' | 'actor' | 'source' | 'ip' | 'run'>;
 
 @Injectable()
@@ -92,7 +92,7 @@ export class AuditEventRepository extends BaseRepositoryV2<AuditEventDBModel, Au
   }
 
   /**
-   * The open run of one workflow in one environment: the row its next save may join, read through the index that
+   * The open run of one workflow or translation in one environment: the row its next save may join, read through the index that
    * keeps it the only one, without its saves.
    */
   async findOpenRun(params: {
