@@ -183,9 +183,13 @@ function resolveEnvPath(projectDir: string, file: string | undefined): string {
   const chosen = file?.trim();
   if (chosen) {
     const envPath = path.resolve(projectDir, chosen);
-    if (path.relative(projectDir, envPath).startsWith('..') || path.isAbsolute(path.relative(projectDir, envPath))) {
+    if (!isInside(projectDir, envPath)) {
       throw new SetupError('--file must be a file inside the project, for example `.env.local`.');
     }
+    if (envPath === projectDir) {
+      throw new SetupError(`${chosen} is not a file.`);
+    }
+    assertRealFolderInside(projectDir, envPath, chosen);
     if (fs.existsSync(envPath) && !fs.statSync(envPath).isFile()) {
       throw new SetupError(`${chosen} is not a file.`);
     }
@@ -200,6 +204,30 @@ function resolveEnvPath(projectDir: string, file: string | undefined): string {
 
   // Next.js keeps local secrets in `.env.local`. Most other servers load `.env` only.
   return path.join(projectDir, usesNext(projectDir) ? '.env.local' : '.env');
+}
+
+/**
+ * A folder on the way to the file can be a link that leads outside the project. Both sides are resolved, because the
+ * project itself can be reached through a link.
+ */
+function assertRealFolderInside(projectDir: string, envPath: string, chosen: string): void {
+  const folder = path.dirname(envPath);
+  if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new SetupError(
+      `The folder of ${chosen} does not exist, so ${SECRET_KEY_NAME} was not written. Create the folder first, or pass another file with \`npx novu setup env --file <path>\`.`
+    );
+  }
+  if (!isInside(fs.realpathSync(projectDir), fs.realpathSync(folder))) {
+    throw new SetupError(
+      `${chosen} leads outside the project through a symbolic link, so ${SECRET_KEY_NAME} was not written. Pass a file inside the project with \`npx novu setup env --file <path>\`.`
+    );
+  }
+}
+
+function isInside(parentDir: string, target: string): boolean {
+  const relative = path.relative(parentDir, target);
+
+  return !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
 function usesNext(projectDir: string): boolean {

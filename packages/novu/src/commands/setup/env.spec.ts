@@ -208,6 +208,80 @@ describe('novu setup env', () => {
     await expect(runWriteEnv({ file: '../.env' }, deps)).rejects.toThrow('--file must be a file inside the project');
   });
 
+  describe('--file in a linked folder', () => {
+    let outsideDir: string;
+
+    beforeEach(() => {
+      outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'novu-setup-env-outside-'));
+    });
+
+    afterEach(() => {
+      fs.rmSync(outsideDir, { recursive: true, force: true });
+    });
+
+    it('does not create a file outside the project', async () => {
+      fs.symlinkSync(outsideDir, path.join(projectDir, 'config'), 'junction');
+      const { deps } = makeDeps();
+
+      const error = await runWriteEnv({ file: 'config/new.env' }, deps).catch((thrown) => thrown);
+
+      expect(fs.readdirSync(outsideDir)).toEqual([]);
+      expect(error).toBeInstanceOf(SetupError);
+      expect(error.message).toContain('config/new.env leads outside the project');
+      expect(error.message).not.toContain(SECRET_KEY);
+    });
+
+    it('does not change an existing file outside the project', async () => {
+      fs.mkdirSync(path.join(outsideDir, 'nested'));
+      const outsideFile = path.join(outsideDir, 'nested', 'shared.env');
+      fs.writeFileSync(outsideFile, 'NOVU_SECRET_KEY=nv-another-key\n');
+      fs.symlinkSync(outsideDir, path.join(projectDir, 'config'), 'junction');
+      const { deps } = makeDeps();
+
+      const error = await runWriteEnv({ file: 'config/nested/shared.env', force: true }, deps).catch(
+        (thrown) => thrown
+      );
+
+      expect(fs.readFileSync(outsideFile, 'utf8')).toBe('NOVU_SECRET_KEY=nv-another-key\n');
+      expect(error).toBeInstanceOf(SetupError);
+      expect(error.message).toContain('config/nested/shared.env leads outside the project');
+    });
+
+    it('writes when the link stays inside the project', async () => {
+      fs.mkdirSync(path.join(projectDir, 'real'));
+      write('real/existing.env', 'A=1\n');
+      fs.symlinkSync(path.join(projectDir, 'real'), path.join(projectDir, 'config'), 'junction');
+      const { deps } = makeDeps();
+
+      await runWriteEnv({ file: 'config/new.env' }, deps);
+      await runWriteEnv({ file: 'config/existing.env' }, deps);
+
+      expect(read('real/new.env')).toBe(`NOVU_SECRET_KEY=${SECRET_KEY}\n`);
+      expect(read('real/existing.env')).toBe(`A=1\nNOVU_SECRET_KEY=${SECRET_KEY}\n`);
+    });
+
+    it('writes when the project itself is reached through a link', async () => {
+      fs.mkdirSync(path.join(projectDir, 'config'));
+      const linkedProject = path.join(outsideDir, 'project');
+      fs.symlinkSync(projectDir, linkedProject, 'junction');
+      const { deps } = makeDeps({ projectDir: linkedProject });
+
+      await runWriteEnv({ file: 'config/new.env' }, deps);
+
+      expect(read('config/new.env')).toBe(`NOVU_SECRET_KEY=${SECRET_KEY}\n`);
+    });
+  });
+
+  it('says so when the folder of --file does not exist', async () => {
+    const { deps } = makeDeps();
+
+    const error = await runWriteEnv({ file: 'missing/new.env' }, deps).catch((thrown) => thrown);
+
+    expect(error).toBeInstanceOf(SetupError);
+    expect(error.message).toContain('The folder of missing/new.env does not exist');
+    expect(fs.readdirSync(projectDir)).toEqual([]);
+  });
+
   it('warns when git does not ignore the file', async () => {
     const { deps, lines } = makeDeps({ isGitIgnored: () => false });
 
