@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useAuth } from '@/context/auth/hooks';
 import { useAgentSetupProgress } from '@/hooks/use-agent-setup-progress';
-import { useInboxAuth } from '@/hooks/use-inbox-auth';
+import { useInboxAuth, useSavedInboxHmac } from '@/hooks/use-inbox-auth';
 import { useSaveAgentSetupPath } from '@/hooks/use-save-agent-setup-path';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { apiHostnameManager } from '@/utils/api-hostname-manager';
@@ -487,7 +487,7 @@ export function ManualSetup({ onAgentSetup }: ManualSetupProps) {
   // The keys are the Development ones, and that environment is watched, whichever one the user has selected.
   const { progress, environment } = useAgentSetupProgress({ enabled: isPathSaved });
   const auth = useInboxAuth(environment);
-  const identity = manualSetupIdentity(auth, environment);
+  const identity = manualSetupIdentity(auth, environment, useSavedInboxHmac(environment?._id));
   const demoWorkflow = useManualSetupWorkflow(environment, isInboxConnected);
 
   const firstNotification = useFirstNotification({

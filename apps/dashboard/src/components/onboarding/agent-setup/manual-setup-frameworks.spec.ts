@@ -132,12 +132,14 @@ describe('manual setup frameworks', () => {
     expect(describeInboxSnippet('nextjs', 'token')).toContain('token route');
   });
 
-  it('asks for the token route only when the environment requires tokens', () => {
+  it('asks for the token route only when the environment refuses a plain subscriber id', () => {
     const requiresTokens = { subscriberTokens: { requiredAt: '2026-12-01T00:00:00.000Z' } };
 
     expect(manualSetupIdentity('token', {}).kind).toBe('subscriberId');
     expect(manualSetupIdentity('token', undefined).kind).toBe('subscriberId');
+    expect(manualSetupIdentity('token', {}, false).kind).toBe('subscriberId');
     expect(manualSetupIdentity('token', requiresTokens).kind).toBe('token');
+    expect(manualSetupIdentity('token', {}, true).kind).toBe('token');
     // The API does not enforce the requirement while subscriber tokens are off.
     expect(manualSetupIdentity('none', requiresTokens).kind).toBe('subscriberId');
   });
