@@ -1,6 +1,11 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { AgentSetupStepEnum, StepTypeEnum } from '@novu/shared';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentProgressRow } from './agent-progress';
 import { AgentProgressCard } from './agent-progress-card';
 
@@ -53,5 +58,69 @@ describe('AgentProgressCard', () => {
     expect(html).toContain('workflow-5');
     expect(html).not.toContain('workflow-6');
     expect(html).toContain('and 2 more');
+  });
+});
+
+describe('AgentProgressCard while the agent works', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  function showProgress({ eventsFound, workflowsCreated }: { eventsFound: boolean; workflowsCreated: boolean }) {
+    const rows: AgentProgressRow[] = [
+      {
+        id: AgentSetupStepEnum.EVENTS_FOUND,
+        status: eventsFound ? 'completed' : 'current',
+        title: 'Events',
+        details: eventsFound ? ['event-1'] : [],
+      },
+      {
+        id: AgentSetupStepEnum.WORKFLOWS_CREATED,
+        status: workflowsCreated ? 'completed' : 'pending',
+        title: 'Workflows',
+        details: [],
+      },
+    ];
+    const workflows = workflowsCreated
+      ? [{ workflowId: 'workflow-1', name: 'workflow-1', stepTypes: [StepTypeEnum.IN_APP] }]
+      : [];
+
+    act(() => root.render(<AgentProgressCard rows={rows} workflows={workflows} />));
+  }
+
+  it('opens each step as it finishes', () => {
+    showProgress({ eventsFound: false, workflowsCreated: false });
+    expect(container.querySelectorAll('button[aria-expanded]')).toHaveLength(0);
+
+    showProgress({ eventsFound: true, workflowsCreated: false });
+    expect(container.textContent).toContain('event-1');
+
+    showProgress({ eventsFound: true, workflowsCreated: true });
+    expect(container.textContent).toContain('event-1');
+    expect(container.textContent).toContain('workflow-1');
+  });
+
+  it('keeps a step closed when the next one finishes', () => {
+    showProgress({ eventsFound: false, workflowsCreated: false });
+    showProgress({ eventsFound: true, workflowsCreated: false });
+
+    act(() => container.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click());
+    expect(container.textContent).not.toContain('event-1');
+
+    showProgress({ eventsFound: true, workflowsCreated: true });
+    expect(container.textContent).not.toContain('event-1');
+    expect(container.textContent).toContain('workflow-1');
   });
 });
