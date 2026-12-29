@@ -201,7 +201,7 @@ export class ToolFactory {
 
 		if (!response.ok) {
 			const errorText = await response.text();
-			console.error("Novu API Error:", response.status, errorText);
+			console.error("Novu API Error:", response.status);
 			const retryAfter = response.headers.get("Retry-After") ?? undefined;
 
 			return { errorText, ok: false, retryAfter, status: response.status };
@@ -282,7 +282,7 @@ export class ToolFactory {
 
 		if (!response.ok) {
 			const errorText = await response.text();
-			console.error("Novu API Error:", response.status, errorText);
+			console.error("Novu API Error:", response.status);
 			const target = requestConfig.identifier ? ` ${requestConfig.identifier}` : "";
 			const message = requestConfig.formatError
 				? requestConfig.formatError(response.status, errorText, requestConfig.identifier)

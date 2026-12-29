@@ -1,3 +1,4 @@
+export { BridgeRequestError, isCustomerCausedBridgeError } from './bridge-request.error';
 export {
   BridgeError,
   ExecuteBridgeRequestCommand,

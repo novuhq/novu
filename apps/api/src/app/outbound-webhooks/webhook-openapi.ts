@@ -1,11 +1,20 @@
-import type { OpenAPIObject } from '@nestjs/swagger';
+import type { OpenAPIObject, OperationObject } from '@nestjs/swagger';
+import { ENVIRONMENT_WEBHOOKS_SVIX_FEATURE_FLAG } from '@novu/application-generic';
 import type { WebhookEventConfig } from './webhooks.const';
+
+interface WebhookOperationObject extends OperationObject {
+  /**
+   * The feature flags Svix gives the event type when it imports this document. Svix lists a flagged type only in the
+   * portals opened with its flag, and still delivers it to every endpoint that takes it.
+   */
+  'x-svix-feature-flags': string[];
+}
 
 export function generateWebhookDefinitions(
   document: OpenAPIObject,
   webhookEvents: readonly WebhookEventConfig[]
 ): void {
-  const webhookDefinitions: OpenAPIObject['paths'] = {};
+  const webhookDefinitions: Record<string, { post: WebhookOperationObject }> = {};
   document.components ??= {};
   document.components.schemas ??= {};
 
@@ -64,6 +73,7 @@ export function generateWebhookDefinitions(
           },
         },
         tags: ['Webhooks'],
+        'x-svix-feature-flags': [ENVIRONMENT_WEBHOOKS_SVIX_FEATURE_FLAG],
       },
     };
   }

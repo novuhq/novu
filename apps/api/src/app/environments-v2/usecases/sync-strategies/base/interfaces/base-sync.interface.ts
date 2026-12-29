@@ -1,5 +1,6 @@
 import { ISyncContext } from '../../../../types/sync.types';
 
 export interface IBaseSyncService<T> {
-  syncResourceToTarget(context: ISyncContext, resource: T): Promise<void>;
+  /** Copies the resource into the target environment and returns its id there. */
+  syncResourceToTarget(context: ISyncContext, resource: T): Promise<string>;
 }

@@ -1,3 +1,4 @@
+import { isHiddenValue } from '@novu/shared';
 import { Fragment, useId, useMemo, useState } from 'react';
 import {
   RiCheckboxCircleFill,
@@ -9,6 +10,9 @@ import {
 } from 'react-icons/ri';
 import { Link } from 'react-router-dom';
 import { ConversationActivityDto } from '@/api/conversations';
+import { HiddenAvatar } from '@/components/data-privacy/hidden-avatar';
+import { HiddenTextParts } from '@/components/data-privacy/hidden-text-parts';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
 import { MarkdownText } from '@/components/primitives/markdown-text';
 import { Skeleton } from '@/components/primitives/skeleton';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -73,6 +77,8 @@ function TimelineDivider() {
 function SenderHeader({ activity }: { activity: ConversationActivityDto }) {
   const isAgent = activity.senderType === 'agent';
   const name = activity.senderName ?? activity.senderId;
+  // A person Hide hides: the hidden avatar and a bare `••••••`, whether it hid their name or the address in their ID.
+  const isNameHidden = isHiddenValue(name);
 
   return (
     <div className="flex min-w-0 items-center gap-1">
@@ -87,10 +93,16 @@ function SenderHeader({ activity }: { activity: ConversationActivityDto }) {
       >
         {isAgent ? (
           <RiRobot2Line className="text-text-sub size-4 shrink-0" />
+        ) : isNameHidden ? (
+          <HiddenAvatar size={16} />
         ) : (
           <SubscriberFallbackAvatar className="size-4" />
         )}
-        <span className="text-text-sub text-label-xs min-w-0 truncate font-medium">{name}</span>
+        {isNameHidden ? (
+          <HiddenValue icon={false} />
+        ) : (
+          <span className="text-text-sub text-label-xs min-w-0 truncate font-medium">{name}</span>
+        )}
       </div>
       {isAgent && (
         <div className="border-stroke-soft flex shrink-0 items-center rounded border bg-white px-1 py-0.5">
@@ -179,7 +191,13 @@ function MessageCard({ activity }: { activity: ConversationActivityDto }) {
           <SenderHeader activity={activity} />
           <MessageTimestamp activity={activity} />
         </div>
-        {content && <MessageContent content={content} />}
+        {isHiddenValue(content) ? (
+          <div className="flex px-2 py-1">
+            <HiddenValue />
+          </div>
+        ) : (
+          content && <MessageContent content={content} />
+        )}
       </div>
     </div>
   );
@@ -214,10 +232,12 @@ function InlineLogRow({ activity }: { activity: ConversationActivityDto }) {
           to={activityFeedLink}
           className="text-text-sub text-label-xs min-w-0 truncate font-medium underline decoration-dashed underline-offset-[3px] decoration-[currentColor]/40 transition-colors hover:text-text-strong hover:decoration-[currentColor]/70"
         >
-          {label}
+          <HiddenTextParts parts={label} />
         </Link>
       ) : (
-        <span className="text-text-sub text-label-xs min-w-0 truncate font-medium">{label}</span>
+        <span className="text-text-sub text-label-xs min-w-0 truncate font-medium">
+          <HiddenTextParts parts={label} />
+        </span>
       )}
       <span className="text-text-soft font-code shrink-0 text-[11px] leading-normal">•</span>
       <span className="text-text-soft shrink-0 text-[10px] font-medium leading-[14px]">

@@ -1,8 +1,8 @@
 import { Novu } from '@novu/api';
 import { CreateWorkflowDto, WorkflowCreationSourceEnum } from '@novu/api/models/components';
 import { LayoutCreationSourceEnum } from '@novu/application-generic';
-import { EnvironmentRepository, LocalizationResourceEnum } from '@novu/dal';
-import { ApiServiceLevelEnum } from '@novu/shared';
+import { ControlValuesRepository, EnvironmentRepository, LocalizationResourceEnum } from '@novu/dal';
+import { ApiServiceLevelEnum, ControlValuesLevelEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import { initNovuClassSdkInternalAuth } from '../../shared/helpers/e2e/sdk/e2e-sdk.helper';
@@ -11,6 +11,7 @@ describe('Environment Diff - /v2/environments/:targetEnvironmentId/diff (POST) #
   let session: UserSession;
   let novuClient: Novu;
   const environmentRepository = new EnvironmentRepository();
+  const controlValuesRepository = new ControlValuesRepository();
 
   beforeEach(async () => {
     session = new UserSession();
@@ -77,6 +78,45 @@ describe('Environment Diff - /v2/environments/:targetEnvironmentId/diff (POST) #
       expect(body.data.summary.totalEntities).to.equal(0);
       expect(body.data.summary.totalChanges).to.equal(0);
       expect(body.data.summary.hasChanges).to.equal(false);
+    });
+
+    it('should return empty diff after publishing a chat step stored without an editorType', async () => {
+      const prodEnv = await getProductionEnvironment();
+      const body = 'New account: {{payload.name}}';
+
+      const { result: workflow } = await novuClient.workflows.create({
+        name: 'Legacy Chat Workflow',
+        workflowId: 'legacy-chat-workflow',
+        active: true,
+        steps: [{ name: 'Chat', type: 'chat' as const, controlValues: { body } }],
+        source: WorkflowCreationSourceEnum.Editor,
+      });
+
+      // Chat steps saved before the editorType was inferred have only a body in the database.
+      await controlValuesRepository.update(
+        {
+          _environmentId: session.environment._id,
+          _organizationId: session.organization._id,
+          _workflowId: workflow.id,
+          level: ControlValuesLevelEnum.STEP_CONTROLS,
+        },
+        { $set: { controls: { body } } }
+      );
+
+      const { body: published } = await session.testAgent
+        .post(`/v2/environments/${prodEnv._id}/publish`)
+        .send({ sourceEnvironmentId: session.environment._id, dryRun: false })
+        .expect(200);
+
+      expect(published.data.summary.successful).to.equal(1);
+
+      const { body: diff } = await session.testAgent
+        .post(`/v2/environments/${prodEnv._id}/diff`)
+        .send({ sourceEnvironmentId: session.environment._id })
+        .expect(200);
+
+      expect(diff.data.resources).to.deep.equal([]);
+      expect(diff.data.summary.hasChanges).to.equal(false);
     });
 
     it('should use development environment as default source when sourceEnvironmentId is not provided', async () => {

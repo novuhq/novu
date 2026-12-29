@@ -69,7 +69,7 @@ export class DuplicateLayoutUseCase {
       action: AuditActionEnum.LAYOUT_DUPLICATED,
       environmentId: command.environmentId,
       resource: layoutResource(duplicatedLayout),
-      details: { duplicatedFrom: originalLayout.name },
+      details: { duplicatedFrom: { id: originalLayout._id, name: originalLayout.name } },
     }));
 
     this.analyticsService.track('Duplicate layout - [Layouts]', command.userId, {

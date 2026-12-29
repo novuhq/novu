@@ -17,7 +17,7 @@ export type WelcomeSetupStep = {
   onCtaClick?: () => void;
 };
 
-function StepIndicator({ status, index }: { status: WelcomeStepStatus; index: number }) {
+export function StepIndicator({ status, index }: { status: WelcomeStepStatus; index: number }) {
   if (status === 'completed') {
     return (
       <div className="relative z-10 flex size-6 items-center justify-center rounded-full border-2 border-[#E1E4EA]">

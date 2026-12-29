@@ -13,7 +13,7 @@ ENV NX_DAEMON=false
 # Toolchain for native addons.
 USER root
 RUN apk add --no-cache build-base libstdc++-dev python3 libcap-utils && \
-    npm --no-update-notifier --no-fund --global install pnpm@11.28.2 && \
+    npm --no-update-notifier --no-fund --global install pnpm@12.31.0 && \
     pnpm --version
 
 WORKDIR /usr/src/app

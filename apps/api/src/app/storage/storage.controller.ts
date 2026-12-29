@@ -1,5 +1,6 @@
 import { ClassSerializerInterceptor, Controller, Get, Query, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { UploadTypesEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -19,6 +20,7 @@ export class StorageController {
   constructor(private getSignedUrlUsecase: GetSignedUrl) {}
 
   @Get('/upload-url')
+  @NoCustomerData('a signed upload url')
   @ApiOperation({
     summary: 'Get upload url',
   })

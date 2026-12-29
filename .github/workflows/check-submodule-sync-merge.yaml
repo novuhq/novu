@@ -4,7 +4,7 @@ name: Validate Submodule Sync Post-Merge
 # It runs separately from the PR/push validation to provide dedicated post-merge verification
 # Logic:
 # 1. Triggers only on successful merges (push events with merged PRs)
-# 2. Checks if SUBMODULES_TOKEN secret exists
+# 2. Checks if SUBMODULES_SSH_KEY secret exists
 # 3. If token exists, validates that submodules are properly synchronized
 # 4. Can provide notifications or take corrective actions if issues are found
 
@@ -25,9 +25,9 @@ jobs:
       - name: Check if secret exists
         id: secret-check
         env:
-          SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
+          SUBMODULES_SSH_KEY: ${{ secrets.SUBMODULES_SSH_KEY }}
         run: |
-          if [ -n "${SUBMODULES_TOKEN:-}" ]; then
+          if [ -n "${SUBMODULES_SSH_KEY:-}" ]; then
             echo "has_token=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_token=false" >> "$GITHUB_OUTPUT"
@@ -43,8 +43,11 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
           fetch-depth: 0
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
+        with:
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       - name: Run validation script
         run: |
@@ -54,7 +57,7 @@ jobs:
           # Run the script with the current branch as reference
           .github/workflows/scripts/validate-submodule-sync.sh ${GITHUB_REF#refs/heads/}
         env:
-          SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
+          SUBMODULES_SSH_KEY: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       - name: Send Slack notification on failure
         if: failure()

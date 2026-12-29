@@ -113,13 +113,14 @@ function UpgradeCard(props: AuditLogsUpgradeProps) {
       <div className="border-stroke-soft bg-bg-weak flex items-center gap-2 border-t py-3 pl-5 pr-4">
         <p className="text-paragraph-xs text-text-soft flex flex-1 items-center gap-1">
           {isCloud ? (
-            <>
-              <span>You’re on the</span>
-              <span className="text-label-xs text-text-sub">
-                {PLAN_NAMES[props.apiServiceLevel ?? ApiServiceLevelEnum.FREE] ?? 'Free'}
+            // No plan while it's read again, after the API refused the log for it; the line fades in once it's known.
+            props.apiServiceLevel && (
+              <span className="animate-in fade-in-0 flex items-center gap-1 duration-150 ease-out motion-reduce:animate-none">
+                <span>You’re on the</span>
+                <span className="text-label-xs text-text-sub">{PLAN_NAMES[props.apiServiceLevel] ?? 'Free'}</span>
+                <span>plan</span>
               </span>
-              <span>plan</span>
-            </>
+            )
           ) : (
             <>
               <span>You’re on</span>

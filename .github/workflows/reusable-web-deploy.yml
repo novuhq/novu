@@ -74,10 +74,12 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        name: Checkout with submodules
+        name: Checkout
+
+      - name: Checkout enterprise submodule
+        uses: ./.github/actions/checkout-submodules
         with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       - uses: ./.github/actions/setup-project
         with:

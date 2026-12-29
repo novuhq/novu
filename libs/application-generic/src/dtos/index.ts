@@ -8,6 +8,7 @@ export * from './integration-response.dto';
 export * from './json-schema.dto';
 export * from './layout';
 export * from './process-subscriber-job.dto';
+export * from './redaction-note.dto';
 export * from './standard-job.dto';
 export * from './step-filter-dto';
 export * from './step-issues.dto';

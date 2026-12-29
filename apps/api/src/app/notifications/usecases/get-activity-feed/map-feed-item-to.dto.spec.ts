@@ -272,6 +272,67 @@ describe('mapFeedItemToDto', () => {
   });
 });
 
+describe('mapFeedItemToDto filtered values', () => {
+  function mapRun(run: Pick<NotificationFeedItemEntity, 'payload' | 'overrides' | 'sensitiveFields'>) {
+    return mapFeedItemToDto({ _id: 'notification-id', jobs: [], ...run } as unknown as NotificationFeedItemEntity);
+  }
+
+  it('lists the payload and override values Filter replaced, with the word each one matched', () => {
+    const dto = mapRun({
+      payload: { otp: '[filtered]', name: 'Ada', user: { loginLink: '[filtered]' } },
+      overrides: { email: { apiKey: '[filtered]' } },
+      sensitiveFields: ['otp', 'login link', 'api key'],
+    });
+
+    expect(dto.redaction).to.deep.equal({
+      hidden: [],
+      wholeBlocks: [],
+      filtered: [
+        { path: 'payload.otp', word: 'otp' },
+        { path: 'payload.user.loginLink', word: 'login link' },
+        { path: 'overrides.email.apiKey', word: 'api key' },
+      ],
+    });
+  });
+
+  it("leaves the note out for a run that hasn't ended yet, whose values are still real", () => {
+    expect(mapRun({ payload: { otp: '123456' }, sensitiveFields: ['otp'] }).redaction).to.equal(undefined);
+  });
+
+  it('leaves the note out for a run without sensitive fields, whatever its values read', () => {
+    expect(mapRun({ payload: { otp: '[filtered]' } }).redaction).to.equal(undefined);
+  });
+
+  it("lists the jobs' copies of the payload and their digest events too, since Filter replaced them as well", () => {
+    const dto = mapFeedItemToDto({
+      _id: 'notification-id',
+      payload: { name: 'Ada' },
+      sensitiveFields: ['otp'],
+      jobs: [
+        {
+          _id: 'job-id',
+          type: StepTypeEnum.DIGEST,
+          executionDetails: [],
+          step: { _id: 'step-id' },
+          payload: { otp: '[filtered]' },
+          digest: { type: 'regular', amount: 5, unit: 'minutes', events: [{ otp: '[filtered]' }] },
+        },
+      ],
+    } as unknown as NotificationFeedItemEntity);
+
+    expect(dto.redaction?.filtered).to.deep.equal([
+      { path: 'jobs.0.payload.otp', word: 'otp' },
+      { path: 'jobs.0.digest.events.0.otp', word: 'otp' },
+    ]);
+  });
+
+  it('finds a value under a key named like a root, such as the word payload in the payload', () => {
+    const dto = mapRun({ payload: { payload: '[filtered]' }, sensitiveFields: ['payload'] });
+
+    expect(dto.redaction?.filtered).to.deep.equal([{ path: 'payload.payload', word: 'payload' }]);
+  });
+});
+
 describe('mapFeedItemToDto raw execution details', () => {
   const entity = {
     _id: 'notification-id',

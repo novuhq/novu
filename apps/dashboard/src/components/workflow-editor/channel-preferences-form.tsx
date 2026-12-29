@@ -27,10 +27,9 @@ import { UserPreferencesFormSchema } from '@/components/workflow-editor/schema';
 import { UpdateWorkflowFn } from '@/components/workflow-editor/workflow-provider';
 import { useHasPermission } from '@/hooks/use-has-permission';
 import { useTelemetry } from '@/hooks/use-telemetry';
-import { isChannelVisibleInPreferencesUi } from '@/utils/channels';
+import { isChannelVisibleInPreferencesUi, PREFERENCE_CHANNEL_LABELS } from '@/utils/channels';
 import { STEP_TYPE_TO_COLOR } from '@/utils/color';
 import { ResourceOriginEnum, StepTypeEnum } from '@/utils/enums';
-import { capitalize } from '@/utils/string';
 import { TelemetryEvent } from '@/utils/telemetry';
 import { cn } from '@/utils/ui';
 import { Badge } from '../primitives/badge';
@@ -41,16 +40,6 @@ type ConfigureWorkflowFormProps = {
   workflow: WorkflowResponseDto;
   update: UpdateWorkflowFn;
   isReadOnly?: boolean;
-};
-
-const CHANNEL_LABELS_LOOKUP: Record<`${ChannelTypeEnum}` | 'all', string> = {
-  [ChannelTypeEnum.IN_APP]: 'In-App',
-  [ChannelTypeEnum.EMAIL]: 'Email',
-  [ChannelTypeEnum.SMS]: 'SMS',
-  [ChannelTypeEnum.CHAT]: 'Chat',
-  [ChannelTypeEnum.PUSH]: 'Push',
-  [ChannelTypeEnum.TOOL]: 'Tool',
-  all: 'All',
 };
 
 const checkHasEveryChannelSameValue = (
@@ -402,7 +391,7 @@ export const ChannelPreferencesForm = (props: ConfigureWorkflowFormProps) => {
                             <Step variant={STEP_TYPE_TO_COLOR[channel as StepTypeEnum]} className="size-5">
                               <Icon />
                             </Step>
-                            <FormLabel>{capitalize(CHANNEL_LABELS_LOOKUP[channel as ChannelTypeEnum])}</FormLabel>
+                            <FormLabel>{PREFERENCE_CHANNEL_LABELS[channel as ChannelTypeEnum]}</FormLabel>
                           </div>
                           <FormControl>
                             <Switch
@@ -438,7 +427,7 @@ export const ChannelPreferencesForm = (props: ConfigureWorkflowFormProps) => {
                             <Step variant={STEP_TYPE_TO_COLOR[channel as StepTypeEnum]} className="size-5">
                               <Icon />
                             </Step>
-                            <FormLabel>{capitalize(CHANNEL_LABELS_LOOKUP[channel as ChannelTypeEnum])}</FormLabel>
+                            <FormLabel>{PREFERENCE_CHANNEL_LABELS[channel as ChannelTypeEnum]}</FormLabel>
                           </div>
                           <Tooltip>
                             <TooltipTrigger asChild>

@@ -13,6 +13,8 @@ import {
 } from '@/components/agents/create-agent-fields';
 import { SetupStep } from '@/components/agents/setup-guide-primitives';
 import { Button } from '@/components/primitives/button';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
+import { cn } from '@/utils/ui';
 import { AgentSuggestionPills } from './agent-suggestion-pills';
 import type { AgentGenerationBindings } from './connect-agent-form';
 import { ConnectorIntegrationCards } from './connector-integration-cards';
@@ -61,17 +63,43 @@ export type ConnectAgentDemoFormProps = {
   submitSlot?: ReactNode;
 };
 
-export function ConnectAgentDemoForm({
+// The agent setup onboarding asks for the framework in its own words, under a larger heading.
+const CONNECTOR_STEP_COPY = {
+  agentSetup: {
+    size: 'md',
+    sectionLabel: 'AGENT FRAMEWORK',
+    title: 'What’s your agent framework?',
+    description: 'Choose the framework or runtime you use to run it.',
+    contentClassName: 'mt-2',
+    hint: "Don't have an agent yet? Start with the Demo agent.",
+    hintClassName: 'items-start gap-0.5 font-medium',
+    hintIconClassName: 'size-4',
+  },
+  default: {
+    size: 'sm',
+    sectionLabel: '2/7 CONNECT AGENT',
+    title: 'Where your agent runs?',
+    description:
+      'The platform or framework that hosts and runs your agent today. Novu supports both custom-code and managed-runtime agents.',
+    contentClassName: 'mt-1',
+    hint: "Don't have an agent yet? You can use Demo credentials to connect a demo agent.",
+    hintClassName: 'items-center gap-1 font-normal',
+    hintIconClassName: 'size-3.5',
+  },
+} as const;
+
+function useConnectorStepCopy() {
+  return CONNECTOR_STEP_COPY[useIsAgentSetupOnboardingEnabled() ? 'agentSetup' : 'default'];
+}
+
+/** The first step: the framework cards, and the credentials of a managed runtime the user picked. */
+function DemoConnectorStep({
+  isCompleted,
   connectorId,
   isClaudeSelected,
-  isScratchRuntime,
   apiKey,
   externalWorkspaceId,
   region,
-  name,
-  identifier,
-  instructions,
-  isIdentifierTouched,
   errors,
   disabled,
   integrations,
@@ -86,34 +114,28 @@ export function ConnectAgentDemoForm({
   onApiKeyChange,
   onExternalWorkspaceIdChange,
   onRegionChange,
-  onNameChange,
-  onIdentifierChange,
-  onIdentifierTouched,
-  onInstructionsChange,
   onSelectIntegration,
   onRequestSetupCredentials,
   onCredentialsExpandedChange,
   onIntegrationNameChange,
   onVerify,
   onSaveIntegration,
-  aiGeneration,
-  submitSlot,
-}: ConnectAgentDemoFormProps) {
+}: ConnectAgentDemoFormProps & { isCompleted: boolean }) {
   const demoSelectedConnector = getConnectorById(connectorId);
   const showDemoCredentialsSection =
     isClaudeSelected && credentialsPanelVisible && Boolean(demoSelectedConnector?.providerId);
-  const isDemoCredentialSelected = isDemoManagedClaudeIntegrationSelected(integrations, selectedIntegrationId);
-  const isConnectorStepCompleted = isScratchRuntime || Boolean(selectedIntegrationId);
+  const connectorStepCopy = useConnectorStepCopy();
 
-  const demoConnectorStep = (
+  return (
     <SetupStep
       index={1}
-      status={isConnectorStepCompleted ? 'completed' : 'current'}
-      sectionLabel="2/7 CONNECT AGENT"
-      title="Where your agent runs?"
-      description="The platform or framework that hosts and runs your agent today. Novu supports both custom-code and managed-runtime agents."
+      status={isCompleted ? 'completed' : 'current'}
+      size={connectorStepCopy.size}
+      sectionLabel={connectorStepCopy.sectionLabel}
+      title={connectorStepCopy.title}
+      description={connectorStepCopy.description}
       fullWidthContent={
-        <div className="mt-1 flex w-full max-w-[719px] flex-col gap-2">
+        <div className={cn('flex w-full max-w-[719px] flex-col gap-2', connectorStepCopy.contentClassName)}>
           <ConnectorIntegrationCards
             selectedConnectorId={connectorId}
             selectedIntegrationId={selectedIntegrationId}
@@ -123,9 +145,9 @@ export function ConnectAgentDemoForm({
             onSelectIntegration={onSelectIntegration}
             onRequestSetupCredentials={onRequestSetupCredentials}
           />
-          <p className="text-text-soft text-label-xs flex items-center gap-1 font-normal leading-4">
-            <RiInformation2Line className="size-3.5" aria-hidden />
-            Don't have an agent yet? You can use Demo credentials to connect a demo agent.
+          <p className={cn('text-text-soft text-label-xs flex leading-4', connectorStepCopy.hintClassName)}>
+            <RiInformation2Line className={cn('shrink-0', connectorStepCopy.hintIconClassName)} aria-hidden />
+            {connectorStepCopy.hint}
           </p>
           {showDemoCredentialsSection && demoSelectedConnector?.providerId ? (
             <ConfigureCredentialsSection
@@ -154,6 +176,29 @@ export function ConnectAgentDemoForm({
       }
     />
   );
+}
+
+export function ConnectAgentDemoForm(props: ConnectAgentDemoFormProps) {
+  const {
+    isScratchRuntime,
+    name,
+    identifier,
+    instructions,
+    isIdentifierTouched,
+    errors,
+    disabled,
+    integrations,
+    selectedIntegrationId,
+    onNameChange,
+    onIdentifierChange,
+    onIdentifierTouched,
+    onInstructionsChange,
+    aiGeneration,
+    submitSlot,
+  } = props;
+  const isDemoCredentialSelected = isDemoManagedClaudeIntegrationSelected(integrations, selectedIntegrationId);
+  const isConnectorStepCompleted = isScratchRuntime || Boolean(selectedIntegrationId);
+  const demoConnectorStep = <DemoConnectorStep {...props} isCompleted={isConnectorStepCompleted} />;
 
   if (!isConnectorStepCompleted) {
     return demoConnectorStep;

@@ -1,5 +1,6 @@
 import { SeverityLevelEnum } from '../../consts';
 import { ChannelTypeEnum, ISubscriber } from '../../types';
+import type { RedactionNote } from '../../utils/data-privacy/redaction';
 import { IExecutionDetail } from '../execution-details';
 import { IJob as IJobBase } from '../job';
 import { INotificationTemplate } from '../notification-template';
@@ -33,4 +34,6 @@ export interface IActivity {
   severity?: SeverityLevelEnum;
   critical?: boolean;
   contextKeys?: string[];
+  /** Present when values were hidden or filtered. */
+  redaction?: RedactionNote;
 }

@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import { ApiExcludeController, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -30,6 +30,7 @@ export class CliAuthController {
   ) {}
 
   @Post()
+  @NoCustomerData('a cli device code and verification url')
   @HttpCode(HttpStatus.CREATED)
   @ApiResponse(CreateCliDeviceSessionResponseDto, 201)
   async createCliDeviceSession(
@@ -39,6 +40,7 @@ export class CliAuthController {
   }
 
   @Post('/:deviceCode/poll')
+  @NoCustomerData('the cli session status, api key and approving team member')
   @HttpCode(HttpStatus.OK)
   @ApiResponse(CliDeviceSessionPollResponseDto, 200)
   async pollCliDeviceSession(@Param('deviceCode') deviceCode: string): Promise<CliDeviceSessionPollResponseDto> {
@@ -46,6 +48,7 @@ export class CliAuthController {
   }
 
   @Post('/:deviceCode/approve')
+  @NoCustomerData('an acknowledgement')
   @HttpCode(HttpStatus.OK)
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.API_KEY_READ)

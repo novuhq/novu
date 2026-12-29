@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   buildInvalidJsonBodyDetail,
+  buildNonObjectResponseLog,
   buildNovuSignatureHeader,
   buildWorkflowVariables,
   CreateExecutionDetails,
@@ -30,11 +31,14 @@ import {
 import { compileJsonControlValues, createLiquidEngine, repairJsonString } from '@novu/framework/internal';
 import {
   ControlValuesLevelEnum,
+  createSensitiveFieldMatcher,
   DeliveryLifecycleDetail,
   DeliveryLifecycleStatusEnum,
   EnvironmentSystemVariables,
   ExecutionDetailsSourceEnum,
   ExecutionDetailsStatusEnum,
+  filterQueryAndRouteParams,
+  filterSensitiveFields,
   isOutboundSsrfProtectionEnabled,
   ResourceOriginEnum,
 } from '@novu/shared';
@@ -207,6 +211,12 @@ export class ExecuteHttpRequestStep extends SendMessageType {
         typeof compiledBody === 'string' && compiledBody.trim() ? repairJsonString(compiledBody) : compiledBody;
       bodyObject = resolveHttpRequestBody(rawBody);
     } catch (parseError) {
+      const { bodyExcerpt, ...invalidBodyDetail } = buildInvalidJsonBodyDetail(
+        parseError,
+        compiledBody,
+        collectSecretEnvValues(command.compileContext?.env)
+      );
+
       await this.createExecutionDetails.execute(
         CreateExecutionDetailsCommand.create({
           ...CreateExecutionDetailsCommand.getDetailsFromJob(command.job),
@@ -215,8 +225,10 @@ export class ExecuteHttpRequestStep extends SendMessageType {
           status: ExecutionDetailsStatusEnum.FAILED,
           isTest: false,
           isRetry: false,
+          // The excerpt is cut from the rendered body, which can hold the run's sensitive values: invalid JSON can't be
+          // filtered, so a run with sensitive fields keeps only the error and hint.
           raw: JSON.stringify(
-            buildInvalidJsonBodyDetail(parseError, compiledBody, collectSecretEnvValues(command.compileContext?.env))
+            command.job.sensitiveFields?.length ? invalidBodyDetail : { ...invalidBodyDetail, bodyExcerpt }
           ),
         })
       );
@@ -262,11 +274,12 @@ export class ExecuteHttpRequestStep extends SendMessageType {
             status: ExecutionDetailsStatusEnum.WARNING,
             isTest: false,
             isRetry: false,
-            raw: JSON.stringify({
-              message: `The endpoint at "${url}" returned a non-object response (type: ${Array.isArray(parsedBody) ? 'array' : typeof parsedBody}). Subsequent steps that reference this step's output may fail because the framework expects a JSON object. Configure the endpoint to return a JSON object to avoid this issue.`,
-              url,
-              receivedType: Array.isArray(parsedBody) ? 'array' : typeof parsedBody,
-            }),
+            raw: JSON.stringify(
+              buildNonObjectResponseLog(
+                filterUrlQuery(url, command.job.sensitiveFields),
+                Array.isArray(parsedBody) ? 'array' : typeof parsedBody
+              )
+            ),
           })
         );
       }
@@ -310,7 +323,7 @@ export class ExecuteHttpRequestStep extends SendMessageType {
             status: ExecutionDetailsStatusEnum.FAILED,
             isTest: false,
             isRetry: false,
-            raw: truncateRaw({ errors, responseBody: result.body }),
+            raw: truncateRaw({ errors, responseBody: result.body }, command.job.sensitiveFields),
           })
         );
 
@@ -335,7 +348,7 @@ export class ExecuteHttpRequestStep extends SendMessageType {
         status: ExecutionDetailsStatusEnum.SUCCESS,
         isTest: false,
         isRetry: false,
-        raw: truncateRaw(result),
+        raw: truncateRaw(result, command.job.sensitiveFields),
       })
     );
 
@@ -494,8 +507,22 @@ function tryParseJson(text: string): HttpResponseBody {
   }
 }
 
-function truncateRaw(obj: unknown, maxSize: number = MAX_RAW_SIZE): string {
-  const serialized = JSON.stringify(obj);
+/** The URL for a log, with `[filtered]` as the value of each query parameter whose name the run's words match. */
+function filterUrlQuery(url: string, sensitiveFields: string[] | undefined): string {
+  return sensitiveFields?.length
+    ? filterQueryAndRouteParams(url, '', undefined, createSensitiveFieldMatcher(sensitiveFields)).url
+    : url;
+}
+
+/**
+ * The object serialized for an execution detail's `raw`, cut at `maxSize`. The run's sensitive values are filtered
+ * first: a cut leaves invalid JSON, which the filter at write can't parse.
+ */
+function truncateRaw(obj: unknown, sensitiveFields: string[] | undefined, maxSize: number = MAX_RAW_SIZE): string {
+  const filtered = sensitiveFields?.length
+    ? filterSensitiveFields(obj, createSensitiveFieldMatcher(sensitiveFields))
+    : obj;
+  const serialized = JSON.stringify(filtered);
   if (serialized.length <= maxSize) {
     return serialized;
   }

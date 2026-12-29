@@ -56,6 +56,8 @@ The HTTP step treats the following scenarios as failures:
 - Network timeouts.
 - Network errors.
 
+Novu sends the request once and doesn't retry it. The default timeout is 5 seconds. If the call needs retries, have your endpoint accept the request and retry the work in its own queue.
+
 You can control what happens when a step fails. The workflow can be configured to either **continue** or **stop** execution if the HTTP request encounters an error.
 
 ![Continuing or stopping workflow execution](/images/workflows/add-and-configure-steps/action-steps/http-step/continue-on-failure.png)

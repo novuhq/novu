@@ -11,13 +11,15 @@ import { IBaseSyncService } from '../base/interfaces/base-sync.interface';
 export class LayoutSyncAdapter implements IBaseSyncService<LayoutEntity> {
   constructor(private readonly layoutSyncToEnvironmentUseCase: LayoutSyncToEnvironmentUseCase) {}
 
-  async syncResourceToTarget(context: ISyncContext, resource: LayoutEntity): Promise<void> {
-    await this.layoutSyncToEnvironmentUseCase.execute(
+  async syncResourceToTarget(context: ISyncContext, resource: LayoutEntity): Promise<string> {
+    const published = await this.layoutSyncToEnvironmentUseCase.execute(
       LayoutSyncToEnvironmentCommand.create({
         user: { ...context.user, environmentId: context.sourceEnvironmentId },
         layoutIdOrInternalId: resource._id,
         targetEnvironmentId: context.targetEnvironmentId,
       })
     );
+
+    return published._id;
   }
 }

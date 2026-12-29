@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { StepFilterDto } from '@novu/application-generic';
+import { RedactionNoteDto, RedactionNoteProperty, StepFilterDto } from '@novu/application-generic';
 import {
   DaysEnum,
   DigestTypeEnum,
@@ -486,6 +486,9 @@ export class ActivityNotificationResponseDto {
 
   @ApiPropertyOptional({ description: 'Context (single or multi) in which the notification was sent', type: [String] })
   contextKeys?: string[];
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }
 
 // Activities Response DTO

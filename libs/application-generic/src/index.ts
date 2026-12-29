@@ -6,6 +6,7 @@ export * from './decorators';
 export * from './dtos';
 export * from './encryption/index';
 export * from './factories/index';
+export * from './guards';
 export * from './health/index';
 export * from './http';
 export * from './instrumentation/index';

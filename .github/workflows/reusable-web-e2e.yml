@@ -45,26 +45,22 @@ jobs:
       - id: determine_run_type
         name: Determing community vs enterprise run
         env:
-          SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
+          SUBMODULES_SSH_KEY: ${{ secrets.SUBMODULES_SSH_KEY }}
         run: |
-          if [ -n "${SUBMODULES_TOKEN:-}" ]; then
+          if [ -n "${SUBMODULES_SSH_KEY:-}" ]; then
             echo "enterprise_run=true" >> "$GITHUB_OUTPUT"
           else
             echo "enterprise_run=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - id: checkout-enterprise-code
-        name: Checkout enterprise code from the submodule
+      - name: Checkout code
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        if: steps.determine_run_type.outputs.enterprise_run == 'true'
-        with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
 
-      - id: checkout-community-code
-        name: Checkout community code
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        if: steps.determine_run_type.outputs.enterprise_run != 'true'
+      - name: Checkout enterprise submodule
+        if: steps.determine_run_type.outputs.enterprise_run == 'true'
+        uses: ./.github/actions/checkout-submodules
+        with:
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
 
       - uses: ./.github/actions/setup-project
         with:

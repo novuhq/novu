@@ -1,8 +1,12 @@
+import { FILTERED_VALUE, isHiddenValue } from '@novu/shared';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
-import { CustomNodeDefinition, JsonEditor, UpdateFunctionProps } from 'json-edit-react';
+import { CustomNodeDefinition, JsonEditor, NodeData, UpdateFunctionProps } from 'json-edit-react';
 import JSON5 from 'json5';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FilteredValue, type FilteredValues } from '@/components/data-privacy/filtered-value';
+import { HiddenValue } from '@/components/data-privacy/hidden-value';
+import { getFilteredWord } from '@/components/data-privacy/redaction-note';
 import { InlineToast } from '@/components/primitives/inline-toast';
 import { cn } from '@/utils/ui';
 import { CUSTOM_THEME } from './constants';
@@ -11,6 +15,51 @@ import { JSON_EDITOR_ICONS } from './icons';
 import { SingleClickEditableValue } from './single-click-editable-value';
 import { EditableJsonViewerProps } from './types';
 import { useHideRootNode } from './use-hide-root-node';
+import { visibleSchemaErrors } from './visible-schema-errors';
+
+function HiddenValueNode() {
+  return <HiddenValue />;
+}
+
+/**
+ * A value Hide replaced, wherever it sits: the Hidden value chip in its place, its key kept. Matched before the
+ * editable nodes, so clicking the chip doesn't edit it; in an editable viewer the edit button still replaces it with a
+ * value of the member's own. The copy button copies what's shown, `••••••`.
+ */
+const HIDDEN_VALUE_NODE: CustomNodeDefinition = {
+  condition: ({ value }) => isHiddenValue(value),
+  element: HiddenValueNode,
+  showOnView: true,
+  showOnEdit: false,
+};
+
+/** The word the note lists for the value at `path` in the viewer, read from the item's root through `root`. */
+function getFilteredWordAt({ note, root }: FilteredValues, path: NodeData['path']): string | undefined {
+  return getFilteredWord(note, [root, ...path]);
+}
+
+type FilteredValueNodeProps = { nodeData: NodeData; customNodeProps?: { filtered?: FilteredValues } };
+
+function FilteredValueNode({ nodeData, customNodeProps }: FilteredValueNodeProps) {
+  const filtered = customNodeProps?.filtered;
+  const word = filtered && getFilteredWordAt(filtered, nodeData.path);
+
+  return word ? <FilteredValue word={word} source={filtered.source} /> : null;
+}
+
+/**
+ * A value Filter replaced, where the item's note lists it: the Filtered value chip in its place, its key kept. Matched
+ * before the editable nodes, like the Hidden value.
+ */
+function createFilteredValueNode(filtered: FilteredValues): CustomNodeDefinition<{ filtered?: FilteredValues }> {
+  return {
+    condition: ({ value, path }) => value === FILTERED_VALUE && getFilteredWordAt(filtered, path) !== undefined,
+    element: FilteredValueNode,
+    customNodeProps: { filtered },
+    showOnView: true,
+    showOnEdit: false,
+  };
+}
 
 /**
  * EditableJsonViewer - A JSON editor component with optional schema validation
@@ -26,6 +75,7 @@ import { useHideRootNode } from './use-hide-root-node';
  * @param className - Additional CSS classes
  * @param schema - Optional JSON Schema for validation (JSONSchema7 format)
  * @param isReadOnly - When true, disables all editing functionality
+ * @param filtered - Where the values Filter replaced are listed, to draw them as the Filtered value chip
  */
 export function EditableJsonViewer({
   value,
@@ -33,6 +83,7 @@ export function EditableJsonViewer({
   className,
   schema,
   isReadOnly = false,
+  filtered,
 }: EditableJsonViewerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -64,20 +115,22 @@ export function EditableJsonViewer({
         return true;
       }
 
-      const isValid = ajvValidator(data);
+      // Ajv sets `errors` whenever the data is invalid; a value Hide hid is never one of them.
+      ajvValidator(data);
+      const errors = visibleSchemaErrors(ajvValidator.errors, data);
 
-      if (isValid) {
+      if (errors.length === 0) {
         setValidationErrors([]);
         return true;
       }
 
-      const errorMessages = ajvValidator.errors?.map((error) => {
-        const path = error.instancePath ? `${error.instancePath}: ` : '';
+      setValidationErrors(
+        errors.map((error) => {
+          const path = error.instancePath ? `${error.instancePath}: ` : '';
 
-        return `${path}${error.message}`;
-      }) || ['Validation failed'];
-
-      setValidationErrors(errorMessages);
+          return `${path}${error.message}`;
+        })
+      );
       return false;
     },
     [ajvValidator]
@@ -108,14 +161,28 @@ export function EditableJsonViewer({
 
   useHideRootNode(containerRef, value);
 
+  // Callers pass `filtered` inline, so its fields, not the object, decide when the node definitions are rebuilt.
+  const filteredNote = filtered?.note;
+  const filteredRoot = filtered?.root;
+  const filteredSource = filtered?.source;
+
   const customNodeDefinitions = useMemo(() => {
-    // Don't show custom editable components in read-only mode
+    const valueChips =
+      filteredRoot !== undefined && filteredSource
+        ? [
+            createFilteredValueNode({ note: filteredNote, root: filteredRoot, source: filteredSource }),
+            HIDDEN_VALUE_NODE,
+          ]
+        : [HIDDEN_VALUE_NODE];
+
+    // Don't show custom editable components in read-only mode; hidden and filtered values still show as chips
     if (isReadOnly) {
-      return [];
+      return valueChips;
     }
 
     // biome-ignore lint/plugin: Existing custom node typing is outside this change.
     const components: CustomNodeDefinition<Record<string, any>, Record<string, any>>[] = [
+      ...valueChips,
       {
         condition: ({ value }) => typeof value === 'string',
         element: SingleClickEditableValue,
@@ -140,7 +207,7 @@ export function EditableJsonViewer({
     ];
 
     return components;
-  }, [isReadOnly]);
+  }, [isReadOnly, filteredNote, filteredRoot, filteredSource]);
 
   return (
     <div

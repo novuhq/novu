@@ -1,6 +1,6 @@
 import { ClassSerializerInterceptor, Controller, Get, Post, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
-import { ProductFeature, RequirePermissions, UserSession } from '@novu/application-generic';
+import { NoCustomerData, ProductFeature, RequirePermissions, UserSession } from '@novu/application-generic';
 import { PermissionsEnum, ProductFeatureKeyEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { CreateWebhookPortalResponseDto } from './dtos/create-webhook-portal-response.dto';
@@ -21,6 +21,7 @@ export class OutboundWebhooksController {
   ) {}
 
   @Get('/portal/token')
+  @NoCustomerData('a webhook portal token and url')
   @ProductFeature(ProductFeatureKeyEnum.WEBHOOKS)
   @RequirePermissions(PermissionsEnum.WEBHOOK_WRITE, PermissionsEnum.WEBHOOK_READ)
   @ApiOperation({
@@ -39,6 +40,7 @@ export class OutboundWebhooksController {
   }
 
   @Post('/portal/token')
+  @NoCustomerData('the webhook portal app id')
   @ProductFeature(ProductFeatureKeyEnum.WEBHOOKS)
   @RequirePermissions(PermissionsEnum.WEBHOOK_WRITE)
   @ApiOperation({

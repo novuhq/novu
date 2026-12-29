@@ -16,6 +16,7 @@ import {
   DeletePreferencesUseCase,
   GetPreferences,
   GetPreferencesCommand,
+  NoCustomerData,
   UpsertPreferences,
   UpsertUserWorkflowPreferencesCommand,
   UserSession,
@@ -44,6 +45,7 @@ export class PreferencesController {
   ) {}
 
   @Get('/')
+  @NoCustomerData('the workflow channel preferences the team set')
   async get(@UserSession() user: UserSessionData, @Query('workflowId') workflowId: string) {
     return this.getPreferences.execute(
       GetPreferencesCommand.create({
@@ -55,6 +57,7 @@ export class PreferencesController {
   }
 
   @Post('/')
+  @NoCustomerData('the saved workflow channel preferences')
   async upsert(@Body() data: UpsertPreferencesDto, @UserSession() user: UserSessionData) {
     const audit = await this.auditLogService.forOrganization(user.organizationId);
     const before = await audit.read(() => this.readSetPreferences(user, data.workflowId));
@@ -75,6 +78,7 @@ export class PreferencesController {
   }
 
   @Delete('/')
+  @NoCustomerData('no body')
   async delete(@UserSession() user: UserSessionData, @Query('workflowId') workflowId: string) {
     const audit = await this.auditLogService.forOrganization(user.organizationId);
     const before = await audit.read(() => this.readSetPreferences(user, workflowId));

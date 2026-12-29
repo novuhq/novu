@@ -210,7 +210,10 @@ describe('SendMessageChat - Slack provider content overrides', () => {
     channelData: [slackChannelData],
   };
 
-  function buildUsecase(endpointGroups = [slackEndpointGroup]) {
+  function buildUsecase(
+    endpointGroups = [slackEndpointGroup],
+    createExecutionDetails = { execute: sinon.stub().resolves(undefined) }
+  ) {
     const usecase = new SendMessageChat(
       {} as never, // subscriberRepository
       { create: sinon.stub().resolves({ _id: 'message_1' }) } as never,
@@ -218,7 +221,7 @@ describe('SendMessageChat - Slack provider content overrides', () => {
       { execute: sinon.stub().resolves({ integration: slackIntegration }) } as never,
       {} as never, // getNovuProviderCredentials
       { execute: sinon.stub().resolves({ messageTemplate: undefined }) } as never,
-      { execute: sinon.stub().resolves(undefined) } as never,
+      createExecutionDetails as never,
       {
         get: () => ({
           getTranslationsList: async () => ({ namespaces: [], resources: {}, defaultLocale: 'en' }),
@@ -310,6 +313,24 @@ describe('SendMessageChat - Slack provider content overrides', () => {
     expect(url).to.equal('https://slack.com/api/chat.postMessage');
     expect(body.channel).to.equal('C123');
     expect(body.blocks).to.deep.equal(persistedBlocks);
+  });
+
+  it('records Slack on the sent trace when the job snapshot is another chat provider', async () => {
+    stubSlackTransport();
+    const createExecutionDetails = { execute: sinon.stub().resolves(undefined) };
+    const command = buildCommand();
+    command.job.providerId = ChatProviderIdEnum.MsTeams;
+
+    const result = await buildUsecase([slackEndpointGroup], createExecutionDetails).execute(command);
+
+    expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+
+    const sentTrace = createExecutionDetails.execute
+      .getCalls()
+      .map((call) => call.args[0])
+      .find((detail) => detail.detail === DetailEnum.MESSAGE_SENT);
+
+    expect(sentTrace?.providerId).to.equal(ChatProviderIdEnum.Slack);
   });
 
   it('lets a step-scoped trigger override replace the persisted blocks instead of merging them by index', async () => {

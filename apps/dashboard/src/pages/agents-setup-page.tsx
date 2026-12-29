@@ -8,10 +8,11 @@ import { type AgentResponse, getAgent, getAgentDetailQueryKey } from '@/api/agen
 import { AgentPreviewSkeleton } from '@/components/agents/agent-preview-skeleton';
 import { AgentSetupSteps, ManagedAgentRecap } from '@/components/agents/agent-setup-steps';
 import { CompletedStepIndicator } from '@/components/agents/setup-guide-primitives';
+import { PathShell } from '@/components/onboarding/choose-path';
 import { AgentCliSuccessView } from '@/components/onboarding/connect-agent/agent-cli-success-view';
+import { CodingAgentTip } from '@/components/onboarding/connect-agent/coding-agent-tip';
 import { ConnectAgentStep, type ConnectSummary } from '@/components/onboarding/connect-agent/connect-agent-step';
 import { getConnectorById } from '@/components/onboarding/connect-agent/connector-options';
-// import { PrebuiltPromptBanner } from '@/components/onboarding/connect-agent/prebuilt-prompt-banner';
 import { OnboardingLoader } from '@/components/onboarding/onboarding-loader';
 import { OnboardingShell } from '@/components/onboarding/onboarding-shell';
 import { OnboardingStepHeader } from '@/components/onboarding/step-header';
@@ -22,6 +23,7 @@ import { requireEnvironment, useEnvironment } from '@/context/environment/hooks'
 import { useAgentCliConnectionPoll } from '@/hooks/use-agent-cli-connection-poll';
 import { useAgentRoutes } from '@/hooks/use-agent-routes';
 import { useAreConversationalAgentsAvailable } from '@/hooks/use-are-conversational-agents-available';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
 import { useOnboardingProvisioningActive, useOnboardingProvisioningDismiss } from '@/hooks/use-onboarding-provisioning';
 import { useTelemetry } from '@/hooks/use-telemetry';
 import { useUpdateProductUseCases } from '@/hooks/use-update-product-use-cases';
@@ -33,6 +35,7 @@ import { getPostOnboardingRoute, withOnboardingSource } from '@/utils/onboarding
 import { clearPendingProductType, readPendingProductType } from '@/utils/product-type-pending';
 import { AGENT_DETAILS_DEFAULT_TAB, buildRoute, ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
+import { cn } from '@/utils/ui';
 
 function goToPostOnboardingRoute(target: string, navigate: (path: string) => void) {
   const targetWithSource = withOnboardingSource(target);
@@ -106,8 +109,10 @@ function ShowAllInstructionsToggle({ expanded, onToggle }: { expanded: boolean; 
   );
 }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: long-standing onboarding page already over the limit; splitting it is out of scope here
 export function AgentsSetupPage() {
   const areAgentsAvailable = useAreConversationalAgentsAvailable();
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
   const navigate = useNavigate();
   const location = useLocation();
   const telemetry = useTelemetry();
@@ -118,6 +123,8 @@ export function AgentsSetupPage() {
   const productUseCasesPersistedRef = useRef(false);
   const setupArrivalState = location.state as { from?: string; suppressPersonalizeBack?: boolean } | null;
   const arrivedFromPersonalize = setupArrivalState?.from === 'personalize';
+  // The path chooser of the agent setup onboarding opens this page directly, without the personalize step.
+  const arrivedFromPathChooser = setupArrivalState?.from === 'path-chooser';
   const suppressPersonalizeBack = setupArrivalState?.suppressPersonalizeBack === true;
 
   const [searchParams] = useSearchParams();
@@ -125,7 +132,7 @@ export function AgentsSetupPage() {
     () => readActiveAgentTemplateId(searchParams.get(AGENT_TEMPLATE_ID_PARAM)),
     [searchParams]
   );
-  const pageTitle = "Let's connect your agent";
+  const pageTitle = isAgentSetupOnboardingEnabled ? 'Connect your agent' : "Let's connect your agent";
 
   // Org bootstrap (poll Novu envs + reload Clerk after org creation) lives in EnvironmentProvider.
   // Here we only gate on Novu's org id + the resolved environment, like the inbox onboarding page.
@@ -298,6 +305,12 @@ export function AgentsSetupPage() {
       return;
     }
 
+    if (arrivedFromPathChooser) {
+      void navigate(ROUTES.USECASE_SELECT);
+
+      return;
+    }
+
     const historyIdx = (window.history.state as { idx?: number } | null)?.idx;
     if (typeof historyIdx === 'number' && historyIdx > 0) {
       void navigate(-1);
@@ -306,7 +319,7 @@ export function AgentsSetupPage() {
     }
 
     void navigate(ROUTES.AGENTS_PERSONALIZE);
-  }, [arrivedFromPersonalize, navigate, suppressPersonalizeBack]);
+  }, [arrivedFromPathChooser, arrivedFromPersonalize, navigate, suppressPersonalizeBack]);
 
   if (!areAgentsAvailable) {
     return <Navigate to={ROUTES.INBOX_USECASE} replace />;
@@ -333,15 +346,30 @@ export function AgentsSetupPage() {
   // During the CLI success state the skip banner is suppressed even while the agent preview hydrates.
   const showSkipBanner = !showFooterActions && !cliConnected;
 
+  // Before an agent exists, the user's coding agent can connect one for them. The steps start right under the tip.
+  const showCodingAgentTip = isAgentSetupOnboardingEnabled && !createdAgent;
+
   const leftContent = (
     <>
       <PageMeta title={pageTitle} />
-      <OnboardingStepHeader current={3} total={3} onBack={handleBackStep} />
+      {isAgentSetupOnboardingEnabled ? (
+        <>
+          <OnboardingStepHeader current={3} total={3} onBack={handleBackStep} className="mb-1 font-medium" />
+          <h1 className="text-lg font-medium leading-6 tracking-[-0.27px] text-[#232529]">{pageTitle}</h1>
+          <p className="text-text-soft mt-1 max-w-[352px] text-xs font-medium leading-4">
+            Connect the agent your users will talk to. Novu runs the channels.
+          </p>
+        </>
+      ) : (
+        <>
+          <OnboardingStepHeader current={3} total={3} onBack={handleBackStep} />
 
-      <h1 className="text-foreground text-lg font-medium tracking-[-0.27px]">{pageTitle}</h1>
-      <p className="text-text-soft mt-1 text-xs font-normal leading-4 w-1/2">
-        Novu connects your customer facing agent to multiple communication channels.
-      </p>
+          <h1 className="text-foreground text-lg font-medium tracking-[-0.27px]">{pageTitle}</h1>
+          <p className="text-text-soft mt-1 text-xs font-normal leading-4 w-1/2">
+            Novu connects your customer facing agent to multiple communication channels.
+          </p>
+        </>
+      )}
 
       {cliConnected ? (
         <div className="relative mt-8">
@@ -368,13 +396,18 @@ export function AgentsSetupPage() {
         </div>
       ) : (
         <>
+          {showCodingAgentTip ? (
+            <div className="mt-12">
+              <CodingAgentTip />
+            </div>
+          ) : null}
           {/*
            * The user stays on one screen. Step 1 crossfades the brain form into the created-agent
            * preview card; step 2 (channels) crossfades from the dimmed/disabled preview into the live,
            * interactive channel step in place. Keyed on `createdAgent` — the back arrow returns to the
            * brain form.
            */}
-          <div className="relative mt-8">
+          <div className={cn('relative', showCodingAgentTip ? '-mt-[3px]' : 'mt-8')}>
             {/* Single continuous rail line behind every step segment. Each segment also draws its own
              * gradient line, but those fade to transparent at their edges and pinch where segments meet;
              * this same-colored line sits underneath and fills those gaps so the toggle, brain step, and
@@ -499,6 +532,29 @@ export function AgentsSetupPage() {
       {showSkipBanner ? <SkipBanner onSkip={handleSkip} /> : null}
     </>
   );
+
+  if (isAgentSetupOnboardingEnabled) {
+    return (
+      <PathShell>
+        {/* The Novu mark at the foot of the sheet, where the design's 1512px artboard has it. */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          <img
+            src="/images/onboarding/connect-agent/novu-watermark.svg"
+            alt=""
+            className="absolute left-[calc(50%+538px)] top-[676.5px] hidden size-[502px] max-w-none min-[1512px]:block"
+          />
+        </div>
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="relative mt-16 w-full max-w-[800px] md:mt-[140.5px]"
+        >
+          {leftContent}
+        </motion.div>
+      </PathShell>
+    );
+  }
 
   return (
     <OnboardingShell

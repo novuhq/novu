@@ -29,16 +29,18 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-        name: Checkout with submodules
-        if: ${{ inputs.ee }}
-        with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
-
-      # Else checkout without submodules if the token is not provided
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         name: Checkout
-        if: ${{ !inputs.ee }}
+
+      - name: Checkout enterprise submodule
+        if: ${{ inputs.ee }}
+        uses: ./.github/actions/checkout-submodules
+        with:
+          ssh-key: ${{ secrets.SUBMODULES_SSH_KEY }}
+
+      # LocalStack takes several seconds to boot, so it does that while dependencies install.
+      - name: Boot LocalStack and the second lane's Redis
+        working-directory: docker/local
+        run: docker compose -f docker-compose.ci.yml up -d localstack redis-lane-2
 
       - uses: ./.github/actions/setup-project
         name: Setup project
@@ -48,41 +50,19 @@ jobs:
       - uses: ./.github/actions/start-localstack
         name: Start localstack
 
-      - name: Build API & Worker
+      # The tests load the API from source, so it needs its metadata and libraries but not its own build.
+      - name: Build Worker and API dependencies
         env:
           NX_NO_CLOUD: ${{ secrets.NX_CLOUD_ACCESS_TOKEN == '' && 'true' || 'false' }}
-        run: CI='' pnpm nx run-many --target=build --all --projects=@novu/api-service,@novu/worker
-
-      - name: Start Worker
-        shell: bash
-        env:
-          NOVU_ENTERPRISE: ${{ inputs.ee }}
-          NEW_RELIC_LICENSE_KEY: ${{ secrets.NEW_RELIC_LICENSE_KEY }}
-          NEW_RELIC_ENABLED: true
-        run: |
-          # Start the worker service using pre-built code for deterministic startup
-          cd apps/worker && NODE_ENV=test LOG_LEVEL=warn node dist/main.js &
-
-      - name: Wait on worker
-        shell: bash
-        run: wait-on --timeout=180000 http://127.0.0.1:1342/v1/health-check
-
-      - name: Run Novu V2 CE E2E tests
-        if: ${{ !inputs.ee }}
-        env:
-          NOVU_V2_SHARD_INDEX: ${{ matrix.shard }}
-          NOVU_V2_TOTAL_SHARDS: ${{ matrix.total }}
-          NOVU_V2_MOCHA_REPORTER: dot
-        run: |
-          set -e
-          pnpm --filter @novu/api-service test:e2e:novu-v2-ce
+        run: CI='' pnpm nx run @novu/api-service:prepare-e2e
 
       - name: Run Novu V2 E2E tests
-        if: ${{ inputs.ee }}
         env:
-          NOVU_V2_SHARD_INDEX: ${{ matrix.shard }}
-          NOVU_V2_TOTAL_SHARDS: ${{ matrix.total }}
+          SHARD: ${{ matrix.shard }}
+          TOTAL: ${{ matrix.total }}
+          TEST_SCRIPT: ${{ inputs.ee && 'test:e2e:novu-v2' || 'test:e2e:novu-v2-ce' }}
           NOVU_V2_MOCHA_REPORTER: dot
-        run: |
-          set -e
-          pnpm --filter @novu/api-service test:e2e:novu-v2
+          WORKER_NOVU_ENTERPRISE: ${{ inputs.ee }}
+          WORKER_NEW_RELIC_ENABLED: true
+          NEW_RELIC_LICENSE_KEY: ${{ secrets.NEW_RELIC_LICENSE_KEY }}
+        run: apps/api/scripts/run-e2e-lanes.sh "$SHARD" "$TOTAL" "$TEST_SCRIPT"

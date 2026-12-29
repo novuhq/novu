@@ -1,0 +1,32 @@
+diff --git a/dist/src/utils/package-manager.js b/dist/src/utils/package-manager.js
+index 1cb6c06..48de3d9 100644
+--- a/dist/src/utils/package-manager.js
++++ b/dist/src/utils/package-manager.js
+@@ -146,14 +146,16 @@ function getPackageManagerCommand(packageManager = detectPackageManager(), root
+             };
+         },
+         pnpm: () => {
+-            let modernPnpm, includeDoubleDashBeforeArgs, allowRegistryConfigKey;
++            let modernPnpm, includeDoubleDashBeforeArgs, allowRegistryConfigKey, useConfigForm = false;
+             try {
+                 const pnpmVersion = getPackageManagerVersion('pnpm', root);
+                 modernPnpm = (0, semver_1.gte)(pnpmVersion, '6.13.0');
+                 includeDoubleDashBeforeArgs = (0, semver_1.lt)(pnpmVersion, '7.0.0');
+                 // Support for --@scope:registry was added in pnpm v10.5.0 and backported to v9.15.7.
+                 // Versions >=10.0.0 and <10.5.0 do NOT support this CLI option.
+-                allowRegistryConfigKey = (0, semver_1.satisfies)(pnpmVersion, '>=9.15.7 <10.0.0 || >=10.5.0');
++                allowRegistryConfigKey = (0, semver_1.satisfies)(pnpmVersion, '>=9.15.7 <10.0.0 || >=10.5.0 <11.0.0');
++                // pnpm 12 rejects --@scope:registry; pnpm 11+ take --config.@scope:registry (nrwl/nx#36867).
++                useConfigForm = (0, semver_1.gte)(pnpmVersion, '11.0.0');
+             }
+             catch {
+                 modernPnpm = true;
+@@ -178,7 +180,7 @@ function getPackageManagerCommand(packageManager = detectPackageManager(), root
+                 list: 'pnpm ls --depth 100',
+                 why: 'pnpm why',
+                 getRegistryUrl: 'pnpm config get registry',
+-                publish: (packageRoot, registry, registryConfigKey, tag) => `pnpm publish "${packageRoot}" --json --"${allowRegistryConfigKey ? registryConfigKey : 'registry'}=${registry}" --tag=${tag} --no-git-checks`,
++                publish: (packageRoot, registry, registryConfigKey, tag) => `pnpm publish "${packageRoot}" --json --"${useConfigForm ? `config.${registryConfigKey}` : allowRegistryConfigKey ? registryConfigKey : 'registry'}=${registry}" --tag=${tag} --no-git-checks`,
+                 ignoreScriptsFlag: '--ignore-scripts',
+             };
+         },

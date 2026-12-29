@@ -60,6 +60,19 @@ describe('Create/update translation - /v2/translations (POST) #novu-v2', async (
     expect(response.updatedAt).to.be.a('string');
   });
 
+  it('should refuse a member writing translations directly to Production', async () => {
+    const body = {
+      resourceId: workflowId,
+      resourceType: LocalizationResourceEnum.WORKFLOW,
+      locale: 'en_US',
+      content: { 'welcome.title': 'Welcome' },
+    };
+    await session.switchToProdEnvironment();
+
+    await session.testAgent.post('/v2/translations').send(body).expect(403);
+    await session.testAgent.delete(`/v2/translations/workflow/${workflowId}/en_US`).expect(403);
+  });
+
   it('should update existing translation', async () => {
     const originalContent = {
       key1: 'original value',
@@ -90,16 +103,14 @@ describe('Create/update translation - /v2/translations (POST) #novu-v2', async (
   });
 
   it('should validate locale format', async () => {
-    try {
-      await novuClient.translations.create({
+    await session.testAgent
+      .post('/v2/translations')
+      .send({
         resourceId: workflowId,
         resourceType: LocalizationResourceEnum.WORKFLOW,
         locale: '123',
         content: { key: 'value' },
-      });
-      throw new Error('Should have thrown an error');
-    } catch (error: any) {
-      expect(error.statusCode).to.equal(422);
-    }
+      })
+      .expect(422);
   });
 });

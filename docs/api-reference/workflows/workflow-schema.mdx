@@ -6,28 +6,116 @@ description: "Reference the Novu workflow schema used in API requests and respon
 
 ### Workflow
 
-In Novu, a workflow defines the logic for delivering notifications based on specific events. It consists of configurable steps that control timing, conditions, and which channels to use, such as email, SMS, or in-app messages. Workflows can be built visually in the dashboard or programmatically using the Novu Framework. Each workflow has a unique identifier, supports environment syncing, and provides real-time visibility through the Activity Feed for monitoring and debugging.. Read more about workflows on [workflows concept page](/platform/concepts/workflows). 
+In Novu, a workflow defines the logic for delivering notifications based on specific events. It consists of configurable steps that control timing, conditions, and which channels to use, such as email, SMS, or in-app messages. Workflows can be built visually in the dashboard or programmatically using the Novu Framework. Each workflow has a unique identifier, supports environment syncing, and provides real-time visibility through the Activity Feed for monitoring and debugging. Read more about workflows on [workflows concept page](/platform/concepts/workflows).
+
+The fields below are returned as `WorkflowResponseDto` by the `/v2/workflows` endpoints.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `id` | `string` |  |
-| `name` | `string` |  |
-| `description` | `string` |  |
-| `active` | `boolean` |  |
-| `draft` | `boolean` |  |
-| `preferenceSettings` | `SubscriberPreferenceChannels` |  |
-| `critical` | `boolean` |  |
-| `tags` | `string[]` |  |
-| `steps` | `NotificationStepDto[]` |  |
-| `organizationId` | `string` |  |
-| `creatorId` | `string` |  |
-| `environmentId` | `string` |  |
-| `triggers` | `NotificationTrigger[]` |  |
-| `notificationGroupId` | `string` |  |
-| `parentId` | `string` |  |
-| `deleted` | `boolean` |  |
-| `deletedAt` | `string` |  |
-| `deletedBy` | `string` |  |
-| `notificationGroup` | `NotificationGroup` |  |
-| `data` | `WorkflowResponseData` |  |
-| `workflowIntegrationStatus` | `WorkflowIntegrationStatus` |  |
+| `id` | `string` | Database identifier of the workflow. |
+| `workflowId` | `string` | Workflow identifier that you use to trigger the workflow. |
+| `slug` | `string` | URL-friendly identifier used in the dashboard. |
+| `name` | `string` | Display name. |
+| `description` | `string` | Description of the workflow. |
+| `tags` | `string[]` | Tags on the workflow. |
+| `active` | `boolean` | Whether the workflow can be triggered. |
+| `steps` | `StepResponseDto[]` | Steps of the workflow, in order. |
+| `preferences` | `WorkflowPreferencesResponseDto` | Channel preferences of the workflow. See [Workflow preferences](#workflow-preferences). |
+| `payloadSchema` | `object \| null` | JSON Schema of the trigger payload. |
+| `payloadExample` | `object \| null` | Example payload generated from the schema. |
+| `validatePayload` | `boolean` | Whether Novu validates the trigger payload against `payloadSchema`. |
+| `isTranslationEnabled` | `boolean` | Whether translations are enabled. |
+| `severity` | `SeverityLevelEnum` | Severity of the workflow. |
+| `agent` | `object \| null` | Agent connected to the workflow. |
+| `origin` | `ResourceOriginEnum` | Where the workflow was created. |
+| `status` | `WorkflowStatusEnum` | Current status of the workflow. |
+| `issues` | `object` | Configuration issues found in the workflow. |
+| `createdAt` | `string` | Creation time. |
+| `updatedAt` | `string` | Last update time. |
+| `updatedBy` | `object \| null` | User who last updated the workflow. |
+| `lastPublishedAt` | `string \| null` | Last publish time. |
+| `lastPublishedBy` | `object \| null` | User who last published the workflow. |
+| `lastTriggeredAt` | `string \| null` | Last time the workflow was triggered. |
+
+### Workflow preferences
+
+`preferences` in the response is a `WorkflowPreferencesResponseDto`:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `default` | `WorkflowPreferencesDto` | Default preferences of the workflow. Always a complete object. |
+| `user` | `WorkflowPreferencesDto \| null` | Preferences that override `default`, such as the ones saved in the dashboard. `null` when there is no override. |
+
+Here, `user` means a member of your Novu organization who configures the workflow, not a subscriber. Subscriber preferences are stored separately and aren't part of the workflow response.
+
+Both fields use the same `WorkflowPreferencesDto` structure:
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `all.enabled` | `boolean` | `true` | Whether delivery is enabled for channels that don't set their own value. |
+| `all.readOnly` | `boolean` | `false` | When `true`, the workflow is [critical](/platform/concepts/preferences#critical-workflows) and subscribers can't change its preferences. |
+| `all.condition` | `object` | Not set | Optional JSON Logic condition that controls whether the preference applies. |
+| `channels.<channel>.enabled` | `boolean` | `true` | Whether delivery is enabled for that channel. Channels are `in_app`, `email`, `sms`, `push`, `chat`, and `tool`. |
+
+A workflow created without `preferences` returns these defaults:
+
+```json
+{
+  "preferences": {
+    "user": null,
+    "default": {
+      "all": { "enabled": true, "readOnly": false },
+      "channels": {
+        "in_app": { "enabled": true },
+        "email": { "enabled": true },
+        "sms": { "enabled": true },
+        "push": { "enabled": true },
+        "chat": { "enabled": true },
+        "tool": { "enabled": true }
+      }
+    }
+  }
+}
+```
+
+#### Request and response field names
+
+`CreateWorkflowDto` and `UpdateWorkflowDto` call the default preferences `workflow`. The response calls the same preferences `default`.
+
+| In the request | In the response | When you omit it or send `null` |
+| --- | --- | --- |
+| `preferences.workflow` | `preferences.default` | Reset to the default values above. |
+| `preferences.user` | `preferences.user` | The override is removed and the response returns `null`. |
+
+<Warning>
+  An update replaces both objects. To change one of them, read the workflow first and send the other one back: copy `preferences.default` from the response into `preferences.workflow` in the request, and keep `preferences.user` as it is.
+</Warning>
+
+You can send a partial object. Novu fills in the missing values: a channel that you leave out uses `all.enabled` if you set it, and the default value otherwise. For example, this `preferences` value in a `PUT /v2/workflows/{workflowId}` body keeps every channel on by default and overrides SMS:
+
+```json
+{
+  "preferences": {
+    "workflow": { "all": { "enabled": true, "readOnly": false }, "channels": {} },
+    "user": {
+      "all": { "enabled": true, "readOnly": false },
+      "channels": { "sms": { "enabled": false } }
+    }
+  }
+}
+```
+
+The response then has `default.channels.sms.enabled` set to `true` and `user.channels.sms.enabled` set to `false`.
+
+#### Which preference takes precedence
+
+When `user` isn't `null`, it wins over `default`. In the example above, SMS is off for the workflow. Novu stores `user` as a complete object, so it overrides every channel, not only the ones you sent.
+
+Subscriber preferences apply on top of the result, from lowest to highest priority:
+
+1. `preferences.default`
+2. `preferences.user`
+3. The subscriber's global preferences
+4. The subscriber's preferences for this workflow
+
+If `all.readOnly` is `true` in either `default` or `user`, the workflow is critical and Novu ignores both subscriber levels. See [Priority of preferences](/platform/concepts/preferences#priority-of-preferences).

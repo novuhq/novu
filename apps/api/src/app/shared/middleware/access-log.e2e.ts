@@ -5,6 +5,7 @@ import { ApiAuthSchemeEnum, EnvironmentTypeEnum } from '@novu/shared';
 import { UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { withPastClock } from '../helpers/e2e/with-past-clock';
 import { ACCESS_LOG_MESSAGE } from './access-log.middleware';
 
 describe('Access log #novu-v2', () => {
@@ -132,14 +133,30 @@ describe('Access log #novu-v2', () => {
     expect(JSON.stringify(lines)).not.to.include(deviceCode);
   });
 
-  it('records the path a request no controller answered was sent to, without the query string', async () => {
+  it('records the path a request no controller answered was sent to, and its query with the values filtered', async () => {
     const response = await session.testAgent
       .get('/wp-admin/v1/setup-config.php?step=1')
       .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
     const [line] = await accessLines(1);
 
     expect(response.statusCode).to.equal(404);
-    expect(line).to.include({ path: '/wp-admin/v1/setup-config.php', statusCode: 404 });
+    expect(line).to.include({ path: '/wp-admin/v1/setup-config.php', query: '[filtered]=[filtered]', statusCode: 404 });
+  });
+
+  it('records the query string with the subscriber profile filtered', async () => {
+    const response = await session.testAgent
+      .get('/v2/subscribers?email=jane@acme.com&limit=10')
+      .set(HttpRequestHeaderKeysEnum.AUTHORIZATION, `${ApiAuthSchemeEnum.API_KEY} ${session.apiKey}`)
+      .set(HttpRequestHeaderKeysEnum.USER_AGENT, userAgent);
+    const [line] = await accessLines(1);
+
+    expect(response.statusCode).to.equal(200);
+    expect(line).to.include({
+      route: '/v2/subscribers',
+      path: '/v2/subscribers',
+      query: 'email=[filtered]&limit=10',
+    });
+    expect(JSON.stringify(line)).not.to.include('jane');
   });
 
   it("records a trigger call, the worker's bridge call and an Inbox call", async () => {
@@ -310,8 +327,7 @@ describe('Access log #novu-v2', () => {
 
     it('records an expired subscriber token with the environment it was made for', async () => {
       const subscriberId = `access-log-expired-${randomUUID()}`;
-      const subscriberToken = await mintLoginToken(subscriberId, 1);
-      await new Promise((resolve) => setTimeout(resolve, 2100));
+      const subscriberToken = await withPastClock(60_000, () => mintLoginToken(subscriberId, 1));
 
       const response = await signIn({ applicationIdentifier: session.environment.identifier, subscriberToken });
       const [line] = await accessLines(1);

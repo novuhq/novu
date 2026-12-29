@@ -19,6 +19,7 @@ import type {
 } from 'chat';
 import { LRUCache } from 'lru-cache';
 import { resolveWhatsAppAppSecret } from '../../../integrations/usecases/whatsapp/whatsapp-credentials.utils';
+import { parsePositiveIntEnv } from '../../../keyless/keyless-abuse.constants';
 import type { WrapperType } from '../../../shared/wrapper-type';
 import { AgentConfigResolver, ResolvedAgentConfig } from '../../channels/agent-config-resolver.service';
 import { AgentEmailActionTokenService } from '../../email/agent-email-action-token.service';
@@ -33,13 +34,15 @@ import {
   WebChatPlatformDeliveryService,
 } from '../../web-chat/web-chat-platform-delivery.service';
 import { WebChatResumeAuthorizationService } from '../../web-chat/web-chat-resume-authorization.service';
-import { WebChatSessionVerifier } from '../../web-chat/web-chat-session.verifier';
 import { AgentActionTokenService } from '../action-token/agent-action-token.service';
 import { parseEmailThreadAddress } from './email-thread-id';
 import type { InboundReactionEvent } from './inbound-turn.handler';
 import { PlanLimitGateService } from './plan-limit-gate.service';
 import { rehydrateInboundAttachments } from './rehydrate-inbound-attachments';
 import { resolveTelegramCommandMessage } from './telegram-command-message';
+
+/** How long a thread has to be quiet before its messages are handled as one turn. The default is the Chat SDK's own. */
+const BURST_DEBOUNCE_MS = parsePositiveIntEnv(process.env.AGENT_BURST_DEBOUNCE_MS, 1_500);
 
 /**
  * The adapters this registry knows how to build, keyed by `AgentPlatformEnum`
@@ -94,6 +97,14 @@ interface ChatStateLogger {
 
 export interface InboundCallbacks {
   onMessage: (
+    agentId: string,
+    config: ResolvedAgentConfig,
+    thread: Thread,
+    message: Message,
+    context?: MessageContext
+  ) => Promise<void>;
+  /** A message in a shared room that neither mentions the agent nor sits in a thread it follows. */
+  onUnaddressedMessage: (
     agentId: string,
     config: ResolvedAgentConfig,
     thread: Thread,
@@ -168,7 +179,6 @@ export class ChatInstanceRegistry implements OnModuleDestroy {
     private readonly emailActionTokenService: AgentEmailActionTokenService,
     private readonly agentActionTokenService: AgentActionTokenService,
     private readonly agentEmailSender: AgentEmailSender,
-    private readonly webChatSessionVerifier: WebChatSessionVerifier,
     private readonly webChatPlatformDelivery: WebChatPlatformDeliveryService,
     private readonly webChatResumeAuthorization: WebChatResumeAuthorizationService,
     private readonly webChatAcceptIdempotency: WebChatAcceptIdempotencyService,
@@ -394,8 +404,8 @@ export class ChatInstanceRegistry implements OnModuleDestroy {
    * Chat also never has genuinely overlapping inbound messages (one HTTP request
    * per send), so it has nothing to fold. Keep it on the SDK default (`drop`).
    */
-  private resolveConcurrency(platform: AgentPlatformEnum): { strategy: 'burst' } | undefined {
-    return platform === AgentPlatformEnum.WEB_CHAT ? undefined : { strategy: 'burst' };
+  private resolveConcurrency(platform: AgentPlatformEnum): { strategy: 'burst'; debounceMs: number } | undefined {
+    return platform === AgentPlatformEnum.WEB_CHAT ? undefined : { strategy: 'burst', debounceMs: BURST_DEBOUNCE_MS };
   }
 
   // The Chat SDK's getLogger(prefix) returns this.logger.child(prefix) when a
@@ -569,11 +579,6 @@ export class ChatInstanceRegistry implements OnModuleDestroy {
         return {
           web_chat: createWebChatAdapter({
             userName: config.agentName,
-            verifySession: (request) =>
-              this.webChatSessionVerifier.verifySessionIn(request, {
-                environmentId: cached.config.environmentId,
-                organizationId: cached.config.organizationId,
-              }),
             authorizeResume: ({ conversationId, session }) =>
               this.webChatResumeAuthorization.canResume({ conversationId, session, agentId }),
             checkAcceptLimits: ({ isNewThread, conversationId }) =>
@@ -696,6 +701,19 @@ export class ChatInstanceRegistry implements OnModuleDestroy {
           agentId,
           operation: 'on-subscribed-message',
           logMessage: `[agent:${agentId}] Error handling subscribed message`,
+        });
+      }
+    });
+
+    chat.onNewMessage(async (thread: Thread, message: Message, context?: MessageContext) => {
+      try {
+        this.rehydrateBurstAttachments(cached, message, context);
+        await callbacks.onUnaddressedMessage(agentId, cached.config, thread, message, context);
+      } catch (err) {
+        this.rethrowWebChatInboundError(cached, err, {
+          agentId,
+          operation: 'on-unaddressed-message',
+          logMessage: `[agent:${agentId}] Error handling unaddressed message`,
         });
       }
     });

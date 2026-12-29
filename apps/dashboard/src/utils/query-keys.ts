@@ -12,6 +12,7 @@ export const QueryKeys = Object.freeze({
   subscriberSessionStats: 'subscriberSessionStats',
   agentWebChatHash: 'agentWebChatHash',
   fetchIntegrations: 'fetchIntegrations',
+  fetchAgentSetupProgress: 'fetchAgentSetupProgress',
   fetchActivity: 'fetchActivity',
   fetchActivities: 'fetchActivities',
   fetchWorkflowRunsCount: 'fetchWorkflowRunsCount',

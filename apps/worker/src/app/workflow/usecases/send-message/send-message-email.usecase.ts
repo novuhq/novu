@@ -176,12 +176,8 @@ export class SendMessageEmail extends SendMessageBase {
     const [template, overrideLayoutId] = await Promise.all([
       this.processVariants(command),
       this.getOverrideLayoutId(command, !!bridgeOutputs),
-      this.sendSelectedIntegrationExecution(command.job, selection),
+      this.recordSelectedIntegration(command.job, selection),
     ]);
-
-    // Conditions or an integration override can send through a different provider
-    // than the one snapshotted onto the job. message_sent traces read job.providerId.
-    command.job.providerId = integration.providerId;
 
     if (template) {
       step.template = template;
@@ -227,7 +223,7 @@ export class SendMessageEmail extends SendMessageBase {
       email,
       providerId: integration?.providerId,
       payload: this.payloadToPersist(command, messagePayload),
-      overrides,
+      overrides: this.filterSensitiveFieldsToPersist(command, overrides),
       templateIdentifier: command.identifier,
       stepId: command.step.stepId,
       _jobId: command.jobId,
@@ -265,10 +261,10 @@ export class SendMessageEmail extends SendMessageBase {
 
         ({ html, content, subject, senderName } = await this.compileEmailTemplateUsecase.execute(
           CompileEmailTemplateCommand.create({
+            ...payload,
             environmentId: command.environmentId,
             organizationId: command.organizationId,
             userId: command.userId,
-            ...payload,
             source: 'runtime',
           }),
           i18nInstance
@@ -668,7 +664,11 @@ export class SendMessageEmail extends SendMessageBase {
         environment: command.environment,
       });
 
-      Logger.verbose({ command }, 'Email message has been sent', LOG_CONTEXT);
+      Logger.verbose(
+        { jobId: command.jobId, messageId: message._id, providerId: integration.providerId },
+        'Email message has been sent',
+        LOG_CONTEXT
+      );
 
       await this.createExecutionDetails.execute(
         CreateExecutionDetailsCommand.create({
@@ -683,7 +683,11 @@ export class SendMessageEmail extends SendMessageBase {
         })
       );
 
-      Logger.verbose({ command }, 'Execution details of sending an email message have been stored', LOG_CONTEXT);
+      Logger.verbose(
+        { jobId: command.jobId, messageId: message._id },
+        'Execution details of sending an email message have been stored',
+        LOG_CONTEXT
+      );
 
       if (!result?.id) {
         return {

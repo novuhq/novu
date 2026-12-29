@@ -1,1 +1,1 @@
-export { stepPublish } from './publish';
+export { type SavedCredentialsLookup, stepPublish } from './publish';

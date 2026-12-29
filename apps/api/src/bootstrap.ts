@@ -21,6 +21,7 @@ import { setupSwagger } from './app/shared/framework/swagger/swagger.controller'
 import { accessLogMiddleware } from './app/shared/middleware/access-log.middleware';
 import { auditRequestContextMiddleware } from './app/shared/middleware/audit-request-context.middleware';
 import { RequestIdMiddleware } from './app/shared/middleware/request-id.middleware';
+import { RequestLogSensitiveFields } from './app/shared/services/request-log-sensitive-fields.service';
 
 import { AppModule } from './app.module';
 import { CONTEXT_PATH, corsOptionsDelegate, validateEnv } from './config';
@@ -185,7 +186,13 @@ export async function bootstrap(
    * A PinoLogger, not the Nest `Logger` adapter: the adapter would log the filter's message text as `context`
    * and leave `msg` as the raw exception message.
    */
-  app.useGlobalFilters(new AllExceptionsFilter(await app.resolve(PinoLogger), app.get(RequestLogRepository)));
+  app.useGlobalFilters(
+    new AllExceptionsFilter(
+      await app.resolve(PinoLogger),
+      app.get(RequestLogRepository),
+      app.get(RequestLogSensitiveFields)
+    )
+  );
 
   /*
    * Handle unhandled promise rejections

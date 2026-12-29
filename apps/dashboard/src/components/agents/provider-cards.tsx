@@ -533,7 +533,7 @@ export function ProviderCards({
   disabled,
   dimmed,
 }: ProviderCardsProps) {
-  const { integrations } = useFetchIntegrations();
+  const { integrations } = useFetchIntegrations({ currentEnvironmentOnly: true });
   const isAgentEmailAvailable = useIsAgentEmailAvailable();
   const conversationalProviders = useConversationalProviders();
   const navigate = useNavigate();

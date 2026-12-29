@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       packages:
-        description: "Packages to release (comma-separated)"
+        description: "Packages to release (comma-separated). Release the CLI (novu) on its own"
         required: true
         type: string
         default: "@novu/js,@novu/react,@novu/nextjs,@novu/react-native"
@@ -43,13 +43,14 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # Only stable releases open a PR, so only they use the release-bot
-    # environment that holds the release GitHub App credentials (next and main
-    # only). Nightly and rc runs get no environment and keep working from any
-    # branch.
+    # environment (next and main only), and the release GitHub App's
+    # federation policies trust this file on those branches only. Nightly and
+    # rc runs get no environment and keep working from any branch.
     environment: ${{ github.event.inputs.release_type == 'stable' && 'release-bot' || '' }}
     # The stable release PR is opened with the release GitHub App token, not
     # GITHUB_TOKEN, so this job needs no write access of its own. id-token is
-    # for npm trusted publishing (nightly and rc).
+    # for npm trusted publishing (nightly and rc) and is exchanged for the App
+    # token (stable).
     permissions:
       contents: read
       id-token: write
@@ -78,10 +79,35 @@ jobs:
           echo "RELEASE_SEMVER=$SEMVER" >> "$GITHUB_ENV"
           echo "✅ Normalized version: v$SEMVER (from input: $RAW_VERSION)"
 
+      - name: Validate packages
+        env:
+          INPUT_PACKAGES: ${{ github.event.inputs.packages }}
+        run: |
+          # The CLI has its own version line and its own rc dist-tag, so it can't
+          # share a run with the SDK packages.
+          PACKAGES="${INPUT_PACKAGES// /}"
+          if [[ ",$PACKAGES," == *",novu,"* && "$PACKAGES" != "novu" ]]; then
+            echo "❌ ERROR: Release the CLI (novu) on its own, not together with other packages"
+            exit 1
+          fi
+
+          # A CLI run publishes nothing but the CLI (its nx-release-publish target
+          # has no dependsOn), and pnpm pins its workspace:* dependency on
+          # @novu/framework to the version in the repo. That version must already
+          # be on npm, or the published CLI can't be installed.
+          if [ "$PACKAGES" = "novu" ]; then
+            FRAMEWORK_VERSION=$(jq -r .version packages/framework/package.json)
+            if [ -z "$(npm view "@novu/framework@$FRAMEWORK_VERSION" version 2>/dev/null)" ]; then
+              echo "❌ ERROR: @novu/framework@$FRAMEWORK_VERSION is not on npm. Release it before the CLI"
+              exit 1
+            fi
+            echo "✅ @novu/framework@$FRAMEWORK_VERSION is on npm"
+          fi
+
       - name: Install pnpm
         uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
         with:
-          version: 11.28.2
+          version: 12.31.0
           run_install: false
 
       - name: Setup Node Version
@@ -171,16 +197,23 @@ jobs:
             echo "📦 Publishing nightly release with OIDC trusted publishing..."
             pnpm nx run-many -t nx-release-publish --projects="$INPUT_PACKAGES" -- --tag=nightly --provenance
           elif [ "$INPUT_RELEASE_TYPE" = "rc" ]; then
-            echo "📦 Publishing RC release with OIDC trusted publishing..."
-            pnpm nx run-many -t nx-release-publish --projects="$INPUT_PACKAGES" -- --tag=next --provenance
+            # CLI release candidates go to the "rc" dist-tag, which staging and local
+            # dev install with `npx novu@rc`. The SDK packages use "next".
+            RC_TAG=next
+            if [ "${INPUT_PACKAGES// /}" = "novu" ]; then
+              RC_TAG=rc
+            fi
+            echo "📦 Publishing RC release to the \"$RC_TAG\" dist-tag with OIDC trusted publishing..."
+            pnpm nx run-many -t nx-release-publish --projects="$INPUT_PACKAGES" -- --tag="$RC_TAG" --provenance
           fi
       - name: Create release GitHub App token
         id: app-token
         if: github.event.inputs.release_type == 'stable'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        # No private-key: the token comes from this workflow's OIDC token, through
+        # a workload federation policy on the release App that trusts this file.
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
 
@@ -241,7 +274,7 @@ jobs:
           echo "=== Extraction ==="
 
           RAW_VERSION=$(echo "$PR_TITLE" | sed -n 's/.*Release \([v0-9\.]*\).*/\1/p')
-          PACKAGES=$(echo "$PR_TITLE" | sed -n 's/.*- \(@novu.*\)/\1/p')
+          PACKAGES=$(echo "$PR_TITLE" | sed -n 's/.*Release [^ ]* - \(.*\)$/\1/p')
 
           if [ -z "$RAW_VERSION" ]; then
             echo "❌ ERROR: Failed to extract version from PR title"
@@ -255,9 +288,36 @@ jobs:
             exit 1
           fi
 
+          # Only the CLI (novu) and @novu/* packages are published from here.
+          IFS=',' read -ra PACKAGE_LIST <<< "$PACKAGES"
+          for package in "${PACKAGE_LIST[@]}"; do
+            package=$(echo "$package" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            if ! [[ "$package" =~ ^(novu|@novu/[a-z0-9-]+)$ ]]; then
+              echo "❌ ERROR: Unexpected package '$package' in PR title"
+              exit 1
+            fi
+          done
+
           VERSION=$(echo "$RAW_VERSION" | sed 's/^[vV]\.*/v/')
           if [ "$VERSION" = "v" ]; then
             VERSION="$RAW_VERSION"
+          fi
+
+          # The dispatch job only lets the CLI be released on its own, but this job
+          # reads the list from the PR title, which can be edited after dispatch.
+          # Apply the same rule here, and publish the CLI only when the title's
+          # version is the one in its package.json: other releases bump that file
+          # as a dependent without publishing it.
+          if [[ ",${PACKAGES// /}," == *",novu,"* ]]; then
+            if [ "${PACKAGES// /}" != "novu" ]; then
+              echo "❌ ERROR: The CLI (novu) can't be published together with other packages"
+              exit 1
+            fi
+            CLI_VERSION=$(jq -r .version packages/novu/package.json)
+            if [ "${VERSION#v}" != "$CLI_VERSION" ]; then
+              echo "❌ ERROR: PR title says $VERSION but packages/novu/package.json is at $CLI_VERSION"
+              exit 1
+            fi
           fi
 
           echo "version=$VERSION" >> $GITHUB_OUTPUT
@@ -268,7 +328,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
         with:
-          version: 11.28.2
+          version: 12.31.0
           run_install: false
 
       - name: Setup Node Version

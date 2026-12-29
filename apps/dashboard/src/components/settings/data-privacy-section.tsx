@@ -37,7 +37,10 @@ type PayloadFields = Exclude<DataPrivacyPayloadMode, 'off'>;
 
 const PAYLOAD_FIELDS_OPTIONS: Record<PayloadFields, { label: string; description: string }> = {
   all: { label: 'All fields', description: 'Every payload field.' },
-  sensitive: { label: 'Sensitive fields only', description: 'Only fields whose name matches the list.' },
+  sensitive: {
+    label: 'Sensitive fields only',
+    description: 'Fields whose name matches the list, and values quoted in delay and HTTP body errors.',
+  },
 };
 
 const HIDE_OPTIONS_TRANSITION = { duration: 0.2, ease: 'easeInOut' } as const;
@@ -67,7 +70,7 @@ function WhereValuesAreFiltered() {
           <li>Subscriber details. Use Hide.</li>
           <li>Delivered messages</li>
           <li>Your providers’ own logs</li>
-          <li>Workflow runs that finished before the field was added</li>
+          <li>Workflow runs that started before the field was added</li>
         </ul>
       </div>
     </DataPrivacyInfo>

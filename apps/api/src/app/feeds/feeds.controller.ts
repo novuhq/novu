@@ -9,6 +9,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -37,6 +38,7 @@ export class FeedsController {
   ) {}
 
   @Post('')
+  @NoCustomerData('the created feed definition')
   @ApiResponse(FeedResponseDto, 201)
   @ApiOperation({
     summary: 'Create feed',
@@ -54,6 +56,7 @@ export class FeedsController {
   }
 
   @Get('')
+  @NoCustomerData('feed definitions the team created')
   @ApiResponse(FeedResponseDto, 200, true)
   @ApiOperation({
     summary: 'Get feeds',
@@ -70,6 +73,7 @@ export class FeedsController {
   }
 
   @Delete('/:feedId')
+  @NoCustomerData('the remaining feed definitions')
   @ApiResponse(FeedResponseDto, 200, true)
   @ApiOperation({
     summary: 'Delete feed',

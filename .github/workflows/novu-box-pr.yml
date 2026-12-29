@@ -79,3 +79,7 @@ jobs:
         if: steps.changes.outputs.box == 'true'
         working-directory: docker/box
         run: npm ci --ignore-scripts --no-fund --no-audit && npm run typecheck
+      - name: Tests
+        if: steps.changes.outputs.box == 'true'
+        working-directory: docker/box
+        run: npm test

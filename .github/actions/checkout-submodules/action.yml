@@ -1,28 +1,33 @@
-name: Checkout Submodules
+name: Checkout enterprise submodule
 
-description: Checkout private enterprise submodule
+description: >
+  Checks out the private enterprise submodule (.source, novuhq/packages-enterprise) at the commit the
+  monorepo points to, with a read-only deploy key. Run it after the monorepo checkout.
 
 inputs:
-  enabled:
-    description: 'Run the action'
+  ssh-key:
+    description: Private half of the read-only deploy key on novuhq/packages-enterprise
+    required: true
+  fetch-depth:
+    description: Number of commits to fetch. 0 fetches all history
     required: false
-    default: 'true'
-  submodule_token:
-    description: 'Submodule token to use for checkout'
-    required: true
-  submodule_branch:
-    description: 'Submodule branch to checkout to'
-    required: true
+    default: '1'
 
 runs:
   using: composite
 
   steps:
-    - name: Checkout submodule
-      if: ${{ inputs.enabled == 'true' }}
+    - name: Find the submodule commit
+      id: submodule
+      shell: bash
+      run: echo "sha=$(git rev-parse HEAD:.source)" >> "$GITHUB_OUTPUT"
+
+    - name: Checkout enterprise submodule
       uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
       with:
-        token: ${{ inputs.submodule_token }}
         repository: novuhq/packages-enterprise
-        path: enterprise/packages
-        ref: ${{ inputs.submodule_branch }}
+        ref: ${{ steps.submodule.outputs.sha }}
+        path: .source
+        ssh-key: ${{ inputs.ssh-key }}
+        fetch-depth: ${{ inputs.fetch-depth }}
+        persist-credentials: false

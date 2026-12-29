@@ -8,22 +8,26 @@ import {
 } from '@novu/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  AUDIT_ACTION_GROUP_LABELS,
   auditActionGroupOf,
   auditActorFilterValue,
+  auditActorGoneLabelOf,
+  auditResourceGoneLabelOf,
   describeAuditEvent,
   duplicatedFromOf,
   formatAuditAction,
   formatAuditActorDetail,
   formatAuditActorFilterLabel,
   formatAuditActorName,
-  formatAuditChangedField,
   formatAuditDetailLabel,
   formatAuditDetailValue,
   formatAuditRecordedOn,
+  formatAuditResourceType,
   formatAuditRole,
   formatAuditSignIn,
   formatAuditSourceDetail,
   isChangeLabelDetail,
+  isOrganizationWide,
   parseAuditActorFilterValue,
   previousPrimaryOf,
   RESOURCE_DETAILS,
@@ -41,6 +45,25 @@ describe('audit log format', () => {
     expect(formatAuditAction(AuditActionEnum.ENVIRONMENT_BRIDGE_URL_UPDATED)).toBe('Environment bridge URL updated');
     expect(formatAuditAction(AuditActionEnum.AGENT_MCP_SERVER_ADDED)).toBe('Agent MCP server added');
     expect(auditActionGroupOf(AuditActionEnum.CLI_LOGIN_APPROVED)).toBe('API keys and CLI');
+  });
+
+  it("reads a workflow's preferences and step resolvers as workflow events, under Workflows", () => {
+    expect(formatAuditAction(AuditActionEnum.WORKFLOW_PREFERENCES_UPDATED)).toBe('Workflow preferences updated');
+    expect(formatAuditAction(AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED)).toBe('Workflow step resolver deployed');
+    expect(formatAuditAction(AuditActionEnum.WORKFLOW_STEP_RESOLVER_DISCONNECTED)).toBe(
+      'Workflow step resolver disconnected'
+    );
+    expect(auditActionGroupOf(AuditActionEnum.WORKFLOW_STEP_RESOLVER_DEPLOYED)).toBe('Workflows');
+  });
+
+  it("lists the organization's plan and usage limit changes under Organization, with no Billing group", () => {
+    expect(formatAuditAction(AuditActionEnum.ORGANIZATION_PLAN_CHANGED)).toBe('Organization plan changed');
+    expect(formatAuditAction(AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET)).toBe('Organization usage limit set');
+    expect(auditActionGroupOf(AuditActionEnum.ORGANIZATION_PLAN_CHANGED)).toBe('Organization');
+    expect(auditActionGroupOf(AuditActionEnum.ORGANIZATION_USAGE_LIMIT_SET)).toBe('Organization');
+    expect(auditActionGroupOf(AuditActionEnum.ORGANIZATION_USAGE_LIMIT_REMOVED)).toBe('Organization');
+    expect(Object.values(AUDIT_ACTION_GROUP_LABELS)).not.toContain('Billing');
+    expect(formatAuditResourceType(AuditResourceTypeEnum.ORGANIZATION)).toBe('Organization');
   });
 
   it('names a secret key by its last characters, and actors with no person by what they are', () => {
@@ -146,18 +169,32 @@ describe('audit log format', () => {
     expect(describeAuditEvent(duplicated)).toEqual({
       verb: 'duplicated',
       object: 'Welcome',
-      suffix: 'as Welcome (Copy)',
+      suffix: 'as',
+      resourceName: 'Welcome (Copy)',
     });
     expect(duplicatedFromOf(duplicated)).toEqual({ id: 'wf-1', name: 'Welcome' });
-    // A layout's duplicate keeps only the name it copied.
-    expect(
-      describeAuditEvent({
-        action: AuditActionEnum.LAYOUT_DUPLICATED,
-        resource: { type: AuditResourceTypeEnum.LAYOUT, id: 'l-2', name: 'Audit layout copy' },
-        changes: [],
-        details: { duplicatedFrom: 'Audit layout' },
-      })
-    ).toEqual({ verb: 'duplicated', object: 'Audit layout', suffix: 'as Audit layout copy' });
+    // A layout's duplicate keeps the id and name it copied, so the drawer can link it.
+    const layoutDuplicated = {
+      action: AuditActionEnum.LAYOUT_DUPLICATED,
+      resource: { type: AuditResourceTypeEnum.LAYOUT, id: 'l-2', name: 'Audit layout copy' },
+      changes: [],
+      details: { duplicatedFrom: { id: 'l-1', name: 'Audit layout' } },
+    };
+    expect(describeAuditEvent(layoutDuplicated)).toEqual({
+      verb: 'duplicated',
+      object: 'Audit layout',
+      suffix: 'as',
+      resourceName: 'Audit layout copy',
+    });
+    expect(duplicatedFromOf(layoutDuplicated)).toEqual({ id: 'l-1', name: 'Audit layout' });
+    // One recorded before it kept the id names it alone, as plain text.
+    expect(describeAuditEvent({ ...layoutDuplicated, details: { duplicatedFrom: 'Audit layout' } })).toEqual({
+      verb: 'duplicated',
+      object: 'Audit layout',
+      suffix: 'as',
+      resourceName: 'Audit layout copy',
+    });
+    expect(duplicatedFromOf({ details: { duplicatedFrom: 'Audit layout' } })).toEqual({ name: 'Audit layout' });
     expect(describeAuditEvent({ ...duplicated, details: undefined })).toEqual({
       verb: 'duplicated',
       object: 'Welcome (Copy)',
@@ -165,19 +202,77 @@ describe('audit log format', () => {
     expect(duplicatedFromOf({ details: { duplicatedFrom: { id: 'wf-1' } } })).toBe(undefined);
   });
 
+  it('names the resource last when the sentence ends with it, so the drawer can strike it out there', () => {
+    const published = {
+      action: AuditActionEnum.ENVIRONMENT_PUBLISHED,
+      resource: { type: AuditResourceTypeEnum.ENVIRONMENT, id: 'env-prod', name: 'Production' },
+      changes: [],
+      details: { fromEnvironment: { id: 'env-dev', name: 'Development' } },
+    };
+
+    expect(describeAuditEvent(published)).toEqual({
+      verb: 'published changes from',
+      object: 'Development',
+      suffix: 'to',
+      resourceName: 'Production',
+    });
+    // Without where the changes came from, the environment is the object, as in most sentences.
+    expect(describeAuditEvent({ ...published, details: undefined })).toEqual({
+      verb: 'published changes to',
+      object: 'Production',
+    });
+
+    // An agent's MCP server or integration is named first; the agent, the event's resource, ends the sentence.
+    const mcpServerAdded = {
+      action: AuditActionEnum.AGENT_MCP_SERVER_ADDED,
+      resource: { type: AuditResourceTypeEnum.AGENT, id: 'agent-1', identifier: 'support-bot', name: 'Support bot' },
+      changes: [],
+      details: { mcpServer: { id: 'ams-1', identifier: 'linear', name: 'Linear' } },
+    };
+
+    expect(describeAuditEvent(mcpServerAdded)).toEqual({
+      verb: 'added the MCP server',
+      object: 'Linear',
+      suffix: 'to',
+      resourceName: 'Support bot',
+    });
+    expect(describeAuditEvent({ ...mcpServerAdded, details: undefined })).toEqual({
+      verb: 'added an MCP server to',
+      object: 'Support bot',
+    });
+  });
+
   it('labels the details the log keeps in words, and spells out any other key', () => {
     expect(formatAuditDetailLabel('sessionId')).toBe('Session');
     expect(formatAuditDetailLabel('previousDefaultLayout')).toBe('Previous default layout');
     expect(formatAuditDetailLabel('replacedKeys')).toBe('Replaced keys');
+    expect(formatAuditDetailLabel('publishedCount')).toBe('Published items');
+    expect(formatAuditDetailLabel('moreCount')).toBe('Not listed');
+    expect(formatAuditDetailLabel('stepResolverHash')).toBe('Version');
     expect(formatAuditDetailLabel('endpointUrl')).toBe('Endpoint URL');
+    expect(formatAuditDetailLabel('mcpServer')).toBe('MCP server');
+    expect(formatAuditDetailLabel('integration')).toBe('Integration');
     expect(formatAuditDetailLabel('display_phone_number')).toBe('Display phone number');
+    expect(formatAuditDetailLabel('hmacSecretKeyEncoding')).toBe('HMAC secret key encoding');
+    expect(formatAuditDetailLabel('accountSid')).toBe('Account SID');
   });
 
   it('shows detail values as text: lists joined, named things by name, objects one line per key, never JSON', () => {
     expect(formatAuditDetailValue('published', ['Welcome email', 'Password reset', 'and 4 more'])).toEqual([
       'Welcome email, Password reset, and 4 more',
     ]);
+    expect(
+      formatAuditDetailValue('published', [
+        { type: 'workflow', id: 'wf-1', identifier: 'payment-failed', name: 'Payment Failed', action: 'updated' },
+        { type: 'layout', id: 'layout-1', identifier: 'brand', name: 'Brand', action: 'created' },
+        { type: 'agent', identifier: 'support-bot', name: 'Support bot', action: 'deleted' },
+      ])
+    ).toEqual(['Workflow updated: Payment Failed', 'Layout created: Brand', 'Agent deleted: Support bot']);
+    expect(formatAuditDetailValue('fromEnvironment', { id: 'env-dev', name: 'Development' })).toEqual(['Development']);
     expect(formatAuditDetailValue('duplicatedFrom', { id: 'wf-1', name: 'Welcome' })).toEqual(['Welcome']);
+    expect(
+      formatAuditDetailValue('integration', { id: 'int-1', identifier: 'slack', name: 'Slack', providerId: 'slack' })
+    ).toEqual(['Slack']);
     expect(formatAuditDetailValue('limits', { region: 'eu-central-1', retries: 3, strict: true })).toEqual([
       'Region: eu-central-1',
       'Retries: 3',
@@ -190,6 +285,12 @@ describe('audit log format', () => {
     expect(formatAuditDetailValue('linkedProjects', [{ id: 'prj_1', name: 'acme-web' }, { id: 'prj_2' }])).toEqual([
       'acme-web, prj_2',
     ]);
+    expect(
+      formatAuditDetailValue('steps', [
+        { id: 'step-1', stepId: 'email-step', name: 'Email step' },
+        { id: 'step-2', stepId: 'sms-step', name: 'SMS step' },
+      ])
+    ).toEqual(['Email step, SMS step']);
     expect(formatAuditDetailValue('skipped', [])).toEqual(['—']);
     expect(formatAuditDetailValue('nested', { a: { b: 1 } })).toEqual(['A: B: 1']);
   });
@@ -211,23 +312,23 @@ describe('audit log format', () => {
     expect(formatAuditSignIn(AuditSourceEnum.MCP)).toBe('OAuth token');
     expect(formatAuditSignIn(AuditSourceEnum.COPILOT)).toBe('Copilot session');
     expect(formatAuditSignIn(AuditSourceEnum.CLI)).toBe('CLI');
-    expect(formatAuditRecordedOn({ environment: { id: 'env-1', name: 'Production' } })).toBe('All environments');
+    expect(formatAuditRecordedOn({ environment: { id: 'env-1', name: 'Production' } })).toBe('Each environment');
     expect(formatAuditRecordedOn({ environment: null })).toBe('Organization');
   });
 
-  it("names a variable's value by its environment, from the names the event keeps", () => {
+  it("keeps the names of a variable's environments out of its details: they only name its changes", () => {
     const variable = { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-1', name: 'PAYMENTS_KEY' };
-    const named = { resource: variable, details: { environments: { 'env-prod': 'Production' } } };
 
-    expect(formatAuditChangedField({ field: 'values.env-prod' }, named)).toBe('Production value');
-    // An older event names no environment: the id stays.
-    expect(formatAuditChangedField({ field: 'values.env-prod' }, { resource: variable })).toBe('values.env-prod');
-    expect(formatAuditChangedField({ field: 'key' }, named)).toBe('key');
-    expect(formatAuditChangedField({ field: 'values.env-prod' }, { ...named, resource: workflow })).toBe(
-      'values.env-prod'
-    );
     expect(isChangeLabelDetail({ resource: variable }, 'environments')).toBe(true);
     expect(isChangeLabelDetail({ resource: workflow }, 'environments')).toBe(false);
+  });
+
+  it("keeps a workflow's step types out of its details: they only say which kind of step each change is in", () => {
+    const variable = { type: AuditResourceTypeEnum.ENVIRONMENT_VARIABLE, id: 'var-1', name: 'PAYMENTS_KEY' };
+
+    expect(isChangeLabelDetail({ resource: workflow }, 'stepTypes')).toBe(true);
+    expect(isChangeLabelDetail({ resource: workflow }, 'duplicatedFrom')).toBe(false);
+    expect(isChangeLabelDetail({ resource: variable }, 'stepTypes')).toBe(false);
   });
 
   it('names the environments an organization-wide change touched, as the event names them, else as they are now', () => {
@@ -250,5 +351,26 @@ describe('audit log format', () => {
       { id: 'env-gone', name: 'env-gone' },
     ]);
     expect(touchedEnvironmentsOf({}, environments)).toEqual([]);
+  });
+
+  it('calls an event organization-wide when it happened in no environment and touched none', () => {
+    expect(isOrganizationWide({ environment: null })).toBe(true);
+    expect(isOrganizationWide({ environment: null, environmentIds: [] })).toBe(true);
+    expect(isOrganizationWide({ environment: null, environmentIds: ['env-prod'] })).toBe(false);
+    expect(isOrganizationWide({ environment: { id: 'env-prod', name: 'Production' } })).toBe(false);
+  });
+
+  it('calls a resource that is gone deleted, and a person who left a former member', () => {
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.WORKFLOW, isDeleted: true })).toBe('Deleted');
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.MEMBER, isDeleted: true })).toBe('Former member');
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.ACCOUNT, isDeleted: true })).toBe('Former member');
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.WORKFLOW, isDeleted: false })).toBeUndefined();
+    expect(auditResourceGoneLabelOf({ type: AuditResourceTypeEnum.WORKFLOW })).toBeUndefined();
+  });
+
+  it('calls a person who acted and has left since a former member, and says nothing of one who is still there', () => {
+    expect(auditActorGoneLabelOf({ isFormerMember: true })).toBe('Former member');
+    expect(auditActorGoneLabelOf({ isFormerMember: false })).toBeUndefined();
+    expect(auditActorGoneLabelOf({})).toBeUndefined();
   });
 });

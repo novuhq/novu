@@ -1,8 +1,9 @@
 /**
  * Slack `app_home_opened` (Messages tab) → welcome message, against the in-process Slack emulator.
  *
- * Slack Marketplace review requires an app to respond when a user opens it. The webhook verifies the event,
- * answers 200, reads the DM's history and posts the agent's welcome message only while the DM is empty.
+ * Slack's Marketplace guidelines ask apps to onboard first-time users (not a hard requirement). The webhook
+ * verifies the event, answers 200, reads the DM's history and posts the agent's welcome message only while the DM
+ * is empty.
  */
 
 import { AgentRepository } from '@novu/dal';

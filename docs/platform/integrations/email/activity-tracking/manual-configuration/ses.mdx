@@ -13,25 +13,45 @@ Setting up Amazon SES for activity tracking is a multi-step process because it r
 
 ## Step 1: Create an IAM User
 
-First, you need to create a dedicated IAM user in AWS that Novu will use to interact with SES.
+First, you need to create a dedicated IAM user in AWS that Novu will use to send email through SES.
+
+Novu uses this user's access key only to send email. You create the SNS topic, subscription, and configuration set yourself in the AWS console in the steps below, so the key needs no permission for them. Give it a send-only policy, not a managed policy such as `AmazonSESFullAccess`.
 
 1. Log in to your AWS Console and navigate to the **IAM** service.
-2. In the sidebar under **Access Management**, click **Users**.
+2. In the sidebar under **Access Management**, click **Policies**, then **Create policy**. Switch the editor to **JSON**, paste the following policy, and name it `Novu-SES-Send`:
+
+    ```json
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": ["ses:SendEmail", "ses:SendRawEmail"],
+          "Resource": "*"
+        }
+      ]
+    }
+    ```
+
+    To restrict which From addresses the key can send from, see [Least-privilege permissions](/platform/integrations/email/amazon-ses#least-privilege-permissions).
+3. In the sidebar under **Access Management**, click **Users**.
   ![Create user](/images/channels-and-providers/email/activity-tracking/ses/create-user.png)
-3. Click **Create user**, enter a name for the user, then click **Next**.
+4. Click **Create user**, enter a name for the user, then click **Next**.
   ![Add user details](/images/channels-and-providers/email/activity-tracking/ses/user-details.png)
-4. On the permissions page, select **Attach policies directly**.
-5. In the search box, find and select the **`AmazonSESFullAccess`** policy. Click **Next**.
-  ![Permissions](/images/channels-and-providers/email/activity-tracking/ses/permissions.png)
-6. Click **Next**, review the details, then click **Create user**. You will be redirected to the user list, where the new user will appear.
-  <video autoPlay loop muted playsInline src="/images/channels-and-providers/email/activity-tracking/ses/create-user.mp4" />
+5. On the permissions page, select **Attach policies directly**.
+6. In the search box, find and select the **`Novu-SES-Send`** policy. Click **Next**.
+7. Review the details, then click **Create user**. You will be redirected to the user list, where the new user will appear.
+
+<Tip>
+  You can also authenticate with SES SMTP credentials instead of an access key. Activity tracking works the same way. See [Amazon SES](/platform/integrations/email/amazon-ses).
+</Tip>
 
 ## Step 2: Generate access keys
 
 1. Click on the user you just created.
 2. On the user’s page, click **Create access key**.
   ![Create access key](/images/channels-and-providers/email/activity-tracking/ses/create-access-key.png)
-3. Under **Access key best practices & alternatives**, select **Application running on an AWS compute service** or the right use case for you.
+3. Under **Access key best practices & alternatives**, select **Application running outside AWS** if you use Novu Cloud, or the use case that matches where your self-hosted Novu runs.
 4. Check the confirmation box and click **Next**.
 5. Add a description tag, then click **Create access key**.
 6. (Optional) On the **Retrieve access keys** page, you will see the **Access key** and **Secret access key** click **Download .csv file**. This file contains these access keys, you'll need in the next step.

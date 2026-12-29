@@ -8,9 +8,9 @@ import { getFrameworkPrompt } from './ai-prompts/simple-prompt-getter';
 import { getFrameworks } from './framework-guides.instructions';
 import type { InstallationMethod } from './inbox-framework-guide/types';
 
-const METHODS: InstallationMethod[] = ['cli', 'manual', 'ai-assist'];
+const METHODS: InstallationMethod[] = ['manual', 'ai-assist'];
 const FRAMEWORK_NAMES = ['Next.js', 'React', 'Remix', 'Native', 'Angular', 'JavaScript', 'Vue', 'Svelte'];
-const SUBSCRIBER_IDENTITY = ['subscriberId=', 'subscriber:', 'subscriberHash', '--subscriberId', 'NOVU_SUBSCRIBER_ID'];
+const SUBSCRIBER_IDENTITY = ['subscriberId=', 'subscriber:', 'subscriberHash', 'NOVU_SUBSCRIBER_ID'];
 
 const ids = { applicationIdentifier: 'app_1', subscriberId: 'sub_1' };
 
@@ -49,11 +49,6 @@ describe('Inbox framework guides and prompts where subscriber tokens are enabled
     );
 
     expect(leaks).toEqual([]);
-  });
-
-  it('do not offer the CLI, which only knows --subscriberId', () => {
-    expect(Object.values(guideText('cli', 'token')).some((text) => text.includes('add-inbox'))).toBe(false);
-    expect(Object.values(guideText('cli', 'hash')).every((text) => text.includes('add-inbox'))).toBe(true);
   });
 
   it('answer a <Subscription> grant request ({ topicKey }) with a topic grant, after an access check', () => {

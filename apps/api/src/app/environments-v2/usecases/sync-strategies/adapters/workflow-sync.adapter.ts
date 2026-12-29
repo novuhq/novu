@@ -9,14 +9,17 @@ import { IBaseSyncService } from '../base/interfaces/base-sync.interface';
 export class WorkflowSyncAdapter implements IBaseSyncService<NotificationTemplateEntity> {
   constructor(private readonly syncToEnvironmentUseCase: SyncToEnvironmentUseCase) {}
 
-  async syncResourceToTarget(context: ISyncContext, resource: NotificationTemplateEntity): Promise<void> {
-    await this.syncToEnvironmentUseCase.execute(
+  async syncResourceToTarget(context: ISyncContext, resource: NotificationTemplateEntity): Promise<string> {
+    const published = await this.syncToEnvironmentUseCase.execute(
       SyncToEnvironmentCommand.create({
         user: { ...context.user, environmentId: context.sourceEnvironmentId },
         workflowIdOrInternalId: resource._id,
         targetEnvironmentId: context.targetEnvironmentId,
         session: context.session,
-      })
+      }),
+      context.workflowParts
     );
+
+    return published._id;
   }
 }

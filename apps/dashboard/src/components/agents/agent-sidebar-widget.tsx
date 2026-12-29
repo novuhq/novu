@@ -27,6 +27,7 @@ import TruncatedText from '@/components/truncated-text';
 import { requireEnvironment, useEnvironment } from '@/context/environment/hooks';
 import { useAgentRoutes } from '@/hooks/use-agent-routes';
 import { useHasPermission } from '@/hooks/use-has-permission';
+import { useIsRestrictedInProduction } from '@/hooks/use-is-restricted-in-production';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
 import { ConnectorSection } from './connector-section';
@@ -220,6 +221,7 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
   const has = useHasPermission();
   const canWrite = has({ permission: PermissionsEnum.AGENT_WRITE });
   const canEditFields = canWrite && !readOnly;
+  const isRestrictedInProduction = useIsRestrictedInProduction();
   const agentRoutes = useAgentRoutes();
 
   const [isDeactivateModalOpen, setIsDeactivateModalOpen] = useState(false);
@@ -475,7 +477,7 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
         ) : (
           <BridgeUrlSection
             agent={agent}
-            canWrite={canWrite}
+            canWrite={canWrite && !isRestrictedInProduction}
             isUpdatePending={isUpdatePending}
             onUpdate={updateAgentAsync}
             readOnly={readOnly}

@@ -100,6 +100,37 @@ To check the setup after you connect, open the integration's menu on its card, o
   SES SMTP credentials work only in the region they were created in. If **Verify integration** says SES refused the username and password, check that the region matches.
 </Note>
 
+### Least-privilege permissions
+
+Novu only sends email with these credentials. It doesn't create or change identities, configuration sets, or SNS topics.
+
+- **SMTP credentials**: the SES console creates them for a new IAM user whose only permission is `ses:SendRawEmail`. AWS warns that if the person creating them lacks the IAM permissions this needs, the credentials can be created without that policy. Check the user in IAM if **Verify integration** fails.
+- **Access key**: Novu calls the SES API v2 `SendEmail` operation. The `Novu-SES-Send` policy from the setup, which allows `ses:SendEmail` and `ses:SendRawEmail`, is all Novu needs. Don't attach a managed policy such as `AmazonSESFullAccess`, which also lets the key change your SES configuration.
+
+To limit the key further, allow it to send only from your From address with the `ses:FromAddress` condition key. This follows the AWS example in [Controlling access to Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/control-user-access.html):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["ses:SendEmail", "ses:SendRawEmail"],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "ses:FromAddress": ["notifications@example.com"]
+        }
+      }
+    }
+  ]
+}
+```
+
+List every From address Novu sends with, including addresses set on a workflow step or in a trigger override. SES refuses to send from any other address with these credentials.
+
+After you add the condition, trigger a workflow with an email step to confirm that emails still send. **Verify integration** sends a simpler test message than a workflow email, so it doesn't fully test the condition.
+
 ### Switch the authentication method
 
 To move an existing integration from an access key to SMTP credentials, open it, click **Replace credentials**, set **Authentication method** to **SMTP credentials**, and enter the SMTP username, SMTP password, and region. Novu removes the stored access key when you save.

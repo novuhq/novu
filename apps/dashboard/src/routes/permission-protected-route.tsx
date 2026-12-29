@@ -1,3 +1,4 @@
+import { useAuth } from '@clerk/react';
 import {
   ApiServiceLevelEnum,
   FeatureFlagsKeysEnum,
@@ -11,16 +12,27 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { PageMeta } from '@/components/page-meta';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
-import { useFeatureFlag } from '@/hooks/use-feature-flag';
+import { useFeatureFlag, useLaunchDarklyIdentified } from '@/hooks/use-feature-flag';
 import { useFetchSubscription } from '@/hooks/use-fetch-subscription';
 import { useHasPermission } from '@/hooks/use-has-permission';
 import { AccessDeniedPage } from '@/pages';
 
+type HasAccessCheck = (params: { permission: PermissionsEnum } | { role: MemberRoleEnum }) => boolean;
+
 interface PermissionProtectedRouteProps {
   children: ReactNode;
   permission?: PermissionsEnum;
-  condition?: (has: (params: { permission: PermissionsEnum } | { role: MemberRoleEnum }) => boolean) => boolean;
+  condition?: (has: HasAccessCheck) => boolean;
   isDrawerRoute?: boolean;
+  pageTitle?: string;
+}
+
+function meetsRequirement(
+  has: HasAccessCheck,
+  permission: PermissionProtectedRouteProps['permission'],
+  condition: PermissionProtectedRouteProps['condition']
+): boolean {
+  return (!permission || has({ permission })) && (!condition || condition(has));
 }
 
 export function PermissionProtectedRoute({
@@ -28,12 +40,15 @@ export function PermissionProtectedRoute({
   permission,
   condition,
   isDrawerRoute,
+  pageTitle,
 }: PermissionProtectedRouteProps) {
   const has = useHasPermission();
-  const { subscription } = useFetchSubscription();
+  const { has: sessionHas } = useAuth();
+  const { subscription, isLoading: isSubscriptionLoading } = useFetchSubscription();
   const location = useLocation();
   const navigate = useNavigate();
   const isRbacFlagEnabled = useFeatureFlag(FeatureFlagsKeysEnum.IS_RBAC_ENABLED);
+  const areFlagsLoaded = useLaunchDarklyIdentified();
 
   const isRbacFeatureEnabled =
     getFeatureForTierAsBoolean(
@@ -43,12 +58,13 @@ export function PermissionProtectedRoute({
 
   const parentUrl = isDrawerRoute ? location.pathname.substring(0, location.pathname.lastIndexOf('/')) : '';
 
-  const hasAccess = useMemo(() => {
-    const hasPermission = permission ? has({ permission }) : true;
-    const meetsCondition = condition ? condition(has) : true;
+  const hasAccess = useMemo(() => meetsRequirement(has, permission, condition), [has, permission, condition]);
 
-    return hasPermission && meetsCondition;
-  }, [has, permission, condition]);
+  // The organization's flags and plan decide whether roles apply. Until both load, hold the page only for a member
+  // whose role lacks the permission; otherwise the page calls the API and shows its raw permission error.
+  const isAccessPending =
+    (!areFlagsLoaded || (isRbacFlagEnabled && isSubscriptionLoading)) &&
+    !meetsRequirement(sessionHas as HasAccessCheck, permission, condition);
 
   useEffect(() => {
     if (!hasAccess && isDrawerRoute) {
@@ -57,6 +73,12 @@ export function PermissionProtectedRoute({
     }
   }, [hasAccess, isDrawerRoute, navigate, parentUrl]);
 
+  const headerStartItems = <h1 className="text-foreground-950">{pageTitle}</h1>;
+
+  if (isAccessPending) {
+    return isDrawerRoute ? null : <DashboardLayout headerStartItems={headerStartItems}>{null}</DashboardLayout>;
+  }
+
   if (!isRbacFeatureEnabled) {
     return children;
   }
@@ -64,8 +86,8 @@ export function PermissionProtectedRoute({
   if (!hasAccess && !isDrawerRoute) {
     return (
       <>
-        <PageMeta title="Unauthorized" />
-        <DashboardLayout headerStartItems={<h1 className="text-foreground-950">Unauthorized</h1>}>
+        <PageMeta title={pageTitle} />
+        <DashboardLayout headerStartItems={headerStartItems}>
           <AccessDeniedPage />
         </DashboardLayout>
       </>

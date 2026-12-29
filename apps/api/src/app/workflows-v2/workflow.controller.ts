@@ -1,4 +1,4 @@
-import { ClassSerializerInterceptor, HttpStatus, Patch } from '@nestjs/common';
+import { ClassSerializerInterceptor, ForbiddenException, HttpStatus, Patch } from '@nestjs/common';
 import {
   Body,
   Controller,
@@ -20,11 +20,14 @@ import {
   GeneratePreviewResponseDto,
   GetWorkflowCommand,
   GetWorkflowUseCase,
+  NoCustomerData,
   OAuthAccessible,
   ParseSlugEnvironmentIdPipe,
   ParseSlugIdPipe,
   PreviewCommand,
   PreviewUsecase,
+  ProductionRoleService,
+  RequireApiKeyOutsideDevelopment,
   RequirePermissions,
   ResourceValidatorService,
   StepResponseDto,
@@ -96,10 +99,13 @@ export class WorkflowController {
     private patchWorkflowUsecase: PatchWorkflowUsecase,
     private duplicateWorkflowUseCase: DuplicateWorkflowUseCase,
     private testHttpEndpointUsecase: TestHttpEndpointUsecase,
-    private resourceValidatorService: ResourceValidatorService
+    private resourceValidatorService: ResourceValidatorService,
+    private productionRole: ProductionRoleService
   ) {}
 
   @Post('')
+  @NoCustomerData('the created workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ApiOperation({
     summary: 'Create a workflow',
@@ -129,6 +135,7 @@ export class WorkflowController {
   }
 
   @Put(':workflowId/sync')
+  @NoCustomerData('the synced workflow definition')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Sync a workflow',
@@ -154,6 +161,8 @@ export class WorkflowController {
   }
 
   @Put(':workflowId')
+  @NoCustomerData('the updated workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -195,6 +204,7 @@ export class WorkflowController {
   }
 
   @Get('/usage/limit')
+  @NoCustomerData('workflow counts against the plan limit')
   @ApiExcludeEndpoint()
   @ApiOperation({
     summary: 'Get workflow limit usage',
@@ -211,6 +221,7 @@ export class WorkflowController {
   }
 
   @Get(':workflowId')
+  @NoCustomerData('a workflow definition the team wrote')
   @ExternalApiAccessible()
   @OAuthAccessible()
   @ApiOperation({
@@ -247,6 +258,8 @@ export class WorkflowController {
   }
 
   @Delete(':workflowId')
+  @NoCustomerData('no body')
+  @RequireApiKeyOutsideDevelopment()
   @OAuthAccessible()
   @ExternalApiAccessible()
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -271,6 +284,7 @@ export class WorkflowController {
   }
 
   @Get('')
+  @NoCustomerData('workflow definitions the team wrote')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -299,6 +313,8 @@ export class WorkflowController {
   }
 
   @Post(':workflowId/duplicate')
+  @NoCustomerData('the duplicated workflow definition')
+  @RequireApiKeyOutsideDevelopment()
   @ApiOperation({
     summary: 'Duplicate a workflow',
     description:
@@ -323,6 +339,7 @@ export class WorkflowController {
   }
 
   @Post('/:workflowId/step/:stepId/preview')
+  @NoCustomerData('a step preview rendered from the payload the caller sent or example data')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Generate a step preview',
@@ -339,7 +356,7 @@ export class WorkflowController {
     @Param('stepId', ParseSlugIdPipe) stepIdOrInternalId: string,
     @Body() generatePreviewRequestDto: GeneratePreviewRequestDto
   ): Promise<GeneratePreviewResponseDto> {
-    return await this.previewUsecase.execute(
+    const { novuSignature, ...preview } = await this.previewUsecase.execute(
       PreviewCommand.create({
         user,
         workflowIdOrInternalId,
@@ -347,9 +364,17 @@ export class WorkflowController {
         generatePreviewRequestDto,
       })
     );
+
+    // The caller chose the signed body, and the customer's bridge would trust it as a request from Novu.
+    if (!novuSignature || (await this.productionRole.isRestricted(user))) {
+      return preview;
+    }
+
+    return { ...preview, novuSignature };
   }
 
   @Post('/steps/test-http-request')
+  @NoCustomerData('the team endpoint’s response to a test request built from the payload the caller sent')
   @ApiOperation({
     summary: 'Test HTTP request step',
     description:
@@ -366,6 +391,11 @@ export class WorkflowController {
     @UserSession(ParseSlugEnvironmentIdPipe) user: UserSessionData,
     @Body() body: TestHttpEndpointRequestDto
   ): Promise<TestHttpEndpointResponseDto> {
+    // Novu signs whatever body the caller sends, for any URL, and returns the signature.
+    if (await this.productionRole.isRestricted(user)) {
+      throw new ForbiddenException('Only Owners and Admins can test an HTTP request in Production.');
+    }
+
     return this.testHttpEndpointUsecase.execute(
       TestHttpEndpointCommand.create({
         user,
@@ -376,6 +406,7 @@ export class WorkflowController {
   }
 
   @Get('/:workflowId/steps/:stepId')
+  @NoCustomerData('a step definition the team wrote')
   @ApiOperation({
     summary: 'Retrieve workflow step',
     description: 'Retrieves data for a specific step in a workflow',
@@ -396,6 +427,8 @@ export class WorkflowController {
   }
 
   @Patch('/:workflowId')
+  @NoCustomerData('the updated workflow definition')
+  @RequireApiKeyOutsideDevelopment({ exceptFields: ['active'] })
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Update a workflow',
@@ -411,11 +444,13 @@ export class WorkflowController {
     @Body() patchWorkflowDto: PatchWorkflowDto
   ): Promise<WorkflowResponseDto> {
     return await this.patchWorkflowUsecase.execute(
-      PatchWorkflowCommand.create({ user, workflowIdOrInternalId, ...patchWorkflowDto })
+      // The body keeps unknown fields, so it goes first: it must not replace the authenticated user or the workflow ID.
+      PatchWorkflowCommand.create({ ...patchWorkflowDto, user, workflowIdOrInternalId })
     );
   }
 
   @Get('/:workflowId/test-data')
+  @NoCustomerData('a mock test payload and the caller’s own recipient defaults')
   @ApiOperation({
     summary: 'Retrieve workflow test data',
     description: 'Retrieves test data for a specific workflow by its unique identifier **workflowId**',

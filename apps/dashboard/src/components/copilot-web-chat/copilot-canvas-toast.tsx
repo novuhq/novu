@@ -3,10 +3,12 @@ import { CopilotCanvasToastBar } from './copilot-canvas-toast-bar';
 import { collectChangeRows, getReviewTurnSteps, getReviewWorkflowId } from './copilot-steps';
 import { useCopilotWebChat } from './copilot-web-chat-context';
 import { getOpenReviewActions } from './copilot-web-chat-utils';
+import { useCopilotReviewAction } from './use-copilot-review-action';
 
 /** The canvas toast of the web-chat sidebar: Cancel while the Copilot works, Keep all / Discard on its review card. */
 export function CopilotWebChatCanvasToast() {
-  const { chat, isBusy, stop, sendCardAction, pendingReviewMessageId, pageContext } = useCopilotWebChat();
+  const { chat, isBusy, stop, pendingReviewMessageId, pageContext } = useCopilotWebChat();
+  const { sendReviewAction, isChecking, confirmDialog } = useCopilotReviewAction();
   const messages = chat?.messages;
   const workflowId = pageContext?.workflowId;
   const review = useMemo(() => {
@@ -24,16 +26,19 @@ export function CopilotWebChatCanvasToast() {
   const { keep, revert } = review;
 
   return (
-    <CopilotCanvasToastBar
-      isVisible={isEditing || isReviewing}
-      variant={isEditing ? 'running' : 'reviewing'}
-      changeCount={review.changeCount}
-      // Stopping lasts until the agent's current step ends, so a second Cancel has nothing to add.
-      isCancelDisabled={!!chat?.isStopping}
-      isActionPending={isBusy}
-      onCancel={stop}
-      onKeepAll={keep ? () => void sendCardAction(keep) : undefined}
-      onDiscard={revert ? () => void sendCardAction(revert) : undefined}
-    />
+    <>
+      <CopilotCanvasToastBar
+        isVisible={isEditing || isReviewing}
+        variant={isEditing ? 'running' : 'reviewing'}
+        changeCount={review.changeCount}
+        // Stopping lasts until the agent's current step ends, so a second Cancel has nothing to add.
+        isCancelDisabled={!!chat?.isStopping}
+        isActionPending={isBusy || isChecking}
+        onCancel={stop}
+        onKeepAll={keep ? () => void sendReviewAction(keep) : undefined}
+        onDiscard={revert ? () => void sendReviewAction(revert) : undefined}
+      />
+      {confirmDialog}
+    </>
   );
 }

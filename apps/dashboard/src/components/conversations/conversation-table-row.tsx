@@ -4,27 +4,16 @@ import { ConversationDto } from '@/api/conversations';
 import { TableCell, TableRow } from '@/components/primitives/table';
 import { cn } from '@/utils/ui';
 import { ConversationLastActivity } from './conversation-last-activity';
+import { ConversationRowTitle } from './conversation-row-title';
 import { ConversationStatusBadge } from './conversation-status-badge';
-import { toPlainTextPreview } from './conversation-text-preview';
-import { SubscriberFallbackAvatar } from './subscriber-fallback-avatar';
+import { getSubscriberChip } from './conversation-subscriber';
+import { SubscriberChip } from './conversation-subscriber-chip';
 
 type ConversationTableRowProps = {
   conversation: ConversationDto;
   isSelected?: boolean;
   onClick?: (conversationId: string) => void;
 };
-
-function getSubscriberLabel(conversation: ConversationDto): string | undefined {
-  const p = (conversation.participants ?? []).find((p) => p.type === 'subscriber');
-  if (!p) return undefined;
-
-  const sub = p.subscriber;
-  if (sub?.firstName || sub?.lastName) {
-    return [sub.firstName, sub.lastName].filter(Boolean).join(' ');
-  }
-
-  return sub?.subscriberId ?? p.id;
-}
 
 function getAgentName(conversation: ConversationDto): string {
   const agent = (conversation.participants ?? []).find((p) => p.type === 'agent');
@@ -47,11 +36,8 @@ export function ConversationTableRow({ conversation, isSelected, onClick }: Conv
     }
   };
 
-  const subscriber = getSubscriberLabel(conversation);
-  const subscriberParticipant = (conversation.participants ?? []).find((p) => p.type === 'subscriber');
-  const subscriberAvatar = subscriberParticipant?.subscriber?.avatar;
+  const subscriberChip = getSubscriberChip(conversation.participants);
   const agentName = getAgentName(conversation);
-  const title = toPlainTextPreview(conversation.title) || 'Untitled conversation';
   const isFailed = conversation.status === 'failed';
 
   return (
@@ -69,13 +55,7 @@ export function ConversationTableRow({ conversation, isSelected, onClick }: Conv
               <RiCheckboxCircleFill
                 className={cn('size-4 shrink-0', isFailed ? 'text-destructive-base' : 'text-success-base')}
               />
-              <span
-                dir="auto"
-                title={title}
-                className="text-text-sub text-label-xs min-w-0 truncate text-left font-medium"
-              >
-                {title}
-              </span>
+              <ConversationRowTitle title={conversation.title} />
             </div>
             <ConversationLastActivity
               conversation={conversation}
@@ -89,18 +69,9 @@ export function ConversationTableRow({ conversation, isSelected, onClick }: Conv
               <span className="text-text-soft font-code text-xs font-medium tracking-tight">{agentName}</span>
             </div>
             <div className="flex items-center gap-1">
-              {subscriber && (
+              {subscriberChip && (
                 <>
-                  <div className="flex max-w-[150px] items-center gap-1 rounded border border-stroke-soft bg-[#fbfbfb] px-1 py-0.5">
-                    {subscriberAvatar ? (
-                      <img src={subscriberAvatar} alt="" className="size-4 shrink-0 rounded-full object-cover" />
-                    ) : (
-                      <SubscriberFallbackAvatar className="size-4" />
-                    )}
-                    <span className="text-text-strong font-code min-w-0 truncate text-xs font-medium">
-                      {subscriber}
-                    </span>
-                  </div>
+                  <SubscriberChip chip={subscriberChip} />
                   <span className="text-text-soft font-code text-[11px] leading-normal">•</span>
                 </>
               )}

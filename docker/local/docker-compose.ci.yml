@@ -10,6 +10,16 @@ services:
       interval: 1s
       retries: 60
 
+  # The API E2E job runs two lanes, and each needs its own queues.
+  redis-lane-2:
+    image: redis:latest
+    ports:
+      - '6380:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 1s
+      retries: 60
+
   mongodb:
     image: mongo:8
     ports:

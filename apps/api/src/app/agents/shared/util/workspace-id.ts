@@ -44,6 +44,13 @@ export const WORKSPACE_ID_EXTRACTORS: Partial<Record<AgentPlatformEnum, (rawEven
 };
 
 /**
+ * Sort for the connections of one workspace, most recently written first. A workspace can hold several, such as one
+ * per Novu organization or subscriber that connected it. The platform keeps one install per app and workspace, so the
+ * newest connection holds its live token, while an older one can hold a token the platform has since revoked.
+ */
+export const NEWEST_WORKSPACE_CONNECTION_FIRST = { updatedAt: -1, _id: -1 } as const;
+
+/**
  * Resolve the workspace/tenant id for a platform+payload, or `null` when the platform has no
  * workspace identity or the id is absent from the payload.
  */

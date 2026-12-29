@@ -1,6 +1,8 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { createSensitiveFieldMatcher } from '@novu/shared';
 import { expect } from 'chai';
 import { SinonStub, stub } from 'sinon';
+import { RequestLogSensitiveFields } from '../../../shared/services/request-log-sensitive-fields.service';
 import { GetRequestsCommand } from './get-requests.command';
 import { GetRequests } from './get-requests.usecase';
 
@@ -15,7 +17,10 @@ describe('GetRequests', () => {
     });
   }
 
-  function buildUsecase(resolveAfter = stub().resolves(retentionStart)) {
+  function buildUsecase(
+    resolveAfter = stub().resolves(retentionStart),
+    requestLogSensitiveFields = { forNote: stub().resolves(undefined) }
+  ) {
     const requestLogRepository = {
       find: stub().resolves({ data: [] }),
       count: stub().resolves(0),
@@ -23,11 +28,105 @@ describe('GetRequests', () => {
     const activityRetentionService = { resolveAfter };
 
     return {
-      usecase: new GetRequests(requestLogRepository as never, activityRetentionService as never),
+      usecase: new GetRequests(
+        requestLogRepository as never,
+        activityRetentionService as never,
+        requestLogSensitiveFields as never
+      ),
       requestLogRepository,
+      requestLogSensitiveFields,
       resolveAfter,
     };
   }
+
+  describe('filtered values', () => {
+    const filteredRow = {
+      id: 'request-1',
+      created_at: '2026-11-26 10:00:00.000',
+      url: '/v1/events/trigger?token=[filtered]&page=2&otp=123',
+      url_pattern: '/v1/events/trigger',
+      request_body: JSON.stringify({ name: 'welcome', payload: { otp: '[filtered]', name: 'Ada' } }),
+      response_body: JSON.stringify({ data: { transactionId: 'txn-1' } }),
+    };
+    const realRow = { ...filteredRow, id: 'request-2', url: '/v1/events/trigger', request_body: '{"otp":"123456"}' };
+    const apiKeyRow = {
+      ...filteredRow,
+      id: 'request-3',
+      url: '/v1/subscribers/[filtered]/credentials',
+      url_pattern: '/v1/subscribers/:subscriberId/credentials',
+      request_body: '',
+      response_body: JSON.stringify({
+        statusCode: 422,
+        message: 'Validation Error',
+        path: '/v1/subscribers/[filtered]/credentials',
+        errors: { otp: { messages: ['[filtered]'] }, name: { messages: ['name must be a string'] } },
+      }),
+    };
+
+    it("notes what Filter replaced in each row's bodies and query, reading the words once per request", async () => {
+      const { usecase, requestLogRepository, requestLogSensitiveFields } = buildUsecase();
+      requestLogRepository.find.resolves({ data: [filteredRow, realRow] });
+      requestLogRepository.count.resolves(2);
+      requestLogSensitiveFields.forNote.resolves(createSensitiveFieldMatcher(['otp', 'token']));
+
+      const { data } = await usecase.execute(buildCommand());
+
+      expect(requestLogSensitiveFields.forNote.calledOnce).to.equal(true);
+      expect(requestLogSensitiveFields.forNote.firstCall.args[0]).to.deep.equal({
+        organizationId: 'organization-id',
+        environmentId: 'environment-id',
+      });
+      expect(data[0].redaction).to.deep.equal({
+        hidden: [],
+        wholeBlocks: [],
+        filtered: [
+          { path: 'requestBody.payload.otp', word: 'otp' },
+          { path: 'url.query.token', word: 'token' },
+        ],
+      });
+      expect(data[1].redaction).to.equal(undefined);
+    });
+
+    it("notes an API key row's filtered field errors and route parameters", async () => {
+      const { usecase, requestLogRepository, requestLogSensitiveFields } = buildUsecase();
+      requestLogRepository.find.resolves({ data: [apiKeyRow] });
+      requestLogSensitiveFields.forNote.resolves(createSensitiveFieldMatcher(['otp', 'subscriberId']));
+
+      const { data } = await usecase.execute(buildCommand());
+
+      expect(data[0].redaction?.filtered).to.deep.equal([
+        { path: 'responseBody.errors.otp.messages.0', word: 'otp' },
+        { path: 'url.params.subscriberId', word: 'subscriberId' },
+      ]);
+    });
+
+    it('notes nothing while Filter is off', async () => {
+      const { usecase, requestLogRepository } = buildUsecase();
+      requestLogRepository.find.resolves({ data: [filteredRow] });
+
+      const { data } = await usecase.execute(buildCommand());
+
+      expect(data[0].redaction).to.equal(undefined);
+    });
+
+    it("lists the stored rows without the note when the words can't be read, and logs it", async () => {
+      const logger = { setContext: stub(), warn: stub() };
+      const sensitiveFieldsReader = { getMatcher: stub().rejects(new Error('organization read failed')) };
+      const { usecase, requestLogRepository } = buildUsecase(
+        undefined,
+        new RequestLogSensitiveFields(sensitiveFieldsReader as never, logger as never) as never
+      );
+      requestLogRepository.find.resolves({ data: [filteredRow] });
+      requestLogRepository.count.resolves(1);
+
+      const { data, total } = await usecase.execute(buildCommand());
+
+      expect(total).to.equal(1);
+      expect(data[0].id).to.equal('request-1');
+      expect(data[0].redaction).to.equal(undefined);
+      expect(logger.warn.calledOnce).to.equal(true);
+    });
+  });
 
   function findConditions(requestLogRepository: { find: SinonStub }) {
     return requestLogRepository.find.firstCall.args[0].where.conditions;

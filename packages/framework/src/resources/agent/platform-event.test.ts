@@ -10,6 +10,7 @@ import type {
   AgentPlatformEventBridgeRequest,
   PlatformEventContext,
   SlackLinkSharedPayload,
+  SlackMessagePayload,
 } from './platform-event.types';
 
 const bridge: AgentPlatformEventBridgeRequest = {
@@ -129,6 +130,64 @@ describe('onPlatformEvent', () => {
     });
 
     expect(seen).toEqual(['sub-1', null]);
+  });
+});
+
+describe('ctx.subscribe', () => {
+  const message = { type: 'message', channel: 'C1', channel_type: 'channel', ts: '2.1', thread_ts: '1.0', user: 'U1' };
+  const messageBridge: AgentPlatformEventBridgeRequest = {
+    ...bridge,
+    platformEvent: { ...bridge.platformEvent, type: 'message', payload: message },
+  };
+
+  it('asks Novu to start a conversation from the message', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ data: { subscribed: true } }));
+    const support = agent('support', {
+      onMessage: () => undefined,
+      onPlatformEvent: async (platform, event, ctx) => {
+        if (platform === 'slack' && event.is('message')) {
+          expectTypeOf(event.payload).toEqualTypeOf<SlackMessagePayload>();
+          await ctx.subscribe();
+        }
+      },
+    });
+
+    await dispatchPlatformEvent({
+      agent: support,
+      bridge: messageBridge,
+      secretKey: 'sk',
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.novu.test/v1/agents/support/integrations/slack-prod/thread-subscriptions');
+    expect((init.headers as Record<string, string>).Authorization).toBe('ApiKey sk');
+    expect(JSON.parse(init.body as string)).toEqual({
+      channelId: 'C1',
+      messageId: '2.1',
+      threadId: '1.0',
+      workspaceId: 'T1',
+    });
+  });
+
+  it('throws on other events without calling Novu, and with the reason when Novu refuses', async () => {
+    const errors: unknown[] = [];
+    const support = agent('support', {
+      onMessage: () => undefined,
+      onPlatformEvent: async (_platform, _event, ctx) => {
+        await ctx.subscribe().catch((err) => errors.push(err));
+      },
+    });
+    const fetchMock = vi.fn(async () => jsonResponse({ message: 'A person must write it.' }, 422));
+    const options = { agent: support, secretKey: 'sk', fetch: fetchMock as unknown as typeof fetch };
+
+    await dispatchPlatformEvent({ ...options, bridge });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(String(errors[0])).toContain('link_shared');
+
+    await dispatchPlatformEvent({ ...options, bridge: messageBridge });
+    expect(errors[1]).toBeInstanceOf(PlatformApiError);
+    expect(errors[1]).toMatchObject({ status: 422, message: 'A person must write it.' });
   });
 });
 

@@ -1,10 +1,8 @@
-import { FeatureFlagsKeysEnum } from '@novu/shared';
 import { ArrowRight } from 'lucide-react';
 import { type ComponentProps, useCallback, useId, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Area, ComposedChart, XAxis, YAxis } from 'recharts';
 import { type WorkflowRunsTrendDataPoint } from '../../../api/activity';
-import { useFeatureFlag } from '../../../hooks/use-feature-flag';
 import { ROUTES } from '../../../utils/routes';
 import { ChartConfig, ChartContainer, ChartTooltip, NovuTooltip } from '../../primitives/chart';
 import { ANALYTICS_TOOLTIPS } from '../constants/analytics-tooltips';
@@ -50,19 +48,13 @@ const FLICKERING_GRID_PROPS = {
   color: '#34d399',
 } as const;
 
-const LEGACY_CHART_CONFIG = {
-  completed: { label: 'Success', color: '#34d399' },
-  processing: { label: 'Pending', color: '#fbbf24' },
-  error: { label: 'Error', color: '#fb923c' },
-} satisfies ChartConfig;
-
-const FINAL_STATUS_CHART_CONFIG = {
+const FULL_CHART_CONFIG = {
   completed: { label: 'Success', color: '#34d399' },
   error: { label: 'Error', color: '#fb923c' },
 } satisfies ChartConfig;
 
-const LEGACY_SERIES_KEYS = ['completed', 'processing', 'error'] as const;
-const FINAL_STATUS_SERIES_KEYS = ['completed', 'error'] as const;
+/** Runs that reached a final status; processing runs are not charted. */
+const ALL_SERIES_KEYS = ['completed', 'error'] as const;
 
 const GRADIENT_STOPS: Record<string, [number, number, number]> = {
   completed: [0.22, 0.04, 0],
@@ -217,72 +209,43 @@ function renderWorkflowRunsChartContent({
   );
 }
 
-type Variant = 'legacy' | 'finalStatus';
+const getTotal = (d: WorkflowRunsChartData) => (d.completed ?? 0) + (d.error ?? 0);
 
-const VARIANT_CONFIG: Record<
-  Variant,
-  {
-    config: ChartConfig;
-    seriesKeys: readonly string[];
-    hasDataChecker: (dataPoint: WorkflowRunsChartData) => boolean;
-    getTotal: (d: WorkflowRunsChartData) => number;
-    mapDataPoint: (dataPoint: WorkflowRunsTrendDataPoint) => WorkflowRunsChartDataWithTotal;
-  }
-> = {
-  legacy: {
-    config: LEGACY_CHART_CONFIG,
-    seriesKeys: LEGACY_SERIES_KEYS,
-    hasDataChecker: (p) => (p.completed || 0) > 0 || (p.processing || 0) > 0 || (p.error || 0) > 0,
-    getTotal: (d) => (d.completed ?? 0) + (d.processing ?? 0) + (d.error ?? 0),
-    mapDataPoint: (p) => ({
-      date: new Date(p.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      completed: p.completed,
-      processing: p.processing,
-      error: p.error,
-      timestamp: p.timestamp,
-      total: (p.completed ?? 0) + (p.processing ?? 0) + (p.error ?? 0),
-    }),
-  },
-  finalStatus: {
-    config: FINAL_STATUS_CHART_CONFIG,
-    seriesKeys: FINAL_STATUS_SERIES_KEYS,
-    hasDataChecker: (p) => (p.completed || 0) > 0 || (p.error || 0) > 0,
-    getTotal: (d) => (d.completed ?? 0) + (d.error ?? 0),
-    mapDataPoint: (p) => ({
-      date: new Date(p.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      completed: p.completed,
-      error: p.error,
-      timestamp: p.timestamp,
-      total: (p.completed ?? 0) + (p.error ?? 0),
-    }),
-  },
-};
+const mapToWithTotal = (d: WorkflowRunsChartData): WorkflowRunsChartDataWithTotal => ({ ...d, total: getTotal(d) });
 
-function WorkflowRunsTrendChartInner({
-  variant,
-  data,
-  count,
-  periodLabel,
-  isLoading,
-  error,
-}: WorkflowRunsTrendChartProps & { variant: Variant }) {
+const dummyDataGenerator = () => generateDummyWorkflowRunsData().map(mapToWithTotal);
+
+function mapDataPoint(p: WorkflowRunsTrendDataPoint): WorkflowRunsChartDataWithTotal {
+  return {
+    date: new Date(p.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    completed: p.completed,
+    error: p.error,
+    timestamp: p.timestamp,
+    total: (p.completed ?? 0) + (p.error ?? 0),
+  };
+}
+
+const hasDataChecker = createDateBasedHasDataChecker<WorkflowRunsChartData>(
+  (p) => (p.completed || 0) > 0 || (p.error || 0) > 0
+);
+
+export function WorkflowRunsTrendChart({ data, count, periodLabel, isLoading, error }: WorkflowRunsTrendChartProps) {
   const baseId = useId();
-  const { config: fullChartConfig, seriesKeys: allSeriesKeys, getTotal } = VARIANT_CONFIG[variant];
 
   const showErrorSeries = useMemo(() => periodHasWorkflowErrors(data), [data]);
 
   const { chartConfig, seriesKeys, omitTooltipDataKeys } = useMemo(() => {
     if (showErrorSeries) {
       return {
-        chartConfig: fullChartConfig,
-        seriesKeys: allSeriesKeys,
+        chartConfig: FULL_CHART_CONFIG as ChartConfig,
+        seriesKeys: ALL_SERIES_KEYS as readonly string[],
         omitTooltipDataKeys: undefined as readonly string[] | undefined,
       };
     }
 
-    const seriesKeysFiltered = allSeriesKeys.filter((key) => key !== 'error');
+    const seriesKeysFiltered = ALL_SERIES_KEYS.filter((key) => key !== 'error');
     const chartConfig = Object.fromEntries(
-      Object.entries(fullChartConfig).filter(([key]) => key !== 'error')
+      Object.entries(FULL_CHART_CONFIG).filter(([key]) => key !== 'error')
     ) as ChartConfig;
 
     return {
@@ -290,23 +253,9 @@ function WorkflowRunsTrendChartInner({
       seriesKeys: seriesKeysFiltered,
       omitTooltipDataKeys: ['error'] as const,
     };
-  }, [allSeriesKeys, fullChartConfig, showErrorSeries]);
+  }, [showErrorSeries]);
 
-  const chartData = useMemo(
-    () => data?.map((p) => VARIANT_CONFIG[variant].mapDataPoint(p)) ?? undefined,
-    [data, variant]
-  );
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: hasDataChecker must be recreated when variant changes
-  const hasDataChecker = useCallback(
-    createDateBasedHasDataChecker<WorkflowRunsChartData>(VARIANT_CONFIG[variant].hasDataChecker),
-    [variant]
-  );
-
-  const mapToWithTotal = useCallback(
-    (d: WorkflowRunsChartData): WorkflowRunsChartDataWithTotal => ({ ...d, total: getTotal(d) }),
-    [getTotal]
-  );
+  const chartData = useMemo(() => data?.map(mapDataPoint) ?? undefined, [data]);
 
   const renderChart = useCallback(
     (chartDataToRender: WorkflowRunsChartDataWithTotal[], includeTooltip = true) =>
@@ -325,8 +274,6 @@ function WorkflowRunsTrendChartInner({
     (dummyData: WorkflowRunsChartDataWithTotal[]) => renderChart(dummyData, false),
     [renderChart]
   );
-
-  const dummyDataGenerator = useCallback(() => generateDummyWorkflowRunsData().map(mapToWithTotal), [mapToWithTotal]);
 
   return (
     <ChartWrapper<WorkflowRunsChartDataWithTotal>
@@ -347,10 +294,4 @@ function WorkflowRunsTrendChartInner({
       {renderChart}
     </ChartWrapper>
   );
-}
-
-export function WorkflowRunsTrendChart(props: WorkflowRunsTrendChartProps) {
-  const isFinalStatusOnly = useFeatureFlag(FeatureFlagsKeysEnum.IS_WORKFLOW_RUN_COUNT_ENABLED);
-
-  return <WorkflowRunsTrendChartInner {...props} variant={isFinalStatusOnly ? 'finalStatus' : 'legacy'} />;
 }

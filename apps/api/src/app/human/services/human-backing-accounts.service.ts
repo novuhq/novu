@@ -23,10 +23,12 @@ interface EnterpriseUsecases {
   find: Executable<FoundHumanBackingAccount | null>;
   findOrCreate: Executable<HumanBackingAccount>;
   delete: Executable<boolean>;
+  unlinkOrganization: Executable<void>;
   commands: {
     find: { create(data: object): unknown };
     findOrCreate: { create(data: object): unknown };
     delete: { create(data: object): unknown };
+    unlinkOrganization: { create(data: object): unknown };
   };
 }
 
@@ -73,6 +75,17 @@ export class HumanBackingAccounts {
     return deleteAccount.execute(commands.delete.create({ humanUserId, email: buildHumanBackingEmail(humanUserId) }));
   }
 
+  /** Clears the Clerk link to a Novu organization whose setup never finished, so the setup can start over. */
+  unlinkOrganization(params: {
+    humanUserId: string;
+    clerkOrganizationId: string;
+    novuOrganizationId: string;
+  }): Promise<void> {
+    const { unlinkOrganization, commands } = this.requireEnterprise();
+
+    return unlinkOrganization.execute(commands.unlinkOrganization.create(params));
+  }
+
   private requireEnterprise(): EnterpriseUsecases {
     const enterprise = this.resolveEnterprise();
     if (!enterprise) {
@@ -101,10 +114,12 @@ export class HumanBackingAccounts {
         find: this.moduleRef.get(eeAuth.FindHumanBackingAccount, { strict: false }),
         findOrCreate: this.moduleRef.get(eeAuth.FindOrCreateHumanBackingAccount, { strict: false }),
         delete: this.moduleRef.get(eeAuth.DeleteHumanBackingAccount, { strict: false }),
+        unlinkOrganization: this.moduleRef.get(eeAuth.UnlinkHumanBackingOrganization, { strict: false }),
         commands: {
           find: eeAuth.FindHumanBackingAccountCommand,
           findOrCreate: eeAuth.FindOrCreateHumanBackingAccountCommand,
           delete: eeAuth.DeleteHumanBackingAccountCommand,
+          unlinkOrganization: eeAuth.UnlinkHumanBackingOrganizationCommand,
         },
       };
     } catch {

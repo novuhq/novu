@@ -4,7 +4,6 @@ import { RiAddLine, RiArrowLeftSLine, RiArrowRightSLine, RiExpandUpDownLine, RiL
 import { ProviderIcon } from '@/components/integrations/components/provider-icon';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/primitives/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/primitives/popover';
-import { useEnvironment } from '@/context/environment/hooks';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
 import { cn } from '@/utils/ui';
 
@@ -61,32 +60,24 @@ export function ImessageIntegrationSelect({
   selectedIntegrationId: string;
 }) {
   const onSelect = useContext(ImessageIntegrationSelectContext);
-  const { integrations } = useFetchIntegrations();
-  const { currentEnvironment } = useEnvironment();
+  // Linking a Production integration to an agent set up in Development would never deliver.
+  const { integrations } = useFetchIntegrations({ currentEnvironmentOnly: true });
   const [isOpen, setIsOpen] = useState(false);
   const [expandedProviderId, setExpandedProviderId] = useState<string | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
-
-  // /integrations answers with every environment of the organization, so the
-  // list has to be scoped here — linking a Production integration to an agent
-  // being set up in Development would never deliver.
-  const environmentIntegrations = useMemo(
-    () => (integrations ?? []).filter((integration) => integration._environmentId === currentEnvironment?._id),
-    [integrations, currentEnvironment?._id]
-  );
 
   const vendors: ImessageVendor[] = useMemo(
     () =>
       IMESSAGE_VENDOR_LABELS.map((vendor) => ({
         ...vendor,
-        integrations: environmentIntegrations.filter((integration) => integration.providerId === vendor.providerId),
+        integrations: (integrations ?? []).filter((integration) => integration.providerId === vendor.providerId),
       })),
-    [environmentIntegrations]
+    [integrations]
   );
 
   const selectedIntegration = useMemo(
-    () => environmentIntegrations.find((integration) => integration._id === selectedIntegrationId),
-    [environmentIntegrations, selectedIntegrationId]
+    () => integrations?.find((integration) => integration._id === selectedIntegrationId),
+    [integrations, selectedIntegrationId]
   );
 
   const selectedVendor = vendors.find(

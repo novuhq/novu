@@ -9,7 +9,6 @@ import {
   LayoutResponseDto,
   ResourceOriginEnum,
   RuntimeIssue,
-  SubscriberDto,
 } from '@novu/shared';
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -32,9 +31,9 @@ import { Form, FormRoot } from '../primitives/form/form';
 import { UnsavedChangesAlertDialog } from '../unsaved-changes-alert-dialog';
 import { flattenIssues, getFirstErrorMessage } from '../workflow-editor/step-utils';
 import { usePersistedPreviewContext } from '../workflow-editor/steps/hooks/use-persisted-preview-context';
-import { EnvData } from '../workflow-editor/steps/types/preview-context.types';
+import { EnvData, PreviewSubscriberData } from '../workflow-editor/steps/types/preview-context.types';
 
-type ParsedData = { subscriber: Partial<SubscriberDto>; context: ContextPayload; env: EnvData };
+type ParsedData = { subscriber: PreviewSubscriberData; context: ContextPayload; env: EnvData };
 
 function parseJsonValue(value: string): ParsedData {
   try {
@@ -127,7 +126,7 @@ export type LayoutContextType = {
   isLayoutEditable: boolean;
   isUpdating: boolean;
   updateLayout: (data: UpdateLayoutParameters) => Promise<LayoutResponseDto>;
-  updatePreviewSection: ((section: 'subscriber', data: Partial<SubscriberDto>) => void) &
+  updatePreviewSection: ((section: 'subscriber', data: PreviewSubscriberData) => void) &
     ((section: 'context', data: ContextPayload) => void) &
     ((section: 'env', data: EnvData) => void);
   issues: { controls: Record<string, RuntimeIssue[]> };
@@ -232,8 +231,13 @@ export const LayoutEditorProvider = ({
       showSuccessToast('Layout updated successfully', '', toastOptions);
     },
     onError: (error) => {
-      if (error instanceof NovuApiError && 'controls' in (error.rawError as any)) {
-        const controlIssues = (error.rawError as any).controls;
+      const rawError =
+        error instanceof NovuApiError
+          ? (error.rawError as { controls?: Record<string, RuntimeIssue[]> } | undefined)
+          : undefined;
+
+      if (rawError && 'controls' in rawError) {
+        const controlIssues = rawError.controls;
         setFormIssues(controlIssues);
 
         const firstControlError = getFirstErrorMessage({ controls: controlIssues }, 'controls');

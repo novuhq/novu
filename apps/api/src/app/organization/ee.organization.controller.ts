@@ -1,6 +1,11 @@
 import { Body, ClassSerializerInterceptor, Controller, Get, Patch, Put, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ExternalApiAccessible, RequirePermissions, SkipPermissionsCheck } from '@novu/application-generic';
+import {
+  ExternalApiAccessible,
+  NoCustomerData,
+  RequirePermissions,
+  SkipPermissionsCheck,
+} from '@novu/application-generic';
 import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
@@ -66,6 +71,7 @@ export class EEOrganizationController {
    * @deprecated - used in v1 legacy web
    */
   @Get('/me')
+  @NoCustomerData('the current organization')
   @ApiResponse(OrganizationResponseDto)
   @ApiOperation({
     summary: 'Fetch current organization details',
@@ -83,6 +89,7 @@ export class EEOrganizationController {
    * @deprecated - used in v1 legacy web
    */
   @Put('/branding')
+  @NoCustomerData('the organization’s branding settings')
   @ExternalApiAccessible()
   @ApiResponse(OrganizationBrandingResponseDto)
   @ApiOperation({
@@ -107,6 +114,7 @@ export class EEOrganizationController {
    * @deprecated - used in v1 legacy web
    */
   @Patch('/')
+  @NoCustomerData('the organization’s new name')
   @ExternalApiAccessible()
   @ApiResponse(RenameOrganizationDto)
   @ApiOperation({
@@ -124,6 +132,7 @@ export class EEOrganizationController {
   }
 
   @Get('/settings')
+  @NoCustomerData('the organization’s settings')
   @ExternalApiAccessible()
   @ApiResponse(GetOrganizationSettingsDto)
   @ApiOperation({
@@ -139,6 +148,7 @@ export class EEOrganizationController {
   }
 
   @Patch('/settings')
+  @NoCustomerData('the organization’s settings')
   @ApiResponse(UpdateOrganizationSettingsDto)
   @ExternalApiAccessible()
   @ApiOperation({
@@ -158,6 +168,7 @@ export class EEOrganizationController {
   }
 
   @Get('/settings/copilot')
+  @NoCustomerData('the organization’s copilot settings')
   @ApiResponse(CopilotSettingsDto)
   @ApiOperation({
     summary: 'Get Copilot settings',
@@ -173,6 +184,7 @@ export class EEOrganizationController {
   }
 
   @Get('/settings/copilot/admins')
+  @NoCustomerData('a count of admins')
   @ApiResponse(CopilotAdminsDto)
   @ApiOperation({
     summary: 'Count the admins who can turn Copilot on',
@@ -188,6 +200,7 @@ export class EEOrganizationController {
   }
 
   @Get('/settings/copilot/previous-use')
+  @NoCustomerData('whether the team member used the previous copilot')
   @ApiResponse(CopilotPreviousUseDto)
   @ApiOperation({
     summary: 'Check whether the member used the previous Copilot',
@@ -205,6 +218,7 @@ export class EEOrganizationController {
   }
 
   @Patch('/settings/copilot')
+  @NoCustomerData('the organization’s copilot settings')
   @ApiResponse(CopilotSettingsDto)
   @ApiOperation({
     summary: 'Update Copilot settings',
@@ -232,6 +246,7 @@ export class EEOrganizationController {
   }
 
   @Get('/settings/data-privacy')
+  @NoCustomerData('the organization’s data privacy settings')
   @ApiResponse(DataPrivacySettingsDto)
   @ApiOperation({
     summary: 'Get Data privacy settings',
@@ -249,6 +264,7 @@ export class EEOrganizationController {
   }
 
   @Patch('/settings/data-privacy')
+  @NoCustomerData('the organization’s data privacy settings')
   @ApiResponse(DataPrivacySettingsDto)
   @ApiOperation({
     summary: 'Update Data privacy settings',

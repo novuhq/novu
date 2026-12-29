@@ -28,6 +28,11 @@ export class JobEntity {
   payload: any;
   overrides?: TriggerOverrides;
   /**
+   * The run's sensitive fields, hydrated in memory from `NotificationEntity.sensitiveFields`, like `payload` under
+   * payload dedup. Not in the job schema and never stored.
+   */
+  sensitiveFields?: string[];
+  /**
    * Trigger-selected agent ObjectId. Omitted inherits the workflow agent; null opts out.
    */
   _agentId?: string | null;
@@ -75,10 +80,15 @@ export class JobEntity {
    * Resolved end of the current delay, digest window or snooze, set when the job is deferred.
    */
   waitUntil?: string;
+  /**
+   * When Mongo deletes the job (TTL index). Set only for jobs created under `IS_JOB_EXPIRY_ENABLED`: at creation as
+   * the latest date the run's jobs can stay, then pulled in to about 7 days once the run is over.
+   */
+  expireAt?: string;
 }
 
 export type JobDBModel = ChangePropsValueType<
-  Omit<JobEntity, '_parentId' | '_actorId' | '_agentId'>,
+  Omit<JobEntity, '_parentId' | '_actorId' | '_agentId' | 'sensitiveFields'>,
   '_notificationId' | '_subscriberId' | '_environmentId' | '_organizationId' | '_userId'
 > & {
   _parentId?: Types.ObjectId;

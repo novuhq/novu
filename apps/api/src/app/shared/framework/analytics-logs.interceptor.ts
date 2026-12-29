@@ -12,6 +12,7 @@ import { UserSessionData } from '@novu/shared';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { TriggerEventResponseDto } from '../../events/dtos/trigger-event-response.dto';
+import { RequestLogSensitiveFields } from '../services/request-log-sensitive-fields.service';
 import { buildLog, RequestLogRow } from '../utils/mappers';
 
 const LOG_ANALYTICS_KEY = 'logAnalytics';
@@ -39,7 +40,8 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
   constructor(
     private readonly requestLogRepository: RequestLogRepository,
     private readonly logger: PinoLogger,
-    private readonly reflector: Reflector
+    private readonly reflector: Reflector,
+    private readonly requestLogSensitiveFields: RequestLogSensitiveFields
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -71,16 +73,19 @@ export class AnalyticsLogsInterceptor implements NestInterceptor {
     return next.handle().pipe(
       tap(async (data) => {
         const duration = Date.now() - start;
-        const basicLog = buildLog(req, res.statusCode, data, user, duration);
-        if (!basicLog) {
-          this.logger.warn('Analytics log construction failed - unable to track request metrics');
-
-          return;
-        }
-
-        const analyticsLog = this.buildLogByStrategy(context, basicLog, data);
 
         try {
+          // Read beside the response without holding it, like the write. A failed read rejects: no row, never unfiltered.
+          const matcher = await this.requestLogSensitiveFields.forSession(user);
+          const basicLog = buildLog(req, res.statusCode, data, user, duration, matcher);
+          if (!basicLog) {
+            this.logger.warn('Analytics log construction failed - unable to track request metrics');
+
+            return;
+          }
+
+          const analyticsLog = this.buildLogByStrategy(context, basicLog, data);
+
           this.logger.debug({ analyticsLog }, 'Analytics log Inserting');
           await this.requestLogRepository.create(analyticsLog, {
             organizationId: user?.organizationId,

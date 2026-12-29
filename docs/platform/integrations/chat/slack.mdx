@@ -1032,6 +1032,30 @@ If you pass `channel`, `token`, or `as_user` in step or trigger overrides (inclu
   Which API is used depends on how each subscriber connected — a `slack_channel` or `slack_user` endpoint posts through `chat.postMessage`, while a `webhook` endpoint, the type Slack's channel picker creates, posts through an incoming webhook. You cannot know that when authoring the workflow, so avoid depending on these five fields unless you control how every subscriber connects.
 </Warning>
 
+#### Reply in a thread
+
+To group related notifications in one Slack thread, such as the comments on one discussion, send the first message normally and pass its timestamp as `thread_ts` on the messages that follow.
+
+1. Subscribe to the [`message.sent` webhook](/platform/developer/webhooks/event-types#message-payload). For a Slack message sent to a `slack_channel` or `slack_user` endpoint, `providerResponseId` is `<channel ID>:<message timestamp>`, for example `D0123ABCD:1731756000.123456`.
+2. Store the timestamp, the part after the colon, with your own record, keyed by subscriber. Each subscriber's DM has its own thread.
+3. On later triggers, pass the stored timestamp in the step's Slack override:
+
+```json
+{
+  "overrides": {
+    "steps": {
+      "slack-chat-step": {
+        "providers": {
+          "slack": { "thread_ts": "1731756000.123456" }
+        }
+      }
+    }
+  }
+}
+```
+
+Trigger each subscriber separately so every message gets its own `thread_ts`. Messages sent through an incoming webhook endpoint can't be threaded.
+
 ### Send Block Kit with trigger overrides
 
 When the message depends on data only your application has at send time, pass `blocks` in the `overrides` object when you trigger the workflow instead of saving it on the step. The Chat step `body` from your template is still sent as the fallback `text` field unless you override it.

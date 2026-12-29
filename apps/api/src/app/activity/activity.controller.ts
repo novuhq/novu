@@ -1,6 +1,13 @@
 import { ClassSerializerInterceptor, Controller, Get, Param, Post, Query, Req, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation } from '@nestjs/swagger';
-import { FeatureFlagsService, RequirePermissions, ResourceCategory, UserSession } from '@novu/application-generic';
+import {
+  FeatureFlagsService,
+  NoCustomerData,
+  RequirePermissions,
+  ResourceCategory,
+  SensitiveResource,
+  UserSession,
+} from '@novu/application-generic';
 import { PermissionsEnum, ResourceEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible, OAuthAccessible } from '../auth/framework/external-api.decorator';
@@ -14,21 +21,16 @@ import { canReadRawTraces } from '../shared/utils/auth.utils';
 import { GetChartsRequestDto } from './dtos/get-charts.request.dto';
 import { GetChartsResponseDto } from './dtos/get-charts.response.dto';
 import { GetRequestResponseDto } from './dtos/get-request.response.dto';
+import { GetRequestResponseDtoRedactor } from './dtos/get-request.response.dto.redactor';
 import { GetRequestsDto } from './dtos/get-requests.dto';
 import { GetRequestsResponseDto } from './dtos/get-requests.response.dto';
-import { GetWorkflowRunResponseDto } from './dtos/workflow-run-response.dto';
-import { GetWorkflowRunsRequestDto } from './dtos/workflow-runs-request.dto';
-import { GetWorkflowRunsResponseDto } from './dtos/workflow-runs-response.dto';
+import { GetRequestsResponseDtoRedactor } from './dtos/get-requests.response.dto.redactor';
 import { GetChartsCommand } from './usecases/get-charts/get-charts.command';
 import { GetCharts } from './usecases/get-charts/get-charts.usecase';
 import { GetRequestCommand } from './usecases/get-request/get-request.command';
 import { GetRequest } from './usecases/get-request/get-request.usecase';
 import { GetRequestsCommand } from './usecases/get-requests/get-requests.command';
 import { GetRequests } from './usecases/get-requests/get-requests.usecase';
-import { GetWorkflowRunCommand } from './usecases/get-workflow-run/get-workflow-run.command';
-import { GetWorkflowRun } from './usecases/get-workflow-run/get-workflow-run.usecase';
-import { GetWorkflowRunsCommand } from './usecases/get-workflow-runs/get-workflow-runs.command';
-import { GetWorkflowRuns } from './usecases/get-workflow-runs/get-workflow-runs.usecase';
 import { ResendWorkflowRunCommand } from './usecases/resend-workflow-run/resend-workflow-run.command';
 import { ResendWorkflowRun } from './usecases/resend-workflow-run/resend-workflow-run.usecase';
 
@@ -39,8 +41,6 @@ import { ResendWorkflowRun } from './usecases/resend-workflow-run/resend-workflo
 export class ActivityController {
   constructor(
     private getRequestsUsecase: GetRequests,
-    private getWorkflowRunsUsecase: GetWorkflowRuns,
-    private getWorkflowRunUsecase: GetWorkflowRun,
     private getRequestUsecase: GetRequest,
     private getChartsUsecase: GetCharts,
     private resendWorkflowRunUsecase: ResendWorkflowRun,
@@ -48,6 +48,7 @@ export class ActivityController {
   ) {}
 
   @Get('requests')
+  @SensitiveResource(GetRequestsResponseDtoRedactor)
   @ExternalApiAccessible()
   @OAuthAccessible()
   @ApiCommonResponses()
@@ -71,6 +72,7 @@ export class ActivityController {
   }
 
   @Get('requests/:requestId')
+  @SensitiveResource(GetRequestResponseDtoRedactor)
   @ExternalApiAccessible()
   @OAuthAccessible()
   @ApiCommonResponses()
@@ -93,65 +95,12 @@ export class ActivityController {
     );
   }
 
-  @Get('workflow-runs')
-  @ExternalApiAccessible()
-  @OAuthAccessible()
-  @ApiCommonResponses()
-  @ApiOkResponse({ type: GetWorkflowRunsResponseDto })
-  @RequirePermissions(PermissionsEnum.NOTIFICATION_READ)
-  @SdkGroupName('Activity.WorkflowRuns')
-  @SdkMethodName('list')
-  @ApiOperation({
-    summary: 'List workflow runs',
-    description: 'Retrieve a list of workflow runs with optional filtering and pagination.',
-  })
-  async getWorkflowRuns(
-    @UserSession() user: UserSessionData,
-    @Query() query: GetWorkflowRunsRequestDto
-  ): Promise<GetWorkflowRunsResponseDto> {
-    return this.getWorkflowRunsUsecase.execute(
-      GetWorkflowRunsCommand.create({
-        ...query,
-        organizationId: user.organizationId,
-        environmentId: user.environmentId,
-        userId: user._id,
-        contextKeys: query.contextKeys,
-      })
-    );
-  }
-
-  @Get('workflow-runs/:workflowRunId')
-  @ExternalApiAccessible()
-  @OAuthAccessible()
-  @ApiCommonResponses()
-  @ApiResponse(GetWorkflowRunResponseDto)
-  @RequirePermissions(PermissionsEnum.NOTIFICATION_READ)
-  @SdkGroupName('Activity.WorkflowRuns')
-  @SdkMethodName('retrieve')
-  @ApiOperation({
-    summary: 'Retrieve workflow run',
-    description: 'Retrieve detailed information for a specific workflow run by ID.',
-  })
-  async getWorkflowRun(
-    @UserSession() user: UserSessionData,
-    @Param('workflowRunId') workflowRunId: string
-  ): Promise<GetWorkflowRunResponseDto> {
-    return this.getWorkflowRunUsecase.execute(
-      GetWorkflowRunCommand.create({
-        workflowRunId,
-        organizationId: user.organizationId,
-        environmentId: user.environmentId,
-        userId: user._id,
-        includeRawTraces: canReadRawTraces(user.scheme),
-      })
-    );
-  }
-
   /**
    * Dashboard-only. A trigger like /v1/events/trigger: same event quota, request log and kill switch. The API rate limit
    * covers API keys only, so it doesn't apply here.
    */
   @Post('workflow-runs/:workflowRunId/resend')
+  @NoCustomerData('an acknowledgement and the new run’s transaction id')
   @ApiExcludeEndpoint()
   @ResourceCategory(ResourceEnum.EVENTS)
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
@@ -175,6 +124,7 @@ export class ActivityController {
   }
 
   @Get('charts')
+  @NoCustomerData('activity chart counts by channel, workflow and provider')
   @RequirePermissions(PermissionsEnum.NOTIFICATION_READ)
   @SdkGroupName('Activity.Charts')
   @SdkMethodName('retrieve')

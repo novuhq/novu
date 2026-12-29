@@ -14,7 +14,8 @@ import { ResolvedAgentConfig } from '../../channels/agent-config-resolver.servic
 import { AgentPlatformEnum } from '../../shared/enums/agent-platform.enum';
 import { captureAgentWarning } from '../../shared/errors/capture-agent-sentry';
 import { PLATFORM_ENDPOINT_CONFIG } from '../../shared/util/platform-endpoint-config';
-import { WORKSPACE_ID_EXTRACTORS } from '../../shared/util/workspace-id';
+import { inboundWorkspaceIdOf } from '../../shared/util/slack-event-workspace';
+import { NEWEST_WORKSPACE_CONNECTION_FIRST, WORKSPACE_ID_EXTRACTORS } from '../../shared/util/workspace-id';
 
 function toContextValue(context: ContextEntity): AgentContextValue {
   if (context.data && Object.keys(context.data).length > 0) {
@@ -46,6 +47,8 @@ const FAILED_RESOLVED_CONTEXT: ResolvedInboundContext = { context: null, lookupF
  *  - **Workspace scope** (Slack, Teams): one Novu-hosted app is installed across many customer
  *    workspaces, so the tenant rides on a per-workspace `ChannelConnection` (owned by Novu's prod
  *    org) keyed by `workspace.id`. Matched by (`integrationIdentifier`, workspace id from payload).
+ *    When several connections share the workspace (one per Novu organization that connected it),
+ *    the newest one the author is linked under wins, else the newest one.
  *    Additionally the *author's* own `SLACK_USER` / `MS_TEAMS_USER` endpoint is resolved and its
  *    verified per-user context takes precedence over the workspace hint on conflict — the connection
  *    is only a tenant/routing fallback for unlinked authors.
@@ -76,7 +79,8 @@ export class InboundConnectionContextResolver {
   }
 
   /**
-   * @param rawEvent Raw inbound platform payload — used for workspace-scoped platforms.
+   * @param rawEvent Raw inbound platform payload — used for workspace-scoped platforms. A Slack event goes by the
+   *   workspace that received it, which on Slack Connect can differ from the author's own in the payload.
    * @param platformUserId The sender's platform identity (e.g. Telegram `chat.id`) — used for
    *   endpoint-scoped platforms.
    * @param storedWorkspaceId The workspace id captured on the conversation — used when the payload
@@ -92,12 +96,10 @@ export class InboundConnectionContextResolver {
       return this.resolveBySessionContextKeys(config, rawEvent);
     }
 
-    const extractWorkspaceId = WORKSPACE_ID_EXTRACTORS[config.platform];
-
-    if (extractWorkspaceId) {
+    if (WORKSPACE_ID_EXTRACTORS[config.platform]) {
       return this.resolveByWorkspaceAndEndpoint(
         config,
-        extractWorkspaceId(rawEvent) ?? storedWorkspaceId ?? null,
+        inboundWorkspaceIdOf(config.platform, rawEvent) ?? storedWorkspaceId ?? null,
         platformUserId ?? null
       );
     }
@@ -180,7 +182,8 @@ export class InboundConnectionContextResolver {
     // Resolve the workspace connection first so the per-user endpoint lookup can be scoped to it.
     const { connection, lookupFailed: connectionLookupFailed } = await this.findWorkspaceConnection(
       config,
-      workspaceId
+      workspaceId,
+      platformUserId
     );
 
     const [workspaceResult, endpointResult] = await Promise.all([
@@ -207,21 +210,37 @@ export class InboundConnectionContextResolver {
     };
   }
 
+  /**
+   * The newest connection of the workspace that the author is linked under, else the newest one. Several orgs can
+   * connect the same workspace, and the author's link decides which one they talk to, as it does for the subscriber.
+   */
   private async findWorkspaceConnection(
     config: ResolvedAgentConfig,
-    workspaceId: string | null
+    workspaceId: string | null,
+    platformUserId: string | null
   ): Promise<{ connection: ChannelConnectionEntity | null; lookupFailed?: true }> {
     if (!workspaceId) {
       return { connection: null };
     }
 
     try {
-      const connection = await this.channelConnectionRepository.findOne({
+      const workspaceScope = {
         _environmentId: config.environmentId,
         _organizationId: config.organizationId,
         integrationIdentifier: config.integrationIdentifier,
         'workspace.id': workspaceId,
-      });
+      };
+      const newestFirst = { query: { sort: NEWEST_WORKSPACE_CONNECTION_FIRST } };
+      const linkedConnectionIds = await this.findLinkedConnectionIds(config, platformUserId);
+      const linkedConnection = linkedConnectionIds.length
+        ? await this.channelConnectionRepository.findOne(
+            { ...workspaceScope, identifier: { $in: linkedConnectionIds } },
+            undefined,
+            newestFirst
+          )
+        : null;
+      const connection =
+        linkedConnection ?? (await this.channelConnectionRepository.findOne(workspaceScope, undefined, newestFirst));
 
       return { connection };
     } catch (err) {
@@ -229,6 +248,33 @@ export class InboundConnectionContextResolver {
 
       return { connection: null, lookupFailed: true as const };
     }
+  }
+
+  /** The connections the platform user's own endpoints are linked under, in any workspace. */
+  private async findLinkedConnectionIds(config: ResolvedAgentConfig, platformUserId: string | null): Promise<string[]> {
+    const endpointConfig = PLATFORM_ENDPOINT_CONFIG[config.platform];
+
+    if (!endpointConfig || !platformUserId) {
+      return [];
+    }
+
+    const endpoints = await this.channelEndpointRepository.find(
+      {
+        _environmentId: config.environmentId,
+        _organizationId: config.organizationId,
+        integrationIdentifier: config.integrationIdentifier,
+        type: endpointConfig.endpointType,
+        [`endpoint.${endpointConfig.identityField}`]: platformUserId,
+      },
+      ['connectionIdentifier'],
+      { limit: 50 }
+    );
+
+    return [
+      ...new Set(
+        endpoints.flatMap((endpoint) => (endpoint.connectionIdentifier ? [endpoint.connectionIdentifier] : []))
+      ),
+    ];
   }
 
   private async buildWorkspaceContext(

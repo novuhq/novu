@@ -1,8 +1,7 @@
 import { ClickHouseClient } from '@clickhouse/client';
+import type { TraceRecord } from './generators';
 
 export interface InsertStats {
-  workflowRuns: number;
-  stepRuns: number;
   traces: number;
   duration: number;
 }
@@ -19,8 +18,8 @@ function formatDateForClickHouse(date: Date): string {
   return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}.${ms}`;
 }
 
-function transformRecordDates(record: any): any {
-  const transformed = { ...record };
+function transformRecordDates(record: object): Record<string, unknown> {
+  const transformed: Record<string, unknown> = { ...record };
   for (const key of Object.keys(transformed)) {
     if (transformed[key] instanceof Date) {
       transformed[key] = formatDateForClickHouse(transformed[key]);
@@ -32,8 +31,6 @@ function transformRecordDates(record: any): any {
 
 export class ClickHouseInserter {
   private stats: InsertStats = {
-    workflowRuns: 0,
-    stepRuns: 0,
     traces: 0,
     duration: 0,
   };
@@ -43,46 +40,14 @@ export class ClickHouseInserter {
     private readonly batchSize: number
   ) {}
 
-  async insertWorkflowRuns(records: any[]): Promise<void> {
-    const startTime = Date.now();
-    await this.insertInBatches('workflow_runs', records, true);
-    this.stats.workflowRuns += records.length;
-    this.stats.duration += Date.now() - startTime;
-  }
-
-  async insertStepRuns(records: any[]): Promise<void> {
-    const startTime = Date.now();
-    await this.insertInBatches('step_runs', records, true);
-    this.stats.stepRuns += records.length;
-    this.stats.duration += Date.now() - startTime;
-  }
-
-  async insertTraces(records: any[]): Promise<void> {
+  async insertTraces(records: TraceRecord[]): Promise<void> {
     const startTime = Date.now();
     await this.insertInBatches('traces', records, true);
     this.stats.traces += records.length;
     this.stats.duration += Date.now() - startTime;
   }
 
-  async insertWorkflowRunsSilent(records: any[]): Promise<void> {
-    if (records.length === 0) return;
-
-    const startTime = Date.now();
-    await this.insertDirect('workflow_runs', records);
-    this.stats.workflowRuns += records.length;
-    this.stats.duration += Date.now() - startTime;
-  }
-
-  async insertStepRunsSilent(records: any[]): Promise<void> {
-    if (records.length === 0) return;
-
-    const startTime = Date.now();
-    await this.insertDirect('step_runs', records);
-    this.stats.stepRuns += records.length;
-    this.stats.duration += Date.now() - startTime;
-  }
-
-  async insertTracesSilent(records: any[]): Promise<void> {
+  async insertTracesSilent(records: TraceRecord[]): Promise<void> {
     if (records.length === 0) return;
 
     const startTime = Date.now();
@@ -91,7 +56,7 @@ export class ClickHouseInserter {
     this.stats.duration += Date.now() - startTime;
   }
 
-  private async insertDirect(table: string, records: any[]): Promise<void> {
+  private async insertDirect(table: string, records: object[]): Promise<void> {
     const transformedRecords = records.map(transformRecordDates);
     await this.client.insert({
       table,
@@ -104,7 +69,7 @@ export class ClickHouseInserter {
     });
   }
 
-  private async insertInBatches(table: string, records: any[], logProgress = true): Promise<void> {
+  private async insertInBatches(table: string, records: object[], logProgress = true): Promise<void> {
     const totalBatches = Math.ceil(records.length / this.batchSize);
 
     for (let i = 0; i < records.length; i += this.batchSize) {
@@ -140,12 +105,7 @@ export class ClickHouseInserter {
     console.log('\n' + '='.repeat(60));
     console.log('Insertion Statistics');
     console.log('='.repeat(60));
-    console.log(`Workflow Runs: ${this.stats.workflowRuns.toLocaleString()}`);
-    console.log(`Step Runs:     ${this.stats.stepRuns.toLocaleString()}`);
     console.log(`Traces:        ${this.stats.traces.toLocaleString()}`);
-    console.log(
-      `Total Records: ${(this.stats.workflowRuns + this.stats.stepRuns + this.stats.traces).toLocaleString()}`
-    );
     console.log(`Duration:      ${(this.stats.duration / 1000).toFixed(2)}s`);
     console.log('='.repeat(60) + '\n');
   }
@@ -162,12 +122,9 @@ export function formatBytes(bytes: number): string {
 }
 
 export function estimateDataSize(stats: InsertStats): string {
-  const avgWorkflowRunSize = 800;
-  const avgStepRunSize = 500;
   const avgTraceSize = 400;
 
-  const totalBytes =
-    stats.workflowRuns * avgWorkflowRunSize + stats.stepRuns * avgStepRunSize + stats.traces * avgTraceSize;
+  const totalBytes = stats.traces * avgTraceSize;
 
   return formatBytes(totalBytes);
 }

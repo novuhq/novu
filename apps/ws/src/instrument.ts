@@ -7,6 +7,7 @@ import './config/env.config';
 // Importing only otel-init keeps those modules out of require.cache until after
 // the SDK's require()-hooks are in place.
 import { startOtel } from '@novu/application-generic/build/main/tracing/otel-init';
+import { scrubSentryBreadcrumb, scrubSentryEvent } from '@novu/application-generic/build/main/tracing/sentry-scrubber';
 import { name, version } from '../package.json';
 
 startOtel(name, version);
@@ -15,7 +16,7 @@ startOtel(name, version);
 require('newrelic');
 
 // biome-ignore lint: lazy require so @sentry/nestjs loads after OTEL instrumentations are installed
-const { init } = require('@sentry/nestjs');
+const { httpIntegration, init } = require('@sentry/nestjs');
 
 if (process.env.SENTRY_DSN) {
   init({
@@ -29,5 +30,10 @@ if (process.env.SENTRY_DSN) {
     // errors that corrupt the shared OTEL state and break New Relic's
     // data pipeline. With this flag Sentry reuses the existing SDK.
     skipOpenTelemetrySetup: process.env.ENABLE_OTEL === 'true',
+    // Customer data stays out of events: the request body isn't read, and the scrubber keeps only the request's
+    // method, path and plain headers, and masks or redacts the rest.
+    integrations: [httpIntegration({ maxIncomingRequestBodySize: 'none' })],
+    beforeSend: scrubSentryEvent,
+    beforeBreadcrumb: scrubSentryBreadcrumb,
   });
 }

@@ -67,7 +67,7 @@ docker-compose -f docker/local/docker-compose.yml up -d clickhouse
 ### Run Migrations
 ```bash
 cd apps/api
-pnpm run clickhouse:migrate
+pnpm run clickhouse:migrate:local
 ```
 
 The local script uses hardcoded values:
@@ -124,7 +124,7 @@ CREATE INDEX IF NOT EXISTS idx_step_runs_execution_time
 If a migration fails during deployment:
 1. Check CI logs for the specific error message
 2. Fix the migration SQL locally
-3. Test locally: `pnpm run clickhouse:migrate`
+3. Test locally: `pnpm run clickhouse:migrate:local`
 4. Commit the fix and re-run the deployment
 
 ### Reset Local Migrations
@@ -134,7 +134,7 @@ To reset your local ClickHouse and re-run all migrations:
 docker exec -it clickhouse_main clickhouse-client --query "DROP DATABASE IF EXISTS \`novu-local\`"
 
 # Recreate and run migrations
-pnpm run clickhouse:migrate
+pnpm run clickhouse:migrate:local
 ```
 
 ### Check Migration Status

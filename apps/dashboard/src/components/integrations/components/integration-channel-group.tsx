@@ -4,6 +4,7 @@ import { RiAddLine, RiArrowDownSLine, RiArrowUpSLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
 import { STEP_TYPE_TO_ICON } from '@/components/icons/utils';
 import { PermissionButton } from '@/components/primitives/permission-button';
+import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { StepTypeEnum } from '@/utils/enums';
 import { ROUTES } from '@/utils/routes';
 import { cn } from '@/utils/ui';
@@ -165,6 +166,7 @@ export function ChannelSectionIcon({ channel, size = 'md' }: { channel: ChannelT
 /** Channel icon, name and card count, with a shortcut to add another provider for the channel. */
 export function ChannelSectionHeader({ channel, count }: { channel: ChannelTypeEnum; count: number }) {
   const navigate = useNavigate();
+  const canManage = useCanManageIntegrations();
   const { title, noun } = SECTION_LABELS[channel];
   // In-app has a single provider (Novu Inbox), so it has nothing to add.
   const canAddProvider = (INTEGRATION_CHANNELS as readonly ChannelTypeEnum[]).includes(channel);
@@ -177,6 +179,7 @@ export function ChannelSectionHeader({ channel, count }: { channel: ChannelTypeE
       {canAddProvider && (
         <PermissionButton
           permission={PermissionsEnum.INTEGRATION_WRITE}
+          permissionCheck={() => canManage()}
           variant="secondary"
           mode="ghost"
           size="xs"

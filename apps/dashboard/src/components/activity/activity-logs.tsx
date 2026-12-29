@@ -53,6 +53,7 @@ export function ActivityLogs({
             content={formattedPayload}
             isExpanded={isExecutionDetailsExpanded}
             onToggle={() => setIsExecutionDetailsExpanded(!isExecutionDetailsExpanded)}
+            filtered={{ note: activity.redaction, root: 'payload', source: 'run' }}
           />
         </div>
       </motion.div>

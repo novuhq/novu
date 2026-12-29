@@ -285,7 +285,12 @@ describe('UpsertWorkflowUseCase integration overrides', () => {
   });
 
   describe('audit log', () => {
-    type Recorded = { action: string; before?: { name?: string }; after?: { name?: string } };
+    type Recorded = {
+      action: string;
+      resource?: { id: string };
+      before?: { name?: string };
+      after?: { name?: string };
+    };
 
     const recordingAuditLogs = (reports: Recorded[]) => ({
       forOrganization: async () => ({
@@ -318,6 +323,25 @@ describe('UpsertWorkflowUseCase integration overrides', () => {
         before: { name: 'Alerts' },
         after: { name: 'Alerts renamed' },
       });
+    });
+
+    it('records the translation a save created after the save, from the last run of its transaction', async () => {
+      const reports: Recorded[] = [];
+      usecase = build(recordingAuditLogs(reports));
+      getWorkflowUseCase.execute.mockResolvedValue({ workflowId: 'alerts', name: 'Alerts', steps: [] });
+      updateWorkflowV0Usecase.execute.mockImplementation(async (_command, whenTranslationCreated) => {
+        whenTranslationCreated({ action: 'translation.created', resource: { id: 'rolled-back' } });
+        whenTranslationCreated({ action: 'translation.created', resource: { id: 'saved' } });
+
+        return existingWorkflow;
+      });
+
+      await upsertStep({});
+
+      expect(reports.map(({ action, resource }) => [action, resource?.id])).toEqual([
+        ['workflow.updated', undefined],
+        ['translation.created', 'saved'],
+      ]);
     });
   });
 

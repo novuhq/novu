@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, ExternalSubscriberId, TopicKey, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -62,6 +63,7 @@ export class TopicsV1Controller {
   ) {}
 
   @Post('')
+  @NoCustomerData('the new topic’s id and key')
   @ExternalApiAccessible()
   @ApiExcludeEndpoint()
   @ApiResponse(CreateTopicResponseDto, 201)
@@ -87,6 +89,7 @@ export class TopicsV1Controller {
   }
 
   @Post('/:topicKey/subscribers')
+  @NoCustomerData('the subscriber ids added or not found')
   @ExternalApiAccessible()
   @ApiExcludeEndpoint()
   @HttpCode(HttpStatus.OK)
@@ -121,6 +124,7 @@ export class TopicsV1Controller {
   }
 
   @Get('/:topicKey/subscribers/:externalSubscriberId')
+  @NoCustomerData('a topic membership by ids')
   @ExternalApiAccessible()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Check topic subscriber', description: 'Check if a subscriber belongs to a certain topic' })
@@ -144,6 +148,7 @@ export class TopicsV1Controller {
   }
 
   @Post('/:topicKey/subscribers/removal')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiExcludeEndpoint()
   @ApiNoContentResponse()
@@ -168,6 +173,7 @@ export class TopicsV1Controller {
   }
 
   @Get('')
+  @NoCustomerData('a page of topics with their subscriber ids')
   @ExternalApiAccessible()
   @ApiOkResponse({
     type: FilterTopicsResponseDto,
@@ -196,6 +202,7 @@ export class TopicsV1Controller {
   }
 
   @Delete('/:topicKey')
+  @NoCustomerData('no body')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @ApiNoContentResponse({
@@ -215,6 +222,7 @@ export class TopicsV1Controller {
   }
 
   @Get('/:topicKey')
+  @NoCustomerData('a topic with its subscriber ids')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @ApiResponse(GetTopicResponseDto)
@@ -234,6 +242,7 @@ export class TopicsV1Controller {
   }
 
   @Patch('/:topicKey')
+  @NoCustomerData('a topic with its subscriber ids')
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @ApiResponse(RenameTopicResponseDto)

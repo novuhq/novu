@@ -14,13 +14,13 @@ const FOOTER_LINKS = [
 const NOTCH_FILL = '0,0 0,200 42,227 42,756 0,783 0,982';
 const NOTCH_EDGE = '0,0 0,200 42,227 42,756 0,783 0,982';
 
-function PanelEdge() {
+export function PanelEdge({ className }: { className?: string }) {
   return (
     <svg
       aria-hidden
       viewBox="0 0 42 982"
       preserveAspectRatio="none"
-      className="pointer-events-none absolute left-full top-0 hidden h-full w-[42px] md:block"
+      className={cn('pointer-events-none absolute left-full top-0 hidden h-full w-[42px] md:block', className)}
     >
       <polygon points={NOTCH_FILL} fill="white" />
       <polyline points={NOTCH_EDGE} fill="none" stroke="#E4E4E7" strokeWidth="1" vectorEffect="non-scaling-stroke" />
@@ -69,10 +69,14 @@ const FINE_GRID_MASK_STYLE = {
 
 const BACKDROP_ASSETS = '/images/auth/backdrop';
 
-function StoryBackdrop() {
+// The auth pages lock the artboard's seam to the panel's right edge.
+const SEAM_ARTBOARD = 'left-0 top-0 md:left-[calc(100%-756px)] md:top-[calc(50%-491px)]';
+
+/** The grid, glow and clearing behind a panel. `artboardClassName` places the 1512 x 982 artboard in the panel. */
+export function StoryBackdrop({ artboardClassName = SEAM_ARTBOARD }: { artboardClassName?: string }) {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="absolute left-0 top-0 h-[982px] w-[1512px] md:left-[calc(100%-756px)] md:top-[calc(50%-491px)]">
+      <div className={cn('absolute h-[982px] w-[1512px]', artboardClassName)}>
         <div className="absolute" style={{ ...GRID_STYLE, inset: -BLEED }} />
         {FILLED_CELLS.map(([left, top]) => (
           <div key={`${left}-${top}`} className="absolute size-12 bg-[#fafafa] opacity-70" style={{ left, top }} />

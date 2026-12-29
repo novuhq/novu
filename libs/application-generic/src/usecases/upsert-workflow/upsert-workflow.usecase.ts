@@ -33,7 +33,13 @@ import { WorkflowResponseDto } from '../../dtos/workflow/workflow-response.dto';
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { ChatControlType, EmailControlType } from '../../schemas/control';
 import { AnalyticsService } from '../../services';
-import { AuditLogService, type AuditScope, runAsAuditActor, runWithoutAuditRecording } from '../../services/audit-log';
+import {
+  AuditLogService,
+  type AuditScope,
+  type AuditScopedReport,
+  runAsAuditActor,
+  runWithoutAuditRecording,
+} from '../../services/audit-log';
 import { ResourceValidatorService } from '../../services/resource-validator.service';
 import {
   computeWorkflowStatus,
@@ -157,6 +163,10 @@ export class UpsertWorkflowUseCase {
       : undefined;
 
     let upsertedWorkflow: NotificationTemplateEntity;
+    let translationCreated: AuditScopedReport | undefined;
+    const keepTranslationCreated = (report: AuditScopedReport) => {
+      translationCreated = report;
+    };
 
     if (existingWorkflow) {
       this.mixpanelTrack(resolvedCommand, 'Workflow Update - [API]');
@@ -173,7 +183,9 @@ export class UpsertWorkflowUseCase {
         ...(await this.buildUpdateWorkflowCommand(resolvedCommand, existingWorkflow)),
         session: resolvedCommand.session,
       });
-      upsertedWorkflow = await runWithoutAuditRecording(() => this.updateWorkflowV0Usecase.execute(updateCommand));
+      upsertedWorkflow = await runWithoutAuditRecording(() =>
+        this.updateWorkflowV0Usecase.execute(updateCommand, keepTranslationCreated)
+      );
     } else {
       this.mixpanelTrack(resolvedCommand, 'Workflow Created - [API]');
 
@@ -181,7 +193,9 @@ export class UpsertWorkflowUseCase {
         ...(await this.buildCreateWorkflowCommand(resolvedCommand)),
         session: resolvedCommand.session,
       });
-      upsertedWorkflow = await runWithoutAuditRecording(() => this.createWorkflowV0Usecase.execute(createCommand));
+      upsertedWorkflow = await runWithoutAuditRecording(() =>
+        this.createWorkflowV0Usecase.execute(createCommand, keepTranslationCreated)
+      );
     }
 
     // The workflow is saved by now: the save records even when its steps' content, or the read after it, fails.
@@ -206,6 +220,7 @@ export class UpsertWorkflowUseCase {
         existingWorkflow,
         workflowBefore,
         workflowAfter: updatedWorkflow,
+        translationCreated,
       });
     }
 
@@ -241,8 +256,9 @@ export class UpsertWorkflowUseCase {
   }
 
   /**
-   * Records one save of the editor: what it changed and, apart from that, whether it turned the workflow on or off.
-   * When the work after the save failed, the workflow as saved is read again for this, only while audit logs are on.
+   * Records one save of the editor: what it changed and, apart from that, whether it turned the workflow on or off, then
+   * the translation it created by turning translations on. When the work after the save failed, the workflow as saved is
+   * read again for this, only while audit logs are on.
    */
   private async recordSave(
     audit: AuditScope,
@@ -253,6 +269,7 @@ export class UpsertWorkflowUseCase {
       existingWorkflow,
       workflowBefore,
       workflowAfter,
+      translationCreated,
     }: {
       user: UpsertWorkflowCommand['user'];
       creationSource: UpsertWorkflowCommand['workflowDto']['__source'];
@@ -260,6 +277,7 @@ export class UpsertWorkflowUseCase {
       existingWorkflow: NotificationTemplateEntity | null;
       workflowBefore: WorkflowResponseDto | undefined;
       workflowAfter: WorkflowResponseDto | undefined;
+      translationCreated: AuditScopedReport | undefined;
     }
   ): Promise<void> {
     const after =
@@ -290,13 +308,16 @@ export class UpsertWorkflowUseCase {
       await audit.record(() =>
         workflowStatusReport(environmentId, workflowResource(after), existingWorkflow.active, after.active)
       );
+      await audit.record(() => translationCreated);
     } else {
-      const recordCreated = () =>
-        audit.record(() => ({
+      const recordCreated = async () => {
+        await audit.record(() => ({
           action: AuditActionEnum.WORKFLOW_CREATED,
           environmentId,
           resource: workflowResource(after),
         }));
+        await audit.record(() => translationCreated);
+      };
       const copilotActor = copilotCreationActorOf(user, creationSource);
 
       // A workflow made for the Copilot to build is the person's own request, so its IP and browser stay on the event.

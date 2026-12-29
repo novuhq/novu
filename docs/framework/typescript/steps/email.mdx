@@ -16,6 +16,20 @@ await step.email('welcome-email', async () => {
 });
 ```
 
+To send a React Email template, render it to HTML first and return the string as `body`:
+
+```tsx
+import { render } from '@react-email/components';
+import { WelcomeEmail } from './emails/welcome-email';
+
+await step.email('welcome-email', async () => ({
+  subject: 'Welcome to Our Platform',
+  body: await render(<WelcomeEmail name={payload.userName} />),
+}));
+```
+
+See [React Email](/framework/content/react-email) for the full setup.
+
 ## Email Step Output
 
 The object your resolver returns must match the schema below. Any other property is rejected by the Framework's output validation.

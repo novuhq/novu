@@ -11,6 +11,7 @@ describe('EnsureBackingOrganization', () => {
       findOrCreate: sinon
         .stub()
         .resolves({ clerkUserId: 'clerk_user', clerkOrganizationId: 'clerk_org', novuUserId: 'novu_user' }),
+      unlinkOrganization: sinon.stub().resolves(),
     };
     const existingOrganizationIds = { complete: 'novu_org', 'without-environments': 'novu_org_stale' };
     const communityOrganizationRepository = {
@@ -140,13 +141,17 @@ describe('EnsureBackingOrganization', () => {
   });
 
   it('starts the setup over when an earlier attempt stopped before the environments', async () => {
-    const { usecase, syncExternalOrganization, communityOrganizationRepository } = setup({
+    const { usecase, humanBackingAccounts, syncExternalOrganization, communityOrganizationRepository } = setup({
       existingOrganization: 'without-environments',
     });
 
     const result = await usecase.execute(command);
 
+    expect(humanBackingAccounts.unlinkOrganization.args).to.deep.equal([
+      [{ humanUserId: 'user_2AbC', clerkOrganizationId: 'clerk_org', novuOrganizationId: 'novu_org_stale' }],
+    ]);
     expect(communityOrganizationRepository.delete.calledOnceWith({ _id: 'novu_org_stale' })).to.equal(true);
+    expect(humanBackingAccounts.unlinkOrganization.calledBefore(communityOrganizationRepository.delete)).to.equal(true);
     expect(syncExternalOrganization.execute.calledOnce).to.equal(true);
     expect(result).to.include({ organizationId: 'novu_org', environmentId: 'dev_env' });
   });

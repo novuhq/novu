@@ -88,6 +88,7 @@ import { InboxNotificationDto } from './dtos/inbox-notification.dto';
 import { InboxTriggerEventRequestDto } from './dtos/inbox-trigger-event-request.dto';
 import { InboxLinkChannelEndpointRequestDto } from './dtos/link-channel-endpoint-request.dto';
 import { MarkNotificationsAsSeenRequestDto } from './dtos/mark-notifications-as-seen-request.dto';
+import { ReportInboxThemeRequestDto } from './dtos/report-inbox-theme-request.dto';
 import { SnoozeNotificationRequestDto } from './dtos/snooze-notification-request.dto';
 import { SubscriberSessionRequestDto } from './dtos/subscriber-session-request.dto';
 import { SubscriberSessionResponseDto } from './dtos/subscriber-session-response.dto';
@@ -110,6 +111,8 @@ import { MarkNotificationsAsSeenCommand } from './usecases/mark-notifications-as
 import { MarkNotificationsAsSeen } from './usecases/mark-notifications-as-seen/mark-notifications-as-seen.usecase';
 import { NotificationsCountCommand } from './usecases/notifications-count/notifications-count.command';
 import { NotificationsCount } from './usecases/notifications-count/notifications-count.usecase';
+import { ReportInboxThemeCommand } from './usecases/report-inbox-theme/report-inbox-theme.command';
+import { ReportInboxTheme } from './usecases/report-inbox-theme/report-inbox-theme.usecase';
 import { SessionCommand } from './usecases/session/session.command';
 import { Session } from './usecases/session/session.usecase';
 import { SnoozeNotificationCommand } from './usecases/snooze-notification/snooze-notification.command';
@@ -164,7 +167,8 @@ export class InboxController {
     private generateLinkUserOauthUrlUsecase: GenerateLinkUserOauthUrl,
     private issueTelegramSubscriberLinkUsecase: IssueTelegramSubscriberLink,
     private integrationRepository: IntegrationRepository,
-    private subscriberTokensRequirement: SubscriberTokensRequirement
+    private subscriberTokensRequirement: SubscriberTokensRequirement,
+    private reportInboxThemeUsecase: ReportInboxTheme
   ) {}
 
   @KeylessAccessible()
@@ -192,6 +196,25 @@ export class InboxController {
     } finally {
       request.accessLogFacts = facts.toAccessLogFacts();
     }
+  }
+
+  /** The Inbox calls this only when its session said `reportTheme`: see `ReportInboxTheme`. */
+  @UseGuards(AuthGuard('subscriberJwt'))
+  @Post('/session/theme')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async reportInboxTheme(
+    @SubscriberSession() subscriberSession: SubscriberSession,
+    @Body() body: ReportInboxThemeRequestDto
+  ): Promise<void> {
+    await this.reportInboxThemeUsecase.execute(
+      ReportInboxThemeCommand.create({
+        organizationId: subscriberSession._organizationId,
+        subscriberId: subscriberSession.subscriberId,
+        environmentId: subscriberSession._environmentId,
+        variables: body.variables,
+        fontFamily: body.fontFamily,
+      })
+    );
   }
 
   @UseGuards(AuthGuard('subscriberJwt'))
@@ -916,12 +939,12 @@ export class InboxController {
   ): Promise<GenerateChatOAuthUrlResponseDto> {
     const url = await this.generateConnectOauthUrlUsecase.execute(
       GenerateConnectOauthUrlCommand.create({
+        ...sessionConnectContext(subscriberSession, body),
         environmentId: subscriberSession._environmentId,
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         integrationIdentifier: body.integrationIdentifier,
         connectionIdentifier: body.connectionIdentifier,
-        ...sessionConnectContext(subscriberSession, body),
         scope: body.scope,
         connectionMode: body.connectionMode,
         autoLinkUser: body.autoLinkUser,
@@ -940,12 +963,12 @@ export class InboxController {
   ): Promise<GenerateChatOAuthUrlResponseDto> {
     const url = await this.generateLinkUserOauthUrlUsecase.execute(
       GenerateLinkUserOauthUrlCommand.create({
+        ...sessionConnectContext(subscriberSession, body),
         environmentId: subscriberSession._environmentId,
         organizationId: subscriberSession._organizationId,
         subscriberId: subscriberSession.subscriberId,
         integrationIdentifier: body.integrationIdentifier,
         connectionIdentifier: body.connectionIdentifier,
-        ...sessionConnectContext(subscriberSession, body),
         userScope: body.userScope,
       })
     );
@@ -986,11 +1009,11 @@ export class InboxController {
       case ChatProviderIdEnum.Telegram: {
         const result = await this.issueTelegramSubscriberLinkUsecase.execute(
           IssueTelegramSubscriberLinkCommand.create({
+            ...sessionConnectContext(subscriberSession, body),
             environmentId: subscriberSession._environmentId,
             organizationId: subscriberSession._organizationId,
             integrationIdentifier: body.integrationIdentifier,
             subscriberId: subscriberSession.subscriberId,
-            ...sessionConnectContext(subscriberSession, body),
           })
         );
 

@@ -6,20 +6,8 @@ import {
   HttpQueryKeysEnum,
   HttpStatusEnum,
   PostActionEnum,
-  SIGNATURE_TIMESTAMP_TOLERANCE,
 } from './constants';
-import {
-  BridgeError,
-  FrameworkError,
-  InvalidActionError,
-  isFrameworkError,
-  MethodNotAllowedError,
-  SignatureExpiredError,
-  SignatureInvalidError,
-  SignatureMismatchError,
-  SignatureNotFoundError,
-  SigningKeyNotFoundError,
-} from './errors';
+import { BridgeError, FrameworkError, InvalidActionError, isFrameworkError, MethodNotAllowedError } from './errors';
 import { isPlatformError } from './errors/guard.errors';
 import type { Agent } from './resources/agent';
 import { type AgentBridgeRequest, AgentEventEnum } from './resources/agent/agent.types';
@@ -27,8 +15,8 @@ import { dispatchAgentEvent } from './resources/agent/agent-dispatch';
 import { AgentLiveStream } from './resources/agent/agent-live-stream';
 import { dispatchPlatformEvent, parsePlatformEventBridgeRequest } from './resources/agent/platform-event';
 import type { Awaitable, EventTriggerParams, Workflow } from './types';
-import { createHmacSubtle, initApiClient, timingSafeEqual } from './utils';
-import { parseSignatureHeader } from './utils/bridge-signature';
+import { initApiClient } from './utils';
+import { verifyBridgeSignature } from './utils/bridge-signature';
 
 /** Novu sends `onAbort` only to a bridge that lists it here: older frameworks fail the turn on an unknown event. */
 const HANDLED_AGENT_EVENTS = Object.values(AgentEventEnum).join(',');
@@ -454,55 +442,7 @@ export class NovuRequestHandler<Input extends any[] = any[], Output = any> {
 
   private async validateHmac(payload: unknown, hmacHeader: string | null): Promise<void> {
     if (!this.hmacEnabled) return;
-    if (!hmacHeader) {
-      throw new SignatureNotFoundError();
-    }
 
-    const secretKeys = this.client.verificationSecretKeys;
-    if (secretKeys.length === 0) {
-      throw new SigningKeyNotFoundError();
-    }
-
-    const parsed = parseSignatureHeader(hmacHeader);
-    if (parsed.v1s.length === 0 || parsed.t === undefined) {
-      throw new SignatureInvalidError();
-    }
-
-    const now = Date.now();
-    if (parsed.t < now - SIGNATURE_TIMESTAMP_TOLERANCE || parsed.t > now + SIGNATURE_TIMESTAMP_TOLERANCE) {
-      throw new SignatureExpiredError();
-    }
-
-    const signedPayload = `${parsed.t}.${JSON.stringify(payload)}`;
-    const matched = await this.signatureMatchesAnyKey(secretKeys, signedPayload, parsed.v1s);
-
-    if (!matched) {
-      throw new SignatureMismatchError();
-    }
-  }
-
-  /**
-   * Compare every signature against every active key. A match on any pair is
-   * enough, which is what lets a bridge keep the new key while Novu still
-   * signs with the original key as well.
-   */
-  private async signatureMatchesAnyKey(
-    secretKeys: readonly string[],
-    signedPayload: string,
-    candidates: readonly string[]
-  ): Promise<boolean> {
-    let matched = false;
-
-    for (const secretKey of secretKeys) {
-      const localHash = await createHmacSubtle(secretKey, signedPayload);
-
-      for (const candidate of candidates) {
-        if (timingSafeEqual(localHash, candidate)) {
-          matched = true;
-        }
-      }
-    }
-
-    return matched;
+    await verifyBridgeSignature(payload, hmacHeader, this.client.verificationSecretKeys);
   }
 }

@@ -22,7 +22,7 @@ import {
 } from '../../../conversation-runtime/platform-events/platform-events-access.service';
 import type { AgentIntegrationResponseDto } from '../../../shared/dtos';
 import { toAgentIntegrationResponse } from '../../../shared/mappers/agent-response.mapper';
-import { agentIntegrationResource } from '../../../shared/util/agent-audit';
+import { agentIntegrationDetails, agentResource } from '../../../shared/util/agent-audit';
 import { resolveAgentPlatform } from '../../../shared/util/provider-to-platform';
 import { UpdateAgentIntegrationCommand } from './update-agent-integration.command';
 
@@ -206,10 +206,10 @@ export class UpdateAgentIntegration {
     await this.auditLogService.record(command.organizationId, async () => ({
       action: AuditActionEnum.AGENT_INTEGRATION_UPDATED,
       environmentId: command.environmentId,
-      resource: agentIntegrationResource(updated, integration),
+      resource: agentResource(agent),
       before: { platformEvents: before },
       after: { platformEvents: forward },
-      details: { agent: agent.name || agent.identifier },
+      details: agentIntegrationDetails(integration),
     }));
 
     return updated;
@@ -279,10 +279,10 @@ export class UpdateAgentIntegration {
       return {
         action: AuditActionEnum.AGENT_INTEGRATION_UPDATED,
         environmentId: command.environmentId,
-        resource: agentIntegrationResource(updated, targetIntegration),
+        resource: agentResource(agent),
         before: { integration: previousIntegration?.identifier ?? existingLink._integrationId },
         after: { integration: targetIntegration.identifier },
-        details: { agent: agent.name || agent.identifier },
+        details: agentIntegrationDetails(targetIntegration),
       };
     });
 

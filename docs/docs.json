@@ -424,7 +424,9 @@
               "platform/account/authentication",
               "platform/account/organizations",
               "platform/account/roles-and-permissions",
+              "platform/account/data-privacy",
               "platform/account/manage-members",
+              "platform/account/audit-logs",
               "platform/account/billing",
               "platform/account/sso",
               {

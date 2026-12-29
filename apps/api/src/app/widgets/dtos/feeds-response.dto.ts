@@ -1,10 +1,11 @@
 import { ApiExtraModels, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { ActorTypeEnum, ChannelTypeEnum, IActor, INotificationDto } from '@novu/shared';
 
 import { SubscriberFeedResponseDto } from '../../subscribers/dtos';
 import { EmailBlock, MessageCTA } from './message-response.dto';
 
-class ActorFeedItemDto implements IActor {
+export class ActorFeedItemDto implements IActor {
   @ApiProperty({
     description: 'The data associated with the actor, can be null if not applicable.',
     nullable: true,
@@ -241,6 +242,9 @@ export class NotificationFeedItemDto implements INotificationDto {
     example: ['tag1', 'tag2'],
   })
   tags?: string[] | null;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }
 
 export class FeedResponseDto {

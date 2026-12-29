@@ -3,6 +3,7 @@ import {
   ClassSerializerInterceptor,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -10,6 +11,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseInterceptors,
   ValidationPipe,
 } from '@nestjs/common';
@@ -19,15 +21,22 @@ import {
   CreateOrUpdateSubscriberUseCase,
   ExternalApiAccessible,
   FeatureFlagsService,
+  NoCustomerData,
   OAuthAccessible,
+  RedactionInterceptor,
+  type RedactionRequest,
   RequirePermissions,
+  SensitiveResource,
   SubscriberResponseDto,
+  SubscriberResponseDtoRedactor,
   UserSession,
 } from '@novu/application-generic';
 import {
   ApiRateLimitCategoryEnum,
   ButtonTypeEnum,
+  DataClassEnum,
   DirectionEnum,
+  HIDDEN_SEARCH_MESSAGE,
   MessageActionStatusEnum,
   PermissionsEnum,
   SubscriberCustomData,
@@ -35,6 +44,7 @@ import {
 } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { GetPreferencesResponseDto } from '../inbox/dtos/get-preferences-response.dto';
+import { InboxNotificationDtoRedactor } from '../inbox/dtos/inbox-notification.dto.redactor';
 import { BulkUpdatePreferencesCommand } from '../inbox/usecases/bulk-update-preferences/bulk-update-preferences.command';
 import { BulkUpdatePreferences } from '../inbox/usecases/bulk-update-preferences/bulk-update-preferences.usecase';
 import { DeleteAllNotificationsCommand } from '../inbox/usecases/delete-all-notifications/delete-all-notifications.command';
@@ -68,8 +78,14 @@ import {
 } from '../subscribers/usecases/get-subscriber-global-preference';
 import { assertGetPreferencesEnabled } from '../subscribers/utils/assert-get-preferences-enabled';
 import { assertPreferencesUpdateEnabled } from '../subscribers/utils/assert-preferences-update-enabled';
+import {
+  assertNoHiddenSubscriberValues,
+  restoreHiddenSubscriberFields,
+  withCheckedEmail,
+} from '../subscribers/utils/hidden-subscriber-values';
 import { ListSubscriberSubscriptionsQueryDto } from '../topics-v2/dtos/list-subscriber-subscriptions-query.dto';
 import { ListTopicSubscriptionsResponseDto } from '../topics-v2/dtos/list-topic-subscriptions-response.dto';
+import { ListTopicSubscriptionsResponseDtoRedactor } from '../topics-v2/dtos/list-topic-subscriptions-response.dto.redactor';
 import { ListSubscriberSubscriptionsCommand } from '../topics-v2/usecases/list-subscriber-subscriptions/list-subscriber-subscriptions.command';
 import { ListSubscriberSubscriptionsUseCase } from '../topics-v2/usecases/list-subscriber-subscriptions/list-subscriber-subscriptions.usecase';
 import { BulkUpdateSubscriberPreferencesDto } from './dtos/bulk-update-subscriber-preferences.dto';
@@ -81,14 +97,16 @@ import { GetSubscriberNotificationsCountQueryDto } from './dtos/get-subscriber-n
 import { GetSubscriberNotificationsCountResponseDto } from './dtos/get-subscriber-notifications-count-response.dto';
 import { GetSubscriberNotificationsQueryDto } from './dtos/get-subscriber-notifications-query.dto';
 import { GetSubscriberNotificationsResponseDto } from './dtos/get-subscriber-notifications-response.dto';
+import { GetSubscriberNotificationsResponseDtoRedactor } from './dtos/get-subscriber-notifications-response.dto.redactor';
 import { GetSubscriberPreferencesDto } from './dtos/get-subscriber-preferences.dto';
 import { GetSubscriberPreferencesRequestDto } from './dtos/get-subscriber-preferences-request.dto';
 import { InboxNotificationDto } from './dtos/inbox-notification.dto';
 import { ListSubscribersQueryDto } from './dtos/list-subscribers-query.dto';
 import { ListSubscribersResponseDto } from './dtos/list-subscribers-response.dto';
+import { ListSubscribersResponseDtoRedactor } from './dtos/list-subscribers-response.dto.redactor';
 import { MarkSubscriberNotificationsAsSeenDto } from './dtos/mark-subscriber-notifications-as-seen.dto';
 import { PatchSubscriberRequestDto } from './dtos/patch-subscriber.dto';
-import { PatchSubscriberPreferencesDto } from './dtos/patch-subscriber-preferences.dto';
+import { PatchSubscriberPreferencesDto, pickPreferenceChannels } from './dtos/patch-subscriber-preferences.dto';
 import { RemoveSubscriberResponseDto } from './dtos/remove-subscriber.dto';
 import { SnoozeSubscriberNotificationDto } from './dtos/snooze-subscriber-notification.dto';
 import { SubscriberGlobalPreferenceDto } from './dtos/subscriber-global-preference.dto';
@@ -143,6 +161,7 @@ export class SubscribersController {
   ) {}
 
   @Get('')
+  @SensitiveResource(ListSubscribersResponseDtoRedactor)
   @OAuthAccessible()
   @ExternalApiAccessible()
   @SdkMethodName('search')
@@ -175,6 +194,7 @@ export class SubscribersController {
   }
 
   @Get('/:subscriberId')
+  @SensitiveResource(SubscriberResponseDtoRedactor)
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -200,6 +220,7 @@ export class SubscribersController {
   }
 
   @Post('')
+  @SensitiveResource(SubscriberResponseDtoRedactor)
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -222,9 +243,14 @@ export class SubscribersController {
   @RequirePermissions(PermissionsEnum.SUBSCRIBER_WRITE)
   async createSubscriber(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Body() body: CreateSubscriberRequestDto,
     @Query('failIfExists') failIfExists?: boolean
   ): Promise<SubscriberResponseDto> {
+    assertNoHiddenSubscriberValues(request, body);
+    // A create without `data` clears an existing subscriber's. A caller Hide restricts may only see it masked, so it stays.
+    const keepsStoredData = body.data === undefined && request.redactionPolicy?.restricted;
+
     const subscriberEntity = await this.createOrUpdateSubscriberUsecase.execute(
       CreateOrUpdateSubscriberCommand.create({
         environmentId: user.environmentId,
@@ -238,7 +264,7 @@ export class SubscribersController {
         locale: body.locale,
         timezone: body.timezone,
         // TODO: Change shared type to
-        data: (body.data || {}) as SubscriberCustomData,
+        data: keepsStoredData ? undefined : ((body.data || {}) as SubscriberCustomData),
         /*
          * TODO: In Subscriber V2 API endpoint we haven't added channels yet.
          * channels: body.channels || [],
@@ -251,6 +277,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId')
+  @SensitiveResource(SubscriberResponseDtoRedactor)
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -264,21 +291,33 @@ export class SubscribersController {
   @RequirePermissions(PermissionsEnum.SUBSCRIBER_WRITE)
   async patchSubscriber(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Param('subscriberId') subscriberId: string,
     @Body() body: PatchSubscriberRequestDto
   ): Promise<SubscriberResponseDto> {
+    const restored = await restoreHiddenSubscriberFields(request, body, () =>
+      this.getSubscriberUsecase.execute(
+        GetSubscriberCommand.create({
+          environmentId: user.environmentId,
+          organizationId: user.organizationId,
+          subscriberId,
+        })
+      )
+    );
+
     return await this.patchSubscriberUsecase.execute(
       PatchSubscriberCommand.create({
         subscriberId,
         environmentId: user.environmentId,
         organizationId: user.organizationId,
-        patchSubscriberRequestDto: body,
+        patchSubscriberRequestDto: withCheckedEmail(body, restored),
         userId: user._id,
       })
     );
   }
 
   @Delete('/:subscriberId')
+  @NoCustomerData('an acknowledgement')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -304,6 +343,7 @@ export class SubscribersController {
   }
 
   @Get('/:subscriberId/preferences')
+  @NoCustomerData('subscriber channel preferences per workflow')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -333,6 +373,7 @@ export class SubscribersController {
   }
 
   @Get('/:subscriberId/preferences/global')
+  @NoCustomerData('the subscriber’s global channel preferences and schedule')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Retrieve subscriber global preference',
@@ -363,6 +404,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/preferences/bulk')
+  @NoCustomerData('the updated workflow preferences')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Bulk update subscriber preferences',
@@ -382,8 +424,8 @@ export class SubscribersController {
     await assertPreferencesUpdateEnabled(this.featureFlagsService, user.organizationId, user.environmentId);
 
     const preferences = body.preferences.map((preference) => ({
+      ...pickPreferenceChannels(preference.channels),
       workflowId: preference.workflowId,
-      ...preference.channels,
     }));
 
     return await this.bulkUpdatePreferencesUsecase.execute(
@@ -398,6 +440,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/preferences')
+  @NoCustomerData('subscriber channel preferences per workflow')
   @OAuthAccessible()
   @ExternalApiAccessible()
   @ApiOperation({
@@ -430,6 +473,7 @@ export class SubscribersController {
   }
 
   @Get('/:subscriberId/subscriptions')
+  @SensitiveResource(ListTopicSubscriptionsResponseDtoRedactor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Retrieve subscriber subscriptions',
@@ -464,6 +508,8 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/tokens')
+  @NoCustomerData('a subscriber login token')
+  @UseInterceptors(RedactionInterceptor)
   @ExternalApiAccessible()
   @ExcludeFromIdempotency()
   @ThrottlerCategory(ApiRateLimitCategoryEnum.TRIGGER)
@@ -482,6 +528,7 @@ export class SubscribersController {
   @RequirePermissions(PermissionsEnum.SUBSCRIBER_WRITE)
   async createSubscriberToken(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Param('subscriberId') subscriberId: string,
     @Body(
       new ValidationPipe({
@@ -493,6 +540,17 @@ export class SubscribersController {
     )
     body: CreateSubscriberTokenRequestDto
   ): Promise<CreateSubscriberTokenResponseDto> {
+    /*
+     * A token opens the subscriber's Inbox session, and the Inbox routes never mask (a subscriber reads their own
+     * data), so a caller Hide restricts could read through it everything Hide hides from them. Owners, Admins and
+     * API keys still create tokens.
+     */
+    if (request.redactionPolicy?.restricted) {
+      throw new ForbiddenException(
+        "Subscriber tokens can't be created while Hide is on for your role. Owners and Admins can create them."
+      );
+    }
+
     return await this.createSubscriberTokenUsecase.execute(
       CreateSubscriberTokenCommand.create({
         environmentId: user.environmentId,
@@ -505,6 +563,7 @@ export class SubscribersController {
   }
 
   @Get('/:subscriberId/notifications')
+  @SensitiveResource(GetSubscriberNotificationsResponseDtoRedactor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Retrieve subscriber notifications',
@@ -544,6 +603,8 @@ export class SubscribersController {
   }
 
   @Get('/:subscriberId/notifications/count')
+  @NoCustomerData('notification counts per filter')
+  @UseInterceptors(RedactionInterceptor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Retrieve subscriber notifications count',
@@ -557,9 +618,22 @@ export class SubscribersController {
   @RequirePermissions(PermissionsEnum.SUBSCRIBER_READ)
   async getSubscriberNotificationsCount(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Param('subscriberId') subscriberId: string,
     @Query() query: GetSubscriberNotificationsCountQueryDto
   ): Promise<{ data: GetSubscriberNotificationsCountResponseDto[] }> {
+    /*
+     * A filter keeps keys the DTO doesn't declare, and the count reads `data` and `payload` from it, so a caller Hide
+     * restricts could find a hidden value by counting the notifications that hold it. Refused as the list's `data` is.
+     */
+    const policy = request.redactionPolicy;
+    const hidesMessageData =
+      policy?.restricted &&
+      (policy.modes[DataClassEnum.MESSAGE_CONTENT] !== 'visible' || policy.modes[DataClassEnum.PAYLOAD] !== 'visible');
+    if (hidesMessageData && query.filters.some((filter) => 'data' in filter || 'payload' in filter)) {
+      throw new ForbiddenException(HIDDEN_SEARCH_MESSAGE);
+    }
+
     return await this.notificationsCountUsecase.execute(
       NotificationsCountCommand.create({
         organizationId: user.organizationId,
@@ -571,6 +645,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/notifications/:notificationId/read')
+  @SensitiveResource(InboxNotificationDtoRedactor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Mark a notification as read',
@@ -602,6 +677,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/notifications/:notificationId/unread')
+  @SensitiveResource(InboxNotificationDtoRedactor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Mark a notification as unread',
@@ -633,6 +709,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/notifications/:notificationId/archive')
+  @SensitiveResource(InboxNotificationDtoRedactor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Archive a notification',
@@ -664,6 +741,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/notifications/:notificationId/unarchive')
+  @SensitiveResource(InboxNotificationDtoRedactor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Unarchive a notification',
@@ -695,6 +773,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/notifications/:notificationId/snooze')
+  @SensitiveResource(InboxNotificationDtoRedactor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Snooze a notification',
@@ -728,6 +807,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/notifications/:notificationId/unsnooze')
+  @SensitiveResource(InboxNotificationDtoRedactor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Unsnooze a notification',
@@ -758,6 +838,7 @@ export class SubscribersController {
   }
 
   @Delete('/:subscriberId/notifications/:notificationId')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Delete a notification',
@@ -789,6 +870,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/notifications/:notificationId/actions/:actionType/complete')
+  @SensitiveResource(InboxNotificationDtoRedactor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Complete a notification action',
@@ -829,6 +911,7 @@ export class SubscribersController {
   }
 
   @Patch('/:subscriberId/notifications/:notificationId/actions/:actionType/revert')
+  @SensitiveResource(InboxNotificationDtoRedactor)
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Revert a notification action',
@@ -869,6 +952,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/notifications/seen')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Mark notifications as seen',
@@ -898,6 +982,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/notifications/read')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Mark all notifications as read',
@@ -932,6 +1017,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/notifications/archive')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Archive all notifications',
@@ -966,6 +1052,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/notifications/read-archive')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Archive all read notifications',
@@ -1001,6 +1088,7 @@ export class SubscribersController {
   }
 
   @Post('/:subscriberId/notifications/delete')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @ApiOperation({
     summary: 'Delete all notifications',

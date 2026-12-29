@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 
-import { IDiffResult, ISyncContext, ISyncResult, ResourceTypeEnum } from '../../types/sync.types';
+import { IDiffResult, IPendingChange, ISyncContext, ISyncResult, ResourceTypeEnum } from '../../types/sync.types';
 import { BaseSyncStrategy } from './base/base-sync.strategy';
 import { AgentDiffOperation } from './operations/agent-diff.operation';
 import { AgentSyncOperation } from './operations/agent-sync.operation';
@@ -32,6 +32,11 @@ export class AgentSyncStrategy extends BaseSyncStrategy {
     userContext: UserSessionData
   ): Promise<IDiffResult[]> {
     return this.agentDiffOperation.execute(sourceEnvId, targetEnvId, organizationId, userContext);
+  }
+
+  /** What publishing the given agents would change in the target; see `BaseSyncOperation.pendingChangesFor`. */
+  async pendingChangesFor(context: ISyncContext, identifiersOrIds: string[]): Promise<IPendingChange[]> {
+    return this.agentSyncOperation.pendingChangesFor(context, identifiersOrIds);
   }
 
   async getAvailableResourceIds(sourceEnvironmentId: string, organizationId: string): Promise<string[]> {

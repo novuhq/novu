@@ -254,7 +254,7 @@ curl -L -X PATCH 'https://api.novu.co/v1/channel-endpoints/<ENDPOINT_IDENTIFIER>
 
 ### Reading and disconnecting
 
-Reads return the full wire shape (including the routing key), so you can display connection status. Mask it in your UI (the Novu dashboard shows only the last four characters).
+Reads with your secret key return the full wire shape (including the routing key), so you can display connection status. Mask it in your UI. The Novu dashboard never receives it in full; see [Subscriber credentials are masked](/platform/integrations#subscriber-credentials-are-masked).
 
 ```bash
 curl -L 'https://api.novu.co/v1/channel-endpoints?subscriberId=<SUBSCRIBER_ID>&integrationIdentifier=pagerduty' \

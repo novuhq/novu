@@ -155,28 +155,6 @@ describe('Trigger overrides dedup #novu-v2', () => {
     expect(messages.length).to.equal(1);
   });
 
-  it('should return the overrides in the workflow run detail', async () => {
-    const template = await createEmailWorkflow();
-    const transactionId = uuid();
-    const overrides = { email: { toRecipient: 'workflow-run-detail@example.com' } };
-
-    await novuClient.trigger({
-      workflowId: template.triggers[0].identifier,
-      transactionId,
-      to: [subscriber.subscriberId],
-      overrides,
-    });
-
-    await session.waitForJobCompletion(template._id);
-
-    const notification = await findNotification(transactionId);
-    await expectJobsWithoutOverrides(transactionId);
-
-    const { body } = await session.testAgent.get(`/v1/activity/workflow-runs/${notification._id}`).expect(200);
-
-    expect(body.data.overrides).to.deep.equal(overrides);
-  });
-
   it('should return the overrides on every job of the legacy notification detail', async () => {
     const template = await createEmailWorkflow();
     const transactionId = uuid();

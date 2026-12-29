@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="138" height="216.5" viewBox="0 0 138 216.5" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Wire &#194;&#183; In-app to Inbox">
+<path id="Edge" d="M4 4.5H126C131.333 4.5 134 7.80159 134 14.4048V212.5" stroke="black" stroke-opacity="0.12"/>
+<g id="Port">
+<circle cx="4" cy="4" r="3.5" fill="white"/>
+<circle cx="4" cy="4" r="3" stroke="black" stroke-opacity="0.12"/>
+</g>
+<g id="Port_2">
+<circle cx="134" cy="213" r="3.5" fill="white"/>
+<circle cx="134" cy="213" r="3" stroke="black" stroke-opacity="0.12"/>
+</g>
+</g>
+</svg>

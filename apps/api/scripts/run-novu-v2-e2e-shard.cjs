@@ -11,7 +11,7 @@ const NOVU_V2_TAG = '#novu-v2';
 const TEST_CASE_PATTERN = /\bit(?:\.only)?\s*\(/g;
 const DEFAULT_MOCHA_REPORTER = process.env.CI ? 'dot' : 'spec';
 const MOCHA_REPORTER = process.env.NOVU_V2_MOCHA_REPORTER || DEFAULT_MOCHA_REPORTER;
-// Seconds per file, measured on CI with the json-stream reporter. Files without an entry use their test count.
+// Seconds per file, relative to each other: measured in one run of the whole suite. Files without an entry use their test count.
 const FILE_SECONDS = require('./novu-v2-e2e-timings.json');
 const SECONDS_PER_TEST_CASE = 0.3;
 

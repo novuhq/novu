@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { type HumanInteractionEntity, primaryHumanInteractionDelivery } from '@novu/dal';
 import {
   type HumanInteractionContent,
@@ -85,6 +86,9 @@ export class InteractionResponseDto {
 
   @ApiProperty()
   createdAt: string;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }
 
 export function toInteractionResponse(

@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../../../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../../../auth/framework/external-api.decorator';
@@ -23,6 +24,7 @@ export class AgentEventsIngestController {
   constructor(private readonly ingestAgentEvents: IngestAgentEvents) {}
 
   @Post('/ingest')
+  @NoCustomerData('an acknowledgement, or a flag to stop the turn')
   @HttpCode(HttpStatus.OK)
   @RequireAuthentication()
   @ExternalApiAccessible()

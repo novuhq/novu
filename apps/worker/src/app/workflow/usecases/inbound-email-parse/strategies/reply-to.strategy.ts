@@ -3,18 +3,25 @@ import {
   AttachmentRehydrator,
   CompileTemplate,
   createHash,
+  FeatureFlagsService,
   getEffectiveJobPayload,
   HandlebarsDisabledException,
 } from '@novu/application-generic';
 import {
+  EnvironmentEntity,
+  EnvironmentRepository,
   JobEntity,
   JobRepository,
   MessageEntity,
   MessageRepository,
   NotificationEntity,
+  NotificationRepository,
   NotificationTemplateEntity,
+  NotificationTemplateRepository,
+  SubscriberEntity,
+  SubscriberRepository,
 } from '@novu/dal';
-import { InboundEmailAttachment, StepTypeEnum } from '@novu/shared';
+import { ChannelTypeEnum, FeatureFlagsKeysEnum, InboundEmailAttachment, StepTypeEnum } from '@novu/shared';
 import { safeOutboundJsonRequest } from '@novu/shared/utils/safe-outbound-http';
 import {
   assertSafeOutboundUrl,
@@ -36,11 +43,33 @@ type ResolvedReplyToContext = {
   transactionId: string;
 };
 
+/**
+ * What a reply needs from the run that sent the email, whether it was resolved from the email job or, with
+ * IS_FINISHED_JOB_READS_DISABLED on, from the email message.
+ */
+type ReplyToEntities = {
+  template: NotificationTemplateEntity;
+  notification: NotificationEntity;
+  subscriber: Pick<SubscriberEntity, '_id' | 'subscriberId'>;
+  environment: Pick<EnvironmentEntity, '_id' | 'apiKeys' | 'dns'>;
+  message: MessageEntity | null;
+  organizationId: string;
+  jobId: string;
+  templateIdentifier: string;
+  payload: Record<string, unknown>;
+  replyCallbackUrl?: string;
+};
+
 @Injectable()
 export class ReplyToStrategy {
   constructor(
     private jobRepository: JobRepository,
     private messageRepository: MessageRepository,
+    private notificationRepository: NotificationRepository,
+    private notificationTemplateRepository: NotificationTemplateRepository,
+    private subscriberRepository: SubscriberRepository,
+    private environmentRepository: EnvironmentRepository,
+    private featureFlagsService: FeatureFlagsService,
     private compileTemplate: CompileTemplate,
     private attachmentRehydrator: AttachmentRehydrator
   ) {}
@@ -53,15 +82,23 @@ export class ReplyToStrategy {
 
     Logger.log({ domain, transactionId, environmentId }, 'Processing reply-to email', LOG_CONTEXT);
 
-    const { template, notification, subscriber, environment, job, message } = await this.getEntities(
-      transactionId,
-      environmentId
-    );
+    const {
+      template,
+      notification,
+      subscriber,
+      environment,
+      message,
+      organizationId,
+      jobId,
+      templateIdentifier,
+      payload: effectivePayload,
+      replyCallbackUrl: currentParseWebhook,
+    } = await this.resolveEntities(transactionId, environmentId);
 
     // Tenant context is fully resolved here; failures from this point on carry it
     // so the centralized emit point can still write a request log row.
     const resolved: ResolvedReplyToContext = {
-      organizationId: job._organizationId,
+      organizationId,
       environmentId,
       transactionId,
     };
@@ -70,25 +107,18 @@ export class ReplyToStrategy {
       this.fail(resolved, 422, 'Domain is not in environment white list');
     }
 
-    const currentParseWebhook = template?.steps?.find((step) => step?._id?.toString() === job?.step?._id)?.replyCallback
-      ?.url;
-
     if (!currentParseWebhook) {
       this.fail(
         resolved,
         422,
-        `Missing parse webhook on template ${template._id} job ${job._id} transactionId ${transactionId}.`
+        `Missing parse webhook on template ${template._id} job ${jobId} transactionId ${transactionId}.`
       );
     }
-
-    // Payload-dedup: the email job may not carry its own payload; fall back to
-    // the parent notification's payload for template compilation and webhook.
-    const effectivePayload = getEffectiveJobPayload(job, notification) ?? {};
 
     let compiledDomain: string;
     try {
       compiledDomain = await this.compileTemplate.execute({
-        context: { organizationId: job._organizationId, source: 'runtime' },
+        context: { organizationId, source: 'runtime' },
         template: currentParseWebhook as string,
         data: effectivePayload,
       });
@@ -124,7 +154,7 @@ export class ReplyToStrategy {
       hmac: createHash(environment?.apiKeys[0]?.key, subscriber.subscriberId) || '',
       transactionId,
       payload: effectivePayload,
-      templateIdentifier: job.identifier,
+      templateIdentifier,
       template,
       notification,
       message,
@@ -188,6 +218,91 @@ export class ReplyToStrategy {
   private throwError(error: string): never {
     Logger.error(error, LOG_CONTEXT);
     throw new BadRequestException(error);
+  }
+
+  private async resolveEntities(transactionId: string, environmentId: string): Promise<ReplyToEntities> {
+    const emailMessage = await this.messageRepository.findOne({
+      transactionId,
+      _environmentId: environmentId,
+      channel: ChannelTypeEnum.EMAIL,
+    });
+
+    if (emailMessage && (await this.isFinishedJobReadsDisabled(emailMessage))) {
+      return this.getEntitiesFromMessage(emailMessage);
+    }
+
+    const { template, notification, subscriber, environment, job, message } = await this.getEntities(
+      transactionId,
+      environmentId
+    );
+
+    return {
+      template,
+      notification,
+      subscriber,
+      environment,
+      message,
+      organizationId: job._organizationId,
+      jobId: job._id,
+      templateIdentifier: job.identifier,
+      // Payload-dedup: the email job may not carry its own payload; fall back to
+      // the parent notification's payload for template compilation and webhook.
+      payload: getEffectiveJobPayload(job, notification) ?? {},
+      replyCallbackUrl: template?.steps?.find((step) => step?._id?.toString() === job?.step?._id)?.replyCallback?.url,
+    };
+  }
+
+  private isFinishedJobReadsDisabled(message: MessageEntity): Promise<boolean> {
+    return this.featureFlagsService.getFlag({
+      key: FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED,
+      defaultValue: false,
+      organization: { _id: message._organizationId },
+      environment: { _id: message._environmentId },
+    });
+  }
+
+  /**
+   * Resolves the run from the email message it sent, so a reply still works after the run's jobs are gone.
+   * The step is matched by the message template the email was rendered from (its own or one of its variants'),
+   * then by step identifier.
+   */
+  private async getEntitiesFromMessage(message: MessageEntity): Promise<ReplyToEntities> {
+    const environmentId = message._environmentId;
+
+    const [template, notification, subscriber, environment] = await Promise.all([
+      this.notificationTemplateRepository.findOne({ _id: message._templateId, _environmentId: environmentId }, 'steps'),
+      this.notificationRepository.findOne({ _id: message._notificationId, _environmentId: environmentId }),
+      this.subscriberRepository.findOne({ _id: message._subscriberId, _environmentId: environmentId }, 'subscriberId'),
+      this.environmentRepository.findOne(
+        { _id: environmentId, _organizationId: message._organizationId },
+        'apiKeys dns'
+      ),
+    ]);
+
+    if (!template || !notification || !subscriber || !environment) {
+      this.throwError(`Missing workflow, workflow run, subscriber or environment for message ${message._id}`);
+    }
+
+    const messageTemplateId = message._messageTemplateId?.toString();
+    const isRenderedFrom = (candidate?: { _templateId?: string }) =>
+      !!messageTemplateId && candidate?._templateId?.toString() === messageTemplateId;
+    // An email sent from a variant stores the variant's template; the reply callback is on its parent step.
+    const replyStep =
+      template?.steps?.find((step) => isRenderedFrom(step) || step?.variants?.some(isRenderedFrom)) ??
+      template?.steps?.find((step) => !!message.stepId && step?.stepId === message.stepId);
+
+    return {
+      template,
+      notification,
+      subscriber,
+      environment,
+      message,
+      organizationId: message._organizationId,
+      jobId: message._jobId,
+      templateIdentifier: message.templateIdentifier,
+      payload: notification.payload ?? {},
+      replyCallbackUrl: replyStep?.replyCallback?.url,
+    };
   }
 
   private async getEntities(transactionId: string, environmentId: string) {

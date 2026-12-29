@@ -659,10 +659,7 @@ export class SubscriberJobBound {
 
         if (typeof result !== 'boolean') {
           this.logger.warn(
-            {
-              condition,
-              result,
-            },
+            { resultType: result === null ? 'null' : typeof result },
             'Preference condition evaluation did not return a boolean, treating as false'
           );
 
@@ -671,13 +668,7 @@ export class SubscriberJobBound {
 
         return result;
       } catch (error) {
-        this.logger.error(
-          {
-            error,
-            condition,
-          },
-          'Error evaluating preference condition, treating as false'
-        );
+        this.logger.error({ error }, 'Error evaluating preference condition, treating as false');
 
         return false;
       }

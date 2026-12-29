@@ -390,7 +390,7 @@ export class NotificationTemplateRepository extends BaseRepository<
       .sort({ [orderBy]: orderDirection === DirectionEnum.ASC ? 1 : -1 })
       .skip(skip)
       .limit(limit)
-      .populate({ path: 'notificationGroup' })
+      .populate({ path: 'notificationGroup', match: { _organizationId: organizationId } })
       .populate('steps.template', { type: 1 })
       .select('-steps.variants')
       .populate('updatedBy')
@@ -472,6 +472,21 @@ export class NotificationTemplateRepository extends BaseRepository<
     const res: NotificationTemplateEntity = await this.notificationTemplate.findDeleted(query);
 
     return this.mapEntity(res);
+  }
+
+  /**
+   * The triggers of the given workflows of an environment, deleted workflows included, so that what was recorded
+   * under their trigger identifiers stays reachable after a delete.
+   */
+  async findTriggersByIdsWithDeleted(
+    environmentId: string,
+    workflowIds: string[]
+  ): Promise<Pick<NotificationTemplateEntity, 'triggers'>[]> {
+    const workflows = await this.notificationTemplate
+      .findWithDeleted({ _environmentId: environmentId, _id: { $in: workflowIds } }, { triggers: 1 })
+      .lean();
+
+    return this.mapEntities(workflows);
   }
 
   private get blueprintOrganizationId(): string | undefined {

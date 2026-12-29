@@ -27,6 +27,44 @@ export class PlatformApiError extends Error {
   }
 }
 
+interface NovuPostOptions {
+  url: string;
+  secretKey: string;
+  body: Record<string, unknown>;
+  failure: string;
+  fetch?: FetchLike;
+}
+
+async function postToNovu<TResponse>({ url, secretKey, body, failure, ...options }: NovuPostOptions) {
+  const response = await (options.fetch ?? fetch)(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `ApiKey ${secretKey}` },
+    body: JSON.stringify(body),
+  });
+
+  const text = await response.text();
+  let parsed: unknown;
+  try {
+    parsed = text ? JSON.parse(text) : undefined;
+  } catch {
+    parsed = text;
+  }
+
+  if (!response.ok) {
+    const message = (parsed as { message?: unknown } | undefined)?.message ?? `${failure} with ${response.status}`;
+    throw new PlatformApiError(Array.isArray(message) ? message.join(', ') : String(message), response.status);
+  }
+
+  // The API wraps responses in `{ data }`.
+  return ((parsed as { data?: TResponse } | undefined)?.data ?? parsed) as TResponse;
+}
+
+function integrationUrl(options: { apiUrl: string; agentId: string; integrationIdentifier: string }): string {
+  return `${options.apiUrl.replace(/\/$/, '')}/v1/agents/${encode(options.agentId)}/integrations/${encode(
+    options.integrationIdentifier
+  )}`;
+}
+
 interface PlatformApiClientOptions {
   apiUrl: string;
   secretKey: string;
@@ -38,43 +76,22 @@ interface PlatformApiClientOptions {
 
 /** `ctx.platformApi`, also usable on its own outside a handler. */
 export function createPlatformApi(options: PlatformApiClientOptions): PlatformApi {
-  const doFetch = options.fetch ?? fetch;
-  const url = `${options.apiUrl.replace(/\/$/, '')}/v1/agents/${encode(options.agentId)}/integrations/${encode(
-    options.integrationIdentifier
-  )}/platform-api`;
-
   const request = async <TBody>(req: PlatformApiRequest): Promise<PlatformApiResponse<TBody>> => {
     const workspaceId = req.workspaceId ?? options.workspaceId;
-    const response = await doFetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `ApiKey ${options.secretKey}` },
-      body: JSON.stringify({
+
+    return postToNovu<PlatformApiResponse<TBody>>({
+      url: `${integrationUrl(options)}/platform-api`,
+      secretKey: options.secretKey,
+      body: {
         method: req.method ?? 'POST',
         path: req.path,
         ...(req.query ? { query: req.query } : {}),
         ...(req.body !== undefined ? { body: req.body } : {}),
         ...(workspaceId ? { workspaceId } : {}),
-      }),
+      },
+      failure: 'Platform API proxy failed',
+      fetch: options.fetch,
     });
-
-    const text = await response.text();
-    let parsed: unknown;
-    try {
-      parsed = text ? JSON.parse(text) : undefined;
-    } catch {
-      parsed = text;
-    }
-
-    if (!response.ok) {
-      const message =
-        (parsed as { message?: unknown } | undefined)?.message ?? `Platform API proxy failed with ${response.status}`;
-      throw new PlatformApiError(Array.isArray(message) ? message.join(', ') : String(message), response.status);
-    }
-
-    // The API wraps responses in `{ data }`.
-    const data = (parsed as { data?: PlatformApiResponse<TBody> } | undefined)?.data ?? parsed;
-
-    return data as PlatformApiResponse<TBody>;
   };
 
   return {
@@ -154,6 +171,32 @@ function toPlatformEvent(data: AgentPlatformEventBridgeRequest['platformEvent'])
   } as PlatformEvent;
 }
 
+/** `ctx.subscribe`: names the event's message to Novu, which reads it from the platform and calls `onMessage`. */
+async function subscribeToThread(
+  bridge: AgentPlatformEventBridgeRequest,
+  secretKey: string,
+  fetchImpl?: FetchLike
+): Promise<void> {
+  const { type, payload, workspaceId } = bridge.platformEvent;
+  const channelId = nonEmptyString(payload.channel);
+  const messageId = nonEmptyString(payload.ts);
+  if (bridge.platform !== 'slack' || type !== 'message' || !channelId || !messageId) {
+    throw new Error(
+      `ctx.subscribe() needs a Slack \`message\` event, and this is ${bridge.platform} \`${type}\`. ` +
+        'Check `event.is("message")` first.'
+    );
+  }
+
+  const threadId = nonEmptyString(payload.thread_ts);
+  await postToNovu<{ subscribed: boolean }>({
+    url: `${integrationUrl(bridge)}/thread-subscriptions`,
+    secretKey,
+    body: { channelId, messageId, ...(threadId ? { threadId } : {}), ...(workspaceId ? { workspaceId } : {}) },
+    failure: 'ctx.subscribe() failed',
+    fetch: fetchImpl,
+  });
+}
+
 function createContext(bridge: AgentPlatformEventBridgeRequest, secretKey: string, fetchImpl?: FetchLike) {
   const base = bridge.apiUrl.replace(/\/$/, '');
   const ctx: PlatformEventContext = {
@@ -168,6 +211,7 @@ function createContext(bridge: AgentPlatformEventBridgeRequest, secretKey: strin
       workspaceId: bridge.platformEvent.workspaceId,
       fetch: fetchImpl,
     }),
+    subscribe: () => subscribeToThread(bridge, secretKey, fetchImpl),
   };
 
   return ctx;

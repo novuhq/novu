@@ -1,5 +1,6 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
+import { promisify } from 'node:util';
 import { VersioningType } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { expect } from 'chai';
@@ -30,22 +31,26 @@ async function serveAndRequest(): Promise<Record<string, Answer>> {
   return answers;
 }
 
-function inFreshProcess(apiContextPath: string): Record<string, Answer> {
-  const output = execFileSync(process.execPath, ['-r', require.resolve('@novu/testing/swc-register'), __filename], {
-    env: {
-      ...process.env,
-      NODE_ENV: 'test',
-      GLOBAL_CONTEXT_PATH: '',
-      API_CONTEXT_PATH: apiContextPath,
-      JWT_SECRET: 'jwks-controller-spec-secret',
-      NOVU_TOKEN_SIGNING_KEYS: '',
-      JWKS_SPEC_CHILD: '1',
-    },
-    encoding: 'utf8',
-    timeout: 30_000,
-  });
+async function inFreshProcess(apiContextPath: string): Promise<Record<string, Answer>> {
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    ['-r', require.resolve('@novu/testing/swc-register'), __filename],
+    {
+      env: {
+        ...process.env,
+        NODE_ENV: 'test',
+        GLOBAL_CONTEXT_PATH: '',
+        API_CONTEXT_PATH: apiContextPath,
+        JWT_SECRET: 'jwks-controller-spec-secret',
+        NOVU_TOKEN_SIGNING_KEYS: '',
+        JWKS_SPEC_CHILD: '1',
+      },
+      encoding: 'utf8',
+      timeout: 30_000,
+    }
+  );
 
-  return JSON.parse(output.trim().split('\n').pop() as string);
+  return JSON.parse(stdout.trim().split('\n').pop() as string);
 }
 
 if (process.env.JWKS_SPEC_CHILD) {
@@ -63,19 +68,21 @@ if (process.env.JWKS_SPEC_CHILD) {
   describe('GET .well-known/jwks.json', function () {
     this.timeout(60_000);
     const served = { status: 200, hasKeys: true };
+    let withContextPath: Record<string, Answer>;
+    let withoutContextPath: Record<string, Answer>;
+
+    before(async () => {
+      [withContextPath, withoutContextPath] = await Promise.all([inFreshProcess('api'), inFreshProcess('')]);
+    });
 
     it('is served under the API context path and at the root when API_CONTEXT_PATH is set', () => {
-      const answers = inFreshProcess('api');
-
-      expect(answers['/api/.well-known/jwks.json']).to.deep.equal(served);
-      expect(answers['/.well-known/jwks.json']).to.deep.equal(served);
+      expect(withContextPath['/api/.well-known/jwks.json']).to.deep.equal(served);
+      expect(withContextPath['/.well-known/jwks.json']).to.deep.equal(served);
     });
 
     it('is served only at the root when API_CONTEXT_PATH is not set', () => {
-      const answers = inFreshProcess('');
-
-      expect(answers['/.well-known/jwks.json']).to.deep.equal(served);
-      expect(answers['/api/.well-known/jwks.json'].status).to.equal(404);
+      expect(withoutContextPath['/.well-known/jwks.json']).to.deep.equal(served);
+      expect(withoutContextPath['/api/.well-known/jwks.json'].status).to.equal(404);
     });
   });
 }

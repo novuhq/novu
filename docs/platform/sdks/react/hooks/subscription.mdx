@@ -137,7 +137,7 @@ const { update, isUpdating } = useUpdateSubscription();
 const handleToggle = async () => {
   await update({
     topicKey: "project-123",
-    subscriptionId: "sub-id-123",
+    identifier: "project-updates",
     preferences: [{ workflowId: "workflow-one", enabled: false }]
   });
 };
@@ -162,14 +162,14 @@ This example renders an unsubscribe button that removes the subscription when cl
 ```tsx
 import { useRemoveSubscription } from "@novu/react";
 
-function UnsubscribeButton({ subscriptionId }) {
+function UnsubscribeButton({ identifier }: { identifier: string }) {
   const { remove, isRemoving } = useRemoveSubscription();
 
   return (
     <button
       onClick={() =>
         remove({
-          subscriptionId,
+          identifier,
           topicKey: "project-123",
         })
       }

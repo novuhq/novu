@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useTelemetry } from '../../../hooks/use-telemetry';
 import { TelemetryEvent } from '../../../utils/telemetry';
 import { Tabs, TabsList, TabsTrigger } from '../../primitives/tabs';
-import { FrameworkCliInstructions, FrameworkInstructions } from '../framework-guides';
+import { FrameworkInstructions } from '../framework-guides';
 import type { Framework } from '../framework-guides.instructions';
 import type { InstallationMethod } from './types';
 
@@ -56,8 +56,6 @@ export function InstructionsPanel({
   onMethodChange,
   footer,
 }: InstructionsPanelProps) {
-  const isCliMethod = showInstallationTabs && installationMethod === 'cli';
-
   return (
     <div className="relative flex flex-col overflow-hidden pl-0">
       {showInstallationTabs ? (
@@ -74,11 +72,7 @@ export function InstructionsPanel({
             transition={{ duration: 0.15 }}
             className="w-full"
           >
-            {isCliMethod ? (
-              <FrameworkCliInstructions framework={selectedFramework} />
-            ) : (
-              <FrameworkInstructions framework={selectedFramework} hideCopyButton={!showInstallationTabs} />
-            )}
+            <FrameworkInstructions framework={selectedFramework} hideCopyButton={!showInstallationTabs} />
           </motion.div>
         </AnimatePresence>
       </div>

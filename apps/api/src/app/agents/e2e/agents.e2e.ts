@@ -725,10 +725,26 @@ describe('Agents API - /agents #novu-v2', () => {
       await prodSession.testAgent.delete(`/v1/agents/${encodeURIComponent(identifier)}`);
     });
 
+    // Members create and delete agents in Development only, so Production is seeded with its own API key.
+    async function createProdAgent(agent: { name: string; identifier: string }) {
+      await prodSession.testAgent
+        .post('/v1/agents')
+        .set('authorization', `ApiKey ${prodSession.environment.apiKeys[0].key}`)
+        .send(agent)
+        .expect(201);
+    }
+
+    async function deleteProdAgent(path: string) {
+      await prodSession.testAgent
+        .delete(path)
+        .set('authorization', `ApiKey ${prodSession.environment.apiKeys[0].key}`)
+        .expect(204);
+    }
+
     it('should reject devBridgeActive=true on production environment', async () => {
       await prodSession.switchToProdEnvironment();
 
-      await prodSession.testAgent.post('/v1/agents').send({ name: 'Prod Agent', identifier: `${identifier}-prod` });
+      await createProdAgent({ name: 'Prod Agent', identifier: `${identifier}-prod` });
 
       const res = await prodSession.testAgent.patch(`/v1/agents/${encodeURIComponent(`${identifier}-prod`)}`).send({
         devBridgeActive: true,
@@ -736,13 +752,13 @@ describe('Agents API - /agents #novu-v2', () => {
 
       expect(res.status).to.equal(403);
 
-      await prodSession.testAgent.delete(`/v1/agents/${encodeURIComponent(`${identifier}-prod`)}`);
+      await deleteProdAgent(`/v1/agents/${encodeURIComponent(`${identifier}-prod`)}`);
     });
 
     it('should reject devBridgeUrl on production environment', async () => {
       await prodSession.switchToProdEnvironment();
 
-      await prodSession.testAgent.post('/v1/agents').send({ name: 'Prod Agent 2', identifier: `${identifier}-prod2` });
+      await createProdAgent({ name: 'Prod Agent 2', identifier: `${identifier}-prod2` });
 
       const res = await prodSession.testAgent.patch(`/v1/agents/${encodeURIComponent(`${identifier}-prod2`)}`).send({
         devBridgeUrl: 'https://example.org',
@@ -750,13 +766,13 @@ describe('Agents API - /agents #novu-v2', () => {
 
       expect(res.status).to.equal(403);
 
-      await prodSession.testAgent.delete(`/v1/agents/${encodeURIComponent(`${identifier}-prod2`)}`);
+      await deleteProdAgent(`/v1/agents/${encodeURIComponent(`${identifier}-prod2`)}`);
     });
 
     it('should allow bridgeUrl on production environment', async () => {
       await prodSession.switchToProdEnvironment();
 
-      await prodSession.testAgent.post('/v1/agents').send({ name: 'Prod Agent 3', identifier: `${identifier}-prod3` });
+      await createProdAgent({ name: 'Prod Agent 3', identifier: `${identifier}-prod3` });
 
       const res = await prodSession.testAgent.patch(`/v1/agents/${encodeURIComponent(`${identifier}-prod3`)}`).send({
         bridgeUrl: 'https://example.com/novu',
@@ -765,7 +781,7 @@ describe('Agents API - /agents #novu-v2', () => {
       expect(res.status).to.equal(200);
       expect(res.body.data.bridgeUrl).to.equal('https://example.com/novu');
 
-      await prodSession.testAgent.delete(`/v1/agents/${encodeURIComponent(`${identifier}-prod3`)}`);
+      await deleteProdAgent(`/v1/agents/${encodeURIComponent(`${identifier}-prod3`)}`);
     });
   });
 });

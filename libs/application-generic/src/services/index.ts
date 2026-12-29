@@ -28,6 +28,7 @@ export * from './http-client';
 export * from './in-memory-lru-cache';
 export * from './in-memory-provider';
 export * from './inbound-mail-logging';
+export * from './job-expiry';
 export {
   MessageInteractionResult,
   MessageInteractionService,
@@ -36,6 +37,7 @@ export {
 export * from './metrics';
 export { MsTeamsTokenService } from './ms-teams-token.service';
 export { NotificationPayloadService } from './notification-payload.service';
+export { ProductionRoleService } from './production-role.service';
 export * from './query-parser';
 export * from './queues';
 export { INovuWorker, ReadinessService } from './readiness';

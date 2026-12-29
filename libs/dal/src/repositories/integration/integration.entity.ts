@@ -3,6 +3,7 @@ import {
   IConfigurations,
   ICredentials,
   IIntegrationVerificationError,
+  InboxTheme,
   IntegrationKindEnum,
 } from '@novu/shared';
 import { ChangePropsValueType } from '../../types/helpers';
@@ -69,6 +70,24 @@ export class IntegrationEntity {
   rules?: object | null;
 
   connected?: boolean;
+
+  /**
+   * In-App only: the app session that set `connected`. Saved once, with `connected`, so the agent setup knows which
+   * subscriber the user's own app shows and where that app runs.
+   */
+  firstConnection?: {
+    /** The subscriber id the app gave `<Inbox />`. */
+    subscriberId: string;
+    _subscriberId: string;
+    /** The origin of the app, for example `http://localhost:3000`. */
+    origin?: string;
+    /** The context keys of that session, for example `tenant:acme`. The Inbox shows only messages with the same keys. */
+    contextKeys?: string[];
+    /** When the session connected. Absent for a connection from before Novu saved it. */
+    connectedAt?: Date;
+    /** The look of that app's Inbox, as the app reported it after it connected. */
+    theme?: InboxTheme;
+  };
 
   /** Set by "Verify integration" when the provider rejects the saved credentials; removed once they pass or change. */
   verificationError?: IIntegrationVerificationError;

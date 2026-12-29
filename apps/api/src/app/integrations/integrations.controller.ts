@@ -20,24 +20,20 @@ import {
   CalculateLimitNovuIntegration,
   CalculateLimitNovuIntegrationCommand,
   decryptCredentials,
-  FeatureFlagsService,
   GetActiveIntegrations,
   GetActiveIntegrationsCommand,
   GetDecryptedIntegrations,
   IntegrationResponseDto,
+  NoCustomerData,
   OtelSpan,
   PinoLogger,
+  ProductionRoleService,
   RequirePermissions,
 } from '@novu/application-generic';
-import { CommunityOrganizationRepository, type IntegrationEntity, IntegrationRepository } from '@novu/dal';
+import { type IntegrationEntity, IntegrationRepository } from '@novu/dal';
 import {
-  ApiAuthSchemeEnum,
-  ApiServiceLevelEnum,
   ChannelTypeEnum,
   ChatProviderIdEnum,
-  FeatureFlagsKeysEnum,
-  FeatureNameEnum,
-  getFeatureForTierAsBoolean,
   isMaskedSecret,
   maskSecretConfigurations,
   maskSecretCredentials,
@@ -59,11 +55,11 @@ import { KeylessAccessible } from '../shared/framework/swagger/keyless.security'
 import { SdkGroupName, SdkMethodName } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
 import { CONNECTION_RESULT_CSP } from '../shared/html/connection-result-page';
+import { CredentialsView, CredentialsViewService } from '../shared/services/credentials-view.service';
 import {
   assertEnvironmentScopedAccess,
   isEnvironmentScopedAuthScheme,
   isEnvironmentScopedListScheme,
-  isInternalAuthScheme,
 } from '../shared/utils/auth.utils';
 import { ConfigureTelegramWebhookCommand } from '../telegram-linking/configure-telegram-webhook/configure-telegram-webhook.command';
 import { ConfigureTelegramWebhook } from '../telegram-linking/configure-telegram-webhook/configure-telegram-webhook.usecase';
@@ -100,6 +96,7 @@ import {
 import { WhatsAppEmbeddedSignupAvailabilityResponseDto } from './dtos/whatsapp-embedded-signup-availability.dto';
 import { IssueWhatsAppSignupLinkRequestDto, IssueWhatsAppSignupLinkResponseDto } from './dtos/whatsapp-signup-link.dto';
 import { WhatsAppValidateTokenRequestDto, WhatsAppValidateTokenResponseDto } from './dtos/whatsapp-validate-token.dto';
+import { RestrictProductionIntegrations } from './integration-role.guard';
 import { AutoConfigureIntegrationCommand } from './usecases/auto-configure-integration/auto-configure-integration.command';
 import { AutoConfigureIntegration } from './usecases/auto-configure-integration/auto-configure-integration.usecase';
 import { AzureSetupOauthCallbackCommand } from './usecases/azure-setup-oauth-callback/azure-setup-oauth-callback.command';
@@ -182,13 +179,12 @@ export class IntegrationsController {
     private setIntegrationAsPrimaryUsecase: SetIntegrationAsPrimary,
     private removeIntegrationUsecase: RemoveIntegration,
     private calculateLimitNovuIntegration: CalculateLimitNovuIntegration,
-    private organizationRepository: CommunityOrganizationRepository,
     private generateChatOauthUrlUsecase: GenerateChatOauthUrl,
     private generateConnectOauthUrlUsecase: GenerateConnectOauthUrl,
     private generateLinkUserOauthUrlUsecase: GenerateLinkUserOauthUrl,
     private chatOauthCallbackUsecase: ChatOauthCallback,
     private slackQuickSetupUsecase: SlackQuickSetup,
-    private featureFlagsService: FeatureFlagsService,
+    private credentialsViewService: CredentialsViewService,
     private generateMsTeamsArmTemplateUsecase: GenerateMsTeamsArmTemplate,
     private getMsTeamsArmTemplateUsecase: GetMsTeamsArmTemplate,
     private generateAzureSetupOauthUrlUsecase: GenerateAzureSetupOauthUrl,
@@ -209,12 +205,27 @@ export class IntegrationsController {
     private issueTelegramMobileLinkUsecase: IssueTelegramMobileLink,
     private configureTelegramWebhookUsecase: ConfigureTelegramWebhook,
     private integrationRepository: IntegrationRepository,
+    private productionRole: ProductionRoleService,
     private logger: PinoLogger
   ) {
     this.logger.setContext(IntegrationsController.name);
   }
 
+  /** The lists span environments, and only Owners and Admins get the credentials saved in Production. */
+  private async presentList<T extends PresentableIntegration & { _environmentId: string }>(
+    user: UserSessionData,
+    view: CredentialsView,
+    integrations: T[]
+  ): Promise<T[]> {
+    const isRestrictedIn = view === 'none' ? () => true : await this.productionRole.getRestrictedEnvironments(user);
+
+    return integrations.map((integration) =>
+      presentDecrypted(isRestrictedIn(integration._environmentId) ? 'none' : view, integration)
+    );
+  }
+
   @Get('/')
+  @NoCustomerData('integration settings')
   @OAuthAccessible()
   @ApiOkResponse({
     type: [IntegrationResponseDto],
@@ -230,7 +241,7 @@ export class IntegrationsController {
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_READ)
   async listIntegrations(@UserSession() user: UserSessionData): Promise<IntegrationResponseDto[]> {
-    const credentialsView = await this.getCredentialsView(user);
+    const credentialsView = await this.credentialsViewService.getCredentialsView(user);
 
     const integrations = await this.getIntegrationsUsecase.execute(
       GetIntegrationsCommand.create({
@@ -242,10 +253,11 @@ export class IntegrationsController {
       })
     );
 
-    return integrations.map((integration) => presentDecrypted(credentialsView, integration));
+    return this.presentList(user, credentialsView, integrations);
   }
 
   @Get('/active')
+  @NoCustomerData('integration settings')
   @OAuthAccessible()
   @ApiOkResponse({
     type: [IntegrationResponseDto],
@@ -261,7 +273,7 @@ export class IntegrationsController {
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_READ)
   async getActiveIntegrations(@UserSession() user: UserSessionData): Promise<IntegrationResponseDto[]> {
-    const credentialsView = await this.getCredentialsView(user);
+    const credentialsView = await this.credentialsViewService.getCredentialsView(user);
 
     const integrations = await this.getActiveIntegrationsUsecase.execute(
       GetActiveIntegrationsCommand.create({
@@ -273,10 +285,11 @@ export class IntegrationsController {
       })
     );
 
-    return integrations.map((integration) => presentDecrypted(credentialsView, integration));
+    return this.presentList(user, credentialsView, integrations);
   }
 
   @Get('/webhook/provider/:providerOrIntegrationId/status')
+  @NoCustomerData('whether the provider supports webhooks')
   @ApiOkResponse({
     type: Boolean,
     description: 'The status of the webhook for the provider requested',
@@ -306,6 +319,7 @@ export class IntegrationsController {
   }
 
   @Post('/')
+  @NoCustomerData('the new integration’s settings')
   @ApiResponse(IntegrationResponseDto, 201)
   @ApiOperation({
     summary: 'Create an integration',
@@ -314,6 +328,7 @@ export class IntegrationsController {
   })
   @ExternalApiAccessible()
   @KeylessAccessible()
+  @RestrictProductionIntegrations({ namesEnvironment: true })
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async createIntegration(
@@ -323,7 +338,7 @@ export class IntegrationsController {
     try {
       assertEnvironmentScopedAccess(user.scheme, user.environmentId, body._environmentId);
 
-      const credentialsView = await this.getCredentialsView(user);
+      const credentialsView = await this.credentialsViewService.getCredentialsView(user);
       const integration = await this.createIntegrationUsecase.execute(
         CreateIntegrationCommand.create({
           userId: user._id,
@@ -356,6 +371,7 @@ export class IntegrationsController {
   }
 
   @Put('/:integrationId')
+  @NoCustomerData('the updated integration’s settings')
   @ApiResponse(IntegrationResponseDto)
   @ApiNotFoundResponse({
     description: 'The integration with the integrationId provided does not exist in the database.',
@@ -366,6 +382,7 @@ export class IntegrationsController {
     Each provider supports different credentials, check the provider documentation for more details. Only integration metadata is returned, credentials field is returned as an empty object.`,
   })
   @ExternalApiAccessible()
+  @RestrictProductionIntegrations({ namesEnvironment: true })
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async updateIntegrationById(
@@ -376,7 +393,7 @@ export class IntegrationsController {
     try {
       assertEnvironmentScopedAccess(user.scheme, user.environmentId, body._environmentId);
 
-      const credentialsView = await this.getCredentialsView(user);
+      const credentialsView = await this.credentialsViewService.getCredentialsView(user);
       const integration = await this.updateIntegrationUsecase.execute(
         UpdateIntegrationCommand.create({
           userId: user._id,
@@ -407,6 +424,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationId/auto-configure')
+  @NoCustomerData('the integration’s webhook settings')
   @ApiResponse(AutoConfigureIntegrationResponseDto, 200)
   @ApiNotFoundResponse({
     description: 'The integration with the integrationId provided does not exist in the database.',
@@ -417,6 +435,7 @@ export class IntegrationsController {
     This will automatically generate required webhook signing keys and configure webhook endpoints. Only integration metadata is returned, credentials field is returned as an empty object.`,
   })
   @ExternalApiAccessible()
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async autoConfigureIntegration(
@@ -438,7 +457,7 @@ export class IntegrationsController {
     }
 
     // The usecase works on the decrypted integration, so its secrets are masked or dropped here.
-    const credentialsView = await this.getCredentialsView(user);
+    const credentialsView = await this.credentialsViewService.getCredentialsView(user);
     const integration = presentDecrypted(credentialsView, {
       ...result.integration,
       credentials: credentialsView === 'none' ? {} : result.integration.credentials,
@@ -448,6 +467,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationId/set-primary')
+  @NoCustomerData('the primary integration’s settings')
   @HttpCode(HttpStatus.OK)
   @OAuthAccessible()
   @ApiResponse(IntegrationResponseDto)
@@ -462,6 +482,7 @@ export class IntegrationsController {
     Only integration metadata is returned, credentials field is returned as an empty object.`,
   })
   @ExternalApiAccessible()
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   @SdkMethodName('setAsPrimary')
@@ -469,7 +490,7 @@ export class IntegrationsController {
     @UserSession() user: UserSessionData,
     @Param('integrationId') integrationId: string
   ): Promise<IntegrationResponseDto> {
-    const credentialsView = await this.getCredentialsView(user);
+    const credentialsView = await this.credentialsViewService.getCredentialsView(user);
     const integration = await this.setIntegrationAsPrimaryUsecase.execute(
       SetIntegrationAsPrimaryCommand.create({
         userId: user._id,
@@ -484,6 +505,7 @@ export class IntegrationsController {
   }
 
   @Delete('/:integrationId')
+  @NoCustomerData('the remaining integration settings without credentials')
   @OAuthAccessible()
   @ApiResponse(IntegrationResponseDto, 200, true)
   @ApiOperation({
@@ -493,6 +515,7 @@ export class IntegrationsController {
   })
   @ExternalApiAccessible()
   @KeylessAccessible()
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async removeIntegration(
@@ -522,6 +545,7 @@ export class IntegrationsController {
   }
 
   @Get('/:channelType/limit')
+  @NoCustomerData('the novu provider’s message limit and count')
   @ApiExcludeEndpoint()
   @OtelSpan()
   @RequireAuthentication()
@@ -546,6 +570,7 @@ export class IntegrationsController {
   }
 
   @Get('/in-app/status')
+  @NoCustomerData('whether the in-app onboarding is active')
   @ApiExcludeEndpoint()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_READ)
@@ -559,6 +584,7 @@ export class IntegrationsController {
   }
 
   @Get('/:integrationId/msteams-arm-template/deploy-url')
+  @NoCustomerData('an azure deploy url')
   @ApiOkResponse({
     description: 'Signed Azure Portal "Deploy to Azure" URL for the MS Teams ARM template.',
   })
@@ -589,6 +615,7 @@ export class IntegrationsController {
    * no session cookie is available because Azure's servers make this request, not the browser.
    */
   @Get('/:integrationId/msteams-arm-template')
+  @NoCustomerData('an azure arm template for the ms teams bot')
   @ApiExcludeEndpoint()
   @ApiOperation({ summary: 'Serve MS Teams ARM template JSON (signed)' })
   async getMsTeamsArmTemplateJson(
@@ -613,6 +640,7 @@ export class IntegrationsController {
    * on the user's behalf via Microsoft Graph.
    */
   @Get('/:integrationId/msteams-azure-setup/oauth-url')
+  @NoCustomerData('an azure oauth url')
   @ApiOkResponse({
     description: 'Azure AD OAuth URL for the Quick Setup flow (Novu creates the app registration).',
   })
@@ -622,6 +650,7 @@ export class IntegrationsController {
       'Returns an Azure AD OAuth URL that authorizes Novu to create an App Registration and client secret on your behalf via Microsoft Graph.',
   })
   @ApiExcludeEndpoint()
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async getAzureSetupOauthUrl(
@@ -643,11 +672,15 @@ export class IntegrationsController {
   /**
    * "Verify integration" from the integration store: checks the stored credentials against the provider
    * with a read-only call (retrying transient failures) and reports the outcome. It changes nothing itself.
-   * Credentials in the body, such as a replacement not saved yet, are checked in place of the stored ones.
+   * Credentials in the body, such as a replacement not saved yet, are checked in place of the stored ones. A mask
+   * there stands for the stored secret, which then goes to the host the caller names, so it takes the same role as a
+   * change.
    */
   @Post('/:integrationId/test-connection')
+  @NoCustomerData('the integration’s connection status')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async testIntegrationConnection(
@@ -671,6 +704,7 @@ export class IntegrationsController {
    * Setup OAuth flow.
    */
   @Get('/:integrationId/msteams-health')
+  @NoCustomerData('ms teams setup health checks')
   @ApiOkResponse({
     description: 'Per-checkpoint health status for an MS Teams integration after Quick Setup.',
   })
@@ -711,6 +745,7 @@ export class IntegrationsController {
    * Returns a self-closing script that posts a message to the opener tab and closes itself.
    */
   @Get('/chat/oauth/azure-setup/callback')
+  @NoCustomerData('a popup page with the azure setup result')
   @ApiExcludeEndpoint()
   @ApiOperation({ summary: 'Azure Quick Setup OAuth callback' })
   async handleAzureSetupOauthCallback(
@@ -766,6 +801,7 @@ export class IntegrationsController {
    * @deprecated Use POST /integrations/channel-connections/oauth or POST /integrations/channel-endpoints/oauth instead.
    */
   @Post('/chat/oauth')
+  @NoCustomerData('a chat oauth url')
   @ApiResponse(GenerateChatOAuthUrlResponseDto, 201)
   @ApiOperation({
     summary: 'Generate chat OAuth URL',
@@ -803,6 +839,7 @@ export class IntegrationsController {
   }
 
   @Post('/channel-connections/oauth')
+  @NoCustomerData('a chat oauth url')
   @ApiResponse(GenerateChatOAuthUrlResponseDto, 201)
   @ApiOperation({
     summary: 'Generate OAuth URL for a workspace/tenant connection',
@@ -837,6 +874,7 @@ export class IntegrationsController {
   }
 
   @Post('/channel-endpoints/oauth')
+  @NoCustomerData('a chat oauth url')
   @ApiResponse(GenerateChatOAuthUrlResponseDto, 201)
   @ApiOperation({
     summary: 'Generate OAuth URL to link a subscriber user identity',
@@ -868,6 +906,7 @@ export class IntegrationsController {
   }
 
   @Get('/chat/oauth/callback')
+  @NoCustomerData('a connection result page or a redirect')
   @ApiOperation({
     summary: 'Handle chat OAuth callback',
     description: `Generic OAuth callback handler for all chat integrations (Slack, Teams, Webex, etc.).
@@ -939,6 +978,7 @@ export class IntegrationsController {
    * form can offer them. The key comes from the form, before any integration exists, and is not stored.
    */
   @Post('/mailgun/domains')
+  @NoCustomerData('the mailgun account’s sending domains')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -962,6 +1002,7 @@ export class IntegrationsController {
    * integration exists, and is not stored.
    */
   @Post('/postmark/server')
+  @NoCustomerData('the postmark server and its sender addresses')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -984,6 +1025,7 @@ export class IntegrationsController {
    * confirm the key and offer a sender. The key comes from the form, before any integration exists, and is not stored.
    */
   @Post('/brevo/account')
+  @NoCustomerData('the brevo account and its sender addresses')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -1002,6 +1044,7 @@ export class IntegrationsController {
   }
 
   @Post('/whatsapp/validate-token')
+  @NoCustomerData('the whatsapp token’s scopes and business account')
   @ApiResponse(WhatsAppValidateTokenResponseDto, 200)
   @ApiOperation({
     summary: 'Validate WhatsApp Business credentials inline',
@@ -1027,6 +1070,7 @@ export class IntegrationsController {
   }
 
   @Post('/whatsapp/embedded-signup')
+  @NoCustomerData('the whatsapp integration’s signup result')
   @ApiResponse(WhatsAppEmbeddedSignupResponseDto, 200)
   @ApiOperation({
     summary: 'Complete WhatsApp Embedded Signup',
@@ -1034,6 +1078,7 @@ export class IntegrationsController {
       'Exchanges a Meta Embedded Signup authorization code for a business integration token, saves WhatsApp credentials on the integration, registers the phone number when possible, and configures the agent webhook with Meta.',
   })
   @ApiExcludeEndpoint()
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   @HttpCode(HttpStatus.OK)
@@ -1056,6 +1101,7 @@ export class IntegrationsController {
   }
 
   @Get('/whatsapp/embedded-signup/availability')
+  @NoCustomerData('whether whatsapp embedded signup is available')
   @ApiResponse(WhatsAppEmbeddedSignupAvailabilityResponseDto, 200)
   @ApiOperation({
     summary: 'Check WhatsApp Embedded Signup availability',
@@ -1080,6 +1126,7 @@ export class IntegrationsController {
   }
 
   @Post('/whatsapp/signup-link')
+  @NoCustomerData('a whatsapp signup link')
   @ApiResponse(IssueWhatsAppSignupLinkResponseDto, 200)
   @ApiOperation({
     summary: 'Issue a public WhatsApp Embedded Signup link',
@@ -1090,6 +1137,7 @@ export class IntegrationsController {
   @ApiExcludeEndpoint()
   @ExternalApiAccessible()
   @KeylessAccessible()
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   @HttpCode(HttpStatus.OK)
@@ -1109,6 +1157,7 @@ export class IntegrationsController {
   }
 
   @Post('/channel-endpoints/link')
+  @NoCustomerData('a chat link url for the subscriber to open')
   @ExternalApiAccessible()
   @KeylessAccessible()
   @HttpCode(HttpStatus.OK)
@@ -1171,6 +1220,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationIdentifier/webhook/configure')
+  @NoCustomerData('the telegram webhook url and bot username')
   @ExternalApiAccessible()
   @KeylessAccessible()
   @HttpCode(HttpStatus.OK)
@@ -1182,6 +1232,7 @@ export class IntegrationsController {
       'Telegram is the only supported provider initially.',
   })
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   async configureIntegrationWebhook(
     @UserSession() user: UserSessionData,
@@ -1221,6 +1272,7 @@ export class IntegrationsController {
 
   // Declared before '/:integrationIdentifier/mobile-link', which would otherwise take 'telegram' as an identifier.
   @Post('/telegram/mobile-link')
+  @NoCustomerData('a telegram setup link')
   @ApiResponse(IssueIntegrationStoreTelegramMobileLinkResponseDto, 200)
   @ApiOperation({
     summary: 'Issue a short-lived Telegram mobile setup link for the integration store',
@@ -1228,6 +1280,7 @@ export class IntegrationsController {
       'Returns an opaque, single-use, short-lived setup token plus a mobile URL. The visitor pastes the BotFather token on the linked landing page and the consume endpoint creates a brand-new Telegram integration in the current environment.',
   })
   @ApiExcludeEndpoint()
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   @HttpCode(HttpStatus.OK)
@@ -1244,6 +1297,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationIdentifier/mobile-link')
+  @NoCustomerData('a telegram setup link')
   @ExternalApiAccessible()
   @KeylessAccessible()
   @HttpCode(HttpStatus.OK)
@@ -1256,6 +1310,7 @@ export class IntegrationsController {
       'Telegram is the only supported provider initially.',
   })
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   async createIntegrationMobileLink(
     @UserSession() user: UserSessionData,
@@ -1296,6 +1351,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationId/slack-quick-setup')
+  @NoCustomerData('the created slack app id')
   @ExternalApiAccessible()
   @ApiResponse(SlackQuickSetupResponseDto, 201)
   @ApiOperation({
@@ -1304,6 +1360,7 @@ export class IntegrationsController {
   })
   @ApiExcludeEndpoint()
   @KeylessAccessible()
+  @RestrictProductionIntegrations()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
   async slackQuickSetup(
@@ -1327,6 +1384,7 @@ export class IntegrationsController {
   }
 
   @Post('/:integrationId/slack-test-message')
+  @NoCustomerData('an acknowledgement')
   @ApiExcludeEndpoint()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
@@ -1351,6 +1409,7 @@ export class IntegrationsController {
    * the provider and credentials the form holds. Nothing is saved, and the same recipients and per-user limit apply.
    */
   @Post('/test-message')
+  @NoCustomerData('an acknowledgement with the team member’s own address')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -1378,6 +1437,7 @@ export class IntegrationsController {
    * number they type. The caller never picks the content.
    */
   @Post('/:integrationId/test-message')
+  @NoCustomerData('an acknowledgement with the team member’s own address')
   @HttpCode(HttpStatus.OK)
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -1431,70 +1491,7 @@ export class IntegrationsController {
 
     return restored.apiToken;
   }
-
-  /**
-   * How this caller sees stored secrets: not at all, masked (`IS_INTEGRATION_CREDENTIALS_MASK_ENABLED` on), or in
-   * full. Independent of which Integration Store the dashboard renders; a mask sent back on save is restored.
-   */
-  private async getCredentialsView(user: UserSessionData): Promise<CredentialsView> {
-    if (!(await this.canUserAccessCredentials(user))) {
-      return 'none';
-    }
-
-    const isCredentialsMaskEnabled = await this.featureFlagsService.getFlag({
-      organization: { _id: user.organizationId },
-      user: { _id: user._id },
-      key: FeatureFlagsKeysEnum.IS_INTEGRATION_CREDENTIALS_MASK_ENABLED,
-      defaultValue: false,
-    });
-
-    return isCredentialsMaskEnabled ? 'masked' : 'full';
-  }
-
-  private async canUserAccessCredentials(user: UserSessionData): Promise<boolean> {
-    /*
-     * API-key, keyless, OAuth, and internal (service) auth must never receive decrypted provider credentials,
-     * regardless of RBAC state. API keys grant ALL_PERMISSIONS in `community.auth.service.ts`,
-     * which would otherwise allow the RBAC path below to succeed and leak every stored
-     * provider secret to any caller holding an environment API key or OAuth token.
-     */
-    if (
-      user.scheme === ApiAuthSchemeEnum.API_KEY ||
-      user.scheme === ApiAuthSchemeEnum.KEYLESS ||
-      user.scheme === ApiAuthSchemeEnum.OAUTH2 ||
-      isInternalAuthScheme(user.scheme)
-    ) {
-      return false;
-    }
-
-    const organization = await this.organizationRepository.findOne({
-      _id: user.organizationId,
-    });
-
-    const [isRbacFlagEnabled, isRbacFeatureEnabled] = await Promise.all([
-      this.featureFlagsService.getFlag({
-        organization: { _id: user.organizationId },
-        user: { _id: user._id },
-        key: FeatureFlagsKeysEnum.IS_RBAC_ENABLED,
-        defaultValue: false,
-      }),
-      getFeatureForTierAsBoolean(
-        FeatureNameEnum.ACCOUNT_ROLE_BASED_ACCESS_CONTROL_BOOLEAN,
-        organization?.apiServiceLevel || ApiServiceLevelEnum.FREE
-      ),
-    ]);
-
-    const isRbacEnabled = isRbacFlagEnabled && isRbacFeatureEnabled;
-
-    if (!isRbacEnabled) {
-      return true;
-    }
-
-    return user.permissions.includes(PermissionsEnum.INTEGRATION_WRITE);
-  }
 }
-
-type CredentialsView = 'none' | 'masked' | 'full';
 
 type PresentableIntegration = { providerId: string; credentials?: object; configurations?: object };
 
@@ -1503,7 +1500,7 @@ function presentDecrypted<T extends PresentableIntegration>(view: CredentialsVie
   if (view === 'masked') return withDecryptedSecretsMasked(integration);
   if (view === 'full') return integration;
 
-  return GetDecryptedIntegrations.withoutConfigurationSecrets(integration);
+  return GetDecryptedIntegrations.withoutConfigurationSecrets({ ...integration, credentials: {} });
 }
 
 /** An integration as the repository returns it, with its credentials still encrypted, as the caller sees it. */

@@ -95,7 +95,7 @@ export class TriggerBroadcast extends TriggerBase {
           organization: command.organizationId,
           triggerIdentifier: command.identifier,
           userId: command.userId,
-          error: e,
+          err: e,
         },
         'Unexpected error has occurred when processing broadcast'
       );
@@ -129,8 +129,9 @@ export class TriggerBroadcast extends TriggerBase {
         raw_data: rawData ? JSON.stringify(rawData) : null,
         status,
         entity_id: command.requestId,
-        workflow_run_identifier: command.template.triggers[0].identifier,
-        workflow_id: command.template._id,
+        workflow_run_identifier: command.identifier,
+        // Bridge workflows are not stored, so they have no _id.
+        workflow_id: command.template._id ?? '',
         provider_id: '',
       };
 
@@ -138,7 +139,7 @@ export class TriggerBroadcast extends TriggerBase {
     } catch (error) {
       this.logger.error(
         {
-          error,
+          err: error,
           eventType,
           transactionId: command.transactionId,
           organizationId: command.organizationId,

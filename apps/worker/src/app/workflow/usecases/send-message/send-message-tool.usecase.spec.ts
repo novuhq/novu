@@ -1,6 +1,6 @@
-import { ToolFactory } from '@novu/application-generic';
+import { DetailEnum, ToolFactory } from '@novu/application-generic';
 import { ExecuteOutput } from '@novu/framework/internal';
-import { ChannelTypeEnum, INTEGRATION_OVERRIDES_OUTPUT_KEY, ToolProviderIdEnum } from '@novu/shared';
+import { ChannelTypeEnum, FILTERED_VALUE, INTEGRATION_OVERRIDES_OUTPUT_KEY, ToolProviderIdEnum } from '@novu/shared';
 import { ENDPOINT_TYPES } from '@novu/stateless';
 import { expect } from 'chai';
 import sinon from 'sinon';
@@ -159,6 +159,33 @@ describe('SendMessageTool - Opsgenie endpoint-routed send path', () => {
     expect(sendArgs.stepId).to.equal('step_1');
     expect(sendArgs.content).to.equal('alert body');
   });
+
+  it("stores the message's payload and overrides filtered and sends the real values", async () => {
+    const loginLink = 'https://novu.co/login?token=abc';
+    const { usecase, messageRepository } = buildUsecase({
+      endpointGroups: [
+        {
+          integrationIdentifier: 'opsgenie-main',
+          providerId: ToolProviderIdEnum.Opsgenie,
+          channelData: [opsgenieChannelData],
+        },
+      ],
+    });
+    const sendStub = sinon.stub().resolves({ id: 'alert_1' });
+    sinon.stub(ToolFactory.prototype, 'getHandler').returns({ send: sendStub } as never);
+    const command = buildCommand();
+    command.payload = { loginLink, name: 'Ada' };
+    // Read as `overrides[integration.channel]`, a key `TriggerOverrides` doesn't declare.
+    command.overrides = { tool: { customData: { loginLink } } } as never;
+    command.job.sensitiveFields = ['loginLink'];
+
+    await usecase.execute(command);
+
+    const stored = messageRepository.create.firstCall.args[0];
+    expect(stored.payload).to.deep.equal({ loginLink: FILTERED_VALUE, name: 'Ada' });
+    expect(stored.overrides).to.deep.equal({ customData: { loginLink: FILTERED_VALUE } });
+    expect(sendStub.firstCall.args[0].customData).to.deep.equal({ loginLink });
+  });
 });
 
 describe('SendMessageTool - Webhook static vs dynamic routing', () => {
@@ -307,6 +334,24 @@ describe('SendMessageTool - Webhook static vs dynamic routing', () => {
     expect(result.status).to.equal(SendMessageStatus.SUCCESS);
     sinon.assert.calledOnce(sendStub);
     expect(sendStub.firstCall.args[0].channelData).to.equal(undefined);
+  });
+
+  it('records the webhook provider on the sent trace when the job snapshot is another tool provider', async () => {
+    const { usecase, createExecutionDetails } = buildUsecase({ integration: buildWebhookIntegration('static') });
+    sinon.stub(ToolFactory.prototype, 'getHandler').returns({ send: sinon.stub().resolves({ status: 200 }) } as never);
+    const command = buildCommand();
+    command.job.providerId = ToolProviderIdEnum.PagerDuty;
+
+    const result = await usecase.execute(command);
+
+    expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+
+    const sentTrace = createExecutionDetails.execute
+      .getCalls()
+      .map((call) => call.args[0])
+      .find((detail) => detail.detail === DetailEnum.MESSAGE_SENT);
+
+    expect(sentTrace?.providerId).to.equal(ToolProviderIdEnum.Webhook);
   });
 
   it('sends once with channelData undefined when routingMode is missing (defaults to static)', async () => {

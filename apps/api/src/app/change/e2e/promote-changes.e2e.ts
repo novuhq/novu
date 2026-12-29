@@ -754,6 +754,53 @@ describe('Promote changes #novu-v0', () => {
     });
   });
 
+  describe('Bulk apply', () => {
+    it('should return 400 for change ids that are not valid object ids', async () => {
+      const { status } = await session.testAgent
+        .post('/v1/changes/bulk/apply')
+        .send({ changeIds: ['not-a-valid-change-id'] });
+
+      expect(status).to.equal(400);
+    });
+
+    it('should return 400 when more than 100 change ids are sent', async () => {
+      const changeIds = Array.from({ length: 101 }, () => ChangeRepository.createObjectId());
+
+      const { status } = await session.testAgent.post('/v1/changes/bulk/apply').send({ changeIds });
+
+      expect(status).to.equal(400);
+    });
+
+    it('should apply the given changes and skip ids that do not exist', async () => {
+      const { body } = await session.testAgent.post('/v1/workflows').send({
+        name: 'bulk apply workflow',
+        notificationGroupId: session.notificationGroups[0]._id,
+        steps: [],
+      });
+      const workflowId = body.data._id;
+
+      const changes = await changeRepository.find({
+        _environmentId: session.environment._id,
+        _organizationId: session.organization._id,
+        _entityId: workflowId,
+        enabled: false,
+      });
+      expect(changes.length).to.be.greaterThan(0);
+
+      const { status } = await session.testAgent
+        .post('/v1/changes/bulk/apply')
+        .send({ changeIds: [...changes.map((change) => change._id), ChangeRepository.createObjectId()] });
+
+      expect(status).to.equal(201);
+
+      const prodWorkflow = await notificationTemplateRepository.findOne({
+        _environmentId: prodEnv._id,
+        _parentId: workflowId,
+      });
+      expect(prodWorkflow?.name).to.equal('bulk apply workflow');
+    });
+  });
+
   async function getProductionEnvironment(): Promise<EnvironmentEntity> {
     const production = await environmentRepository.findOne({
       _parentId: session.environment._id,

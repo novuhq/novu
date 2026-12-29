@@ -18,6 +18,7 @@ import type {
   WebChatRequestBody,
   WebChatSession,
   WebChatThreadId,
+  WebChatWebhookOptions,
 } from './types.js';
 import {
   ADAPTER_NAME,
@@ -135,14 +136,14 @@ export class NovuWebChatAdapterImpl implements Adapter<WebChatThreadId, WebChatR
     return true;
   }
 
-  async handleWebhook(request: Request, options?: WebhookOptions): Promise<Response> {
+  async handleWebhook(request: Request, options?: WebChatWebhookOptions): Promise<Response> {
     if (!this.chat) {
       throw new Error('Adapter not initialized. Call initialize() first.');
     }
 
-    const session = await this.verifySession(request);
-    if (session instanceof Response) {
-      return session;
+    const { verifiedSession: session, ...webhookOptions } = options ?? {};
+    if (!session) {
+      return jsonResponse({ message: 'Unauthorized' }, 401);
     }
 
     const body = await this.parseRequestBody(request);
@@ -157,30 +158,14 @@ export class NovuWebChatAdapterImpl implements Adapter<WebChatThreadId, WebChatR
 
     switch (kind.type) {
       case 'message':
-        return this.handleMessageIngress(kind, session, body, options);
+        return this.handleMessageIngress(kind, session, body, webhookOptions);
       case 'action':
-        return this.handleActionIngress(kind, session, body, options);
+        return this.handleActionIngress(kind, session, body, webhookOptions);
       default: {
         const _exhaustive: never = kind;
 
         return _exhaustive;
       }
-    }
-  }
-
-  /** Auth edge — same role as Slack signature / Telegram secret token checks. */
-  private async verifySession(request: Request): Promise<WebChatSession | Response> {
-    try {
-      const session = await this.config.verifySession(request);
-      if (!session) {
-        return jsonResponse({ message: 'Unauthorized' }, 401);
-      }
-
-      return session;
-    } catch (err) {
-      console.error('[chat-adapter-web-chat] verifySession threw', err);
-
-      return jsonResponse({ message: 'Unauthorized' }, 401);
     }
   }
 

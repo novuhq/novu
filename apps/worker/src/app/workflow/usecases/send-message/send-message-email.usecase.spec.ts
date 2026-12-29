@@ -6,6 +6,7 @@ import {
   ChannelTypeEnum,
   EmailProviderIdEnum,
   ExecutionDetailsStatusEnum,
+  FILTERED_VALUE,
   SeverityLevelEnum,
 } from '@novu/shared';
 import { expect } from 'chai';
@@ -16,7 +17,7 @@ import { SendMessageStatus } from './send-message-type.usecase';
 
 class TestSendMessageEmail extends SendMessageEmail {
   public logSelectedIntegration(job: JobEntity, selection: IntegrationSelectionResult): Promise<void> {
-    return this.sendSelectedIntegrationExecution(job, selection);
+    return this.recordSelectedIntegration(job, selection);
   }
 
   public integrationFilterData(command: SendMessageChannelCommand) {
@@ -71,7 +72,7 @@ describe('SendMessageEmail - email-webhook payloadDetails', () => {
     sinon.stub(usecase as never, 'processVariants').resolves(undefined);
     sinon.stub(usecase as never, 'getOverrideLayoutId').resolves(undefined);
     if (stubSelectionExecution) {
-      sinon.stub(usecase as never, 'sendSelectedIntegrationExecution').resolves(undefined);
+      sinon.stub(usecase as never, 'recordSelectedIntegration').resolves(undefined);
     }
     sinon.stub(usecase as never, 'initiateTranslations').resolves(undefined);
     sinon.stub(usecase as never, 'storeContent').returns(false);
@@ -210,7 +211,7 @@ describe('SendMessageEmail - email-webhook payloadDetails', () => {
   });
 
   it('records the selected provider on the sent trace when the job snapshot is Novu Email', async () => {
-    const { usecase, createExecutionDetails } = buildUsecase();
+    const { usecase, createExecutionDetails } = buildUsecase(false);
     const command = buildCommand({ bridgeBody: renderedEmailBody });
     command.job.providerId = EmailProviderIdEnum.Novu;
 
@@ -415,7 +416,7 @@ describe('SendMessageEmail - agent sender / reply-to precedence', () => {
     });
     sinon.stub(usecase as never, 'processVariants').resolves(undefined);
     sinon.stub(usecase as never, 'getOverrideLayoutId').resolves(undefined);
-    sinon.stub(usecase as never, 'sendSelectedIntegrationExecution').resolves(undefined);
+    sinon.stub(usecase as never, 'recordSelectedIntegration').resolves(undefined);
     sinon.stub(usecase as never, 'initiateTranslations').resolves(undefined);
     sinon.stub(usecase as never, 'storeContent').returns(false);
     sinon.stub(usecase as never, 'buildEmailProviderOverrides').returns({});
@@ -670,8 +671,10 @@ describe('SendMessageEmail - email recipient overrides', () => {
   const SUBSCRIBER_EMAIL = 'subscriber@test.com';
   const INTEGRATION_FROM = 'integration@test.com';
 
+  let messageRepository: { create: sinon.SinonStub; update: sinon.SinonStub; updateMessageStatus: sinon.SinonStub };
+
   function buildUsecase() {
-    const messageRepository = {
+    messageRepository = {
       create: sinon.stub().resolves({ _id: 'msg_1' }),
       update: sinon.stub().resolves(undefined),
       updateMessageStatus: sinon.stub().resolves(undefined),
@@ -704,7 +707,7 @@ describe('SendMessageEmail - email recipient overrides', () => {
     });
     sinon.stub(usecase as never, 'processVariants').resolves(undefined);
     sinon.stub(usecase as never, 'getOverrideLayoutId').resolves(undefined);
-    sinon.stub(usecase as never, 'sendSelectedIntegrationExecution').resolves(undefined);
+    sinon.stub(usecase as never, 'recordSelectedIntegration').resolves(undefined);
     sinon.stub(usecase as never, 'storeContent').returns(false);
 
     return usecase;
@@ -832,4 +835,37 @@ describe('SendMessageEmail - email recipient overrides', () => {
       expect(send.called).to.equal(false);
     });
   }
+
+  describe('sensitive fields', () => {
+    const LOGIN_LINK = 'https://novu.co/login?token=abc';
+
+    async function sendWithSensitiveFields(sensitiveFields: string[] | undefined) {
+      const send = sinon.stub().resolves({ id: 'provider_send_1' });
+      sinon.stub(MailFactory.prototype, 'getHandler').returns({ send } as never);
+      const command = buildCommand({ customData: { loginLink: LOGIN_LINK } });
+      command.payload = { loginLink: LOGIN_LINK, name: 'Ada' };
+      command.job.sensitiveFields = sensitiveFields;
+
+      const result = await buildUsecase().execute(command);
+
+      return { result, send, command, stored: messageRepository.create.firstCall.args[0] };
+    }
+
+    it("stores the message's payload and overrides filtered and sends the real values", async () => {
+      const { result, send, command, stored } = await sendWithSensitiveFields(['loginLink']);
+
+      expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+      expect(stored.payload).to.deep.equal({ loginLink: FILTERED_VALUE, name: 'Ada' });
+      expect(stored.overrides.customData).to.deep.equal({ loginLink: FILTERED_VALUE });
+      expect(send.firstCall.args[0].customData).to.deep.equal({ loginLink: LOGIN_LINK });
+      expect(command.payload.loginLink).to.equal(LOGIN_LINK);
+    });
+
+    it('stores the values as they are for a run without sensitive fields', async () => {
+      const { stored } = await sendWithSensitiveFields(undefined);
+
+      expect(stored.payload).to.deep.equal({ loginLink: LOGIN_LINK, name: 'Ada' });
+      expect(stored.overrides.customData).to.deep.equal({ loginLink: LOGIN_LINK });
+    });
+  });
 });

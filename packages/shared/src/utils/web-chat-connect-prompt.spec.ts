@@ -96,4 +96,19 @@ describe('web-chat-connect-prompt', () => {
     expect(prompt).not.toContain('to my app');
     expect(prompt).toContain('https://novu.co/agents.md');
   });
+
+  it('names the EU region in the onboarding prompt, so the CLI does not sign in to US Cloud', () => {
+    const prompt = buildOnboardingAgentPrompt('https://eu.api.novu.co');
+
+    expect(prompt).toContain('--region eu');
+    expect(prompt).not.toContain('novu@rc');
+    expect(buildOnboardingAgentPrompt('https://api.novu.co')).not.toContain('--region');
+  });
+
+  it('keeps the staging hint in the onboarding prompt', () => {
+    const prompt = buildOnboardingAgentPrompt(NOVU_STAGING_API_URL);
+
+    expect(prompt).toContain('Use `npx novu@rc` and pass `--region staging`.');
+    expect(prompt).not.toContain('--region eu');
+  });
 });

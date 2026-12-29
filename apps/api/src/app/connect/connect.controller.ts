@@ -8,7 +8,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions } from '@novu/application-generic';
 import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ApiCommonResponses, ApiResponse } from '../shared/framework/response.decorator';
@@ -27,6 +27,7 @@ export class ConnectController {
   constructor(private readonly claimKeylessConnectUsecase: ClaimKeylessConnect) {}
 
   @Post('/claim')
+  @NoCustomerData('the environment id and agent identifier the keyless session moved to')
   @RequirePermissions(PermissionsEnum.ENVIRONMENT_WRITE)
   @HttpCode(HttpStatus.OK)
   @ApiResponse(ClaimKeylessConnectResponseDto)

@@ -1,13 +1,15 @@
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { RiLoopRightLine, RiRefreshLine, RiRepeatOneLine } from 'react-icons/ri';
+import { cn } from '@/utils/ui';
 
 type UpdatedAgoProps = {
   lastUpdated: Date;
   onRefresh: () => Promise<void>;
+  labelClassName?: string;
 };
 
-export function UpdatedAgo({ lastUpdated, onRefresh }: UpdatedAgoProps) {
+export function UpdatedAgo({ lastUpdated, onRefresh, labelClassName }: UpdatedAgoProps) {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -40,7 +42,7 @@ export function UpdatedAgo({ lastUpdated, onRefresh }: UpdatedAgoProps) {
 
   return (
     <div className="flex items-center gap-1.5">
-      <div className="whitespace-nowrap text-xs font-medium leading-4">
+      <div className={cn('whitespace-nowrap text-xs font-medium leading-4', labelClassName)}>
         <span className="text-foreground-400">Updated </span>
         <span className="text-foreground-600">{timeAgo}</span>
       </div>

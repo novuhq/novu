@@ -1,8 +1,8 @@
-import { Check } from 'lucide-react';
+import { Check, Minus } from 'lucide-react';
 import { useRef } from 'react';
 import { cn } from '../../../../../utils/ui';
 import { useKeyboardNavigation } from '../hooks/use-keyboard-navigation';
-import { FilterLoadError as FilterLoadErrorType, FilterOption, SizeType } from '../types';
+import { FilterGroupSelection, FilterLoadError as FilterLoadErrorType, FilterOption, SizeType } from '../types';
 import { BaseFilterContent } from './base-filter-content';
 import { FilterLoadError } from './filter-load-error';
 
@@ -21,6 +21,7 @@ type MultiFilterContentProps = {
   isLoading?: boolean;
   loadError?: FilterLoadErrorType;
   optionLabelClassName?: string;
+  groupSelection?: FilterGroupSelection;
 };
 
 export function MultiFilterContent({
@@ -38,6 +39,7 @@ export function MultiFilterContent({
   isLoading = false,
   loadError,
   optionLabelClassName,
+  groupSelection,
 }: MultiFilterContentProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const { focusedIndex, setFocusedIndex } = useKeyboardNavigation({
@@ -84,11 +86,18 @@ export function MultiFilterContent({
             // An option keeps its group's heading with it, so scrolling up to it shows the heading too.
             return (
               <div key={option.value} data-option-index={index} className="flex flex-col gap-1">
-                {startsGroup && (
-                  <div className="px-1 pb-0.5 pt-1.5 text-[11px] font-medium uppercase leading-4 text-neutral-400">
-                    {option.group}
-                  </div>
-                )}
+                {startsGroup &&
+                  (groupSelection && option.group ? (
+                    <GroupHeading
+                      group={option.group}
+                      state={groupSelection.stateOf(option.group)}
+                      onToggle={groupSelection.onToggle}
+                    />
+                  ) : (
+                    <div className="px-1 pb-0.5 pt-1.5 text-[11px] font-medium uppercase leading-4 text-neutral-400">
+                      {option.group}
+                    </div>
+                  ))}
                 <div
                   onClick={() => onSelect(option.value)}
                   onMouseEnter={() => setFocusedIndex(index)}
@@ -112,5 +121,42 @@ export function MultiFilterContent({
         )}
       </div>
     </BaseFilterContent>
+  );
+}
+
+/**
+ * A group's heading that picks the whole group, drawn like the plain heading with a tick on the right like an option's:
+ * a check when all of the group is picked, a dash when part of it is.
+ */
+function GroupHeading({
+  group,
+  state,
+  onToggle,
+}: {
+  group: string;
+  state: boolean | 'indeterminate';
+  onToggle: (group: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={state === 'indeterminate' ? 'mixed' : state}
+      onClick={() => onToggle(group)}
+      className={cn(
+        'flex items-center rounded-[6px] px-1 pb-0.5 pt-1.5 text-left text-[11px] font-medium uppercase leading-4',
+        'text-neutral-400 outline-none transition-colors duration-150 ease-out',
+        'hover:bg-[#F8F8F8] hover:text-neutral-600 focus-visible:ring-1 focus-visible:ring-neutral-200'
+      )}
+    >
+      <span className="flex-1">{group}</span>
+      {/* The tick zooms in as it swaps, by CSS, so a heading picked or cleared doesn't blink. */}
+      <span
+        key={String(state)}
+        className="ml-auto flex animate-in fade-in-0 zoom-in-50 duration-150 ease-out motion-reduce:animate-none"
+      >
+        {state === true && <Check className="h-2.5 w-2.5 text-neutral-600" />}
+        {state === 'indeterminate' && <Minus className="h-2.5 w-2.5 text-neutral-600" />}
+      </span>
+    </button>
   );
 }

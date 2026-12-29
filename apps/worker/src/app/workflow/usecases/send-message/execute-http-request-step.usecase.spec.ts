@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
-import { SECRET_MASK } from '@novu/shared';
+import { DetailEnum } from '@novu/application-generic';
+import { FILTERED_VALUE, SECRET_MASK } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { ExecuteHttpRequestStep } from './execute-http-request-step.usecase';
@@ -325,6 +326,73 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
     expect(raw.bodyExcerpt).to.contain('"order":{"sku" }');
   });
 
+  it('leaves the excerpt out for a run with sensitive fields, since invalid JSON cannot be filtered', async () => {
+    const { usecase, createExecutionDetails } = buildUsecase({
+      url: 'https://example.com/webhook',
+      method: 'POST',
+      body: '{"order":{"lines":[{"item":{"sku" }}]}}',
+    });
+    const command = buildCommand();
+    command.job.sensitiveFields = ['otp'];
+
+    await usecase.execute(command);
+
+    const raw = JSON.parse(findFailureDetail(createExecutionDetails)?.raw ?? '{}');
+    expect(raw.error).to.contain('Colon expected');
+    expect(raw.hint).to.be.a('string');
+    expect(raw).to.not.have.property('bodyExcerpt');
+  });
+
+  describe('the log of a non-object response', () => {
+    const URL_WITH_TOKEN = 'https://example.com/orders?token=tok_4821&user%5Btoken%5D=tok_4821&page=2';
+
+    async function runWithListResponse(sensitiveFields?: string[]) {
+      const { usecase, httpClientService, createExecutionDetails } = buildUsecase({
+        url: URL_WITH_TOKEN,
+        method: 'GET',
+      });
+      httpClientService.request.resolves({ statusCode: 200, body: '[1,2]', headers: {} });
+      const command = buildCommand();
+      command.job.sensitiveFields = sensitiveFields;
+
+      const result = await usecase.execute(command);
+      const log = createExecutionDetails.execute
+        .getCalls()
+        .map((call) => call.args[0] as { detail: string; raw: string })
+        .find(({ detail }) => detail === DetailEnum.ACTION_STEP_NON_OBJECT_RESPONSE);
+
+      return {
+        result,
+        raw: JSON.parse(log?.raw ?? '{}'),
+        requestedUrl: httpClientService.request.firstCall.args[0].url,
+      };
+    }
+
+    it('holds [filtered] for the matching query values, while the request goes to the real URL', async () => {
+      const { result, raw, requestedUrl } = await runWithListResponse(['token']);
+
+      const filteredUrl = `https://example.com/orders?token=${FILTERED_VALUE}&user%5Btoken%5D=${FILTERED_VALUE}&page=2`;
+      expect(raw.url).to.equal(filteredUrl);
+      expect(raw.message).to.contain(`The endpoint at "${filteredUrl}" returned a non-object response (type: array).`);
+      expect(raw.message).to.not.contain('tok_4821');
+      expect(raw.receivedType).to.equal('array');
+      expect(requestedUrl).to.equal(URL_WITH_TOKEN);
+      expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+    });
+
+    it('keeps the URL when no parameter matches, or the run has no sensitive fields', async () => {
+      for (const sensitiveFields of [['otp'], [], undefined]) {
+        const { raw } = await runWithListResponse(sensitiveFields);
+
+        expect(raw).to.deep.equal({
+          message: `The endpoint at "${URL_WITH_TOKEN}" returned a non-object response (type: array). Subsequent steps that reference this step's output may fail because the framework expects a JSON object. Configure the endpoint to return a JSON object to avoid this issue.`,
+          url: URL_WITH_TOKEN,
+          receivedType: 'array',
+        });
+      }
+    });
+  });
+
   it('runs the HTTP step when a workflow.name skip condition matches', async () => {
     const { usecase, httpClientService, createStepConditionEvaluationDetail } = buildUsecase(
       {
@@ -399,5 +467,64 @@ describe('ExecuteHttpRequestStep - steps namespace', () => {
 
     const requestArgs = httpClientService.request.firstCall.args[0];
     expect(requestArgs.body).to.deep.equal({ workflowName: 'Workflow Actual Name' });
+  });
+
+  describe('a response over the stored size', () => {
+    const largeResponse = JSON.stringify({ user: { otp: '482913' }, blob: 'x'.repeat(12_000) });
+
+    function buildLargeResponseUsecase(controls: Record<string, unknown> = {}) {
+      const built = buildUsecase({ url: 'https://example.com/webhook', method: 'GET', ...controls });
+      built.httpClientService.request.resolves({ statusCode: 200, body: largeResponse, headers: {} });
+
+      return built;
+    }
+
+    function buildCommandWithSensitiveFields() {
+      const command = buildCommand();
+      command.job.sensitiveFields = ['otp'];
+
+      return command;
+    }
+
+    function findRaw(createExecutionDetails: { execute: sinon.SinonStub }, detail: DetailEnum): string | undefined {
+      return createExecutionDetails.execute
+        .getCalls()
+        .map((call) => call.args[0] as { detail: string; raw?: string })
+        .find((args) => args.detail === detail)?.raw;
+    }
+
+    it("stores the step's result with the run's sensitive values filtered before it is truncated", async () => {
+      const { usecase, createExecutionDetails } = buildLargeResponseUsecase();
+
+      const result = await usecase.execute(buildCommandWithSensitiveFields());
+
+      expect(result.status).to.equal(SendMessageStatus.SUCCESS);
+      const raw = findRaw(createExecutionDetails, DetailEnum.STEP_PROCESSED);
+      expect(raw).to.include('"otp":"[filtered]"');
+      expect(raw).to.not.include('482913');
+      expect(raw?.endsWith('... [truncated]')).to.equal(true);
+    });
+
+    it('stores a response that failed schema validation with its sensitive values filtered too', async () => {
+      const { usecase, createExecutionDetails } = buildLargeResponseUsecase({
+        enforceSchemaValidation: true,
+        responseBodySchema: { type: 'object', required: ['orderId'] },
+      });
+
+      const result = await usecase.execute(buildCommandWithSensitiveFields());
+
+      expect(result.status).to.equal(SendMessageStatus.FAILED);
+      const raw = findRaw(createExecutionDetails, DetailEnum.RESPONSE_SCHEMA_VALIDATION_FAILED);
+      expect(raw).to.include('"otp":"[filtered]"');
+      expect(raw).to.not.include('482913');
+    });
+
+    it('keeps the values of a run without sensitive fields', async () => {
+      const { usecase, createExecutionDetails } = buildLargeResponseUsecase();
+
+      await usecase.execute(buildCommand());
+
+      expect(findRaw(createExecutionDetails, DetailEnum.STEP_PROCESSED)).to.include('"otp":"482913"');
+    });
   });
 });

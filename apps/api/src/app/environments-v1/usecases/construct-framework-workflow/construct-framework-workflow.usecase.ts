@@ -20,6 +20,7 @@ import {
   JSONSchemaEntity,
   LocalizationResourceEnum,
   MessageTemplateEntity,
+  NotificationRepository,
   NotificationStepEntity,
   NotificationTemplateEntity,
   NotificationTemplateRepository,
@@ -126,6 +127,25 @@ function getControlSchema(staticStep: NotificationStepEntity): JSONSchemaEntity 
   return controls.schema;
 }
 
+/**
+ * Give every step the request's control values without changing the stored workflow. With the
+ * cache on, `getWorkflow` returns the object shared by every request on this pod, so writing to
+ * its steps would leak one request's controls into another that is running at the same time.
+ */
+export function withRequestControlValues(
+  workflow: NotificationTemplateEntity,
+  controlValues: Record<string, unknown> | undefined
+): NotificationTemplateEntity {
+  if (!controlValues) {
+    return workflow;
+  }
+
+  return {
+    ...workflow,
+    steps: workflow.steps.map((step) => ({ ...step, controlVariables: controlValues })),
+  };
+}
+
 @Injectable()
 export class ConstructFrameworkWorkflow {
   constructor(
@@ -145,6 +165,7 @@ export class ConstructFrameworkWorkflow {
     private throttleOutputRendererUseCase: ThrottleOutputRendererUsecase,
     private inMemoryLRUCacheService: InMemoryLRUCacheService,
     private jobRepository: JobRepository,
+    private notificationRepository: NotificationRepository,
     private createStepConditionEvaluationDetail: CreateStepConditionEvaluationDetail
   ) {
     this.logger.setContext(this.constructor.name);
@@ -159,13 +180,8 @@ export class ConstructFrameworkWorkflow {
     const shouldUseCache =
       command.action === PostActionEnum.EXECUTE && command.environmentType !== EnvironmentTypeEnum.DEV;
 
-    const dbWorkflow = await this.getWorkflow(command.environmentId, command.workflowId, shouldUseCache);
-
-    if (command.controlValues) {
-      for (const step of dbWorkflow.steps) {
-        step.controlVariables = command.controlValues;
-      }
-    }
+    const storedWorkflow = await this.getWorkflow(command.environmentId, command.workflowId, shouldUseCache);
+    const dbWorkflow = withRequestControlValues(storedWorkflow, command.controlValues);
 
     const organization = await this.getOrganization(dbWorkflow._organizationId, shouldUseCache, command.environmentId);
 
@@ -765,8 +781,14 @@ export class ConstructFrameworkWorkflow {
         return;
       }
 
+      // The job read from Mongo has no sensitive fields (`JobEntity.sensitiveFields` is never stored): read the run's.
+      const notification = await this.notificationRepository.findOne(
+        { _id: job._notificationId, _environmentId: environmentId },
+        'sensitiveFields'
+      );
+
       await this.createStepConditionEvaluationDetail.executeAfterEnabledCheck({
-        job,
+        job: { ...job, sensitiveFields: notification?.sensitiveFields },
         conditions,
         evaluatedValues: extractRuleVariables(conditions, evaluationData),
         passed,

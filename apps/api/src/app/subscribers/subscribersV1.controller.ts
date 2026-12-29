@@ -12,22 +12,28 @@ import {
   Post,
   Put,
   Query,
+  Req,
   Res,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
+  arrayOf,
+  assertNoHiddenValues,
   CreateOrUpdateSubscriberCommand,
   CreateOrUpdateSubscriberUseCase,
+  NoCustomerData,
   OAuthHandlerEnum,
+  type RedactionRequest,
   RequirePermissions,
+  SensitiveResource,
   SubscriberResponseDto,
+  SubscriberResponseDtoRedactor,
   UpdateSubscriber,
   UpdateSubscriberChannel,
   UpdateSubscriberChannelCommand,
   UpdateSubscriberChannelRequestDto,
   UpdateSubscriberCommand,
 } from '@novu/application-generic';
-import { MessageEntity } from '@novu/dal';
 import {
   ApiRateLimitCategoryEnum,
   ApiRateLimitCostEnum,
@@ -45,7 +51,6 @@ import { ExternalApiAccessible } from '../auth/framework/external-api.decorator'
 import { UpdatePreferencesCommand } from '../inbox/usecases/update-preferences/update-preferences.command';
 import { UpdatePreferences } from '../inbox/usecases/update-preferences/update-preferences.usecase';
 import { ThrottlerCategory, ThrottlerCost } from '../rate-limiting/guards';
-import { PaginatedResponseDto } from '../shared/dtos/pagination-response';
 import { ApiOkPaginatedResponse } from '../shared/framework/paginated-ok-response.decorator';
 import {
   ApiCommonResponses,
@@ -57,10 +62,12 @@ import {
 import { SdkGroupName, SdkMethodName, SdkUsePagination } from '../shared/framework/swagger/sdk.decorators';
 import { UserSession } from '../shared/framework/user.decorator';
 import { FeedResponseDto } from '../widgets/dtos/feeds-response.dto';
+import { FeedResponseDtoRedactor } from '../widgets/dtos/feeds-response.dto.redactor';
 import { MessageMarkAsRequestDto } from '../widgets/dtos/mark-as-request.dto';
 import { MarkMessageActionAsSeenDto } from '../widgets/dtos/mark-message-action-as-seen.dto';
 import { MarkMessageAsRequestDto } from '../widgets/dtos/mark-message-as-request.dto';
 import { MessageResponseDto } from '../widgets/dtos/message-response.dto';
+import { MessageResponseDtoRedactor } from '../widgets/dtos/message-response.dto.redactor';
 import { UnseenCountResponse } from '../widgets/dtos/unseen-count-response.dto';
 import { UpdateSubscriberPreferenceRequestDto } from '../widgets/dtos/update-subscriber-preference-request.dto';
 import {
@@ -84,6 +91,7 @@ import {
   CreateSubscriberRequestDto,
   DeleteSubscriberResponseDto,
   GetSubscriberPreferencesResponseDto,
+  SubscribersResponseDto,
   UpdateSubscriberGlobalPreferencesRequestDto,
   UpdateSubscriberRequestDto,
 } from './dtos';
@@ -92,6 +100,7 @@ import { ChatOauthCallbackRequestDto, ChatOauthRequestDto } from './dtos/chat-oa
 import { GetInAppNotificationsFeedForSubscriberDto } from './dtos/get-in-app-notification-feed-for-subscriber.dto';
 import { GetSubscribersDto } from './dtos/get-subscribers.dto';
 import { MarkAllMessageAsRequestDto } from './dtos/mark-all-messages-as-request.dto';
+import { SubscribersResponseDtoRedactor } from './dtos/subscribers-response.dto.redactor';
 import { UpdateSubscriberOnlineFlagRequestDto } from './dtos/update-subscriber-online-flag-request.dto';
 import { GetSubscriberPreferencesByLevelParams } from './params';
 import { UnseenCountQueryDto } from './query-objects/unseen-count.query';
@@ -115,6 +124,7 @@ import {
   UpdateSubscriberOnlineFlag,
   UpdateSubscriberOnlineFlagCommand,
 } from './usecases/update-subscriber-online-flag';
+import { restoreHiddenChannelCredentials, restoreHiddenSubscriberFields } from './utils/hidden-subscriber-values';
 
 @ThrottlerCategory(ApiRateLimitCategoryEnum.CONFIGURATION)
 @ApiCommonResponses()
@@ -144,6 +154,7 @@ export class SubscribersV1Controller {
   ) {}
 
   @Get('')
+  @SensitiveResource(SubscribersResponseDtoRedactor)
   @ExternalApiAccessible()
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -158,7 +169,7 @@ export class SubscribersV1Controller {
   async listSubscribers(
     @UserSession() user: UserSessionData,
     @Query() query: GetSubscribersDto
-  ): Promise<PaginatedResponseDto<SubscriberResponseDto>> {
+  ): Promise<SubscribersResponseDto> {
     return await this.getSubscribersUsecase.execute(
       GetSubscribersCommand.create({
         organizationId: user.organizationId,
@@ -170,6 +181,7 @@ export class SubscribersV1Controller {
   }
 
   @Get('/:subscriberId')
+  @SensitiveResource(SubscriberResponseDtoRedactor)
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiExcludeEndpoint()
@@ -202,6 +214,7 @@ export class SubscribersV1Controller {
   }
 
   @Post('/')
+  @SensitiveResource(SubscriberResponseDtoRedactor)
   @ExternalApiAccessible()
   @ApiExcludeEndpoint()
   @ApiOperation({
@@ -213,8 +226,11 @@ export class SubscribersV1Controller {
   @RequireAuthentication()
   async createSubscriber(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Body() body: CreateSubscriberRequestDto
   ): Promise<SubscriberResponseDto> {
+    assertNoHiddenValues(request, body);
+
     return await this.createSubscriberUsecase.execute(
       CreateOrUpdateSubscriberCommand.create({
         environmentId: user.environmentId,
@@ -234,6 +250,7 @@ export class SubscribersV1Controller {
 
   @ThrottlerCost(ApiRateLimitCostEnum.BULK)
   @Post('/bulk')
+  @NoCustomerData('the subscriber ids created, updated or failed')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiOperation({
@@ -258,6 +275,7 @@ export class SubscribersV1Controller {
   }
 
   @Put('/:subscriberId')
+  @SensitiveResource(SubscriberResponseDtoRedactor)
   @ExternalApiAccessible()
   @ApiExcludeEndpoint()
   @RequireAuthentication()
@@ -272,27 +290,33 @@ export class SubscribersV1Controller {
   @SdkMethodName('upsert')
   async updateSubscriber(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Param('subscriberId') subscriberId: string,
     @Body() body: UpdateSubscriberRequestDto
   ): Promise<SubscriberResponseDto> {
+    const update = await restoreHiddenSubscriberFields(request, body, () =>
+      this.getStoredSubscriber(user, subscriberId)
+    );
+
     return await this.updateSubscriberUsecase.execute(
       UpdateSubscriberCommand.create({
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         subscriberId,
-        firstName: body.firstName,
-        lastName: body.lastName,
-        email: body.email,
-        phone: body.phone,
-        avatar: body.avatar,
-        locale: body.locale,
-        data: body.data,
-        channels: body.channels,
+        firstName: update.firstName,
+        lastName: update.lastName,
+        email: update.email,
+        phone: update.phone,
+        avatar: update.avatar,
+        locale: update.locale,
+        data: update.data,
+        channels: update.channels,
       })
     );
   }
 
   @Put('/:subscriberId/credentials')
+  @SensitiveResource(SubscriberResponseDtoRedactor)
   @ExternalApiAccessible()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.SUBSCRIBER_WRITE)
@@ -305,17 +329,22 @@ export class SubscribersV1Controller {
   @SdkGroupName('Subscribers.Credentials')
   async updateSubscriberChannel(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Param('subscriberId') subscriberId: string,
     @Body() body: UpdateSubscriberChannelRequestDto
   ): Promise<SubscriberResponseDto> {
+    const channel = await restoreHiddenChannelCredentials(request, body, () =>
+      this.getStoredSubscriber(user, subscriberId)
+    );
+
     return await this.updateSubscriberChannelUsecase.execute(
       UpdateSubscriberChannelCommand.create({
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         subscriberId,
-        providerId: body.providerId,
-        credentials: body.credentials,
-        integrationIdentifier: body.integrationIdentifier,
+        providerId: channel.providerId,
+        credentials: channel.credentials,
+        integrationIdentifier: channel.integrationIdentifier,
         oauthHandler: OAuthHandlerEnum.EXTERNAL,
         isIdempotentOperation: true,
       })
@@ -323,6 +352,7 @@ export class SubscribersV1Controller {
   }
 
   @Patch('/:subscriberId/credentials')
+  @SensitiveResource(SubscriberResponseDtoRedactor)
   @ExternalApiAccessible()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.SUBSCRIBER_WRITE)
@@ -336,17 +366,22 @@ export class SubscribersV1Controller {
   @SdkMethodName('append')
   async modifySubscriberChannel(
     @UserSession() user: UserSessionData,
+    @Req() request: RedactionRequest,
     @Param('subscriberId') subscriberId: string,
     @Body() body: UpdateSubscriberChannelRequestDto
   ): Promise<SubscriberResponseDto> {
+    const channel = await restoreHiddenChannelCredentials(request, body, () =>
+      this.getStoredSubscriber(user, subscriberId)
+    );
+
     return await this.updateSubscriberChannelUsecase.execute(
       UpdateSubscriberChannelCommand.create({
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         subscriberId,
-        providerId: body.providerId,
-        credentials: body.credentials,
-        integrationIdentifier: body.integrationIdentifier,
+        providerId: channel.providerId,
+        credentials: channel.credentials,
+        integrationIdentifier: channel.integrationIdentifier,
         oauthHandler: OAuthHandlerEnum.EXTERNAL,
         isIdempotentOperation: false,
       })
@@ -354,6 +389,7 @@ export class SubscribersV1Controller {
   }
 
   @Delete('/:subscriberId/credentials/:providerId')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.SUBSCRIBER_WRITE)
@@ -381,6 +417,7 @@ export class SubscribersV1Controller {
   }
 
   @Patch('/:subscriberId/online-status')
+  @SensitiveResource(SubscriberResponseDtoRedactor)
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiResponse(SubscriberResponseDto)
@@ -406,6 +443,7 @@ export class SubscribersV1Controller {
   }
 
   @Delete('/:subscriberId')
+  @NoCustomerData('an acknowledgement')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiResponse(DeleteSubscriberResponseDto)
@@ -431,6 +469,7 @@ export class SubscribersV1Controller {
   }
 
   @Get('/:subscriberId/preferences')
+  @NoCustomerData('subscriber channel preferences per workflow')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiResponse(UpdateSubscriberPreferenceResponseDto, 200, true)
@@ -466,6 +505,7 @@ export class SubscribersV1Controller {
   }
 
   @Get('/:subscriberId/preferences/:parameter')
+  @NoCustomerData('subscriber channel preferences per workflow')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiExcludeEndpoint()
@@ -493,6 +533,7 @@ export class SubscribersV1Controller {
   }
 
   @Patch('/:subscriberId/preferences/:parameter')
+  @NoCustomerData('the updated channel preferences and workflow')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiExcludeEndpoint()
@@ -546,6 +587,7 @@ export class SubscribersV1Controller {
   }
 
   @Patch('/:subscriberId/preferences')
+  @NoCustomerData('the updated global channel preferences')
   @ExternalApiAccessible()
   @RequireAuthentication()
   @ApiExcludeEndpoint()
@@ -568,12 +610,12 @@ export class SubscribersV1Controller {
 
     const result = await this.updatePreferencesUsecase.execute(
       UpdatePreferencesCommand.create({
+        ...channels,
         environmentId: user.environmentId,
         organizationId: user.organizationId,
         subscriberId,
         level: PreferenceLevelEnum.GLOBAL,
         includeInactiveChannels: false,
-        ...channels,
       })
     );
 
@@ -588,6 +630,7 @@ export class SubscribersV1Controller {
   @ExternalApiAccessible()
   @RequireAuthentication()
   @Get('/:subscriberId/notifications/feed')
+  @SensitiveResource(FeedResponseDtoRedactor)
   @ApiOperation({
     summary: 'Retrieve subscriber notifications',
     description: `This API is deprecated, use v2 API instead. Retrieve subscriber in-app notifications by its unique key identifier **subscriberId**.`,
@@ -623,6 +666,7 @@ export class SubscribersV1Controller {
   @ExternalApiAccessible()
   @RequireAuthentication()
   @Get('/:subscriberId/notifications/unseen')
+  @NoCustomerData('an unseen notification count')
   @ApiResponse(UnseenCountResponse)
   @ApiOperation({
     summary: 'Retrieve unseen notifications count',
@@ -662,6 +706,7 @@ export class SubscribersV1Controller {
   @ExternalApiAccessible()
   @RequireAuthentication()
   @Post('/:subscriberId/messages/markAs')
+  @SensitiveResource(arrayOf(MessageResponseDtoRedactor))
   @ApiOperation({
     summary: 'Mark a subscriber feed messages as seen or as read',
     description: `Introducing '/:subscriberId/messages/mark-as endpoint for consistent read and seen message handling,
@@ -674,7 +719,7 @@ export class SubscribersV1Controller {
     @UserSession() user: UserSessionData,
     @Param('subscriberId') subscriberId: string,
     @Body() body: MarkMessageAsRequestDto
-  ): Promise<MessageEntity[]> {
+  ): Promise<MessageResponseDto[]> {
     if (!body.messageId) throw new BadRequestException('messageId is required');
 
     const messageIds = this.toArray(body.messageId);
@@ -700,6 +745,7 @@ export class SubscribersV1Controller {
   @ExternalApiAccessible()
   @RequireAuthentication()
   @Post('/:subscriberId/messages/mark-as')
+  @SensitiveResource(arrayOf(MessageResponseDtoRedactor))
   @SdkGroupName('Subscribers.Messages')
   @SdkMethodName('markAllAs')
   @ApiResponse(MessageResponseDto, 201, true)
@@ -726,6 +772,7 @@ export class SubscribersV1Controller {
   @ExternalApiAccessible()
   @RequireAuthentication()
   @Post('/:subscriberId/messages/mark-all')
+  @NoCustomerData('the number of messages updated')
   @ApiOperation({
     summary: 'Update all notifications state',
     description: `This API is deprecated, use v2 API instead. Update all subscriber in-app notifications state such as read, unread, seen or unseen by **subscriberId**.`,
@@ -757,6 +804,7 @@ export class SubscribersV1Controller {
   @ExternalApiAccessible()
   @RequireAuthentication()
   @Post('/:subscriberId/messages/:messageId/actions/:type')
+  @SensitiveResource(MessageResponseDtoRedactor)
   @ApiOperation({
     summary: 'Update notification action status',
     description: `This API is deprecated, use v2 API instead. Update in-app notification's action status by its unique key identifier **messageId** and type field **type**. 
@@ -792,6 +840,7 @@ export class SubscribersV1Controller {
    */
   @ExternalApiAccessible()
   @Get('/:subscriberId/credentials/:providerId/oauth/callback')
+  @NoCustomerData('a redirect or a script that closes the tab')
   @ApiExcludeEndpoint()
   @ApiOperation({
     summary: 'Handle slack oauth redirect',
@@ -854,6 +903,7 @@ export class SubscribersV1Controller {
   @ExternalApiAccessible()
   @ApiExcludeEndpoint()
   @Get('/:subscriberId/credentials/:providerId/oauth')
+  @NoCustomerData('a redirect to the chat provider’s oauth page')
   @ApiOperation({
     summary: 'Handle chat oauth',
     deprecated: true,
@@ -886,5 +936,16 @@ export class SubscribersV1Controller {
     }
 
     return paramArray;
+  }
+
+  /** The stored subscriber a write guard restores hidden values from, as `GET /v1/subscribers/:subscriberId` reads it. */
+  private getStoredSubscriber(user: UserSessionData, subscriberId: string) {
+    return this.getSubscriberUseCase.execute(
+      GetSubscriberCommand.create({
+        environmentId: user.environmentId,
+        organizationId: user.organizationId,
+        subscriberId,
+      })
+    );
   }
 }

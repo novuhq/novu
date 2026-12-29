@@ -772,7 +772,7 @@ export class BaseRepositoryV2<T_DBModel, T_MappedEntity, T_Enforcement> {
   // Internal helpers
   // ---------------------------------------------------------------------------
 
-  private async getCountWithLimit(
+  protected async getCountWithLimit(
     query: FilterQuery<T_DBModel> & T_Enforcement,
     maxLimit = 50001
   ): Promise<{ count: number; hasMore: boolean }> {

@@ -57,6 +57,26 @@ docker compose up -d
 
 Access your dashboard at [http://vps-ip-address:4000](http://vps-ip-address:4000/).
 
+#### Deployment URLs
+
+The community `.env` builds the service URLs from `HOST_NAME` and one port per service:
+
+| Service | Default URL | Variable |
+| --- | --- | --- |
+| Dashboard | `http://<your-docker-host>:4000` | `FRONT_BASE_URL` |
+| API | `http://<your-docker-host>:3000` | `API_ROOT_URL`, and `VITE_API_HOSTNAME` for the dashboard |
+| WebSocket | `http://<your-docker-host>:3002` | `VITE_WEBSOCKET_HOSTNAME` |
+
+If you serve Novu through a domain with HTTPS, set these variables to the public URLs. The browser calls the API and WebSocket URLs directly, so both must be reachable from your users' browsers, not only from inside the Docker network:
+
+```bash
+API_ROOT_URL=https://novu-api.example.com
+VITE_API_HOSTNAME=https://novu-api.example.com
+VITE_WEBSOCKET_HOSTNAME=https://novu-ws.example.com
+```
+
+Your backend sends API requests to the same API URL: `https://novu-api.example.com/v1/events/trigger`.
+
 ## Securing Your Setup
 
 If you used the setup script, secure random secrets were generated automatically for `JWT_SECRET`, `STORE_ENCRYPTION_KEY`, and `NOVU_SECRET_KEY`. If you cloned the repository manually, update the `.env` file with your own secrets before going to production.
@@ -161,6 +181,54 @@ services:
 ```
 
 The community `docker-compose.yml` only forwards the S3 variables. Add `STORAGE_SERVICE`, the backend-specific variables, and `GOOGLE_APPLICATION_CREDENTIALS` to the `environment` section of both the `api` and `worker` services. Add the key file under `volumes` on both services.
+
+### Email and other providers
+
+A new installation has no email provider. Add your own in the dashboard's **Integration Store**, or through the API. For an SMTP server, use the [Custom SMTP](/platform/integrations/email/custom-smtp) provider, whose `providerId` is `nodemailer`:
+
+```bash
+curl -X POST 'http://<your-docker-host>:3000/v1/integrations' \
+  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "providerId": "nodemailer",
+    "channel": "email",
+    "name": "Custom SMTP",
+    "active": true,
+    "credentials": {
+      "host": "smtp.example.com",
+      "port": "587",
+      "secure": false,
+      "requireTls": true,
+      "user": "<SMTP_USER>",
+      "password": "<SMTP_PASSWORD>",
+      "from": "notifications@example.com",
+      "senderName": "Acme"
+    }
+  }'
+```
+
+The secret key is on the **API Keys** page of your own dashboard. A Novu Cloud key doesn't work with a self-hosted API. The `NOVU_SECRET_KEY` value in the `.env` file is an internal service secret, not an API key.
+
+SMS, push, and chat providers work the same way, with [their own credentials](/api-reference/integrations/integration-schema#create-an-integration).
+
+### Webhooks and HTTP retries
+
+The Community edition doesn't send [outbound webhooks](/platform/developer/webhooks/webhooks), so there is no webhook endpoint to configure. To call your own service from a Community deployment, use one of these:
+
+| Option | Use it to | Timeout and retries |
+| --- | --- | --- |
+| [HTTP step](/platform/workflow/add-and-configure-steps/configure-action-steps/http-step) | Call an API during a workflow | 5 second default timeout, no retries |
+| [Email Webhook provider](/platform/integrations/email/webhook) | Send the rendered email to your endpoint | Up to 3 attempts, 30 seconds apart |
+| [Bridge endpoint](/framework/endpoint#retry-behavior) | Run Novu Framework steps in your application | 5 second timeout, 3 retries after 1, 2, and 4 seconds |
+
+Retry counts and delays are fixed. No environment variable or workflow setting changes them. If an HTTP step needs retries, point it at a service of yours that accepts the request, responds right away, and retries the work in its own queue. See [Retry policy](/platform/developer/delivery-retries).
+
+Novu blocks requests to private and loopback addresses. To call a service in your own network, add its host to `NOVU_SAFE_OUTBOUND_ALLOW` on the API and Worker services:
+
+```bash
+NOVU_SAFE_OUTBOUND_ALLOW=host.docker.internal,10.0.0.0/8
+```
 
 ## Setting Up the Inbox Component
 

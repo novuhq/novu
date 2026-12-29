@@ -1,5 +1,11 @@
 import { DetailEnum, SmsFactory } from '@novu/application-generic';
-import { ChannelTypeEnum, DeliveryLifecycleDetail, DeliveryLifecycleStatusEnum, SmsProviderIdEnum } from '@novu/shared';
+import {
+  ChannelTypeEnum,
+  DeliveryLifecycleDetail,
+  DeliveryLifecycleStatusEnum,
+  FILTERED_VALUE,
+  SmsProviderIdEnum,
+} from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { SendMessageChannelCommand } from './send-message-channel.command';
@@ -42,7 +48,6 @@ describe('SendMessageSms - trigger provider overrides', () => {
     });
     sinon.stub(usecase as never, 'processVariants').resolves(undefined);
     const initiateTranslations = sinon.stub(usecase as never, 'initiateTranslations').resolves(undefined);
-    sinon.stub(usecase as never, 'sendSelectedIntegrationExecution').resolves(undefined);
     sinon.stub(usecase as never, 'storeContent').returns(false);
 
     const sendStub = sinon.stub().resolves({ id: 'provider_msg_1' });
@@ -324,5 +329,22 @@ describe('SendMessageSms - trigger provider overrides', () => {
       .find((detail) => detail.detail === DetailEnum.MESSAGE_SENT);
 
     expect(sentTrace?.providerId).to.equal(SmsProviderIdEnum.Twilio);
+  });
+
+  it("stores the message's payload and overrides filtered and sends the real values", async () => {
+    const loginLink = 'https://novu.co/login?token=abc';
+    const { usecase, sendStub, messageRepository } = buildUsecase();
+    const command = buildCommand(
+      { providers: { [PROVIDER_ID]: { customData: { loginLink } } } },
+      { payload: { loginLink, name: 'Ada' } }
+    );
+    command.job.sensitiveFields = ['loginLink'];
+
+    await usecase.execute(command);
+
+    const stored = messageRepository.create.firstCall.args[0];
+    expect(stored.payload).to.deep.equal({ loginLink: FILTERED_VALUE, name: 'Ada' });
+    expect(stored.overrides.customData).to.deep.equal({ loginLink: FILTERED_VALUE });
+    expect(sendStub.firstCall.args[0].customData).to.deep.equal({ loginLink });
   });
 });

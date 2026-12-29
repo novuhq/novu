@@ -138,11 +138,8 @@ async function main() {
     for (const batch of dataGenerator) {
       batchCount++;
 
-      await Promise.all([
-        inserter.insertWorkflowRunsSilent(batch.workflowRuns),
-        inserter.insertStepRunsSilent(batch.stepRuns),
-        inserter.insertTracesSilent(batch.traces),
-      ]);
+      // Workflow and step run records only feed the trace generator; the activity feed reads traces.
+      await inserter.insertTracesSilent(batch.traces);
     }
 
     console.log('\n');
@@ -157,7 +154,7 @@ async function main() {
 
     console.log('Additional Information:');
     console.log(`  Estimated Size: ${estimateDataSize(stats)}`);
-    const totalRecords = stats.workflowRuns + stats.stepRuns + stats.traces;
+    const totalRecords = stats.traces;
     console.log(`  Records/Second: ${(totalRecords / (totalDuration / 1000)).toFixed(0)}`);
 
     console.log('\n✓ Data seeding completed successfully!');

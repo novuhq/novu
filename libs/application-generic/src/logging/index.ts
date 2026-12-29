@@ -1,10 +1,19 @@
 import { NestInterceptor, RequestMethod } from '@nestjs/common';
 import { getLoggerToken, Logger, LoggerErrorInterceptor, LoggerModule, Params, PinoLogger } from 'nestjs-pino';
 import { Store, storage } from 'nestjs-pino/storage';
-import type { Options as PinoHttpOptions } from 'pino-http';
-import { sensitiveFields } from './masking';
+import { type Options as PinoHttpOptions, pinoHttp } from 'pino-http';
+import type { LoggedValue } from './masking';
+import { REDACTING_PINO_OPTIONS, redactLoggedObject } from './redacting-pino-options';
 
 export * from './LogDecorator';
+export {
+  CREDENTIAL_PATH,
+  CREDENTIAL_PATH_REPLACEMENT,
+  getUrlOrigin,
+  maskPersonalText,
+  maskRequestUrl,
+  redactSensitiveFields,
+} from './masking';
 export { getLoggerToken, Logger, LoggerModule, PinoLogger, storage, Store };
 
 export function getErrorInterceptor(): NestInterceptor {
@@ -41,23 +50,85 @@ export function getLogLevel() {
   return logLevel;
 }
 
+type RootLogger = ReturnType<typeof pinoHttp>['logger'];
+type LoggedRecord = Record<string, LoggedValue>;
+type ChildOptions = Parameters<RootLogger['child']>[1];
+/** Pino's `child`, called on the logger the child is made from. */
+type CreateChild = (this: RootLogger, bindings: LoggedRecord, options?: ChildOptions) => RootLogger;
+
+/**
+ * Redacts the fields bound to the logger and to every logger made from it: `child`, nestjs-pino's `assign`, and the
+ * request and `customProps` pino-http binds. Pino runs no formatter on a child's bindings unless the child is given
+ * one (`resetChildingsFormatter` in pino's `lib/proto.js`), but makes each child with `Object.create(parent)`, so
+ * every descendant calls the two methods set here.
+ */
+function redactBindings(logger: RootLogger): RootLogger {
+  const child: CreateChild = logger.child<never>;
+  const { setBindings } = logger;
+
+  return Object.assign(logger, {
+    child(this: RootLogger, bindings: LoggedRecord, options?: ChildOptions) {
+      return child.call(this, redactLoggedObject(bindings), options);
+    },
+    setBindings(this: RootLogger, bindings: LoggedRecord) {
+      setBindings.call(this, redactLoggedObject(bindings));
+    },
+  });
+}
+
+/**
+ * The root logger of each service in this process. Building one starts pino-pretty's worker thread when it runs
+ * locally, and tests call `createNestLoggingModuleOptions` once per test.
+ */
+const rootLoggers = new Map<string, RootLogger>();
+
+type LoggingConfig = {
+  transport?: { target: string };
+  platform: string;
+  tenant: string;
+  level: string;
+  levels: Record<string, number>;
+};
+
+function createRootLogger(
+  settings: { serviceName: string; version: string; destination?: PinoHttpOptions['stream'] },
+  configSet: LoggingConfig
+): RootLogger {
+  // pino-http builds the root logger, since this library depends on pino only through it and nestjs-pino.
+  const { logger } = pinoHttp(
+    {
+      useOnlyCustomLevels: true,
+      customLevels: configSet.levels,
+      level: configSet.level,
+      // Customer data stays off every line: what's logged, its message, and the request, response and error pino
+      // serializes. Bound fields are redacted by `redactBindings`.
+      ...REDACTING_PINO_OPTIONS,
+      // The serializers above take the raw request, response and error, not pino's own serialization of them.
+      wrapSerializers: false,
+      base: {
+        pid: process.pid,
+        serviceName: settings.serviceName,
+        serviceVersion: settings.version,
+        platform: configSet.platform,
+        tenant: configSet.tenant,
+      },
+      transport: settings.destination ? undefined : configSet.transport,
+    },
+    settings.destination
+  );
+
+  return redactBindings(logger);
+}
+
 export function createNestLoggingModuleOptions(settings: {
   serviceName: string;
   version: string;
   silent?: boolean;
   // Extra fields bound to every log line written while handling an HTTP request.
   customProps?: PinoHttpOptions['customProps'];
+  // Where lines go instead of stdout, for tests.
+  destination?: PinoHttpOptions['stream'];
 }): Params {
-  let redactFields: string[] = sensitiveFields;
-  // Headers that carry credentials: a key or token, and session cookies in either direction.
-  redactFields.push('req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]');
-  const baseWildCards = '*.';
-  const baseArrayWildCards = '*[*].';
-  for (let i = 1; i <= 6; i += 1) {
-    redactFields = redactFields.concat(sensitiveFields.map((val) => baseWildCards.repeat(i) + val));
-    redactFields = redactFields.concat(sensitiveFields.map((val) => baseArrayWildCards.repeat(i) + val));
-  }
-
   const configSet = {
     transport: ['local', 'test', 'debug'].includes(process.env.NODE_ENV) ? { target: 'pino-pretty' } : undefined,
     platform: process.env.HOSTING_PLATFORM ?? 'Docker',
@@ -77,6 +148,15 @@ export function createNestLoggingModuleOptions(settings: {
     });
   }
 
+  const rootKey = `${settings.serviceName}@${settings.version}`;
+  let logger = settings.destination ? undefined : rootLoggers.get(rootKey);
+  if (!logger) {
+    logger = createRootLogger(settings, configSet);
+    if (!settings.destination) {
+      rootLoggers.set(rootKey, logger);
+    }
+  }
+
   return {
     exclude: [
       { path: '*/health-check', method: RequestMethod.GET },
@@ -84,27 +164,10 @@ export function createNestLoggingModuleOptions(settings: {
     ],
     assignResponse: true,
     pinoHttp: {
-      useOnlyCustomLevels: true,
-      customLevels: configSet.levels,
-      level: configSet.level,
-      redact: {
-        paths: redactFields,
-        censor() {
-          /**
-           * This makes sure that the redact doesn't mutate the original object
-           * And only does it on the object that is being logged,
-           * It's strange but it works. No return value needed.
-           */
-        },
-      },
-      base: {
-        pid: process.pid,
-        serviceName: settings.serviceName,
-        serviceVersion: settings.version,
-        platform: configSet.platform,
-        tenant: configSet.tenant,
-      },
-      transport: configSet.transport,
+      // One root for lines written inside a request and outside one, which nestjs-pino would otherwise build twice.
+      logger,
+      // The root has its serializers: wrapping would put pino-http's defaults back.
+      wrapSerializers: false,
       autoLogging: false,
       customProps: settings.customProps,
     },

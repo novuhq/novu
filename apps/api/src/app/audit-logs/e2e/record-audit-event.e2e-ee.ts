@@ -21,6 +21,7 @@ import {
 import { testServer, UserSession } from '@novu/testing';
 import { expect } from 'chai';
 import sinon from 'sinon';
+import { changesByField } from './audit-e2e.helpers';
 
 describe('Recording an audit event #novu-v2', () => {
   const auditEventRepository = new AuditEventRepository();
@@ -104,7 +105,14 @@ describe('Recording an audit event #novu-v2', () => {
       imageUrl: 'https://img.example.com/emma.png',
     });
     expect(event.resource).to.deep.include({ type: AuditResourceTypeEnum.WORKFLOW, id: 'wf-1' });
-    expect(event.changes).to.deep.equal([{ field: 'name', before: 'Welcome', after: 'Welcome email' }]);
+    // A workflow save is kept in its run's row, with its own changes, time and origin.
+    expect(event.changes).to.deep.equal([]);
+    expect(event.saves).to.have.length(1);
+    expect(event.saves?.[0]).to.deep.include({
+      changes: [{ field: 'name', before: 'Welcome', after: 'Welcome email' }],
+      ip: '192.0.2.10',
+      userAgent: 'Mozilla/5.0',
+    });
     expect(event.run?.saves).to.equal(1);
     expect(new Date(event.expireAt).getTime()).to.be.greaterThan(Date.now() + 360 * 24 * 60 * 60 * 1000);
   });
@@ -116,7 +124,11 @@ describe('Recording an audit event #novu-v2', () => {
     const events = await auditEventRepository.find({ _organizationId: session.organization._id }, '*');
 
     expect(events).to.have.length(1);
-    expect(events[0].changes).to.deep.equal([{ field: 'name', before: 'Welcome', after: 'Hello' }]);
+    expect(events[0].saves?.map((save) => save.changes)).to.deep.equal([
+      [{ field: 'name', before: 'Welcome', after: 'Welcome email' }],
+      [{ field: 'name', before: 'Welcome email', after: 'Hello' }],
+    ]);
+    expect(changesByField(events[0]).name).to.deep.equal({ field: 'name', before: 'Welcome', after: 'Hello' });
     expect(events[0].run?.saves).to.equal(2);
   });
 

@@ -42,6 +42,8 @@ For security reasons, create a new IAM user only for Novu instead of reusing an 
     ```
 
     `sns:Publish` is what sends the SMS. The other three permissions are read-only, and let Novu tell you why a test message won't arrive (see [Troubleshooting](#troubleshooting)). If you already created the policy for another environment, skip this step.
+
+    This is the least-privilege policy for Novu. Novu calls only these four SNS actions. It doesn't create or manage topics, subscriptions, or SMS settings. For the smallest possible policy, keep only `sns:Publish`: Novu still sends, but the test send can no longer check the sandbox and opt-outs. Don't attach a managed policy such as `AmazonSNSFullAccess`.
   </Step>
   <Step title="Create an IAM user for Novu">
     Click **Open IAM users** and create a user named after the environment, for example `Novu-Development`. Under **Set permissions**, choose **Attach policies directly** and select `Novu-SNS-Publish`.

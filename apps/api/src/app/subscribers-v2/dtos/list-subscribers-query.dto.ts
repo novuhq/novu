@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { SubscriberResponseDto } from '@novu/application-generic';
+import { SearchesCustomerData, SubscriberResponseDto } from '@novu/application-generic';
+import { DataClassEnum } from '@novu/shared';
 import { IsOptional, IsString } from 'class-validator';
 import { CursorPaginationQueryDto } from './cursor-pagination-query.dto';
 
@@ -11,6 +12,7 @@ export class ListSubscribersQueryDto extends CursorPaginationQueryDto<Subscriber
   })
   @IsOptional()
   @IsString()
+  @SearchesCustomerData(DataClassEnum.SUBSCRIBER_PROFILE)
   email?: string;
 
   @ApiProperty({
@@ -20,6 +22,7 @@ export class ListSubscribersQueryDto extends CursorPaginationQueryDto<Subscriber
   })
   @IsOptional()
   @IsString()
+  @SearchesCustomerData(DataClassEnum.SUBSCRIBER_PROFILE)
   name?: string;
 
   @ApiProperty({
@@ -29,6 +32,7 @@ export class ListSubscribersQueryDto extends CursorPaginationQueryDto<Subscriber
   })
   @IsOptional()
   @IsString()
+  @SearchesCustomerData(DataClassEnum.SUBSCRIBER_PROFILE)
   phone?: string;
 
   @ApiProperty({

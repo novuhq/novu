@@ -1,14 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from '@novu/application-generic';
-import { AgentEntity } from '@novu/dal';
 
 import { IUserInfo, ResourceTypeEnum } from '../../../types/sync.types';
 import { AgentComparatorAdapter } from '../adapters/agent-comparator.adapter';
-import { AgentRepositoryAdapter } from '../adapters/agent-repository.adapter';
+import { AgentRepositoryAdapter, SyncableAgent } from '../adapters/agent-repository.adapter';
 import { BaseDiffOperation } from '../base/operations/base-diff.operation';
 
 @Injectable()
-export class AgentDiffOperation extends BaseDiffOperation<AgentEntity> {
+export class AgentDiffOperation extends BaseDiffOperation<SyncableAgent> {
   constructor(
     protected logger: PinoLogger,
     protected repositoryAdapter: AgentRepositoryAdapter,
@@ -21,15 +20,15 @@ export class AgentDiffOperation extends BaseDiffOperation<AgentEntity> {
     return ResourceTypeEnum.AGENT;
   }
 
-  protected getResourceName(resource: AgentEntity): string {
+  protected getResourceName(resource: SyncableAgent): string {
     return resource.name || resource.identifier;
   }
 
-  protected extractUpdatedByInfo(_resource: AgentEntity): IUserInfo | null {
+  protected extractUpdatedByInfo(_resource: SyncableAgent): IUserInfo | null {
     return null;
   }
 
-  protected extractUpdatedAtInfo(resource: AgentEntity): string | null {
+  protected extractUpdatedAtInfo(resource: SyncableAgent): string | null {
     return resource.updatedAt ?? null;
   }
 }

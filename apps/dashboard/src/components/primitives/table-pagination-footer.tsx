@@ -97,6 +97,7 @@ export function TablePaginationFooter({
         <Select value={pageSize.toString()} onValueChange={(value) => onPageSizeChange(Number(value))}>
           <SelectTrigger
             size="2xs"
+            aria-label="Results per page"
             rightIcon={<ChevronDownIcon className="size-5 text-icon-sub" />}
             className="w-auto min-w-[80px] rounded-8 border-stroke-soft bg-bg-white px-2.5 py-1.5 shadow-xs"
           >

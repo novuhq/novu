@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import {
+  FilterRunIfDone,
   isActionStepType,
   isMainDigest,
   LogRepository,
   MessageInteractionService,
   MessageInteractionTrace,
   PinoLogger,
-  StepRunRepository,
   StepRunV2Writer,
   StepType,
 } from '@novu/application-generic';
@@ -19,10 +19,10 @@ import { CancelDelayedCommand } from './cancel-delayed.command';
 export class CancelDelayed {
   constructor(
     private jobRepository: JobRepository,
-    private stepRunRepository: StepRunRepository,
     private messageInteractionService: MessageInteractionService,
     private logger: PinoLogger,
-    private stepRunV2Writer: StepRunV2Writer
+    private stepRunV2Writer: StepRunV2Writer,
+    private filterRunIfDone: FilterRunIfDone
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -74,20 +74,33 @@ export class CancelDelayed {
 
     await this.recordCancellationTraces(jobs);
 
-    await this.stepRunRepository.createMany(jobs, {
-      status: JobStatusEnum.CANCELED,
-    });
-
     const mainDigestJob = jobs.find((job) => isMainDigest(job.type, job.status));
-
-    if (!mainDigestJob) {
-      return true;
+    if (mainDigestJob) {
+      await this.assignNextDigestJob(mainDigestJob);
     }
 
-    return await this.assignNextDigestJob(mainDigestJob);
+    // After the promotion: the canceled owner's followers point at the promoted one by then, so they wait for its run
+    // instead of being filtered with the canceled one.
+    this.filterCanceledRuns(command, jobs);
+
+    return true;
   }
 
-  private async assignNextDigestJob(job: JobEntity) {
+  /**
+   * A canceled run has no job left to run, so its stored copies are filtered now, a batch at a time. Not awaited: a
+   * broadcast's transaction holds a run per subscriber, too many to filter inside the request. FilterRunIfDone logs a
+   * failure and never rejects. A shutdown before it finishes leaves the rest of those runs unfiltered, since nothing
+   * asks for them again.
+   */
+  private filterCanceledRuns(command: CancelDelayedCommand, jobs: JobEntity[]): void {
+    void this.filterRunIfDone.executeMany({
+      notificationIds: [...new Set(jobs.map((job) => job._notificationId))],
+      environmentId: command.environmentId,
+      organizationId: command.organizationId,
+    });
+  }
+
+  private async assignNextDigestJob(job: JobEntity): Promise<void> {
     const mainFollowerDigestJob = await this.jobRepository.findOne(
       {
         _mergedDigestId: job._id,
@@ -104,12 +117,8 @@ export class CancelDelayed {
 
     // meaning that only one trigger was send, and it was cancelled in the CancelDelayed.execute
     if (!mainFollowerDigestJob) {
-      return true;
+      return;
     }
-
-    await this.stepRunRepository.create(mainFollowerDigestJob, {
-      status: JobStatusEnum.DELAYED,
-    });
 
     // update new main follower from Merged to Delayed
     const promotedFollower = await this.jobRepository.findOneAndUpdate(
@@ -149,8 +158,6 @@ export class CancelDelayed {
         },
       }
     );
-
-    return true;
   }
 
   private async recordCancellationTraces(jobs: JobEntity[]): Promise<void> {

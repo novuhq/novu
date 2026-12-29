@@ -1,3 +1,4 @@
+export * from './cancel-pending-steps';
 export * from './execute-bridge-job';
 export * from './handle-last-failed-job';
 export * from './process-unsnooze-job';

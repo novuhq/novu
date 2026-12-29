@@ -237,6 +237,15 @@ describe('verifySubscriberSession with public keys from a JWKS endpoint', () => 
     expect(await verify('not a token', 'not-a-token')).toBeUndefined();
   });
 
+  it('refuses a token whose payload is not valid JSON instead of throwing', async () => {
+    const verify = verifier();
+    const [header, payload, signature] = hashSession({}, { typ: 'JWT' }).split('.');
+    const controlCharacter = base64url(Buffer.from('{"subscriberId":"subscriber\u0001"}'));
+
+    expect(await verify('control character', `${header}.${controlCharacter}.${signature}`)).toBeUndefined();
+    expect(await verify('truncated payload', `${header}.${payload.slice(0, 60)}.${signature}`)).toBeUndefined();
+  });
+
   it('refuses a token session that outlives the session lifetime, or has no expiry, even when a published key signed it', async () => {
     const key = newSigningKey();
     jwks.publish(key.jwk);

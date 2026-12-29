@@ -1,14 +1,18 @@
 import { useOrganization, useUser } from '@clerk/react';
 import type { IEnvironment } from '@novu/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { AgentSetup } from '@/components/onboarding/agent-setup/agent-setup';
+import { ManualSetup } from '@/components/onboarding/agent-setup/manual-setup';
 import { AnimatedPage } from '@/components/onboarding/animated-page';
 import { OnboardingLoader } from '@/components/onboarding/onboarding-loader';
+import { useIsAgentSetupOnboardingEnabled } from '@/hooks/use-is-agent-setup-onboarding-enabled';
+import { useOnboardingProvisioningActive, useOnboardingProvisioningDismiss } from '@/hooks/use-onboarding-provisioning';
 import { AuthCard } from '../components/auth/auth-card';
 import { InboxPlayground } from '../components/auth/inbox-playground';
 import { PageMeta } from '../components/page-meta';
 import { useAuth } from '../context/auth/hooks';
 import { useEnvironment, useFetchEnvironments } from '../context/environment/hooks';
-import { useOnboardingProvisioningActive, useOnboardingProvisioningDismiss } from '@/hooks/use-onboarding-provisioning';
 import { useTelemetry } from '../hooks/use-telemetry';
 import { TelemetryEvent } from '../utils/telemetry';
 import { sendGTMEvent } from '../utils/tracking';
@@ -17,6 +21,9 @@ interface RequiredData {
   appId: string;
   subscriberId: string;
 }
+
+const SETUP_PARAM = 'setup';
+const MANUAL_SETUP = 'manual';
 
 type LoadingPhase = 'initializing' | 'loading' | 'ready' | 'error';
 
@@ -75,6 +82,9 @@ export function InboxUsecasePage() {
   const { organization } = useOrganization();
   const telemetry = useTelemetry();
   const { currentUser, currentOrganization } = useAuth();
+  const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isManualSetup = searchParams.get(SETUP_PARAM) === MANUAL_SETUP;
   const { currentEnvironment: envFromContext } = useEnvironment();
   const [envLoaded, setEnvLoaded] = useState(false);
   const { environments } = useFetchEnvironments({
@@ -122,6 +132,20 @@ export function InboxUsecasePage() {
           <OnboardingLoader variant="platform" />
         </AuthCard>
       </AnimatedPage>
+    );
+  }
+
+  // The agent setup onboarding starts with the prompt. Manual setup is the same steps by hand, and each one leads to the other.
+  if (isAgentSetupOnboardingEnabled) {
+    return (
+      <>
+        <PageMeta title="Add notifications to your app" />
+        {isManualSetup ? (
+          <ManualSetup onAgentSetup={() => setSearchParams({})} />
+        ) : (
+          <AgentSetup onManualSetup={() => setSearchParams({ [SETUP_PARAM]: MANUAL_SETUP })} />
+        )}
+      </>
     );
   }
 

@@ -3,9 +3,9 @@ name: nv-worktree-create
 description: >-
   Create a git worktree under the repo's gitignored `.claude/worktrees/` folder
   and a new branch with the same name, copy local `.env` files, optionally
-  initialize the enterprise submodule (`--enterprise`), and move the agent into
-  the worktree. Use when the user asks for a worktree, parallel branch checkout,
-  or `/worktree` with a branch name.
+  initialize the enterprise submodule (`--enterprise`), install dependencies,
+  and move the agent into the worktree. Use when the user asks for a worktree,
+  parallel branch checkout, or `/worktree` with a branch name.
 disable-model-invocation: true
 ---
 
@@ -23,6 +23,7 @@ For git command details and path naming, read `nv-worktree-commands`. For cleanu
 | Base ref | no | current `HEAD` |
 | `--lite` | no | off — copy only the core app `.env` files (api, worker, ws, dashboard), no dirty-check |
 | `--no-env` | no | off — skip the env copy entirely |
+| `--no-install` | no | off — skip `pnpm install` |
 | `--enterprise` | no | off — also link/init the enterprise `.source` submodule (slow: network + symlinks) |
 
 Use the name as-is for the git branch. Use the sanitized name for the directory (see `nv-worktree-commands`).
@@ -58,11 +59,17 @@ Use the name as-is for the git branch. Use the sanitized name for the directory 
      ```
    - If enterprise setup fails, warn and continue in OSS mode — do not block the worktree. For troubleshooting, read `enterprise-submodule`.
 
-5. **Hand off** — move the agent into the absolute worktree path:
+5. **Install dependencies** — skip with `--no-install`. If `pnpm config get virtualStoreType --location=global` is not `global`, offer the shared pnpm store once (see `nv-worktree-commands` → Install / build). Then, from the worktree root:
+   ```bash
+   pnpm install --frozen-lockfile
+   ```
+   If it fails, report the error and continue.
+
+6. **Hand off** — move the agent into the absolute worktree path:
    - Cursor: `move_agent_to_root`. Not `move_agent_to_cloned_root`.
    - Claude Code: `EnterWorktree` with `path`.
 
-6. **Confirm** — branch name, worktree path, base ref, copied env files, enterprise submodule status (or "skipped"). Mention that until `pnpm install` runs in the worktree, Node and `npx` find packages in the main checkout's root `node_modules` (a parent folder), so commands can run with the main checkout's dependency versions instead of failing.
+7. **Confirm** — branch name, worktree path, base ref, copied env files, enterprise submodule status (or "skipped"), install result (or "skipped").
 
 ## Example
 
@@ -74,12 +81,13 @@ Path:       .claude/worktrees/more-dcr-oauths
 Command:    git worktree add -b more-dcr-oauths .claude/worktrees/more-dcr-oauths
 ```
 
-Then copy `.env` and hand off (`move_agent_to_root` or `EnterWorktree`). Add `--enterprise` to also wire `.source` + `pnpm symlink:submodules`.
+Then copy `.env`, run `pnpm install --frozen-lockfile`, and hand off (`move_agent_to_root` or `EnterWorktree`). Add `--enterprise` to also wire `.source` + `pnpm symlink:submodules`.
 
 ## Do not
 
 - Check out an existing branch — this skill always creates a **new** branch.
 - Copy the whole repo — only `.env`.
-- Run `pnpm install`, `pnpm build`, or `pnpm setup:agent` — **never**, not even if a task fails; tell the user instead. (`pnpm symlink:submodules` under `--enterprise` is the only pnpm script allowed.)
+- Run `pnpm build` or `pnpm setup:agent`.
+- Turn on the shared pnpm store without the user's yes.
 - Symlink `node_modules` from the parent checkout.
 - Pick the branch name without the user providing it (or confirming a suggested name).

@@ -55,6 +55,10 @@ const notificationSchema = new Schema<NotificationDBModel>(
     overrides: {
       type: Schema.Types.Mixed,
     },
+    sensitiveFields: {
+      type: [Schema.Types.String],
+      default: undefined,
+    },
     controls: {
       type: Schema.Types.Mixed,
     },

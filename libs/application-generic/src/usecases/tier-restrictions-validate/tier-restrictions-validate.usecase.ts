@@ -9,11 +9,11 @@ import {
   getFeatureForTierAsNumber,
   StepTypeEnum,
 } from '@novu/shared';
-import { parseExpression as parseCronExpression } from 'cron-parser';
 import { addYears, differenceInMilliseconds, isAfter } from 'date-fns';
 import { InstrumentUsecase } from '../../instrumentation';
 import { FeatureFlagsService } from '../../services';
 import { MIN_VALIDATION_LIMITS, SYSTEM_LIMITS } from '../../services/resource-validator.service';
+import { parseCronExpression } from '../../utils/parse-cron-expression';
 import { TierRestrictionsValidateCommand } from './tier-restrictions-validate.command';
 import {
   ErrorEnum,

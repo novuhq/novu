@@ -8,6 +8,8 @@ import {
   IntegrationRepository,
   SubscriberRepository,
 } from '@novu/dal';
+import { isMaskedSecret } from '@novu/shared';
+import { assertNoMaskedSecrets } from '../../../shared/services/credentials-view.service';
 import { validateAndNormalizeConnectionAuth, validateConnectionMode } from '../channel-connection.utils';
 import { assertSubscriberExists } from '../ensure-connect-dashboard-subscriber';
 import { CreateChannelConnectionCommand } from './create-channel-connection.command';
@@ -24,6 +26,8 @@ export class CreateChannelConnection {
   @InstrumentUsecase()
   async execute(command: CreateChannelConnectionCommand): Promise<ChannelConnectionEntity> {
     this.validateResourceOrContext(command);
+    // A mask stands for a stored token, and a new connection has none.
+    assertNoMaskedSecrets(isMaskedSecret(command.auth.accessToken) ? ['auth.accessToken'] : []);
 
     const integration = await this.findIntegration(command);
     const auth = validateAndNormalizeConnectionAuth(command.auth, integration);

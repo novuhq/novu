@@ -1,4 +1,13 @@
-import { DynamicModule, Logger, Module, OnApplicationShutdown, Provider, Type } from '@nestjs/common';
+import {
+  DynamicModule,
+  FactoryProvider,
+  InjectionToken,
+  Logger,
+  Module,
+  OnApplicationShutdown,
+  Provider,
+  Type,
+} from '@nestjs/common';
 import { ForwardReference } from '@nestjs/common/interfaces/modules/forward-reference.interface';
 import {
   AttachmentRehydrator,
@@ -11,6 +20,7 @@ import {
   CreateExecutionDetails,
   CreateStepConditionEvaluationDetail,
   ExecuteStepResolverRequest,
+  FilterRunIfDone,
   GetDecryptedIntegrations,
   GetLayoutUseCaseV0,
   GetNovuLayout,
@@ -31,6 +41,7 @@ import {
   SelectIntegration,
   SelectVariant,
   SendWebhookMessage,
+  sensitiveFieldFilterProvider,
   TierRestrictionsValidateUsecase,
   TriggerBroadcast,
   TriggerEvent,
@@ -58,6 +69,7 @@ import { JobTopicNameEnum } from '@novu/shared';
 import { ACTIVE_WORKERS, workersToProcess } from '../../config/worker-init.config';
 import { SharedModule } from '../shared/shared.module';
 import {
+  CancelPendingSteps,
   Digest,
   ExecuteBridgeJob,
   GetDigestEventsBackoff,
@@ -173,6 +185,7 @@ const USE_CASES = [
   MergeOrCreateDigest,
   AddJob,
   CalculateLimitNovuIntegration,
+  CancelPendingSteps,
   CompileEmailTemplate,
   CompileTemplate,
   CreateExecutionDetails,
@@ -210,6 +223,7 @@ const USE_CASES = [
   StoreSubscriberJobs,
   SetJobAsCompleted,
   SetJobAsFailed,
+  FilterRunIfDone,
   TriggerEvent,
   VerifyPayload,
   UpdateJobStatus,
@@ -234,13 +248,14 @@ const USE_CASES = [
 ];
 
 const PROVIDERS: Provider[] = [RedisThrottleService, MsTeamsTokenService, RotatingConnectionTokenService];
-const activeWorkersToken: any = {
+const activeWorkersToken = {
   provide: 'ACTIVE_WORKERS',
-  useFactory: (...args: any[]) => {
+  useFactory: (...args: unknown[]) => {
     return args;
   },
-  inject: ACTIVE_WORKERS,
-};
+  // The active workers are classes, so each is its own injection token.
+  inject: ACTIVE_WORKERS as InjectionToken[],
+} satisfies FactoryProvider<unknown[]>;
 
 const memoryQueueService = {
   provide: WorkflowInMemoryProviderService,
@@ -274,6 +289,7 @@ const inMemoryProviderService = {
     activeWorkersToken,
     webhookProvider,
     svixProvider,
+    sensitiveFieldFilterProvider,
   ],
   exports: [...PROVIDERS, ...USE_CASES, ...REPOSITORIES, activeWorkersToken],
 })

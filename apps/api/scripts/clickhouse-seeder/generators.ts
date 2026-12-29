@@ -354,6 +354,42 @@ export function estimateTotalWorkflowRuns(organizations: Organization[], config:
   return total;
 }
 
+/** One workflow run per slot: every organization and environment, for each day, at random times of that day. */
+function* runSlots(
+  organizations: Organization[],
+  config: SeederConfig,
+  startDate: Date
+): Generator<{ org: Organization; env: Environment; timestamp: Date }> {
+  for (const org of organizations) {
+    for (const env of org.environments) {
+      const runsPerDay = Math.floor(randomInt(org.profile.runsPerDayMin, org.profile.runsPerDayMax) * config.scale);
+
+      for (let day = 0; day < config.days; day++) {
+        const currentDate = new Date(startDate);
+        currentDate.setDate(startDate.getDate() + day);
+
+        for (const timestamp of generateRandomTimestampsForDay(currentDate, runsPerDay)) {
+          yield { org, env, timestamp };
+        }
+      }
+    }
+  }
+}
+
+function generateRun(
+  org: Organization,
+  env: Environment,
+  timestamp: Date
+): { workflowRun: WorkflowRunRecord; stepRuns: StepRunRecord[]; traces: TraceRecord[] } {
+  const workflow = randomChoice(env.workflows);
+  const subscriber = randomChoice(env.subscribers);
+  const workflowRun = createWorkflowRunRecord(org, env, workflow, subscriber, timestamp);
+  const stepRuns = generateStepRunsForWorkflow(workflowRun, workflow);
+  const traces = [...stepRuns.flatMap(generateTracesForStepRun), ...generateWorkflowRunTraces(workflowRun)];
+
+  return { workflowRun, stepRuns, traces };
+}
+
 export function* generateDataInBatches(
   organizations: Organization[],
   config: SeederConfig,
@@ -368,56 +404,33 @@ export function* generateDataInBatches(
   let pendingStepRuns: StepRunRecord[] = [];
   let pendingTraces: TraceRecord[] = [];
 
-  for (const org of organizations) {
-    for (const env of org.environments) {
-      const runsPerDay = Math.floor(randomInt(org.profile.runsPerDayMin, org.profile.runsPerDayMax) * config.scale);
+  for (const { org, env, timestamp } of runSlots(organizations, config, startDate)) {
+    const run = generateRun(org, env, timestamp);
+    pendingWorkflowRuns.push(run.workflowRun);
+    pendingStepRuns.push(...run.stepRuns);
+    pendingTraces.push(...run.traces);
+    processedWorkflowRuns++;
 
-      for (let day = 0; day < config.days; day++) {
-        const currentDate = new Date(startDate);
-        currentDate.setDate(startDate.getDate() + day);
-
-        const timestamps = generateRandomTimestampsForDay(currentDate, runsPerDay);
-
-        for (const timestamp of timestamps) {
-          const workflow = randomChoice(env.workflows);
-          const subscriber = randomChoice(env.subscribers);
-
-          const workflowRun = createWorkflowRunRecord(org, env, workflow, subscriber, timestamp);
-          pendingWorkflowRuns.push(workflowRun);
-
-          const stepRuns = generateStepRunsForWorkflow(workflowRun, workflow);
-          pendingStepRuns.push(...stepRuns);
-
-          for (const stepRun of stepRuns) {
-            const traces = generateTracesForStepRun(stepRun);
-            pendingTraces.push(...traces);
-          }
-
-          processedWorkflowRuns++;
-
-          if (pendingWorkflowRuns.length >= batchSize) {
-            if (onProgress) {
-              onProgress({
-                phase: 'Generating data',
-                current: processedWorkflowRuns,
-                total: estimatedTotal,
-                percentage: Math.min(100, (processedWorkflowRuns / estimatedTotal) * 100),
-              });
-            }
-
-            yield {
-              workflowRuns: pendingWorkflowRuns,
-              stepRuns: pendingStepRuns,
-              traces: pendingTraces,
-            };
-
-            pendingWorkflowRuns = [];
-            pendingStepRuns = [];
-            pendingTraces = [];
-          }
-        }
-      }
+    if (pendingWorkflowRuns.length < batchSize) {
+      continue;
     }
+
+    onProgress?.({
+      phase: 'Generating data',
+      current: processedWorkflowRuns,
+      total: estimatedTotal,
+      percentage: Math.min(100, (processedWorkflowRuns / estimatedTotal) * 100),
+    });
+
+    yield {
+      workflowRuns: pendingWorkflowRuns,
+      stepRuns: pendingStepRuns,
+      traces: pendingTraces,
+    };
+
+    pendingWorkflowRuns = [];
+    pendingStepRuns = [];
+    pendingTraces = [];
   }
 
   if (pendingWorkflowRuns.length > 0) {
@@ -451,6 +464,50 @@ function generateStepRunsForWorkflow(workflowRun: WorkflowRunRecord, workflow: W
   }
 
   return stepRuns;
+}
+
+const WORKFLOW_RUN_FINAL_EVENT: Record<string, string> = {
+  completed: 'workflow_run_status_completed',
+  error: 'workflow_run_status_error',
+};
+
+/**
+ * The workflow run status traces that `workflow_run_count_mv` counts for the workflow run charts: a processing trace
+ * when the run starts, and a completed or error trace when it ends. Runs still processing get only the first.
+ */
+function generateWorkflowRunTraces(workflowRun: WorkflowRunRecord): TraceRecord[] {
+  const eventTypes = ['workflow_run_status_processing'];
+  const finalEvent = WORKFLOW_RUN_FINAL_EVENT[workflowRun.status];
+
+  if (finalEvent) {
+    eventTypes.push(finalEvent);
+  }
+
+  return eventTypes.map((eventType, index) => {
+    const createdAt = index === 0 ? workflowRun.created_at : workflowRun.updated_at;
+
+    return {
+      id: generateId(),
+      created_at: createdAt,
+      organization_id: workflowRun.organization_id,
+      environment_id: workflowRun.environment_id,
+      user_id: workflowRun.user_id,
+      external_subscriber_id: workflowRun.external_subscriber_id,
+      subscriber_id: workflowRun.subscriber_id,
+      event_type: eventType,
+      title: formatEventTitle(eventType),
+      message: null,
+      raw_data: null,
+      status: '',
+      entity_type: 'workflow_run',
+      entity_id: workflowRun.workflow_run_id,
+      expires_at: workflowRun.expires_at,
+      step_run_type: '',
+      workflow_run_identifier: workflowRun.trigger_identifier,
+      workflow_id: workflowRun.workflow_id,
+      provider_id: null,
+    };
+  });
 }
 
 function generateTracesForStepRun(stepRun: StepRunRecord): TraceRecord[] {

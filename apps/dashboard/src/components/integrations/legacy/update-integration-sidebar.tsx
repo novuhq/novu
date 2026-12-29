@@ -17,9 +17,9 @@ import { IntegrationFormData } from '@/components/integrations/types';
 import { Button } from '@/components/primitives/button';
 import { showSuccessToast } from '@/components/primitives/sonner-helpers';
 import { UnsavedChangesAlertDialog } from '@/components/unsaved-changes-alert-dialog';
+import { useCanManageIntegrations } from '@/hooks/use-can-manage-integrations';
 import { useDeleteIntegration } from '@/hooks/use-delete-integration';
 import { useFetchIntegrations } from '@/hooks/use-fetch-integrations';
-import { useHasPermission } from '@/hooks/use-has-permission';
 import { useSetPrimaryIntegration } from '@/hooks/use-set-primary-integration';
 import { useUpdateIntegration } from '@/hooks/use-update-integration';
 import { ROUTES } from '@/utils/routes';
@@ -32,7 +32,7 @@ type UpdateIntegrationSidebarProps = {
 };
 
 export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarProps) {
-  const has = useHasPermission();
+  const canManage = useCanManageIntegrations();
   const navigate = useNavigate();
   const { integrationId } = useParams();
   const { integrations } = useFetchIntegrations();
@@ -66,7 +66,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
     setPrimaryIntegration: setPrimaryIntegration,
   });
 
-  const isReadOnly = !has({ permission: PermissionsEnum.INTEGRATION_WRITE });
+  const isReadOnly = !canManage(integration?._environmentId);
 
   useRegisterCopilotPageView(CopilotPageEnum.INTEGRATIONS, {
     viewing:

@@ -157,6 +157,10 @@ Optional reference: https://docs.novu.co/agents/custom-code-agent/connect-compon
 
 `connectionIdentifier` defaults to `chconn-slack-default-<subscriberId>` for a personal connection and `chconn-slack-default` for a shared one. It must be unique per subscriber, or per tenant in shared mode. Don't pass `subscriberId`. Novu always uses the token's subscriber. `context` and `contextHash` are deprecated and ignored on a token session. Set `context` on `NovuProvider` instead.
 
+`integrationIdentifier` must be the Slack integration linked to the agent. A person who connects through another integration is unknown to the agent. See [Slack connect component](/agents/channels/slack#connect-component).
+
+`scope` replaces the default list of bot scopes. When you pass it, include every scope the agent needs, plus the scopes for any [platform events](/agents/channels/slack#set-up-your-slack-app) you forward, such as `links:read` and `links:write` for link unfurling.
+
 ## Microsoft Teams connect button
 
 `MsTeamsConnectButton` is a pre-built UI component in the `@novu/react` SDK that connects an agent to a user's Microsoft Teams. In subscriber mode, `autoLinkUser` defaults to `true` so the per-user Teams identity is linked after admin consent.

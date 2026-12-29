@@ -19,6 +19,7 @@ export type {
   WebChatStartTypingParams,
   WebChatStreamMessageParams,
   WebChatThreadId,
+  WebChatWebhookOptions,
 } from './types.js';
 export {
   ADAPTER_NAME,

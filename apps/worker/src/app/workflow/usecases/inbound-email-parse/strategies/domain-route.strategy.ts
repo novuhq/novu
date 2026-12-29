@@ -186,7 +186,6 @@ export class DomainRouteStrategy {
       {
         err,
         statusCode: diagnostics.statusCode,
-        responseBody: diagnostics.responseBody,
         organizationId: resolved.organizationId,
         environmentId: resolved.environmentId,
         transactionId: resolved.transactionId,

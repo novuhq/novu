@@ -3,36 +3,47 @@ title: 'useNotifications'
 description: "Use the useNotifications hook to fetch, paginate, and manage in-app notifications for the current subscriber in your React Native app."
 ---
 
-The `useNotifications` hook provides a way to fetch and manage notifications in your React Native application. It includes support for pagination, and filtering.
+The `useNotifications` hook provides a way to fetch and manage notifications in your React Native application. It includes support for pagination, filtering, and real-time updates.
 
-## Hook Parameters
+## Hook parameters
 
-| Parameter | Type   | Required | Description                                 |
-| --------- | ------ | -------- | ------------------------------------------- |
-| storeId   | string | No       | Filter notifications by a specific store ID |
-| query     | object | No       | Additional query parameters for filtering   |
+All parameters are optional.
 
-## Return Value
+| Property | Type | Description |
+| --- | --- | --- |
+| `read` | `boolean` | Filter by read status |
+| `seen` | `boolean` | Filter by seen status |
+| `archived` | `boolean` | Filter by archived status (default: `false`) |
+| `snoozed` | `boolean` | Filter by snoozed status (default: `false`) |
+| `tags` | `TagsFilter` | Filter by workflow tags. With an array of tags, a notification matches if it has at least one of them. |
+| `data` | `Record<string, unknown>` | Filter by keys in the notification `data` object |
+| `severity` | `SeverityLevelEnum \| SeverityLevelEnum[]` | Filter by severity |
+| `createdGte` | `number` | Only notifications created at or after this time, in milliseconds |
+| `createdLte` | `number` | Only notifications created at or before this time, in milliseconds |
+| `limit` | `number` | Number of notifications per page (default: `10`) |
+| `realtime` | `boolean` | When `false`, new notifications are not added to the list over the WebSocket. When omitted, the `<NovuProvider />` value (default `true`) is used. |
+| `onSuccess` | `(data: Notification[]) => void` | Callback function called when notifications are successfully fetched |
+| `onError` | `(error: NovuError) => void` | Callback function called when an error occurs |
 
-```typescript
-type NotificationReturn = {
-  notifications: {
-    id: string;
-    content: string;
-    createdAt: Date;
-    read: boolean;
-    seen: boolean;
-    // ... other notification fields
-  }[];
-  hasMore: boolean;
-  isLoading: boolean;
-  error: Error | null;
-  loadMore: () => void;
-  refetch: () => void;
-};
-```
+## Return value
 
-## Example Usage
+| Property | Type | Description |
+| --- | --- | --- |
+| `notifications` | `Notification[] \| undefined` | The notifications fetched so far |
+| `error` | `NovuError \| undefined` | Error object if the request failed |
+| `isLoading` | `boolean` | True during the initial load and during a refetch |
+| `isFetching` | `boolean` | True while any request is in flight, including `fetchMore` |
+| `hasMore` | `boolean` | True when there is another page to fetch |
+| `fetchMore` | `() => Promise<void>` | Fetches the next page and adds it to `notifications` |
+| `refetch` | `() => Promise<void>` | Fetches the first page again |
+| `readAll` | `() => Promise<{ data?: void; error?: NovuError }>` | Marks all notifications as read |
+| `seenAll` | `() => Promise<{ data?: void; error?: NovuError }>` | Marks all notifications as seen |
+| `archiveAll` | `() => Promise<{ data?: void; error?: NovuError }>` | Archives all notifications |
+| `archiveAllRead` | `() => Promise<{ data?: void; error?: NovuError }>` | Archives all read notifications |
+
+For the properties and methods of a notification, see [Notification type](/platform/sdks/react/hooks/use-notifications#notification-type). `@novu/react-native` uses the same type.
+
+## Example usage
 
 Here's how to use the `useNotifications` hook to fetch and display notifications:
 
@@ -41,7 +52,7 @@ import { useNotifications } from '@novu/react-native';
 import { View, Text, ActivityIndicator, FlatList } from 'react-native';
 
 function NotificationsList() {
-  const { notifications, hasMore, isLoading, error, loadMore } = useNotifications();
+  const { notifications, hasMore, isLoading, error, fetchMore } = useNotifications();
 
   if (isLoading) return <ActivityIndicator />;
   if (error) return <Text>Error: {error.message}</Text>;
@@ -52,26 +63,27 @@ function NotificationsList() {
       keyExtractor={(item) => item.id}
       renderItem={({ item: notification }) => (
         <View>
-          <Text>{notification.content}</Text>
+          {notification.subject ? <Text>{notification.subject}</Text> : null}
+          <Text>{notification.body}</Text>
           <Text>{new Date(notification.createdAt).toLocaleString()}</Text>
-          <Text>{notification.read ? 'Read' : 'Unread'}</Text>
+          <Text>{notification.isRead ? 'Read' : 'Unread'}</Text>
         </View>
       )}
-      onEndReached={hasMore ? loadMore : undefined}
+      onEndReached={hasMore ? fetchMore : undefined}
       onEndReachedThreshold={0.5}
-      ListFooterComponent={hasMore ? <ActivityIndicator /> : null}
+      ListFooterComponent={hasMore ? <ActivityIndicator /> : undefined}
     />
   );
 }
 ```
 
-### With Pull to Refresh
+### With pull to refresh
 
 You can implement pull-to-refresh using the `refetch` function:
 
 ```tsx
 import { useNotifications } from '@novu/react-native';
-import { RefreshControl, FlatList, View, Text, ActivityIndicator } from 'react-native';
+import { RefreshControl, FlatList, View, Text } from 'react-native';
 
 function RefreshableNotificationsList() {
   const { notifications, isLoading, refetch } = useNotifications();
@@ -82,7 +94,7 @@ function RefreshableNotificationsList() {
       keyExtractor={(item) => item.id}
       renderItem={({ item: notification }) => (
         <View>
-          <Text>{notification.content}</Text>
+          <Text>{notification.body}</Text>
           <Text>{new Date(notification.createdAt).toLocaleString()}</Text>
         </View>
       )}
@@ -92,19 +104,20 @@ function RefreshableNotificationsList() {
 }
 ```
 
-### With Filters
+### With filters
 
-You can apply filters using the query parameter:
+Pass the filters directly to the hook:
 
 ```tsx
-import { RefreshControl, FlatList, View, Text, ActivityIndicator } from 'react-native';
+import { SeverityLevelEnum, useNotifications } from '@novu/react-native';
+import { FlatList, View, Text, ActivityIndicator } from 'react-native';
 
 function FilteredNotifications() {
   const { notifications, isLoading } = useNotifications({
-    query: {
-      templates: ['welcome-template', 'order-update'],
-      emails: ['user@example.com'],
-    },
+    read: false, // Only unread notifications
+    tags: ['orders', 'billing'], // Only notifications with at least one of these tags
+    severity: SeverityLevelEnum.HIGH, // Only high severity notifications
+    limit: 20, // Fetch 20 notifications per page
   });
 
   if (isLoading) return <ActivityIndicator />;
@@ -115,7 +128,7 @@ function FilteredNotifications() {
       keyExtractor={(item) => item.id}
       renderItem={({ item: notification }) => (
         <View>
-          <Text>{notification.content}</Text>
+          <Text>{notification.body}</Text>
         </View>
       )}
     />

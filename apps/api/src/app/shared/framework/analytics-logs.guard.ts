@@ -5,6 +5,7 @@ import { ApiAuthSchemeEnum, FeatureFlagsKeysEnum, UserSessionData } from '@novu/
 import { Response } from 'express';
 import type { ErrorDto } from '../../../error-dto';
 import { RequestWithReqId } from '../middleware/request-id.middleware';
+import { RequestLogSensitiveFields } from '../services/request-log-sensitive-fields.service';
 import { buildApiKeyRequestLog } from '../utils/mappers';
 import { getAnalyticsStrategy } from './analytics-logs.interceptor';
 
@@ -51,7 +52,8 @@ export class AnalyticsLogsGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly requestLogRepository: RequestLogRepository,
     private readonly featureFlagsService: FeatureFlagsService,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly requestLogSensitiveFields: RequestLogSensitiveFields
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -99,8 +101,10 @@ export class AnalyticsLogsGuard implements CanActivate {
 
     if (!isEnabled) return;
 
+    // A failed read rejects, so no row is stored unfiltered.
+    const matcher = await this.requestLogSensitiveFields.forSession(user);
     const statusCode = res.writableEnded ? res.statusCode : CLIENT_CLOSED_REQUEST;
-    const log = buildApiKeyRequestLog(req, statusCode, user, timing, req._requestLogErrorDto);
+    const log = buildApiKeyRequestLog(req, statusCode, user, timing, req._requestLogErrorDto, matcher);
 
     if (!log) return;
 

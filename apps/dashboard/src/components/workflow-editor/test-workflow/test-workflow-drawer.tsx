@@ -6,6 +6,7 @@ import {
 } from '@novu/shared';
 import { forwardRef, useCallback, useEffect, useState } from 'react';
 import { RiArrowDownSLine, RiFileCopyLine } from 'react-icons/ri';
+import { toPreviewSubscriber, type WithRedaction } from '@/components/data-privacy/redaction-note';
 import { Button } from '@/components/primitives/button';
 import { ButtonGroupItem, ButtonGroupRoot } from '@/components/primitives/button-group';
 import {
@@ -31,6 +32,7 @@ import { useIsPayloadSchemaEnabled } from '@/hooks/use-is-payload-schema-enabled
 import { useTriggerWorkflow } from '@/hooks/use-trigger-workflow';
 import { generatePostmanCollection, generateTriggerCurlCommand } from '@/utils/code-snippets';
 import { useEnvironment } from '../../../context/environment/hooks';
+import { withoutHiddenValues } from '../steps/utils/preview-context.utils';
 import {
   cleanupExpiredPreviewData,
   clearContextData,
@@ -54,6 +56,38 @@ type TestWorkflowDrawerProps = {
 const getContextSpread = (contextData: Partial<ContextPayload> | null) => {
   return contextData && Object.keys(contextData).length > 0 ? { context: contextData } : {};
 };
+
+type TestSubscriberSource = {
+  subscriberId: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  avatar?: string | null;
+  locale?: string | null;
+  timezone?: string | null;
+  data?: Record<string, unknown> | null;
+};
+
+/**
+ * A subscriber from the API as the test sends to them. Values Hide masked stay `••••••`, and custom data it hid reads
+ * as one `••••••`, by the subscriber's `redaction` note.
+ */
+const toTestSubscriber = (subscriber: WithRedaction<TestSubscriberSource>): PreviewSubscriberData =>
+  toPreviewSubscriber(
+    {
+      subscriberId: subscriber.subscriberId,
+      firstName: subscriber.firstName ?? undefined,
+      lastName: subscriber.lastName ?? undefined,
+      email: subscriber.email ?? undefined,
+      phone: subscriber.phone ?? undefined,
+      avatar: subscriber.avatar ?? undefined,
+      locale: subscriber.locale ?? undefined,
+      timezone: subscriber.timezone ?? undefined,
+      data: subscriber.data ?? undefined,
+    },
+    subscriber.redaction
+  );
 
 export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerProps>((props, forwardedRef) => {
   const { isOpen, onOpenChange, initialPayload } = props;
@@ -144,17 +178,7 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
 
   useEffect(() => {
     if (fetchedSubscriberData && subscriberData?.subscriberId === fetchedSubscriberData.subscriberId) {
-      setSubscriberData({
-        subscriberId: fetchedSubscriberData.subscriberId,
-        firstName: fetchedSubscriberData.firstName ?? undefined,
-        lastName: fetchedSubscriberData.lastName ?? undefined,
-        email: fetchedSubscriberData.email ?? undefined,
-        phone: fetchedSubscriberData.phone ?? undefined,
-        avatar: fetchedSubscriberData.avatar ?? undefined,
-        locale: fetchedSubscriberData.locale ?? undefined,
-        timezone: fetchedSubscriberData.timezone ?? undefined,
-        data: fetchedSubscriberData.data ?? undefined,
-      });
+      setSubscriberData(toTestSubscriber(fetchedSubscriberData));
     } else if (
       subscriberFetchError &&
       subscriberData?.subscriberId &&
@@ -193,18 +217,7 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
 
   const handleSubscriberSelect = useCallback(
     (subscriber: ISubscriberResponseDto) => {
-      const subscriberData: PreviewSubscriberData = {
-        subscriberId: subscriber.subscriberId,
-        firstName: subscriber.firstName ?? undefined,
-        lastName: subscriber.lastName ?? undefined,
-        email: subscriber.email ?? undefined,
-        phone: subscriber.phone ?? undefined,
-        avatar: subscriber.avatar ?? undefined,
-        locale: subscriber.locale ?? undefined,
-        timezone: subscriber.timezone ?? undefined,
-        data: subscriber.data ?? undefined,
-      };
-      handleSubscriberUpdate(subscriberData);
+      handleSubscriberUpdate(toTestSubscriber(subscriber));
     },
     [handleSubscriberUpdate]
   );
@@ -246,12 +259,15 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
       return;
     }
 
+    // A trigger saves what `to` carries onto the subscriber: values Hide masked stay out, so the stored ones are kept.
+    const recipient = withoutHiddenValues(subscriberData);
+
     try {
       const {
         data: { transactionId: newTransactionId },
       } = await triggerWorkflow({
         name: workflow?.workflowId ?? '',
-        to: subscriberData,
+        to: recipient,
         payload: payloadData,
         ...getContextSpread(contextData),
       });
@@ -279,7 +295,7 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
       }
 
       setTransactionId(newTransactionId);
-      setCurrentFormData({ to: subscriberData, payload: payloadData });
+      setCurrentFormData({ to: recipient, payload: payloadData });
       setIsActivityDrawerOpen(true);
     } catch (e) {
       showErrorToast(
@@ -298,7 +314,7 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
     try {
       const curlCommand = generateTriggerCurlCommand({
         workflowId: workflow.workflowId,
-        to: subscriberData,
+        to: withoutHiddenValues(subscriberData),
         payload: payloadData,
         ...getContextSpread(contextData),
         apiKey: apiKey,
@@ -331,7 +347,7 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
     try {
       const postmanCollection = generatePostmanCollection({
         workflowId: workflow.workflowId,
-        to: subscriberData,
+        to: withoutHiddenValues(subscriberData),
         payload: payloadData,
         ...getContextSpread(contextData),
         apiKey,

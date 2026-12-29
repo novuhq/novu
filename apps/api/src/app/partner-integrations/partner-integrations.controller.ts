@@ -11,7 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeController, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions } from '@novu/application-generic';
 import { PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { UserSession } from '../shared/framework/user.decorator';
@@ -43,6 +43,7 @@ export class PartnerIntegrationsController {
   ) {}
 
   @Post('/vercel')
+  @NoCustomerData('an acknowledgement')
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.PARTNER_INTEGRATION_WRITE)
   async createVercelIntegration(
@@ -61,6 +62,7 @@ export class PartnerIntegrationsController {
   }
 
   @Put('/vercel')
+  @NoCustomerData('an acknowledgement')
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.PARTNER_INTEGRATION_WRITE)
   async updateVercelIntegration(@UserSession() user: UserSessionData, @Body() body: UpdateVercelIntegrationRequestDto) {
@@ -76,6 +78,7 @@ export class PartnerIntegrationsController {
   }
 
   @Get('/vercel/:configurationId')
+  @NoCustomerData('the linked vercel project ids')
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.PARTNER_INTEGRATION_READ)
   async getVercelIntegration(@UserSession() user: UserSessionData, @Param('configurationId') configurationId: string) {
@@ -90,6 +93,7 @@ export class PartnerIntegrationsController {
   }
 
   @Get('/vercel/:configurationId/projects')
+  @NoCustomerData('vercel projects')
   @RequireAuthentication()
   @RequirePermissions(PermissionsEnum.PARTNER_INTEGRATION_READ)
   async getVercelProjects(
@@ -109,6 +113,8 @@ export class PartnerIntegrationsController {
   }
 
   @Post('/vercel/webhook')
+  @NoCustomerData('an acknowledgement')
+  // biome-ignore lint/suspicious/noExplicitAny: Vercel's webhook body is not typed
   async webhook(@Body() body: any, @Headers('x-vercel-signature') signatureHeader: string) {
     return this.processVercelWebhookUsecase.execute(
       ProcessVercelWebhookCommand.create({

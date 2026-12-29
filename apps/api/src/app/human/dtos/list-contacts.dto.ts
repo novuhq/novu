@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { HumanAddressVerificationStateEnum, HumanChannelViaEnum } from '@novu/shared';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
@@ -218,6 +219,9 @@ export class HumanContactDto {
 
   @ApiProperty()
   updatedAt: string;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }
 
 export class ListContactsResponseDto {

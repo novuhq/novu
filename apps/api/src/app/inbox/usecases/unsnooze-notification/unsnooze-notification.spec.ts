@@ -4,6 +4,7 @@ import {
   CreateExecutionDetailsCommand,
   DeferReasonEnum,
   EventBridgeSchedulerService,
+  FilterRunIfDone,
   PinoLogger,
 } from '@novu/application-generic';
 import { JobEntity, JobRepository, MessageEntity, MessageRepository } from '@novu/dal';
@@ -33,6 +34,7 @@ describe('UnsnoozeNotification', () => {
   let markNotificationAsMock: sinon.SinonStubbedInstance<MarkNotificationAs>;
   let getSubscriberMock: sinon.SinonStubbedInstance<GetSubscriber>;
   let schedulerServiceMock: sinon.SinonStubbedInstance<EventBridgeSchedulerService>;
+  let filterRunIfDoneMock: sinon.SinonStubbedInstance<FilterRunIfDone>;
 
   const snoozedUntil = new Date();
   snoozedUntil.setHours(snoozedUntil.getHours() + 1);
@@ -89,6 +91,8 @@ describe('UnsnoozeNotification', () => {
     getSubscriberMock = sinon.createStubInstance(GetSubscriber);
     schedulerServiceMock = sinon.createStubInstance(EventBridgeSchedulerService);
     schedulerServiceMock.deleteSchedule.resolves();
+    filterRunIfDoneMock = sinon.createStubInstance(FilterRunIfDone);
+    filterRunIfDoneMock.execute.resolves();
 
     sinon.stub(MarkNotificationAsCommand, 'create').returns({
       environmentId: validEnvId,
@@ -111,7 +115,8 @@ describe('UnsnoozeNotification', () => {
       markNotificationAsMock as any,
       createExecutionDetailsMock as any,
       getSubscriberMock as any,
-      schedulerServiceMock as any
+      schedulerServiceMock as any,
+      filterRunIfDoneMock as any
     );
 
     jobRepositoryMock.findOneAndDelete.resolves(mockJob);
@@ -180,6 +185,25 @@ describe('UnsnoozeNotification', () => {
     const result = await unsnoozeNotification.execute(command);
 
     expect(result).to.deep.equal(mockNotification);
+  });
+
+  it('asks to filter the run once its unsnooze job is deleted, since no worker completes that job', async () => {
+    await unsnoozeNotification.execute(createCommand());
+
+    sinon.assert.calledOnceWithExactly(filterRunIfDoneMock.execute, {
+      notificationId: validNotificationId2,
+      environmentId: validEnvId,
+      organizationId: validOrgId,
+    });
+    sinon.assert.callOrder(jobRepositoryMock.findOneAndDelete, filterRunIfDoneMock.execute);
+  });
+
+  it('does not ask to filter the run when no unsnooze job was deleted', async () => {
+    jobRepositoryMock.findOneAndDelete.resolves(null);
+
+    await unsnoozeNotification.execute(createCommand());
+
+    sinon.assert.notCalled(filterRunIfDoneMock.execute);
   });
 
   it('should not attempt a schedule delete when there was no scheduled job', async () => {

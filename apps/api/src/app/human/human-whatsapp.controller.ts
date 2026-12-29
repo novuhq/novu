@@ -11,7 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -65,6 +65,7 @@ export class HumanWhatsAppController {
    * free of credentials, so `channel add whatsapp` can wait here while the operator connects on agentinbox.md.
    */
   @Get('/')
+  @NoCustomerData('the whatsapp setup, with the account owner’s own number')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.INTEGRATION_READ)
   getSetup(
@@ -86,6 +87,7 @@ export class HumanWhatsAppController {
 
   /** Finishes Embedded Signup with the code and ids the Facebook button handed back. */
   @Post('/embedded-signup')
+  @NoCustomerData('whether the whatsapp business number connected')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
@@ -115,6 +117,7 @@ export class HumanWhatsAppController {
    * from the operator's dashboard: the keys are typed there and never pass through an agent.
    */
   @Post('/keys')
+  @NoCustomerData('whether the whatsapp business number connected, and its webhook setup')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
@@ -145,6 +148,7 @@ export class HumanWhatsAppController {
    * Always for the operator; a contact gets theirs from their invite page.
    */
   @Post('/link')
+  @NoCustomerData('a whatsapp link and one-time code for the operator')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)
@@ -171,6 +175,7 @@ export class HumanWhatsAppController {
    * WhatsApp Business account. Only from the operator's dashboard.
    */
   @Post('/first-message')
+  @NoCustomerData('the first-message template the operator wrote and its review status')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.INTEGRATION_WRITE)

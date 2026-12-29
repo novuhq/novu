@@ -6,7 +6,6 @@ import {
   Instrument,
   InstrumentUsecase,
   RetryOnError,
-  StepRunRepository,
   StepRunV2Writer,
 } from '@novu/application-generic';
 import { IDelayOrDigestJobResult, JobEntity, JobRepository, NotificationRepository } from '@novu/dal';
@@ -32,7 +31,6 @@ export class MergeOrCreateDigest {
     @Inject(forwardRef(() => CreateExecutionDetails))
     private createExecutionDetails: CreateExecutionDetails,
     private notificationRepository: NotificationRepository,
-    private stepRunRepository: StepRunRepository,
     private stepRunV2Writer: StepRunV2Writer
   ) {}
 
@@ -118,9 +116,6 @@ export class MergeOrCreateDigest {
           },
         }
       ),
-      this.stepRunRepository.createMany([job, ...childJobsUpdated], {
-        status: JobStatusEnum.MERGED,
-      }),
     ]);
     this.stepRunV2Writer.writeMany([mergedJob, ...childJobsUpdated]);
 

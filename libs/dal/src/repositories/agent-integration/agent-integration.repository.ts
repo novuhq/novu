@@ -5,8 +5,14 @@ import type { EnforceEnvOrOrgIds } from '../../types';
 import { isDuplicateKeyError } from '../../types/error.enum';
 import { SortOrder } from '../../types/sort-order';
 import { BaseRepositoryV2 } from '../base-repository-v2';
+import type { IntegrationEntity } from '../integration/integration.entity';
 import { AgentIntegrationDBModel, AgentIntegrationEntity } from './agent-integration.entity';
 import { AgentIntegration } from './agent-integration.schema';
+
+export type LinkedIntegration = Pick<IntegrationEntity, 'identifier' | 'providerId' | 'channel' | 'kind' | 'name'> & {
+  linkId: string;
+  agentId: string;
+};
 
 export class AgentIntegrationRepository extends BaseRepositoryV2<
   AgentIntegrationDBModel,
@@ -247,6 +253,63 @@ export class AgentIntegrationRepository extends BaseRepositoryV2<
     return (result as Array<{ _id: unknown; providerId: unknown }>).map((row) => ({
       identifier: String(row._id),
       providerId: String(row.providerId),
+    }));
+  }
+
+  /**
+   * `disconnectedAt: null` is explicit — aggregation skips the schema exclusion hook.
+   */
+  async listLinkedIntegrations({
+    organizationId,
+    environmentId,
+    agentIds,
+  }: {
+    organizationId: string;
+    environmentId: string;
+    agentIds: string[];
+  }): Promise<LinkedIntegration[]> {
+    if (agentIds.length === 0) {
+      return [];
+    }
+
+    const environmentObjectId = this.convertStringToObjectId(environmentId);
+    const rows: Array<{
+      _id: unknown;
+      _agentId: unknown;
+      integration: Omit<LinkedIntegration, 'linkId' | 'agentId'>;
+    }> = await this.aggregate([
+      {
+        $match: {
+          _organizationId: this.convertStringToObjectId(organizationId),
+          _environmentId: environmentObjectId,
+          _agentId: { $in: agentIds.map((agentId) => this.convertStringToObjectId(agentId)) },
+          disconnectedAt: null,
+        },
+      },
+      {
+        $lookup: {
+          from: 'integrations',
+          localField: '_integrationId',
+          foreignField: '_id',
+          pipeline: [
+            { $match: { _environmentId: environmentObjectId, deleted: { $ne: true } } },
+            { $project: { identifier: 1, providerId: 1, channel: 1, kind: 1, name: 1 } },
+          ],
+          as: 'integration',
+        },
+      },
+      { $unwind: '$integration' },
+      { $project: { _agentId: 1, integration: 1 } },
+    ]);
+
+    return rows.map(({ _id, _agentId, integration }) => ({
+      linkId: String(_id),
+      agentId: String(_agentId),
+      identifier: integration.identifier,
+      providerId: integration.providerId,
+      channel: integration.channel,
+      kind: integration.kind,
+      name: integration.name,
     }));
   }
 

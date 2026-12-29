@@ -74,14 +74,15 @@ export async function verifySubscriberSession(
   keys: SubscriberSessionKeys,
   { ignoreExpiration = false }: { ignoreExpiration?: boolean } = {}
 ): Promise<VerifiedSubscriberSession | undefined> {
-  const header = jwt.decode(token, { complete: true })?.header;
-  const verify = verifierFor(header?.alg);
-  if (!header || !verify) {
-    return undefined;
-  }
-
   let claims: Partial<VerifiedSubscriberSession> | undefined;
   try {
+    // decode() throws when the payload of a `typ: JWT` token is not valid JSON
+    const header = jwt.decode(token, { complete: true })?.header;
+    const verify = verifierFor(header?.alg);
+    if (!header || !verify) {
+      return undefined;
+    }
+
     claims = await verify(token, header, keys, { ignoreExpiration });
   } catch {
     return undefined;

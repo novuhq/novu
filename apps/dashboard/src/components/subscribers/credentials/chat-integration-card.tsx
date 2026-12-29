@@ -8,6 +8,7 @@ import { payloadToFields } from './credential-fields';
 import { CredentialFormEditor } from './credential-form-editor';
 import { CredentialFormRow } from './credential-form-row';
 import { CredentialItemsCard } from './credential-items-card';
+import { canRevealCredentialValues, isToolWebhookItem } from './credential-masking';
 import { ToolWebhookCredentialFormEditor, ToolWebhookCredentialFormRow } from './tool-webhook-credential-form';
 
 function getInitialAddOption(
@@ -92,8 +93,9 @@ export function ChatIntegrationCard({
       items={row.items}
       addControl={addControl}
       addEditor={addEditor}
+      canRevealValues={canRevealCredentialValues(row.items)}
       renderItem={(item, _index, valuesVisible) =>
-        item.source === 'endpoint' && item.endpointType === ENDPOINT_TYPES.TOOL_WEBHOOK ? (
+        isToolWebhookItem(item) ? (
           <ToolWebhookCredentialFormRow
             key={item.id}
             payload={item.payload}

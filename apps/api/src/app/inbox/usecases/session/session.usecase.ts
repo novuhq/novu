@@ -50,6 +50,7 @@ import {
   FeatureFlagsKeysEnum,
   FeatureNameEnum,
   getFeatureForTierAsNumber,
+  INBOX_THEME_REPORT_WINDOW_MS,
   InAppProviderIdEnum,
   PreferenceLevelEnum,
   PreferencesTypeEnum,
@@ -104,6 +105,27 @@ import {
 } from './token-session';
 
 const ALLOWED_ORIGINS_REGEX = new RegExp(process.env.FRONT_BASE_URL || '');
+
+/**
+ * The session that connects the Inbox is asked for the theme, and so are the later sessions of the same subscriber
+ * within the report window. `integration` is as it was read before this session: not connected on the first one.
+ */
+export function isThemeWanted({
+  integration,
+  subscriberId,
+  now,
+}: {
+  integration: Pick<IntegrationEntity, 'connected' | 'firstConnection'>;
+  subscriberId: string;
+  now: number;
+}): boolean {
+  if (!integration.connected) return true;
+
+  const { firstConnection } = integration;
+  if (!firstConnection?.connectedAt || firstConnection.subscriberId !== subscriberId) return false;
+
+  return now - new Date(firstConnection.connectedAt).getTime() < INBOX_THEME_REPORT_WINDOW_MS;
+}
 const MAX_NOTIFICATIONS_COUNT = 100;
 
 type SessionAuth =
@@ -149,7 +171,6 @@ export class Session {
     private notificationsCount: NotificationsCount,
     private integrationRepository: IntegrationRepository,
     private organizationRepository: CommunityOrganizationRepository,
-    private communityOrganizationRepository: CommunityOrganizationRepository,
     private contextRepository: ContextRepository,
     private generateUniqueApiKey: GenerateUniqueApiKey,
     private createNovuIntegrationsUsecase: CreateNovuIntegrations,
@@ -296,14 +317,29 @@ export class Session {
           _id: inAppIntegration._id,
           _organizationId: environment._organizationId,
           _environmentId: environment._id,
+          // Two first sessions can get here together. Only one of them saves the connection.
+          connected: { $ne: true },
         },
         {
           $set: {
             connected: true,
+            // Who connected and from where: the agent setup sends the first notification to this subscriber.
+            firstConnection: {
+              subscriberId: subscriberEntity.subscriberId,
+              _subscriberId: subscriberEntity._id,
+              ...(command.origin ? { origin: command.origin } : {}),
+              contextKeys,
+              connectedAt: new Date(),
+            },
           },
         }
       );
     }
+
+    // The app that connected the Inbox reports its look for a day, so the setup screen can draw the same Inbox.
+    const reportTheme =
+      !isOriginFromNovu &&
+      isThemeWanted({ integration: inAppIntegration, subscriberId: subscriberEntity.subscriberId, now: Date.now() });
 
     // An empty FRONT_BASE_URL builds a regex that matches every origin, which would drop all customer sessions.
     const isDashboardSession = Boolean(process.env.FRONT_BASE_URL) && isOriginFromNovu;
@@ -326,6 +362,7 @@ export class Session {
       isDevelopmentMode: this.isInboxDevelopmentMode(environment),
       schedule,
       contextKeys,
+      ...(reportTheme ? { reportTheme } : {}),
     };
   }
 
@@ -628,7 +665,7 @@ export class Session {
       throw new InternalServerErrorException('Keyless Organization ID is not configured');
     }
 
-    const organization = await this.communityOrganizationRepository.findById(keylessOrganizationId);
+    const organization = await this.organizationRepository.findById(keylessOrganizationId);
 
     if (!organization) {
       this.logger.error('Keyless Organization not found');

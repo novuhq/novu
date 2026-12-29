@@ -13,7 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import { ErrorDto } from '../../error-dto';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -68,6 +68,7 @@ export class EnvironmentVariablesController {
   ) {}
 
   @Get('/')
+  @NoCustomerData('environment variables the team set')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   @ApiResponse(EnvironmentVariableResponseDto, 200, true)
@@ -91,6 +92,7 @@ export class EnvironmentVariablesController {
   }
 
   @Get('/:variableKey/usage')
+  @NoCustomerData('the workflows that use the variable')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   @SdkMethodName('usage')
@@ -123,6 +125,7 @@ export class EnvironmentVariablesController {
   }
 
   @Get('/:variableKey')
+  @NoCustomerData('an environment variable the team set')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_READ)
   @SdkMethodName('retrieve')
@@ -154,6 +157,7 @@ export class EnvironmentVariablesController {
   }
 
   @Post('/')
+  @NoCustomerData('the new environment variable')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   @HttpCode(HttpStatus.OK)
@@ -189,6 +193,7 @@ export class EnvironmentVariablesController {
   }
 
   @Patch('/:variableKey')
+  @NoCustomerData('the updated environment variable')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   @ApiParam({
@@ -231,6 +236,7 @@ export class EnvironmentVariablesController {
   }
 
   @Delete('/:variableKey')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.WORKFLOW_WRITE)
   @ApiParam({

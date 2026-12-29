@@ -67,7 +67,7 @@ Novu now forwards inbound messages to your deployed bridge instead of the local 
   <Tab title="Production">
 
 1. On the dashboard, use **Publish changes** to promote the agent from development to production. Publishing copies the agent to production with the same name, identifier, and description, and it stays **inactive** until you activate it.
-2. Reconnect every provider in the **production** environment - provider connections do not carry over from development.
+2. Reconnect every provider in the **production** environment - provider connections do not carry over from development. For Slack, the production agent has its own request URL: set it in the Slack app you use for production, and use the production `applicationIdentifier` and Slack `integrationIdentifier` in your connect button. See [Use an existing Slack app](/agents/channels/slack#use-an-existing-slack-app).
 3. Deploy the bridge to your production host with production `NOVU_SECRET_KEY` and `NOVU_API_URL` environment variables.
 4. Register the production bridge URL (see below).
 5. Activate the agent from its overview page.

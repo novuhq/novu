@@ -766,6 +766,16 @@ export const getstreamConfig: IConfigCredential[] = [
     type: 'string',
     required: true,
   },
+  {
+    key: CredentialsKeyEnum.BaseUrl,
+    displayName: 'Server URL',
+    description: 'The API key is only sent to webhook URLs on this server',
+    placeholder: 'https://chat.stream-io-api.com',
+    type: 'string',
+    required: true,
+    // `required` alone accepts spaces, which count as no Server URL when sending.
+    validation: { pattern: /\S/, message: 'Server URL is required' },
+  },
 ];
 
 export const fcmConfig: IConfigCredential[] = [
@@ -1341,6 +1351,16 @@ export const rocketChatConfig: IConfigCredential[] = [
     description: 'Your User id',
     type: 'text',
     required: true,
+  },
+  {
+    key: CredentialsKeyEnum.BaseUrl,
+    displayName: 'Server URL',
+    description: 'Your Rocket.Chat server. The access token is only sent to webhook URLs on this server',
+    placeholder: 'https://chat.example.com',
+    type: 'string',
+    required: true,
+    // `required` alone accepts spaces, which count as no Server URL when sending.
+    validation: { pattern: /\S/, message: 'Server URL is required' },
   },
 ];
 

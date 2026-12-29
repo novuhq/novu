@@ -25,6 +25,7 @@ import { WorkflowWithPreferencesResponseDto } from '../../dtos/get-workflow-with
 import { Instrument, InstrumentUsecase } from '../../instrumentation';
 import { AnalyticsService, ContentService } from '../../services';
 import { AuditLogService } from '../../services/audit-log/audit-log.service';
+import type { AuditScopedReport } from '../../services/audit-log/audit-log.types';
 import { ResourceValidatorService } from '../../services/resource-validator.service';
 import { isVariantEmpty, PlatformException, shortId, slugifyOrRandom } from '../../utils';
 import { MANAGE_TRANSLATIONS, TRANSLATIONS_SERVICE } from '../../utils/constants';
@@ -38,6 +39,7 @@ import {
   UpsertUserWorkflowPreferencesCommand,
   UpsertWorkflowPreferencesCommand,
 } from '../upsert-preferences';
+import { validateWorkflowReferences } from '../workflow/validate-workflow-references';
 import { workflowResource } from '../workflow/workflow-audit';
 import { CreateWorkflowCommandV0 } from './create-workflow.command';
 
@@ -60,11 +62,24 @@ export class CreateWorkflowV0 {
     private auditLogService: AuditLogService
   ) {}
 
+  /**
+   * `whenTranslationCreated` hears of the default locale's translation that turning translations on creates, inside the
+   * transaction, which can run again: the caller records the last one it heard of, once the workflow is saved.
+   */
   @InstrumentUsecase()
-  async execute(usecaseCommand: CreateWorkflowCommandV0): Promise<WorkflowWithPreferencesResponseDto> {
+  async execute(
+    usecaseCommand: CreateWorkflowCommandV0,
+    whenTranslationCreated?: (report: AuditScopedReport) => void
+  ): Promise<WorkflowWithPreferencesResponseDto> {
     const blueprintCommand = await this.processBlueprint(usecaseCommand);
     const command = blueprintCommand ?? usecaseCommand;
     await this.validatePayload(command);
+    await validateWorkflowReferences({
+      environmentId: command.environmentId,
+      notificationGroupId: command.notificationGroupId,
+      steps: command.steps,
+      session: command.session,
+    });
     await this.resourceValidatorService.validateWorkflowLimit(command.environmentId);
 
     let storedWorkflow!: WorkflowWithPreferencesResponseDto;
@@ -89,7 +104,13 @@ export class CreateWorkflowV0 {
       storedWorkflow = await this.storeWorkflow(command, templateSteps, trigger, triggerIdentifier, session);
 
       if (command.isTranslationEnabled !== undefined) {
-        await this.toggleV2TranslationsForWorkflow(triggerIdentifier, command, storedWorkflow, session);
+        await this.toggleV2TranslationsForWorkflow(
+          triggerIdentifier,
+          command,
+          storedWorkflow,
+          session,
+          whenTranslationCreated
+        );
       }
 
       await this.createWorkflowChange(command, storedWorkflow, parentChangeId);
@@ -150,7 +171,8 @@ export class CreateWorkflowV0 {
     workflowIdentifier: string,
     command: CreateWorkflowCommandV0,
     workflowEntity: WorkflowWithPreferencesResponseDto,
-    session?: ClientSession | null
+    session?: ClientSession | null,
+    whenTranslationCreated?: (report: AuditScopedReport) => void
   ) {
     const isEnterprise = process.env.NOVU_ENTERPRISE === 'true' || process.env.CI_EE_TEST === 'true';
     const isSelfHosted = process.env.IS_SELF_HOSTED === 'true';
@@ -164,7 +186,7 @@ export class CreateWorkflowV0 {
         strict: false,
       });
 
-      await manageTranslations.execute({
+      const translationCreated: AuditScopedReport | undefined = await manageTranslations.execute({
         enabled: command.isTranslationEnabled,
         resourceId: workflowIdentifier,
         resourceType: LocalizationResourceEnum.WORKFLOW,
@@ -174,6 +196,10 @@ export class CreateWorkflowV0 {
         session,
         resourceEntity: workflowEntity,
       });
+
+      if (translationCreated) {
+        whenTranslationCreated?.(translationCreated);
+      }
     } catch (error) {
       this.logger.error(
         `Failed to ${command.isTranslationEnabled ? 'enable' : 'disable'} V2 translations for workflow`,
@@ -332,7 +358,10 @@ export class CreateWorkflowV0 {
     triggerIdentifier: string,
     session?: ClientSession | null
   ): Promise<WorkflowWithPreferencesResponseDto> {
-    this.logger.info(`Creating workflow ${JSON.stringify(command)}`);
+    this.logger.info(
+      { triggerIdentifier, environmentId: command.environmentId, stepCount: templateSteps.length },
+      'Creating workflow'
+    );
 
     const workflowData = {
       _organizationId: command.organizationId,
@@ -588,17 +617,15 @@ export class CreateWorkflowV0 {
   private normalizeSteps(commandSteps: NotificationStep[]): NotificationStep[] {
     const steps = JSON.parse(JSON.stringify(commandSteps)) as NotificationStep[];
 
-    return steps.map((step) => {
-      const { template } = step;
+    // The feeds and layouts of a blueprint belong to the organization that owns it.
+    for (const { template } of steps.flatMap((step) => [step, ...(step.variants ?? [])])) {
       if (template) {
         template.feedId = undefined;
+        template.layoutId = undefined;
       }
+    }
 
-      return {
-        ...step,
-        ...(template ? { template } : {}),
-      };
-    });
+    return steps;
   }
 
   private async handleGroup(command: CreateWorkflowCommandV0): Promise<NotificationGroupEntity> {

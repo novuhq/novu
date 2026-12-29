@@ -33,7 +33,16 @@ export type AuditReport = {
    */
   environmentIds?: string[];
   resource: IAuditEventResource;
-  /** The resource before and after an update; only the fields that changed are kept. */
+  /**
+   * Ids of other resources the change took in, such as each workflow a publish changed, by its id and a workflow also by
+   * its identifier, so the Resource ID filter finds the event under each. Kept for search only: the read API and the
+   * audit webhooks leave them out.
+   */
+  relatedResourceIds?: string[];
+  /**
+   * The resource before and after an update; only the fields that changed are kept. A create may give `after` alone,
+   * what the resource starts with: each of its fields is kept, with no value before.
+   */
   before?: unknown;
   after?: unknown;
   /** Field paths or key names in `before` and `after` that hold secrets, beyond the ones every resource shares. */

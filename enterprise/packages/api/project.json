@@ -6,6 +6,9 @@
     "default": ["{projectRoot}/**/*", "{workspaceRoot}/.source/api/src/**/*", "sharedGlobals"]
   },
   "targets": {
+    "test": {
+      "cache": false
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {

@@ -61,6 +61,12 @@ export interface ConversationTarget {
   recipientPlatformUserId?: string;
 }
 
+/**
+ * The MCP connection a connect card asks for, stored with the card as `richContent.mcpConnection`: the card's links
+ * are credentials, and this is how the conversation's Hide tells them from those of any other card.
+ */
+export type ReplyMcpConnection = { actionId: string; mcpId: string; displayName: string };
+
 export interface OutboundPersistContext {
   conversationId: string;
   channel: ConversationChannel;
@@ -72,11 +78,15 @@ export interface OutboundPersistContext {
   sequence?: number;
   environmentId: string;
   organizationId: string;
+  mcpConnection?: ReplyMcpConnection;
 }
 
 export type OutboundMessage = ReplyContentDto;
 
-function extractReplyRichContent(content: OutboundMessage): Record<string, unknown> | undefined {
+function extractReplyRichContent(
+  content: OutboundMessage,
+  mcpConnection?: ReplyMcpConnection
+): Record<string, unknown> | undefined {
   if (!content.card && !content.files?.length) {
     return undefined;
   }
@@ -85,6 +95,7 @@ function extractReplyRichContent(content: OutboundMessage): Record<string, unkno
     ...(content.markdown !== undefined && { markdown: content.markdown }),
     ...(content.card !== undefined && { card: content.card }),
     ...(content.files !== undefined && { files: content.files }),
+    ...(mcpConnection !== undefined && { mcpConnection }),
   };
 }
 
@@ -161,7 +172,7 @@ export class OutboundGateway {
       agentName: persist.agentName,
       identifier: persist.activityIdentifier,
       content: this.extractTextFallback(msg),
-      richContent: extractReplyRichContent(msg),
+      richContent: extractReplyRichContent(msg, persist.mcpConnection),
       environmentId: persist.environmentId,
       organizationId: persist.organizationId,
     });
@@ -1155,7 +1166,7 @@ export class OutboundGateway {
       agentName: persist.agentName,
       identifier: persist.activityIdentifier,
       content: this.extractTextFallback(msg),
-      richContent: extractReplyRichContent(msg),
+      richContent: extractReplyRichContent(msg, persist.mcpConnection),
       sequence: persist.sequence,
       environmentId: persist.environmentId,
       organizationId: persist.organizationId,

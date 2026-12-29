@@ -86,7 +86,8 @@ export class UpdateAllNotifications {
       _organization: command.organizationId,
       _subscriberId: subscriber._id,
       from: command.from,
-      to: command.to,
+      // Not `to`, which redaction filters as a trigger's recipients.
+      toFilter: command.to,
       contextKeys: command.contextKeys,
     });
 

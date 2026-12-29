@@ -1,4 +1,11 @@
+import { InMemoryLRUCacheService, SensitiveFieldsReader } from '@novu/application-generic';
 import { ConversationParticipantTypeEnum, ConversationRepository, ConversationStatusEnum } from '@novu/dal';
+import {
+  AGENT_REPLY_METADATA_KEYS,
+  ApiServiceLevelEnum,
+  EnvironmentTypeEnum,
+  FeatureFlagsKeysEnum,
+} from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import {
@@ -75,14 +82,63 @@ describe('AgentConversationService', () => {
     };
   }
 
+  /**
+   * What `SensitiveFieldsReader` reads, with an Enterprise organization in a Production environment: the data privacy
+   * flag off by default, so nothing is read. Every flag but the LRU cache's follows `dataPrivacyFlag`.
+   */
+  function makeDataPrivacy({ dataPrivacyFlag = false }: { dataPrivacyFlag?: boolean } = {}) {
+    const reads: string[] = [];
+    const featureFlagsService = {
+      getFlag: async ({ key }: { key: FeatureFlagsKeysEnum }) =>
+        (key !== FeatureFlagsKeysEnum.IS_LRU_CACHE_ENABLED && dataPrivacyFlag) as never,
+    };
+
+    return {
+      reads,
+      logger: makeLogger(),
+      featureFlagsService,
+      organizationRepository: {
+        findById: sinon.stub().callsFake(async (organizationId: string) => {
+          reads.push(`organization ${organizationId}`);
+
+          return {
+            _id: organizationId,
+            apiServiceLevel: ApiServiceLevelEnum.ENTERPRISE,
+            dataPrivacySettings: { filter: { enabled: true }, sensitiveFields: ['otp', 'loginLink'] },
+          };
+        }),
+      },
+      environmentRepository: {
+        findByIdAndOrganization: async (environmentId: string) => {
+          reads.push(`environment ${environmentId}`);
+
+          return { _id: environmentId, type: EnvironmentTypeEnum.PROD };
+        },
+      },
+      inMemoryLRUCacheService: new InMemoryLRUCacheService(featureFlagsService as never),
+      sensitiveFieldFilter: {
+        filterRuns: sinon.stub().resolves(),
+        filterConversation: sinon.stub().resolves(),
+      },
+    };
+  }
+
   function makeService(
     conversationRepository: ConversationRepositoryDouble,
-    ledger: Partial<ConversationActivityLedger> = makeLedger()
+    ledger: Partial<ConversationActivityLedger> = makeLedger(),
+    dataPrivacy: ReturnType<typeof makeDataPrivacy> = makeDataPrivacy()
   ) {
     return new AgentConversationService(
       conversationRepository as ConversationRepository,
       ledger as ConversationActivityLedger,
-      makeLogger() as any
+      dataPrivacy.logger as never,
+      new SensitiveFieldsReader(
+        dataPrivacy.featureFlagsService as never,
+        dataPrivacy.organizationRepository as never,
+        dataPrivacy.environmentRepository as never,
+        dataPrivacy.inMemoryLRUCacheService
+      ),
+      dataPrivacy.sensitiveFieldFilter
     );
   }
 
@@ -148,6 +204,29 @@ describe('AgentConversationService', () => {
 
     expect(create.calledOnce).to.equal(true);
     expect(create.firstCall.args[0].title).to.equal(DEFAULT_CONVERSATION_TITLE);
+  });
+
+  it('joins the conversation another message of the thread created in the meantime', async () => {
+    const winner = {
+      _id: 'winner',
+      status: ConversationStatusEnum.ACTIVE,
+      participants: [{ type: ConversationParticipantTypeEnum.SUBSCRIBER, id: 'sub-1' }],
+      channels: [],
+    };
+    const create = sinon.stub().rejects(Object.assign(new Error('E11000 duplicate key error'), { code: 11000 }));
+    const findByPlatformThread = sinon.stub().resolves(null);
+    findByPlatformThread.onSecondCall().resolves(winner);
+    const service = makeService({
+      findByPlatformThread,
+      create,
+      updateStatus: sinon.stub(),
+      updateParticipants: sinon.stub(),
+    });
+
+    const conversation = await service.createOrGetConversation(baseCreateParams());
+
+    expect(conversation._id).to.equal('winner');
+    expect(create.calledOnce).to.equal(true);
   });
 
   it('stamps sorted contextKeys on create when provided', async () => {
@@ -325,6 +404,117 @@ describe('AgentConversationService', () => {
     expect(persistResolveSignal.firstCall.args[0]).to.include({
       content: 'done',
       summary: 'done',
+    });
+  });
+
+  it("keeps the agent's thread subscription when customer code clears the metadata", async () => {
+    const updateMetadata = sinon.stub().resolves();
+    const service = makeService({ updateMetadata }, {
+      persistMetadataSignal: sinon.stub().resolves(),
+    } as Partial<ConversationActivityLedger>);
+
+    await service.updateMetadata({
+      conversationId: 'conv-1',
+      environmentId: 'env-1',
+      organizationId: 'org-1',
+      agentIdentifier: 'agent-a',
+      channel: { platform: 'slack', _integrationId: 'integration-a', platformThreadId: 'slack:C1:1.1' },
+      currentMetadata: { score: 1, [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: true },
+      ops: [{ action: 'clear' }],
+    });
+
+    sinon.assert.calledOnceWithExactly(updateMetadata, 'env-1', 'org-1', 'conv-1', {
+      [AGENT_REPLY_METADATA_KEYS.threadSubscribed]: true,
+    });
+  });
+
+  describe('resolveConversation with Filter', () => {
+    const originalEnv = { ...process.env };
+    const params = {
+      conversationId: 'conv-1',
+      channel: { platform: 'slack', _integrationId: 'int-1', platformThreadId: 'thread-1' },
+      agentIdentifier: 'agent-a',
+      environmentId: 'env-1',
+      organizationId: 'org-1',
+    };
+    const conversationRepository = () => ({
+      updateStatus: sinon.stub().resolves(undefined),
+      markBillingResolved: sinon.stub().resolves(undefined),
+      clearExternalSessionId: sinon.stub().resolves(undefined),
+    });
+
+    beforeEach(() => {
+      process.env.NOVU_ENTERPRISE = 'true';
+      delete process.env.IS_SELF_HOSTED;
+    });
+
+    afterEach(() => {
+      process.env = { ...originalEnv };
+    });
+
+    it("filters the resolved conversation's activities with the organization's words once the resolve is written", async () => {
+      let writeResolveSignal: () => void = () => {};
+      const ledger = makeLedger({
+        persistResolveSignal: sinon.stub().returns(
+          new Promise<void>((resolve) => {
+            writeResolveSignal = resolve;
+          })
+        ),
+      });
+      const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
+
+      const resolving = makeService(conversationRepository(), ledger, dataPrivacy).resolveConversation(params);
+      await new Promise(setImmediate);
+      sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
+
+      writeResolveSignal();
+      await resolving;
+
+      sinon.assert.calledOnceWithExactly(dataPrivacy.sensitiveFieldFilter.filterConversation, {
+        conversationId: 'conv-1',
+        environmentId: 'env-1',
+        organizationId: 'org-1',
+        sensitiveFields: ['otp', 'loginLink'],
+      });
+    });
+
+    it('filters nothing when the caller skips the filter', async () => {
+      const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
+
+      await makeService(conversationRepository(), makeLedger(), dataPrivacy).resolveConversation(params, {
+        skipSensitiveFieldFilter: true,
+      });
+      await new Promise(setImmediate);
+
+      sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
+    });
+
+    it('filters nothing and reads nothing without the data privacy flag', async () => {
+      const dataPrivacy = makeDataPrivacy();
+
+      await makeService(conversationRepository(), makeLedger(), dataPrivacy).resolveConversation(params);
+
+      sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
+      expect(dataPrivacy.reads).to.deep.equal([]);
+    });
+
+    it('still resolves when filtering fails, and logs it', async () => {
+      const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
+      dataPrivacy.sensitiveFieldFilter.filterConversation.rejects(new Error('Mongo is down'));
+
+      await makeService(conversationRepository(), makeLedger(), dataPrivacy).resolveConversation(params);
+
+      sinon.assert.calledOnce(dataPrivacy.logger.error);
+    });
+
+    it('still resolves when reading the words fails, and logs it', async () => {
+      const dataPrivacy = makeDataPrivacy({ dataPrivacyFlag: true });
+      dataPrivacy.organizationRepository.findById.rejects(new Error('Mongo is down'));
+
+      await makeService(conversationRepository(), makeLedger(), dataPrivacy).resolveConversation(params);
+
+      sinon.assert.notCalled(dataPrivacy.sensitiveFieldFilter.filterConversation);
+      sinon.assert.calledOnce(dataPrivacy.logger.error);
     });
   });
 });

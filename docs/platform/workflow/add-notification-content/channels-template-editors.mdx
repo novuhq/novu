@@ -157,6 +157,39 @@ You can duplicate or delete blocks using the block menu controls.
   Once you switch from block editor to code editor, you can’t go back to the block editor unless you reset the template.
 </Note>
 
+#### Add an image
+
+Novu doesn't have a public endpoint for uploading media, and the email editor doesn't upload files. Images in an email are referenced by URL:
+
+1. Upload the image to storage you control, such as your CDN or a public bucket. The URL must be reachable without signing in, and it shouldn't expire, because recipients load the image when they open the email.
+2. In the block editor, add an **Image** block and paste the URL. In the code editor or a Custom HTML block, use an `img` tag:
+
+```html
+<img src="https://cdn.example.com/emails/logo.png" alt="Acme" width="120" />
+```
+
+To use a different image for each notification, pass the URL in the trigger payload and reference it in the template:
+
+```html
+<img src="{{payload.imageUrl}}" alt="{{payload.productName}}" width="600" />
+```
+
+```bash
+curl -X POST 'https://api.novu.co/v1/events/trigger' \
+  -H 'Authorization: ApiKey <NOVU_SECRET_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "order-shipped",
+    "to": { "subscriberId": "subscriber-123" },
+    "payload": {
+      "imageUrl": "https://cdn.example.com/products/sku-42.png",
+      "productName": "Desk lamp"
+    }
+  }'
+```
+
+To send a file with the email instead of showing it in the body, see [Sending attachments](/platform/integrations/email#sending-attachments).
+
 #### Custom HTML block
 
 The custom HTML block allows you to insert raw HTML inside a block editor layout.

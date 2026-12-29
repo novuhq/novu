@@ -7,6 +7,7 @@ import { IS_SELF_HOSTED_CE } from '@/config';
 import { useEnvironment } from '@/context/environment/hooks';
 import { useChannelFirstConnectedEndpoint } from '@/hooks/use-channel-first-connected-endpoint';
 import { useInSessionMilestone } from '@/hooks/use-in-session-milestone';
+import { useConnectButtonAuth } from '@/hooks/use-inbox-auth';
 import { useWhatsNextGuideSession } from '@/hooks/use-whats-next-default-expanded';
 import { shouldShowWhatsNextGuide } from '@/utils/whats-next-guide';
 import { isAgentIntegrationConnected } from '../../is-agent-integration-connected';
@@ -113,9 +114,10 @@ export function AgentChannelWhatsNextGuide({
     persistKey: `${persistKey}:layer2`,
   });
 
+  const auth = useConnectButtonAuth(applicationIdentifier);
   const config = useMemo(
-    () => resolveChannelWhatsNextConfig({ agent, integrationLink, credentials, applicationIdentifier }),
-    [agent, integrationLink, credentials, applicationIdentifier]
+    () => resolveChannelWhatsNextConfig({ agent, integrationLink, credentials, applicationIdentifier, auth }),
+    [agent, integrationLink, credentials, applicationIdentifier, auth]
   );
 
   if (!config) {

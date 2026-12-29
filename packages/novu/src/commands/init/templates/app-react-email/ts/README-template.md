@@ -1,6 +1,6 @@
 # Novu Bridge App
 
-This is a [Novu](https://novu.co/) bridge application bootstrapped with [`npx novu init`](https://www.npmjs.com/package/novu)
+This is a [Novu](https://novu.co/) bridge application bootstrapped with [`npx novu init --framework`](https://www.npmjs.com/package/novu)
 
 ## Getting Started
 

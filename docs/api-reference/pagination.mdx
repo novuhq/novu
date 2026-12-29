@@ -79,7 +79,7 @@ async function listAllSubscribers() {
   let after;
 
   do {
-    const { result } = await novu.subscribers.list({ limit: 100, after });
+    const { result } = await novu.subscribers.search({ limit: 100, after });
     all.push(...result.data);
     after = result.next ?? undefined;
   } while (after);

@@ -185,7 +185,7 @@ export function ProviderDropdown({
     onOpenChange?.(next);
   };
   const [expandedProviderId, setExpandedProviderId] = useState<string | null>(null);
-  const { integrations } = useFetchIntegrations();
+  const { integrations } = useFetchIntegrations({ currentEnvironmentOnly: true });
   const navigate = useNavigate();
   const isAgentEmailAvailable = useIsAgentEmailAvailable();
   const conversationalProviders = useConversationalProviders();

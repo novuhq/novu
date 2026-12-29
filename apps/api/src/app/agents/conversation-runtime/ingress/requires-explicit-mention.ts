@@ -20,6 +20,11 @@ export interface ExplicitMentionContext {
    */
   otherAgentCount?: number;
   smartMentionRequired?: boolean;
+  /**
+   * The agent's own choice for this thread, which wins over the reply policy: `true` after `ctx.subscribe()`,
+   * `false` after `ctx.unsubscribe()`, `undefined` when its code never chose.
+   */
+  threadSubscribed?: boolean;
 }
 
 export function countHumanParticipants(conversation: ConversationEntity | null | undefined): number {
@@ -33,6 +38,12 @@ export function countHumanParticipants(conversation: ConversationEntity | null |
 
 export function conversationHasSmartMentionRequired(conversation: ConversationEntity | null | undefined): boolean {
   return conversation?.metadata?.[AGENT_REPLY_METADATA_KEYS.smartMentionRequired] === true;
+}
+
+export function conversationThreadSubscribed(conversation: ConversationEntity | null | undefined): boolean | undefined {
+  const value = conversation?.metadata?.[AGENT_REPLY_METADATA_KEYS.threadSubscribed];
+
+  return typeof value === 'boolean' ? value : undefined;
 }
 
 export function countOtherAgentParticipants(
@@ -49,6 +60,10 @@ export function countOtherAgentParticipants(
 }
 
 export function followsNestedThreadWithoutMention(context: ExplicitMentionContext): boolean {
+  if (context.threadSubscribed !== undefined) {
+    return context.threadSubscribed;
+  }
+
   switch (context.replyPolicy) {
     case AgentReplyPolicyEnum.MENTION_ONLY:
       return false;
@@ -73,7 +88,7 @@ export function requiresExplicitMention(thread: Thread, message: Message, contex
     return false;
   }
 
-  if (message.isMention === true) {
+  if (message.isMention === true || context.threadSubscribed === true) {
     return false;
   }
 

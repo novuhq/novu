@@ -26,6 +26,7 @@ apps/api/migrations/clickhouse-migrations/ # ClickHouse schema migrations
 
 **Controllers**
 - Every protected route must use `@RequireAuthentication()`.
+- Every route carries `@SensitiveResource(redactor)` or `@NoCustomerData('<what it returns>')`; see "Customer data (Hide)" in the root `AGENTS.md`.
 - Routes accessible via user API keys or the official SDK must also use `@ExternalApiAccessible`.
 - Routes accessible via Clerk OAuth (DCR) access tokens must also use `@OAuthAccessible`.
 - Controller method names follow: `getEntityName`, `listEntityName`, `createEntityName`, `updateEntityName`, `deleteEntityName`.

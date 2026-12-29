@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RedactionNoteDto, RedactionNoteProperty } from '@novu/application-generic';
 import { ChannelTypeEnum, SeverityLevelEnum } from '@novu/shared';
 
 export class InboxSubscriberResponseDto {
@@ -164,4 +165,7 @@ export class InboxNotificationDto {
     description: 'Severity level of the notification',
   })
   severity: SeverityLevelEnum;
+
+  @RedactionNoteProperty()
+  redaction?: RedactionNoteDto;
 }

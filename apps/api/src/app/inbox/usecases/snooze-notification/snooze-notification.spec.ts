@@ -8,14 +8,23 @@ import {
 } from '@novu/application-generic';
 import {
   CommunityOrganizationRepository,
+  EnvironmentRepository,
   JobEntity,
   JobRepository,
   MessageEntity,
   MessageRepository,
   NotificationRepository,
+  NotificationTemplateRepository,
   OrganizationEntity,
 } from '@novu/dal';
-import { ApiServiceLevelEnum, ChannelTypeEnum, JobStatusEnum, SeverityLevelEnum } from '@novu/shared';
+import {
+  ApiServiceLevelEnum,
+  ChannelTypeEnum,
+  FeatureFlagsKeysEnum,
+  JobStatusEnum,
+  SeverityLevelEnum,
+  StepTypeEnum,
+} from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
@@ -53,6 +62,10 @@ describe('SnoozeNotification', () => {
   let analyticsServiceMock: sinon.SinonStubbedInstance<AnalyticsService>;
   let getSubscriberMock: sinon.SinonStubbedInstance<GetSubscriber>;
   let stepRunV2WriterMock: { write: sinon.SinonStub };
+  let notificationTemplateRepositoryMock: sinon.SinonStubbedInstance<NotificationTemplateRepository>;
+  let environmentRepositoryMock: sinon.SinonStubbedInstance<EnvironmentRepository>;
+  let featureFlagsServiceMock: { getFlag: sinon.SinonStub };
+  let runFinalizerMock: { isEnabled: sinon.SinonStub };
 
   const mockMessage: MessageEntity = {
     _id: validNotificationId,
@@ -104,6 +117,10 @@ describe('SnoozeNotification', () => {
     analyticsServiceMock = sinon.createStubInstance(AnalyticsService);
     getSubscriberMock = sinon.createStubInstance(GetSubscriber);
     stepRunV2WriterMock = { write: sinon.stub() };
+    notificationTemplateRepositoryMock = sinon.createStubInstance(NotificationTemplateRepository);
+    environmentRepositoryMock = sinon.createStubInstance(EnvironmentRepository);
+    featureFlagsServiceMock = { getFlag: sinon.stub().resolves(false) };
+    runFinalizerMock = { isEnabled: sinon.stub().resolves(false) };
 
     // Mock the MarkNotificationAsCommand.create method
     sinon.stub(MarkNotificationAsCommand, 'create').returns({
@@ -131,7 +148,11 @@ describe('SnoozeNotification', () => {
       markNotificationAsMock as any,
       analyticsServiceMock as any,
       getSubscriberMock as any,
-      stepRunV2WriterMock as any
+      stepRunV2WriterMock as any,
+      notificationTemplateRepositoryMock as any,
+      environmentRepositoryMock as any,
+      featureFlagsServiceMock as any,
+      runFinalizerMock as any
     );
 
     sinon.stub(JobRepository, 'createObjectId').returns('new-job-id');
@@ -300,6 +321,175 @@ describe('SnoozeNotification', () => {
       'transaction:end',
       'queue:add',
     ]);
+  });
+
+  it('does not copy expireAt from the original job onto the unsnooze job', async () => {
+    jobRepositoryMock.findOne.resolves({ ...mockJob, expireAt: new Date().toISOString() } as JobEntity);
+
+    await snoozeNotification.execute(createCommand(SNOOZE_DURATION.ONE_HOUR));
+
+    expect(jobRepositoryMock.create.firstCall.args[0]).to.not.have.property('expireAt');
+  });
+
+  it('dates the unsnooze job 7 days after it fires when job expiry is on, whatever date the original job has', async () => {
+    runFinalizerMock.isEnabled.resolves(true);
+    jobRepositoryMock.findOne.resolves({ ...mockJob, expireAt: new Date().toISOString() } as JobEntity);
+
+    await snoozeNotification.execute(createCommand(SNOOZE_DURATION.ONE_HOUR));
+
+    sinon.assert.calledWith(runFinalizerMock.isEnabled, { organizationId: validOrgId, environmentId: validEnvId });
+    const createdJob = jobRepositoryMock.create.firstCall.args[0] as JobEntity;
+    const firesAt = new Date(createdJob.waitUntil as string).getTime();
+    const expireAt = new Date(createdJob.expireAt as string).getTime();
+    expect(expireAt).to.be.at.least(firesAt + 7 * 24 * 60 * 60 * 1000);
+    expect(expireAt).to.be.below(firesAt + 8 * 24 * 60 * 60 * 1000);
+  });
+
+  describe('with IS_FINISHED_JOB_READS_DISABLED on', () => {
+    const workflowId = '507f1f77bcf86cd799439016';
+    const notificationRunId = '507f1f77bcf86cd799439017';
+    const messageTemplateId = '507f1f77bcf86cd799439018';
+    const creatorId = '507f1f77bcf86cd799439019';
+    const stepDatabaseId = '507f1f77bcf86cd79943901a';
+
+    const inAppMessage = {
+      ...mockMessage,
+      _organizationId: validOrgId,
+      _notificationId: notificationRunId,
+      _templateId: workflowId,
+      _messageTemplateId: messageTemplateId,
+      templateIdentifier: 'welcome-workflow',
+      stepId: 'in-app-step',
+      providerId: 'novu',
+      contextKeys: ['tenant:acme'],
+    } as unknown as MessageEntity;
+
+    beforeEach(() => {
+      featureFlagsServiceMock.getFlag
+        .withArgs(sinon.match({ key: FeatureFlagsKeysEnum.IS_FINISHED_JOB_READS_DISABLED }))
+        .resolves(true);
+      messageRepositoryMock.findOne.resolves(inAppMessage);
+      notificationRepositoryMock.findOne.resolves({ payload: { firstName: 'Ada' } } as any);
+      notificationTemplateRepositoryMock.findOne.resolves({
+        _creatorId: creatorId,
+        steps: [
+          { _id: 'other-step', stepId: 'email-step', name: 'Email', _templateId: 'other-template' },
+          { _id: stepDatabaseId, stepId: 'in-app-step', name: 'In-App', _templateId: messageTemplateId, active: true },
+        ],
+      } as any);
+    });
+
+    it('builds the unsnooze job from the message, notification and workflow without reading the original job', async () => {
+      const command = createCommand(SNOOZE_DURATION.ONE_HOUR);
+
+      await snoozeNotification.execute(command);
+
+      expect(jobRepositoryMock.findOne.called).to.be.false;
+      expect(notificationRepositoryMock.findOne.firstCall.args[0]).to.deep.equal({
+        _id: notificationRunId,
+        _environmentId: validEnvId,
+      });
+      expect(notificationTemplateRepositoryMock.findOne.firstCall.args[0]).to.deep.equal({
+        _id: workflowId,
+        _environmentId: validEnvId,
+      });
+
+      const createdJob = jobRepositoryMock.create.firstCall.args[0];
+      expect(createdJob).to.include({
+        _id: 'new-job-id',
+        status: JobStatusEnum.DELAYED,
+        type: StepTypeEnum.IN_APP,
+        identifier: 'welcome-workflow',
+        _notificationId: notificationRunId,
+        _templateId: workflowId,
+        _environmentId: validEnvId,
+        _organizationId: validOrgId,
+        _subscriberId: validSubscriberId,
+        subscriberId: command.subscriberId,
+        _userId: creatorId,
+        providerId: 'novu',
+        _parentId: null,
+        waitUntil: command.snoozeUntil.toISOString(),
+      });
+      expect(createdJob.delay).to.be.a('number');
+      expect(createdJob.transactionId).to.be.a('string');
+      expect(createdJob.payload).to.deep.equal({ firstName: 'Ada', unsnooze: true });
+      expect(createdJob.contextKeys).to.deep.equal(['tenant:acme']);
+      expect(createdJob.step).to.deep.include({
+        _id: stepDatabaseId,
+        stepId: 'in-app-step',
+        name: 'In-App',
+        _templateId: messageTemplateId,
+      });
+      expect(createdJob.step.template).to.deep.equal({ _id: messageTemplateId, type: StepTypeEnum.IN_APP });
+      expect(createdJob).to.not.have.property('expireAt');
+      expect(standardQueueServiceMock.add.calledOnce).to.be.true;
+    });
+
+    it('dates the unsnooze job 7 days after it fires when job expiry is on', async () => {
+      runFinalizerMock.isEnabled.resolves(true);
+
+      await snoozeNotification.execute(createCommand(SNOOZE_DURATION.ONE_HOUR));
+
+      const createdJob = jobRepositoryMock.create.firstCall.args[0] as JobEntity;
+      const firesAt = new Date(createdJob.waitUntil as string).getTime();
+      const expireAt = new Date(createdJob.expireAt as string).getTime();
+      expect(expireAt).to.be.at.least(firesAt + 7 * 24 * 60 * 60 * 1000);
+      expect(expireAt).to.be.below(firesAt + 8 * 24 * 60 * 60 * 1000);
+    });
+
+    it('resolves a variant message to its parent step', async () => {
+      notificationTemplateRepositoryMock.findOne.resolves({
+        _creatorId: creatorId,
+        steps: [
+          {
+            _id: stepDatabaseId,
+            stepId: 'in-app-step',
+            name: 'In-App',
+            _templateId: 'parent-template',
+            variants: [{ _id: 'variant-step', _templateId: messageTemplateId }],
+          },
+        ],
+      } as any);
+
+      await snoozeNotification.execute(createCommand(SNOOZE_DURATION.ONE_HOUR));
+
+      const createdJob = jobRepositoryMock.create.firstCall.args[0];
+      expect(createdJob.step._id).to.equal(stepDatabaseId);
+      expect(createdJob.step.variants).to.have.length(1);
+    });
+
+    it('falls back to a step stub and the environment API key user when the workflow is gone', async () => {
+      notificationTemplateRepositoryMock.findOne.resolves(null);
+      environmentRepositoryMock.findOne.resolves({ apiKeys: [{ _userId: 'api-key-user' }] } as any);
+
+      await snoozeNotification.execute(createCommand(SNOOZE_DURATION.ONE_HOUR));
+
+      expect(environmentRepositoryMock.findOne.firstCall.args[0]).to.deep.equal({
+        _id: validEnvId,
+        _organizationId: validOrgId,
+      });
+      const createdJob = jobRepositoryMock.create.firstCall.args[0];
+      expect(createdJob._userId).to.equal('api-key-user');
+      expect(createdJob.step).to.deep.equal({
+        stepId: 'in-app-step',
+        _templateId: messageTemplateId,
+        active: true,
+        template: { _id: messageTemplateId, type: StepTypeEnum.IN_APP },
+      });
+    });
+
+    it('fails when the workflow run of the message no longer exists', async () => {
+      notificationRepositoryMock.findOne.resolves(null);
+
+      try {
+        await snoozeNotification.execute(createCommand(SNOOZE_DURATION.ONE_HOUR));
+        expect.fail('Should have thrown');
+      } catch (err) {
+        expect(err.message).to.contain(notificationRunId);
+        expect(jobRepositoryMock.create.called).to.be.false;
+      }
+    });
   });
 
   it('should enqueue job with correct parameters', async () => {

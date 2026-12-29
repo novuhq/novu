@@ -102,26 +102,10 @@ export class SubscriberSessionAuthStatsService {
     }
   }
 
-  /** `null` means the counts are unavailable, which callers must not read as zero sessions. */
-  async countLastDays(environmentId: string, days: number): Promise<SubscriberSessionAuthCount[] | null> {
-    const byDay = await this.countByDay(environmentId, days);
-    if (!byDay) {
-      return null;
-    }
-
-    const totals = new Map<string, SubscriberSessionAuthCount>();
-    for (const { counts } of byDay) {
-      for (const row of counts) {
-        const key = encodeField(row.authMethod, row.client);
-        const total = totals.get(key);
-        totals.set(key, total ? { ...total, count: total.count + row.count } : { ...row });
-      }
-    }
-
-    return [...totals.values()];
-  }
-
-  /** One entry per UTC day of the window, newest first; `null` means the counts are unavailable. */
+  /**
+   * One entry per UTC day of the window, newest first. `null` means the counts are unavailable, which callers must not
+   * read as zero sessions.
+   */
   async countByDay(environmentId: string, days: number): Promise<SubscriberSessionDayCounts[] | null> {
     const client = this.cacheService.client;
     if (!client || !this.cacheService.cacheEnabled()) {

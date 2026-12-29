@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { LuBookUp2 } from 'react-icons/lu';
 import { RiArrowDownSLine } from 'react-icons/ri';
 import { useNavigate } from 'react-router-dom';
+import { AGENT_INTEGRATIONS_QUERY_KEY } from '@/api/agents';
 import type { IEnvironmentDiffResponse, IEnvironmentPublishResponse, ResourceToPublish } from '@/api/environments';
 import { showErrorToast } from '@/components/primitives/sonner-helpers';
 import { useAuth } from '@/context/auth/hooks';
@@ -63,8 +64,8 @@ export const PublishButton = () => {
 
   const changesCount = calculateChangesCount(diffData);
 
-  // Invalidate diff cache when workflows change
-  useInvalidateDiffOnWorkflowChange(!!targetEnvironment);
+  // Invalidate diff cache when workflows or agent channels change, whatever the number of target environments
+  useInvalidateDiffOnResourceChange();
 
   const handleEnvironmentSelect = useCallback(
     (environment: IEnvironment, hasChanges: boolean) => {
@@ -179,7 +180,7 @@ export const PublishButton = () => {
         <PublishModal
           isOpen={state.modalState === 'publish'}
           onClose={actions.close}
-          environment={state.selectedEnvironment!}
+          environment={state.selectedEnvironment ?? targetEnvironment}
           currentEnvironmentId={currentEnvironment?._id}
           onConfirm={handlePublish}
           isPublishing={publishMutation.isPending}
@@ -188,7 +189,7 @@ export const PublishButton = () => {
         <PublishSuccessModal
           isOpen={state.modalState === 'success'}
           onClose={actions.close}
-          environment={state.selectedEnvironment!}
+          environment={state.selectedEnvironment ?? targetEnvironment}
           publishResult={state.publishResult || undefined}
           onSwitchEnvironment={handleSwitchEnvironment}
         />
@@ -315,20 +316,21 @@ const usePublishState = () => {
   return { state, actions };
 };
 
-const useInvalidateDiffOnWorkflowChange = (enabled: boolean = true) => {
+const useInvalidateDiffOnResourceChange = () => {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!enabled) return;
-
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type === 'updated' && event.query.queryKey.includes(QueryKeys.fetchWorkflows)) {
+      const key = event.query.queryKey;
+      const affectsDiff = key.includes(QueryKeys.fetchWorkflows) || key.includes(AGENT_INTEGRATIONS_QUERY_KEY);
+
+      if (event.type === 'updated' && affectsDiff) {
         queryClient.invalidateQueries({ queryKey: ['diff-environments'] });
       }
     });
 
     return unsubscribe;
-  }, [queryClient, enabled]);
+  }, [queryClient]);
 };
 
 type ChangeIndicatorProps = {

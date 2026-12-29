@@ -1,6 +1,6 @@
 import { getNestedValue } from '../../utils/object';
 
-const DEFAULT_GROUPING = 'default';
+export const DEFAULT_GROUPING = 'default';
 
 export interface IThrottleGrouping {
   throttleKey?: string;

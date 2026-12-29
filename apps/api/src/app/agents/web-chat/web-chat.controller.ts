@@ -93,7 +93,15 @@ export class WebChatController {
         { agentHash, isTokenSession: session.isTokenSession }
       );
 
-      await this.inboundDispatcher.handleWebChat(published.agentId, published.integrationIdentifier, req, res);
+      await this.inboundDispatcher.handleWebChat(
+        {
+          agentId: published.agentId,
+          integrationIdentifier: published.integrationIdentifier,
+          verifiedSession: session,
+        },
+        req,
+        res
+      );
     } catch (err) {
       if (err instanceof HttpException) {
         res.status(err.getStatus()).json(err.getResponse());

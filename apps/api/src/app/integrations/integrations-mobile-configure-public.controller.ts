@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
+import { NoCustomerData } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum } from '@novu/shared';
 import {
   ConsumeTelegramMobileLinkRequestDto,
@@ -32,6 +33,7 @@ export class IntegrationsMobileConfigurePublicController {
   ) {}
 
   @Get('/status')
+  @NoCustomerData('whether the telegram setup link is still usable')
   @HttpCode(HttpStatus.OK)
   @ApiResponse(TelegramMobileLinkStatusResponseDto, 200)
   @ApiOperation({
@@ -45,6 +47,7 @@ export class IntegrationsMobileConfigurePublicController {
   }
 
   @Post('/')
+  @NoCustomerData('the telegram bot username, webhook url and link')
   @HttpCode(HttpStatus.OK)
   @ApiResponse(ConsumeTelegramMobileLinkResponseDto, 200)
   @ApiOperation({

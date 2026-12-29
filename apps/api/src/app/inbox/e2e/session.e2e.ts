@@ -18,6 +18,7 @@ import {
   SubscriberSessionAuthStatsService,
   SubscriberSessionSourceEnum,
 } from '../../shared/services/subscriber-session-auth-stats.service';
+import { sessionCounts } from './session-counts.helpers';
 
 const integrationRepository = new IntegrationRepository();
 const contextRepository = new ContextRepository();
@@ -1488,7 +1489,7 @@ describe('Session - /inbox/session (POST) #novu-v2', async () => {
     try {
       const counts = await testServer
         .getService(SubscriberSessionAuthStatsService)
-        .countLastDays(session.environment._id, 2);
+        .countByDay(session.environment._id, 2);
       expect(counts).to.equal(null);
     } finally {
       cacheStub.restore();
@@ -1550,15 +1551,6 @@ describe('Session - /inbox/session (POST) #novu-v2', async () => {
     );
   });
 });
-
-async function sessionCounts(environmentId: string) {
-  const counts = await testServer.getService(SubscriberSessionAuthStatsService).countLastDays(environmentId, 2);
-  if (!counts) {
-    throw new Error('Subscriber session stats are unavailable');
-  }
-
-  return counts;
-}
 
 async function setIntegrationConfig({
   _environmentId,

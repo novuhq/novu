@@ -1,6 +1,14 @@
-import { Body, Controller, Delete, Param, Post, Req, Scope } from '@nestjs/common';
+import { Body, Controller, Delete, Inject, Optional, Param, Post, Req, Scope, UseGuards } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { FeatureFlagsService, RequirePermissions, ResourceCategory } from '@novu/application-generic';
+import {
+  BridgeUrlRoleGuard,
+  FeatureFlagsService,
+  type IRedactionService,
+  NoCustomerData,
+  REDACTION_SERVICE,
+  RequirePermissions,
+  ResourceCategory,
+} from '@novu/application-generic';
 import {
   AddressingTypeEnum,
   ApiRateLimitCategoryEnum,
@@ -37,6 +45,7 @@ import { ParseEventRequest, ParseEventRequestMulticastCommand } from './usecases
 import { ProcessBulkTrigger, ProcessBulkTriggerCommand } from './usecases/process-bulk-trigger';
 import { SendTestEmail, SendTestEmailCommand } from './usecases/send-test-email';
 import { TriggerEventToAll, TriggerEventToAllCommand } from './usecases/trigger-event-to-all';
+import { withoutHiddenTriggerValues } from './utils/hidden-trigger-values';
 import { checkTriggerKillSwitch } from './utils/trigger-kill-switch';
 
 @ThrottlerCategory(ApiRateLimitCategoryEnum.TRIGGER)
@@ -55,13 +64,16 @@ export class EventsController {
     private sendTestEmail: SendTestEmail,
     private parseEventRequest: ParseEventRequest,
     private processBulkTriggerUsecase: ProcessBulkTrigger,
-    private featureFlagsService: FeatureFlagsService
+    private featureFlagsService: FeatureFlagsService,
+    // Enterprise only: whether Hide restricts the caller, asked only when a trigger holds a ••••••.
+    @Optional() @Inject(REDACTION_SERVICE) private redactionService?: IRedactionService
   ) {}
 
   @KeylessAccessible()
   @ExternalApiAccessible()
   @OAuthAccessible()
   @Post('/trigger')
+  @NoCustomerData('an acknowledgement and transaction id')
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
   @ApiResponse(TriggerEventResponseDto, 201)
   @ApiResponse(PayloadValidationExceptionDto, 400, false, false, {
@@ -77,12 +89,17 @@ export class EventsController {
   @SdkUsageExample('Trigger Notification Event')
   @SdkGroupName('')
   @RequirePermissions(PermissionsEnum.EVENT_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   async trigger(
     @UserSession() user: UserSessionData,
     @Req() req: RequestWithReqId,
     @Body() body: TriggerEventRequestDto
   ): Promise<TriggerEventResponseDto> {
     await checkTriggerKillSwitch(this.featureFlagsService, user);
+    const [{ to, actor }] = await withoutHiddenTriggerValues([body], {
+      user,
+      redactionService: this.redactionService,
+    });
 
     const result = await this.parseEventRequest.execute(
       ParseEventRequestMulticastCommand.create({
@@ -92,8 +109,8 @@ export class EventsController {
         identifier: body.name,
         payload: body.payload || {},
         overrides: body.overrides || {},
-        to: body.to,
-        actor: body.actor,
+        to,
+        actor,
         tenant: body.tenant,
         context: body.context,
         transactionId: body.transactionId,
@@ -113,6 +130,7 @@ export class EventsController {
   @ThrottlerCost(ApiRateLimitCostEnum.BULK)
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS_BULK)
   @Post('/trigger/bulk')
+  @NoCustomerData('an acknowledgement and transaction id per event')
   @OAuthAccessible()
   @SdkMethodName('triggerBulk')
   @SdkUsageExample('Trigger Notification Events in Bulk')
@@ -129,19 +147,25 @@ export class EventsController {
     `,
   })
   @RequirePermissions(PermissionsEnum.EVENT_WRITE)
+  @UseGuards(BridgeUrlRoleGuard)
   async triggerBulk(
     @UserSession() user: UserSessionData,
     @Body() body: BulkTriggerEventDto,
     @Req() req: RequestWithReqId
   ): Promise<TriggerEventResponseDto[]> {
     await checkTriggerKillSwitch(this.featureFlagsService, user);
+    const events = await withoutHiddenTriggerValues(body.events, {
+      user,
+      redactionService: this.redactionService,
+      listPath: 'events',
+    });
 
     return this.processBulkTriggerUsecase.execute(
       ProcessBulkTriggerCommand.create({
         userId: user._id,
         organizationId: user.organizationId,
         environmentId: user.environmentId,
-        events: body.events,
+        events,
         requestId: req._nvRequestId,
       })
     );
@@ -151,6 +175,7 @@ export class EventsController {
   @ThrottlerCost(ApiRateLimitCostEnum.BULK)
   @LogAnalytics(AnalyticsStrategyEnum.EVENTS)
   @Post('/trigger/broadcast')
+  @NoCustomerData('an acknowledgement and transaction id')
   @ApiResponse(TriggerEventResponseDto)
   @ApiResponse(PayloadValidationExceptionDto, 400, false, false, {
     description: 'Payload validation failed - returned when payload does not match the workflow schema',
@@ -174,6 +199,7 @@ export class EventsController {
     @Req() req: RequestWithReqId
   ): Promise<TriggerEventResponseDto> {
     await checkTriggerKillSwitch(this.featureFlagsService, user);
+    const [{ actor }] = await withoutHiddenTriggerValues([body], { user, redactionService: this.redactionService });
 
     return this.triggerEventToAll.execute(
       TriggerEventToAllCommand.create({
@@ -185,7 +211,7 @@ export class EventsController {
         tenant: body.tenant,
         transactionId: body.transactionId,
         overrides: body.overrides || {},
-        actor: body.actor,
+        actor,
         context: body.context,
         requestId: req._nvRequestId,
         ...(body.agentId !== undefined && { agentId: body.agentId }),
@@ -194,6 +220,7 @@ export class EventsController {
   }
 
   @Post('/test/email')
+  @NoCustomerData('no body')
   @ApiExcludeEndpoint()
   @RequirePermissions(PermissionsEnum.EVENT_WRITE)
   async testEmailMessage(@UserSession() user: UserSessionData, @Body() body: TestSendEmailRequestDto): Promise<void> {
@@ -219,6 +246,7 @@ export class EventsController {
 
   @ExternalApiAccessible()
   @Delete('/trigger/:transactionId')
+  @NoCustomerData('whether the run was cancelled')
   @OAuthAccessible()
   @ApiOkResponse({
     type: Boolean,

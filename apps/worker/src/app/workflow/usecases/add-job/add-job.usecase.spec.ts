@@ -1,6 +1,6 @@
-import { WorkflowRunStatusEnum } from '@novu/application-generic';
+import { ComputeJobWaitDurationService, WorkflowRunStatusEnum } from '@novu/application-generic';
 import { JobEntity, JobStatusEnum } from '@novu/dal';
-import { EnvironmentTypeEnum, SECRET_MASK, StepTypeEnum } from '@novu/shared';
+import { DelayTypeEnum, EnvironmentTypeEnum, FILTERED_VALUE, SECRET_MASK, StepTypeEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { ExecuteBridgeJobCommand } from '../execute-bridge-job';
@@ -186,5 +186,156 @@ describe('AddJob - deferred step variables', () => {
 
     expect(bridgeCommand(usecase).variables).to.not.have.property('env');
     expect(bridgeCommand(usecase).environment).to.equal(undefined);
+  });
+});
+
+describe('AddJob - sensitive fields', () => {
+  /** The collaborators `execute` touches before it hands a channel step to the queue. */
+  type AddJobExecuteTestDouble = {
+    execute: (command: AddJobCommand) => Promise<unknown>;
+    logger: { trace: sinon.SinonStub; debug: sinon.SinonStub; info: sinon.SinonStub; warn: sinon.SinonStub };
+    notificationRepository: { findOne: sinon.SinonStub };
+    createExecutionDetails: { execute: sinon.SinonStub };
+    executeNoneDeferredJob: sinon.SinonStub;
+  };
+
+  const SENSITIVE_FIELDS = ['loginLink'];
+
+  let sandbox: sinon.SinonSandbox;
+  let usecase: AddJobExecuteTestDouble;
+  let command: AddJobCommand;
+
+  beforeEach(() => {
+    sandbox = sinon.createSandbox();
+    usecase = Object.create(AddJob.prototype) as AddJobExecuteTestDouble;
+    usecase.logger = { trace: sandbox.stub(), debug: sandbox.stub(), info: sandbox.stub(), warn: sandbox.stub() };
+    usecase.notificationRepository = {
+      findOne: sandbox.stub().resolves({ _id: 'notification-id', payload: {}, sensitiveFields: SENSITIVE_FIELDS }),
+    };
+    usecase.createExecutionDetails = { execute: sandbox.stub().resolves() };
+    usecase.executeNoneDeferredJob = sandbox.stub().resolves({ workflowStatus: null, deliveryLifecycleStatus: null });
+    command = buildCommand({
+      type: StepTypeEnum.EMAIL,
+      payload: undefined,
+      _notificationId: 'notification-id',
+      transactionId: 'transaction-id',
+    });
+  });
+
+  afterEach(() => {
+    sandbox.restore();
+  });
+
+  it("hands the run's sensitive fields to the job from the notification it reads", async () => {
+    await usecase.execute(command);
+
+    expect(command.job.sensitiveFields).to.deep.equal(SENSITIVE_FIELDS);
+  });
+
+  it('takes them from the notification RunJob already read, without reading it again', async () => {
+    command.notification = {
+      _id: 'notification-id',
+      payload: {},
+      sensitiveFields: ['otp'],
+    } as unknown as AddJobCommand['notification'];
+
+    await usecase.execute(command);
+
+    expect(command.job.sensitiveFields).to.deep.equal(['otp']);
+    sinon.assert.notCalled(usecase.notificationRepository.findOne);
+  });
+});
+
+describe('AddJob - a dynamic delay that fails on a sensitive field', () => {
+  /** The collaborators `executeDeferredJob` touches when a delay without a bridge fails. */
+  type AddJobDelayTestDouble = AddJobTestDouble & {
+    logger: { debug: sinon.SinonStub };
+    computeJobWaitDurationService: ComputeJobWaitDurationService;
+    createExecutionDetails: { execute: sinon.SinonStub };
+    jobRepository: { findOneAndUpdate: sinon.SinonStub; updateOne: sinon.SinonStub };
+    subscriberRepository: { findOne: sinon.SinonStub };
+    stepRunV2Writer: { write: sinon.SinonStub };
+  };
+
+  const SECRET = 'tok_4821';
+  let sandbox: sinon.SinonSandbox;
+
+  beforeEach(() => {
+    sandbox = sinon.createSandbox();
+  });
+
+  afterEach(() => {
+    sandbox.restore();
+  });
+
+  /** Runs a delay that fails: without a bridge, on the key in its step's settings, or on the key a bridge returned. */
+  async function failDelay(sensitiveFields: string[] | undefined, bridgeKey?: string) {
+    const usecase = buildUsecase(sandbox) as AddJobDelayTestDouble;
+    usecase.executeBridgeJob.execute.resolves(
+      bridgeKey ? { outputs: { type: DelayTypeEnum.DYNAMIC, dynamicKey: bridgeKey } } : null
+    );
+    usecase.logger = { debug: sandbox.stub() };
+    usecase.computeJobWaitDurationService = new ComputeJobWaitDurationService();
+    usecase.createExecutionDetails = { execute: sandbox.stub().resolves() };
+    usecase.jobRepository = { findOneAndUpdate: sandbox.stub().resolves({}), updateOne: sandbox.stub().resolves() };
+    usecase.subscriberRepository = { findOne: sandbox.stub().resolves(null) };
+    usecase.stepRunV2Writer = { write: sandbox.stub() };
+
+    const result = await usecase.executeDeferredJob(
+      buildCommand({
+        _notificationId: 'notification-id',
+        transactionId: 'transaction-id',
+        payload: { tokenExpiry: SECRET },
+        sensitiveFields,
+        step: {
+          filters: [],
+          metadata: { type: DelayTypeEnum.DYNAMIC, dynamicKey: 'payload.tokenExpiry' },
+        } as unknown as JobEntity['step'],
+      })
+    );
+
+    return {
+      result,
+      stepLog: usecase.createExecutionDetails.execute.lastCall.args[0].raw as string,
+      jobUpdate: usecase.jobRepository.findOneAndUpdate.firstCall.args[1].$set,
+      storedSettings: usecase.jobRepository.updateOne.firstCall?.args[1].$set,
+      serverLogs: JSON.stringify(usecase.logger.debug.args),
+    };
+  }
+
+  it("keeps the value out of the step log, the job's stored error with its stack, and the server log", async () => {
+    const { result, stepLog, jobUpdate, serverLogs } = await failDelay(['token']);
+
+    expect(result.workflowStatus).to.equal(WorkflowRunStatusEnum.ERROR);
+    expect(jobUpdate.status).to.equal(JobStatusEnum.FAILED);
+    expect(JSON.parse(stepLog).error).to.contain(`Dynamic delay value '${FILTERED_VALUE}' is not a valid format`);
+    expect(jobUpdate.error.message).to.contain(FILTERED_VALUE);
+    expect(jobUpdate.error.stack).to.contain(FILTERED_VALUE);
+    expect(`${stepLog}${JSON.stringify(jobUpdate)}${serverLogs}`).to.not.contain(SECRET);
+  });
+
+  it('quotes the value in a run without sensitive fields', async () => {
+    const { stepLog, jobUpdate } = await failDelay(undefined);
+
+    expect(JSON.parse(stepLog).error).to.contain(SECRET);
+    expect(jobUpdate.error.message).to.contain(SECRET);
+  });
+
+  it('stores the key a bridge returned when it is a path in the payload', async () => {
+    const { storedSettings } = await failDelay(undefined, 'payload.tokenExpiry');
+
+    expect(storedSettings).to.deep.equal({
+      'step.metadata.type': DelayTypeEnum.DYNAMIC,
+      'step.metadata.dynamicKey': 'payload.tokenExpiry',
+    });
+  });
+
+  it("stores nothing of a key that was rendered to the payload's value, and still fails the delay", async () => {
+    const { result, storedSettings, stepLog, jobUpdate } = await failDelay(undefined, SECRET);
+
+    expect(storedSettings).to.deep.equal({ 'step.metadata.type': DelayTypeEnum.DYNAMIC });
+    expect(result.workflowStatus).to.equal(WorkflowRunStatusEnum.ERROR);
+    expect(JSON.parse(stepLog).error).to.contain('Dynamic delay key not found in payload');
+    expect(`${stepLog}${JSON.stringify(jobUpdate)}`).to.not.contain(SECRET);
   });
 });

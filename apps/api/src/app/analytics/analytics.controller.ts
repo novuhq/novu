@@ -1,7 +1,13 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
-import { AnalyticsService, ExternalApiAccessible, SkipPermissionsCheck, UserSession } from '@novu/application-generic';
+import {
+  AnalyticsService,
+  ExternalApiAccessible,
+  NoCustomerData,
+  SkipPermissionsCheck,
+  UserSession,
+} from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 
@@ -15,13 +21,14 @@ export class AnalyticsController {
   constructor(private analyticsService: AnalyticsService) {}
 
   @Post('/measure')
+  @NoCustomerData('an acknowledgement')
   @ExternalApiAccessible()
   @SkipPermissionsCheck()
   async trackEvent(
     @Body('event') event: string,
     @Body('data') data: Record<string, unknown> = {},
     @UserSession() user: UserSessionData
-  ): Promise<any> {
+  ): Promise<{ success: boolean }> {
     this.analyticsService.track(event, user._id, {
       ...data,
       _organization: user?.organizationId,
@@ -33,9 +40,11 @@ export class AnalyticsController {
   }
 
   @Post('/identify')
+  @NoCustomerData('no body')
   @ExternalApiAccessible()
   @HttpCode(HttpStatus.NO_CONTENT)
   @SkipPermissionsCheck()
+  // biome-ignore lint/suspicious/noExplicitAny: the dashboard's identify payload is not typed
   async identifyUser(@Body() body: any, @UserSession() user: UserSessionData) {
     if (body.anonymousId) {
       this.analyticsService.alias(body.anonymousId, user._id);

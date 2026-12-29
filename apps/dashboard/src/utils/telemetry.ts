@@ -13,7 +13,6 @@ export enum TelemetryEvent {
   WELCOME_STEP_COMPLETED = 'Welcome step completed - [Welcome]',
   WELCOME_MENU_HIDDEN = 'Welcome menu hidden - [Welcome]',
   INBOX_NOTIFICATION_SENT = 'Inbox notification sent - [Onboarding]',
-  INBOX_CUSTOMIZATION_CHANGED = 'Inbox customization changed - [Onboarding]',
   INBOX_NEXT_STEP_CLICKED = 'Inbox next step clicked - [Onboarding]',
   INBOX_IMPLEMENTATION_CLICKED = 'Implement Inbox clicked - [Onboarding]',
   INBOX_PREVIEW_STYLE_CHANGED = 'Inbox preview style changed - [Onboarding]',

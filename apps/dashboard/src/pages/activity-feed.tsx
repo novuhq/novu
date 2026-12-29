@@ -1,5 +1,5 @@
 import { FeatureFlagsKeysEnum } from '@novu/shared';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ActivityFeedContent } from '@/components/activity/activity-feed-content';
 import { AuditLogsContent } from '@/components/audit-logs/audit-logs-content';
@@ -55,6 +55,15 @@ export function ActivityFeed() {
   };
 
   const currentTab = getCurrentTab();
+  const tabsListRef = useRef<HTMLDivElement>(null);
+
+  // On a phone the tabs are wider than the page and scroll sideways, so the open one is brought into view.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these change which tab is open and where it sits
+  useEffect(() => {
+    tabsListRef.current
+      ?.querySelector('[role="tab"][data-state="active"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [currentTab, areAgentsAvailable, isHttpLogsPageEnabled]);
 
   const handleTabChange = (value: string) => {
     if (!currentEnvironment?.slug) return;
@@ -125,7 +134,11 @@ export function ActivityFeed() {
         }
       >
         <Tabs value={currentTab} onValueChange={handleTabChange} className="-mx-2">
-          <TabsList variant="regular" className="border-t-0">
+          <TabsList
+            ref={tabsListRef}
+            variant="regular"
+            className="nv-no-scrollbar scroll-px-3.5 border-t-0 max-md:overflow-x-auto"
+          >
             <TabsTrigger value="workflow-runs" variant="regular" size="lg">
               Workflow Runs
             </TabsTrigger>

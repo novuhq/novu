@@ -1,6 +1,6 @@
 import { Body, ClassSerializerInterceptor, Controller, Get, Put, UseInterceptors } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { OAuthAccessible, PinoLogger, SkipPermissionsCheck } from '@novu/application-generic';
+import { NoCustomerData, OAuthAccessible, PinoLogger, SkipPermissionsCheck } from '@novu/application-generic';
 import { UserSessionData } from '@novu/shared';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
 import { ExternalApiAccessible } from '../auth/framework/external-api.decorator';
@@ -41,6 +41,7 @@ export class UsersController {
   }
 
   @Get('/me')
+  @NoCustomerData('the caller’s own team member profile')
   @ApiResponse(UserResponseDto)
   @ApiOperation({
     summary: 'Get User',
@@ -65,6 +66,7 @@ export class UsersController {
   }
 
   @Put('/profile/email')
+  @NoCustomerData('the caller’s own team member profile')
   async updateProfileEmail(
     @UserSession() user: UserSessionData,
     @Body() body: ChangeProfileEmailDto
@@ -79,6 +81,7 @@ export class UsersController {
   }
 
   @Put('/onboarding')
+  @NoCustomerData('the caller’s own team member profile')
   @ApiResponse(UserResponseDto)
   @ApiOperation({
     summary: 'Update onboarding',
@@ -97,6 +100,7 @@ export class UsersController {
   }
 
   @Put('/onboarding-tour')
+  @NoCustomerData('the caller’s own team member profile')
   async updateOnBoardingTour(
     @UserSession() user: UserSessionData,
     @Body() body: UserOnboardingTourRequestDto
@@ -110,6 +114,7 @@ export class UsersController {
   }
 
   @Put('/profile')
+  @NoCustomerData('the caller’s own team member profile')
   @ApiOperation({
     summary: 'Update user name and profile picture',
   })

@@ -141,6 +141,13 @@ export type ConversationHumanInteractionData = {
   text?: string;
 };
 
+export type ConversationMcpConnectionData = {
+  displayName?: string;
+  authorizeUrl?: string;
+  status?: string;
+  message?: string;
+};
+
 export type ConversationActivityDto = {
   _id: string;
   identifier: string;
@@ -152,7 +159,10 @@ export type ConversationActivityDto = {
     | 'signal'
     | 'tool_approval_request'
     | 'tool_approval_decision'
+    | 'tool_call'
     | 'tool_result'
+    | 'mcp_connection_request'
+    | 'mcp_connection_result'
     | 'human_interaction_request'
     | 'human_interaction_response'
     | 'custom';
@@ -173,6 +183,8 @@ export type ConversationActivityDto = {
       storageKey?: string;
     }>;
     humanInteraction?: ConversationHumanInteractionData;
+    mcpConnection?: ConversationMcpConnectionData;
+    custom?: { name?: string; data?: unknown };
   };
   toolData?: ConversationActivityToolData;
   signalData?:

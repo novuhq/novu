@@ -180,6 +180,22 @@ describe('Access log in a Nest app', () => {
         });
       });
 
+      it('logs the query string with the values of unknown params filtered', async () => {
+        const status = await call(
+          'GET',
+          'v1/environments/env-id/api-keys?limit=10&email=jane%40acme.com&tags[]=a&t=query-secret&orderBy=createdAt'
+        );
+        const [line] = await accessLines(1);
+
+        expect(status).to.equal(200);
+        expect(line).to.include({
+          path: '/v1/environments/env-id/api-keys',
+          query: 'limit=10&email=[filtered]&tags[]=a&t=[filtered]&orderBy=createdAt',
+        });
+        expect(JSON.stringify(line)).not.to.include('query-secret');
+        expect(JSON.stringify(line)).not.to.include('jane');
+      });
+
       it('keeps the name of a credential param in the path', async () => {
         const status = await call('POST', 'v1/cli/device-sessions/param-secret/poll?token=query-secret');
         const [line] = await accessLines(1);

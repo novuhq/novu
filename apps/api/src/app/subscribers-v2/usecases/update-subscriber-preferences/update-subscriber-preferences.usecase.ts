@@ -6,6 +6,7 @@ import { plainToInstance } from 'class-transformer';
 import { UpdatePreferencesCommand } from '../../../inbox/usecases/update-preferences/update-preferences.command';
 import { UpdatePreferences } from '../../../inbox/usecases/update-preferences/update-preferences.usecase';
 import { GetSubscriberPreferencesDto } from '../../dtos/get-subscriber-preferences.dto';
+import { pickPreferenceChannels } from '../../dtos/patch-subscriber-preferences.dto';
 import { GetSubscriberPreferences } from '../get-subscriber-preferences/get-subscriber-preferences.usecase';
 import { UpdateSubscriberPreferencesCommand } from './update-subscriber-preferences.command';
 
@@ -36,13 +37,13 @@ export class UpdateSubscriberPreferences {
 
     await this.updatePreferencesUsecase.execute(
       UpdatePreferencesCommand.create({
+        ...pickPreferenceChannels(command.channels),
         organizationId: command.organizationId,
         environmentId: command.environmentId,
         subscriberId: command.subscriberId,
         level: command.workflowIdOrInternalId ? PreferenceLevelEnum.TEMPLATE : PreferenceLevelEnum.GLOBAL,
         workflowIdOrIdentifier: workflowId,
         includeInactiveChannels: false,
-        ...command.channels,
         schedule: command.schedule,
         contextKeys,
       })

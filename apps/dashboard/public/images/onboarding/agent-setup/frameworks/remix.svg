@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="remixsvg" clip-path="url(#clip0_0_431)">
+<path id="Vector" d="M28.7901 24.6778C29.0782 28.375 29.0782 30.1082 29.0782 32H20.5174C20.5174 31.588 20.5248 31.2109 20.5322 30.8288C20.5554 29.6403 20.5795 28.4013 20.3869 25.8989C20.1323 22.2354 18.5534 21.4213 15.6506 21.4213H13.0787H2.18634V14.7558H16.0579C19.7248 14.7558 21.5582 13.6411 21.5582 10.69C21.5582 8.09501 19.7248 6.52243 16.0579 6.52243H2.18634V0H17.5858C25.8872 0 30.0125 3.91792 30.0125 10.1764C30.0125 14.8575 27.1096 17.9104 23.188 18.4192C26.4984 19.0808 28.4338 20.9634 28.7901 24.6778Z" fill-rule="evenodd" clip-rule="evenodd" fill="black"/>
+<path id="Vector_2" d="M2.18634 32V27.031H11.2381C12.75 27.031 13.0783 28.1517 13.0783 28.8198V32H2.18634Z" fill="black"/>
+</g>
+<defs>
+<clipPath id="clip0_0_431">
+<rect width="32" height="32" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -13,19 +13,14 @@ describe('BuildWorkflowRunsCountChart', () => {
     endDate: new Date('2026-01-31T23:59:59.999Z'),
   };
 
-  let workflowRunRepositoryMock;
   let workflowRunCountRepositoryMock;
   let notificationRepository: NotificationRepository;
   let countNotifications: SinonStub;
   let subscriberRepositoryMock;
-  let featureFlagsServiceMock;
   let loggerMock;
   let usecase: BuildWorkflowRunsCountChart;
 
   beforeEach(() => {
-    workflowRunRepositoryMock = {
-      count: stub().resolves(1),
-    };
     workflowRunCountRepositoryMock = {
       getTotalRunsCount: stub().resolves(9728),
     };
@@ -34,20 +29,15 @@ describe('BuildWorkflowRunsCountChart', () => {
     subscriberRepositoryMock = {
       searchSubscribers: stub().resolves(['mongo-subscriber-id']),
     };
-    featureFlagsServiceMock = {
-      getFlag: stub().resolves(true),
-    };
     loggerMock = {
       setContext: stub(),
       error: stub(),
     };
 
     usecase = new BuildWorkflowRunsCountChart(
-      workflowRunRepositoryMock,
       workflowRunCountRepositoryMock,
       notificationRepository,
       subscriberRepositoryMock,
-      featureFlagsServiceMock,
       loggerMock
     );
   });
@@ -56,27 +46,15 @@ describe('BuildWorkflowRunsCountChart', () => {
     restore();
   });
 
-  it('uses the pre-aggregated count when the flag is enabled and no granular filters are set', async () => {
+  it('uses the pre-aggregated count when no granular filters are set', async () => {
     const result = await usecase.execute(Object.assign(new BuildWorkflowRunsCountChartCommand(), baseCommand));
 
     expect(result).to.deep.equal({ count: 9728 });
     expect(workflowRunCountRepositoryMock.getTotalRunsCount.calledOnce).to.equal(true);
     expect(countNotifications.called).to.equal(false);
-    expect(workflowRunRepositoryMock.count.called).to.equal(false);
   });
 
-  it('counts from raw workflow runs when the flag is disabled and no filters are set', async () => {
-    featureFlagsServiceMock.getFlag.resolves(false);
-
-    const result = await usecase.execute(Object.assign(new BuildWorkflowRunsCountChartCommand(), baseCommand));
-
-    expect(result).to.deep.equal({ count: 1 });
-    expect(workflowRunCountRepositoryMock.getTotalRunsCount.called).to.equal(false);
-    expect(workflowRunRepositoryMock.count.calledOnce).to.equal(true);
-    expect(countNotifications.called).to.equal(false);
-  });
-
-  it('counts notifications by transaction id even if the aggregated-count flag is enabled', async () => {
+  it('counts notifications by transaction id', async () => {
     const result = await usecase.execute(
       Object.assign(new BuildWorkflowRunsCountChartCommand(), {
         ...baseCommand,
@@ -86,8 +64,6 @@ describe('BuildWorkflowRunsCountChart', () => {
 
     expect(result).to.deep.equal({ count: 1 });
     expect(workflowRunCountRepositoryMock.getTotalRunsCount.called).to.equal(false);
-    expect(workflowRunRepositoryMock.count.called).to.equal(false);
-    expect(featureFlagsServiceMock.getFlag.called).to.equal(false);
     expect(countNotifications.calledOnce).to.equal(true);
 
     const [query, limit, readPreference] = countNotifications.firstCall.args;
@@ -146,7 +122,7 @@ describe('BuildWorkflowRunsCountChart', () => {
     expect(countNotifications.firstCall.args[0]._templateId).to.deep.equal({ $in: ['workflow-id'] });
     expect(countNotifications.firstCall.args[0].channels).to.deep.equal({ $in: ['email'] });
     expect(countNotifications.firstCall.args[0]['topics.topicKey']).to.equal('topic-key');
-    expect(workflowRunRepositoryMock.count.called).to.equal(false);
+    expect(workflowRunCountRepositoryMock.getTotalRunsCount.called).to.equal(false);
   });
 
   it('counts notifications by the recorded terminal workflow status', async () => {

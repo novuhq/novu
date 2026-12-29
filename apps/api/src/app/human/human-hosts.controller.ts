@@ -12,7 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiExcludeController, ApiOperation } from '@nestjs/swagger';
-import { RequirePermissions } from '@novu/application-generic';
+import { NoCustomerData, RequirePermissions, SensitiveResource } from '@novu/application-generic';
 import { ApiRateLimitCategoryEnum, PermissionsEnum, UserSessionData } from '@novu/shared';
 import type { Request } from 'express';
 import { RequireAuthentication } from '../auth/framework/auth.decorator';
@@ -32,6 +32,7 @@ import {
   CreateConnectCodeRequestDto,
   type HumanHostStatusResponseDto,
 } from './dtos/human-host.dto';
+import { HumanHostStatusResponseDtoRedactor } from './dtos/human-host.dto.redactor';
 import {
   AGENT_INBOX_HOST_HEADER,
   AGENT_INBOX_VIA_HEADER,
@@ -69,6 +70,7 @@ export class HumanHostsController {
    * asking for one takes the right to read that key.
    */
   @Post('/connect-codes')
+  @NoCustomerData('a one-time connect code for the agent and its expiry')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.API_KEY_READ)
@@ -95,6 +97,7 @@ export class HumanHostsController {
    * travels in the body: an unused one works as a key, and an address ends up in logs.
    */
   @Post('/connect-codes/status')
+  @NoCustomerData('whether a connect code was used or expired')
   @HttpCode(HttpStatus.OK)
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.API_KEY_READ)
@@ -115,6 +118,7 @@ export class HumanHostsController {
   }
 
   @Get('/hosts')
+  @SensitiveResource(HumanHostStatusResponseDtoRedactor)
   @KeylessAccessible()
   @ExternalApiAccessible()
   @RequirePermissions(PermissionsEnum.AGENT_READ)
@@ -141,6 +145,7 @@ export class HumanConnectPublicController {
   constructor(private readonly connectHostUsecase: ConnectHost) {}
 
   @Post('/')
+  @NoCustomerData('the environment api key and the agent it connects to')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Connect a host to an agent with a one-time code from agentinbox.md' })
   connect(

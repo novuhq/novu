@@ -3,6 +3,10 @@
   "sourceRoot": "packages/novu/src",
   "projectType": "library",
   "targets": {
+    "nx-release-publish": {
+      "executor": "@nx/js:release-publish",
+      "dependsOn": []
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
