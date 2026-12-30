@@ -10,6 +10,23 @@ const QUOTING_RULE =
   'Put each value in a single-quoted variable first and pass the variable in double quotes, in the same shell call. If a value has a single quote or a line break, ask the user.';
 
 /**
+ * How the agent makes the Inbox look like the app around it. The details that are easy to get wrong come from how
+ * `@novu/js` uses the variables: it scales `fontSize` and `borderRadius`, draws `colorNeutral` nearly transparent, and
+ * has no variable for the font.
+ */
+const INBOX_STYLING_INSTRUCTIONS = [
+  "Make the Inbox look like a part of the app, not like Novu's default. First read the app's design: its theme file, CSS variables or Tailwind config, and an existing popover, menu or card near the place of the Inbox. Use only values you find there, and do not change the app's own styles.",
+  'Set them in the `appearance` prop of `<Inbox />`. Set `variables` first: `colorBackground`, `colorForeground`, `colorPrimary`, `colorPrimaryForeground`, `colorSecondary`, `colorSecondaryForeground`, `colorCounter`, `colorCounterForeground`, `colorNeutral`, `colorRing`, `fontSize` and `borderRadius`. Leave out a variable the app has no value for.',
+  'If the app has CSS variables, pass them as a full CSS value, for example `var(--primary)`, or `hsl(var(--primary))` when the variable holds only the numbers. The Inbox then follows the light and dark mode of the app. If the app has a dark mode without CSS variables, give the values of the active mode.',
+  "`colorNeutral` is for borders and hover backgrounds, and the Inbox draws it nearly transparent: give it the app's text color, not its light border color.",
+  "`fontSize` is a base that the Inbox scales down: the text of a notification is 0.766 of it and the title in the header is 0.875 of it. Divide the text size of the app's menus and lists by 0.766, for example `18.3px` for text of 14px.",
+  "There is no variable for the font. The Inbox inherits the font family from the element around it, so put it where the app's font applies.",
+  "`borderRadius` is the radius of the app's buttons. The Inbox popover gets twice that radius, so set the `borderRadius` of `inbox__popoverContent` in `elements` to the radius of the app's popovers.",
+  'Use `elements` with style objects only for what the variables cannot do, for example the border and shadow of `inbox__popoverContent` or the weight of `notificationSubject`.',
+  'Match the bell to the icon buttons next to it in size, color and spacing. If the app has its own icon set, pass its bell as `icons.bell`. The bell of Novu takes its color from `colorForeground`.',
+];
+
+/**
  * What the agent does in each step, one step at a time. A step the agent reports ends with the command that reports
  * it; a step Novu reads from its own data ends with `setup next`, which shows whether Novu has seen it yet.
  */
@@ -42,6 +59,7 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
       'Run `npx novu setup status` to read the application identifier.',
       "Add Novu's `<Inbox />` component to the app's layout, with that application identifier and the id of the signed-in user as the subscriber.",
       'If the status lists a backend URL and a socket URL, this is not the US cloud: give both to `<Inbox />` and the backend URL to the server client.',
+      ...INBOX_STYLING_INSTRUCTIONS,
       'Then run `npx novu setup done inbox-added`.',
     ],
   },
@@ -49,6 +67,7 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
     title: 'Open the app so the Inbox loads',
     instructions: [
       'Start the app and ask the user to open a page that shows the Inbox while signed in. Novu sees the first time it loads.',
+      'If you can see the page, open the Inbox and compare it with the UI around it: font, text size, colors, corners and the bell, in light and dark mode if the app has both. Fix what does not match. If you cannot see it, ask the user if it matches.',
       'Then run `npx novu setup next`.',
     ],
   },
