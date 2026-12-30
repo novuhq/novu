@@ -31,7 +31,7 @@ All parameters are optional.
 | --- | --- | --- |
 | `notifications` | `Notification[] \| undefined` | The notifications fetched so far |
 | `error` | `NovuError \| undefined` | Error object if the request failed |
-| `isLoading` | `boolean` | True during the initial load and during a refetch |
+| `isLoading` | `boolean` | True during the initial load, during a refetch, and while the next notifications load after the user took every loaded one off the list, for example marked them as read in a list with `read: false` |
 | `isFetching` | `boolean` | True while any request is in flight, including `fetchMore` |
 | `hasMore` | `boolean` | True when there is another page to fetch |
 | `fetchMore` | `() => Promise<void>` | Fetches the next page and adds it to `notifications` |

@@ -144,28 +144,6 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
   const afterRef = useDataRef<string | undefined>(after);
   const loadGenerationRef = useRef(0);
 
-  useEffect(() => {
-    const listener = ({
-      data,
-    }: {
-      data: { notifications: Notification[]; hasMore: boolean; filter: NotificationFilter };
-    }) => {
-      if (!data || !isSameFilter(filterRef.current, data.filter)) {
-        return;
-      }
-
-      // the event is called with the list of all notifications cached matching the current filter
-      setData(data.notifications);
-      setHasMore(data.hasMore);
-    };
-
-    const cleanup = novu.on('notifications.list.updated', listener);
-
-    return () => {
-      cleanup();
-    };
-  }, [filterRef, novu]);
-
   useWebSocketEvent({
     event: 'notifications.notification_received',
     enabled: realtime,
@@ -252,6 +230,32 @@ export const useNotifications = (props?: UseNotificationsProps): UseNotification
     },
     [novu, filterRef, afterRef, limit, onError, onSuccess, begin]
   );
+
+  useEffect(() => {
+    const listener = ({
+      data,
+    }: {
+      data: { notifications: Notification[]; hasMore: boolean; filter: NotificationFilter };
+    }) => {
+      if (!data || !isSameFilter(filterRef.current, data.filter)) {
+        return;
+      }
+
+      // the event is called with the list of all notifications cached matching the current filter
+      setData(data.notifications);
+      setHasMore(data.hasMore);
+      if (data.hasMore && data.notifications.length === 0) {
+        // the user's own actions took every loaded notification off the list, so load the next ones
+        void fetchNotifications({ refetch: true });
+      }
+    };
+
+    const cleanup = novu.on('notifications.list.updated', listener);
+
+    return () => {
+      cleanup();
+    };
+  }, [filterRef, novu, fetchNotifications]);
 
   useEffect(() => {
     novu.notifications.clearCache({ filter: filterRef.current });

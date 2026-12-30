@@ -47,7 +47,7 @@ export const NotificationList = (props: NotificationListProps) => {
   const options = createMemo(() => ({ ...props.filter, limit: props.limit }));
   const style = useStyle();
   const motion = useMotion();
-  const { data, setEl, end, refetch, initialLoading } = useNotificationsInfiniteScroll({ options });
+  const { data, setEl, end, refetch, initialLoading, isRefilling } = useNotificationsInfiniteScroll({ options });
   const { count, reset: resetNewMessagesCount } = useNewMessagesCount({
     filter: { tags: props.filter?.tags ?? [], data: props.filter?.data ?? {}, severity: props.filter?.severity },
   });
@@ -133,7 +133,10 @@ export const NotificationList = (props: NotificationListProps) => {
           context: { notifications: data() } satisfies Parameters<InboxAppearanceCallback['notificationList']>[0],
         })}
       >
-        <Show when={presence.rendered().length > 0} fallback={<NotificationListSkeleton loading={initialLoading()} />}>
+        <Show
+          when={presence.rendered().length > 0}
+          fallback={<NotificationListSkeleton loading={initialLoading() || isRefilling()} />}
+        >
           <For each={presence.rendered()}>
             {(id) => {
               // A leaving item is no longer in `data()`; it keeps rendering its last snapshot until it is gone. An item is

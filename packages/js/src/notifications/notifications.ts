@@ -76,15 +76,16 @@ export class Notifications extends BaseModule {
       try {
         const shouldUseCache = 'useCache' in args ? args.useCache : this.#useCache;
         let data: ListNotificationsResponse | undefined = shouldUseCache ? this.cache.getAll(args) : undefined;
+        // The user's own actions took everything after the cursor off the list, and the server has more.
+        const isEmptied = data?.hasMore && data.notifications.slice(-1)[0]?.id === args.after;
+        if (isEmptied) {
+          data = undefined;
+        }
         this._emitter.emit('notifications.list.pending', { args, data });
 
         if (!data) {
-          const response = await this.cache.load(() =>
-            this._inboxService.fetchNotifications({
-              limit,
-              ...restOptions,
-            })
-          );
+          const page = (isEmptied && (await this.cache.takeNextPage(args))) || args;
+          const response = await this.cache.load(() => this._inboxService.fetchNotifications(page));
 
           data = {
             hasMore: response.hasMore,
@@ -93,8 +94,8 @@ export class Notifications extends BaseModule {
           };
 
           if (shouldUseCache) {
-            this.cache.set(args, data);
-            data = this.cache.getAll(args);
+            this.cache.set(page, data);
+            data = this.cache.getAll(page);
           }
         }
 

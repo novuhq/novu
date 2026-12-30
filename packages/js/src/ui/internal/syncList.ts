@@ -1,5 +1,5 @@
 import type { RemoteChange } from '../../cache/notifications-cache';
-import type { Notification } from '../../notifications';
+import type { ListNotificationsArgs, Notification } from '../../notifications';
 import type { Novu } from '../../novu';
 import type { NotificationFilter } from '../../types';
 
@@ -32,9 +32,19 @@ export const syncList = async (novu: Novu, change: RemoteChange, filter: Notific
     return;
   }
 
+  await loadNextPage(novu, nextPage);
+};
+
+/** Loads the next page when the user's own actions emptied the last loaded page of the list and the server has more. */
+export const refillList = (novu: Novu, filter: NotificationFilter): Promise<void> =>
+  novu.notifications.cache.takeNextPage(filter).then((nextPage) => nextPage && loadNextPage(novu, nextPage));
+
+const loadNextPage = async ({ notifications }: Novu, nextPage: ListNotificationsArgs): Promise<void> => {
+  const { cache } = notifications;
   const { data } = await notifications.list({ ...nextPage, useCache: false });
   if (data) {
-    cache.update(nextPage, data);
+    // An empty page is the last one, whatever the server says. Without this the list would ask for it forever.
+    cache.update(nextPage, { ...data, hasMore: data.hasMore && data.notifications.length > 0 });
   } else if (!nextPage.after && !cache.has(nextPage)) {
     // Nothing is left to show. The list stays out of the cache, so it is loaded when it is shown again.
     cache.update(nextPage, { filter: nextPage, notifications: [], hasMore: true });

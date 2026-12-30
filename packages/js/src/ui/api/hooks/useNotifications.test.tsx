@@ -60,9 +60,20 @@ const answer = async (url: string, init: RequestInit) => {
     });
   }
 
+  const ids = inboxOf(caller);
+  const [, actedOnId] = (init.method !== 'GET' && url.match(/\/inbox\/notifications\/(\w+)/)) || [];
+  if (actedOnId) {
+    await wait(20);
+    serverInbox.set(
+      caller,
+      inboxOf(caller).filter((id) => id !== actedOnId)
+    );
+
+    return json(200, { data: { ...notificationOf(actedOnId), isArchived: true } });
+  }
+
   const { searchParams } = new URL(url);
   const after = searchParams.get('after');
-  const ids = inboxOf(caller);
   if (after && !ids.includes(after)) {
     await wait(20);
 
@@ -109,6 +120,7 @@ beforeEach(() => {
   sessionLifetimeS = 600;
   signedOut.clear();
   serverInbox.clear();
+  fakeFetch.mockImplementation(answer);
   FakeWebSocket.instances = [];
   vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal('fetch', fakeFetch);
@@ -174,13 +186,15 @@ const mountInbox = ({
   });
   const [open, setOpen] = createSignal(true);
   let list: () => Notification[] = () => [];
+  let refilling: () => boolean = () => false;
   let unreadTotal: () => number = () => 0;
   let newCount: () => number = () => 0;
   const List = () => {
-    const { data, end, setEl } = useNotificationsInfiniteScroll({
+    const { data, end, setEl, isRefilling } = useNotificationsInfiniteScroll({
       options: () => ({ ...view, limit }),
     });
     list = data;
+    refilling = isRefilling;
 
     return (
       <Show when={!end()}>
@@ -227,7 +241,14 @@ const mountInbox = ({
 
   return {
     novu,
+    /** The user archives these one after another, faster than the server answers. */
+    archive: async (...ids: string[]) => {
+      const archived = list().filter(({ id }) => ids.includes(id));
+      await Promise.all(archived.map((notification) => notification.archive()));
+      await wait();
+    },
     shown: () => list().map((notification) => notification.id),
+    isRefilling: () => refilling(),
     unread: () => list().flatMap(({ id, isRead }) => (isRead ? [] : [id])),
     unreadTotal: () => unreadTotal(),
     newCount: () => newCount(),
@@ -459,6 +480,122 @@ describe('the Inbox when the API or another client archives or deletes notificat
     await receive('notification_deleted', { notificationIds: ['new'] });
 
     expect(inbox.newCount()).toBe(1);
+    await inbox.unmount();
+  });
+});
+
+describe('the Inbox when the user takes every loaded notification off the list', () => {
+  const isList = (url: string) => new URL(url).pathname.endsWith('/inbox/notifications');
+  const listRequests = () => fakeFetch.mock.calls.filter(([url]) => isList(url)).length;
+
+  it('shows the next notifications, and none of the archived ones', async () => {
+    serverInbox.set('alice', ['5', '4', '3', '2', '1']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+    expect(inbox.shown()).toEqual(['5', '4']);
+    fakeFetch.mockClear();
+
+    const archiving = inbox.archive('5', '4');
+    expect([inbox.shown(), inbox.isRefilling()]).toEqual([[], true]);
+    await archiving;
+
+    expect([inbox.shown(), inbox.isRefilling()]).toEqual([['3', '2'], false]);
+    expect(listRequests()).toBe(1);
+    await inbox.unmount();
+  });
+
+  it('shows the next notifications when they were the last ones that it scrolled to', async () => {
+    serverInbox.set('alice', ['6', '5', '4', '3', '2', '1']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+    scrollToEnd();
+    await wait();
+    expect(inbox.shown()).toEqual(['6', '5', '4', '3']);
+    fakeFetch.mockClear();
+
+    await inbox.archive('4', '3');
+
+    expect(inbox.shown()).toEqual(['6', '5', '2', '1']);
+    expect(listRequests()).toBe(1);
+    await inbox.unmount();
+  });
+
+  it('shows the next notifications after it was scrolled down', async () => {
+    serverInbox.set('alice', ['6', '5', '4', '3', '2', '1']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+    scrollToEnd();
+    await wait();
+
+    await inbox.archive('6', '5', '4', '3');
+
+    expect(inbox.shown()).toEqual(['2', '1']);
+    await inbox.unmount();
+  });
+
+  it('shows the next notifications when it was closed meanwhile', async () => {
+    serverInbox.set('alice', ['5', '4', '3', '2', '1']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+
+    const archiving = inbox.archive('5', '4');
+    inbox.setOpen(false);
+    await archiving;
+    inbox.setOpen(true);
+    await wait();
+
+    expect(inbox.shown()).toEqual(['3', '2']);
+    await inbox.unmount();
+  });
+
+  it('shows an empty list when the server has no more', async () => {
+    serverInbox.set('alice', ['5', '4', '3']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+    fakeFetch.mockClear();
+
+    serverInbox.set('alice', ['5', '4']);
+    await inbox.archive('5', '4');
+
+    expect(inbox.shown()).toEqual([]);
+    expect(listRequests()).toBe(1);
+    await inbox.unmount();
+  });
+
+  it('asks only once when the server wrongly has more after an empty page', async () => {
+    serverInbox.set('alice', ['5', '4', '3']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+    fakeFetch.mockClear();
+
+    fakeFetch.mockImplementation(async (url, init) =>
+      isList(url) ? json(200, { data: [], hasMore: true, filter: {} }) : answer(url, init)
+    );
+    await inbox.archive('5', '4');
+
+    expect(inbox.shown()).toEqual([]);
+    expect(listRequests()).toBe(1);
+    await inbox.unmount();
+  });
+
+  it('tries once when the next ones can not be loaded, and again when it is opened again', async () => {
+    serverInbox.set('alice', ['5', '4', '3', '2', '1']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+    fakeFetch.mockClear();
+
+    fakeFetch.mockImplementation(async (url, init) =>
+      isList(url) ? json(500, { statusCode: 500, message: 'Unavailable' }) : answer(url, init)
+    );
+    await inbox.archive('5', '4');
+    expect([inbox.shown(), inbox.isRefilling()]).toEqual([[], false]);
+    expect(listRequests()).toBe(1);
+
+    fakeFetch.mockImplementation(answer);
+    inbox.setOpen(false);
+    inbox.setOpen(true);
+    await wait();
+    expect(inbox.shown()).toEqual(['3', '2']);
     await inbox.unmount();
   });
 });

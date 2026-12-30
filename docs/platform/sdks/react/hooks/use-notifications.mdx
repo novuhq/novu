@@ -309,3 +309,5 @@ function NotificationManager() {
 ## Real-time notifications updates
 
 The notifications list is automatically updated in real-time when new notifications arrive or when notifications state (read, seen, archived, snoozed) changes.
+
+A notification that no longer matches the filter leaves the list. For example, a list with `read: false` drops a notification when the user marks it as read. When the last loaded notification leaves the list this way and there are more to fetch, the hook fetches the next ones by itself. `isLoading` is `true` in the meantime.
