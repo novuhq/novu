@@ -109,8 +109,7 @@ jobs:
             services+=("\"worker-ee\"")
           fi
           if [ "$INPUT_BUILD_DASHBOARD" == "true" ]; then
-            services+=("\"dashboard-ee-clerk\"")
-            services+=("\"dashboard-ee-betterauth\"")
+            services+=("\"dashboard-ee\"")
           fi
           if [ "$INPUT_BUILD_WS" == "true" ]; then
             services+=("\"ws-ee\"")
@@ -127,7 +126,6 @@ jobs:
       - name: Generate Deploy Matrix
         id: set-deploy-matrix
         env:
-          INPUT_VERSION: ${{ github.event.inputs.version }}
           INPUT_BUILD_API: ${{ github.event.inputs.build_api }}
           INPUT_BUILD_WORKER: ${{ github.event.inputs.build_worker }}
           INPUT_BUILD_DASHBOARD: ${{ github.event.inputs.build_dashboard }}
@@ -137,20 +135,19 @@ jobs:
           deploy=()
 
           if [ "$INPUT_BUILD_API" == "true" ]; then
-            deploy+=("{\"task_name\": \"novu-ee-api\", \"container_name\": \"novu-ee-api-container\", \"service_name\": \"novu-ee-api-service\", \"repo\": \"api-ee\", \"image_tag\": \"$INPUT_VERSION\"}")
+            deploy+=("{\"task_name\": \"novu-ee-api\", \"container_name\": \"novu-ee-api-container\", \"service_name\": \"novu-ee-api-service\", \"repo\": \"api-ee\"}")
           fi
           if [ "$INPUT_BUILD_WORKER" == "true" ]; then
-            deploy+=("{\"task_name\": \"novu-ee-worker\", \"container_name\": \"novu-ee-worker-container\", \"service_name\": \"novu-ee-worker-service\", \"repo\": \"worker-ee\", \"image_tag\": \"$INPUT_VERSION\"}")
+            deploy+=("{\"task_name\": \"novu-ee-worker\", \"container_name\": \"novu-ee-worker-container\", \"service_name\": \"novu-ee-worker-service\", \"repo\": \"worker-ee\"}")
           fi
           if [ "$INPUT_BUILD_WS" == "true" ]; then
-            deploy+=("{\"task_name\": \"novu-ee-ws\", \"container_name\": \"novu-ee-ws-container\", \"service_name\": \"novu-ee-ws-service\", \"repo\": \"ws-ee\", \"image_tag\": \"$INPUT_VERSION\"}")
+            deploy+=("{\"task_name\": \"novu-ee-ws\", \"container_name\": \"novu-ee-ws-container\", \"service_name\": \"novu-ee-ws-service\", \"repo\": \"ws-ee\"}")
           fi
           if [ "$INPUT_BUILD_DASHBOARD" == "true" ]; then
-            # Dashboard cluster runs the better-auth build of the dashboard image
-            deploy+=("{\"task_name\": \"novu-ee-dashboard\", \"container_name\": \"novu-ee-dashboard-container\", \"service_name\": \"novu-ee-dashboard-service\", \"repo\": \"dashboard-ee\", \"image_tag\": \"${INPUT_VERSION}-betterauth\"}")
+            deploy+=("{\"task_name\": \"novu-ee-dashboard\", \"container_name\": \"novu-ee-dashboard-container\", \"service_name\": \"novu-ee-dashboard-service\", \"repo\": \"dashboard-ee\"}")
           fi
           if [ "$INPUT_BUILD_INBOUND_MAIL" == "true" ]; then
-            deploy+=("{\"task_name\": \"novu-ee-inbound-mail\", \"container_name\": \"novu-ee-inbound-mail-container\", \"service_name\": \"novu-ee-inbound-mail-service\", \"repo\": \"inbound-mail-ee\", \"image_tag\": \"$INPUT_VERSION\"}")
+            deploy+=("{\"task_name\": \"novu-ee-inbound-mail\", \"container_name\": \"novu-ee-inbound-mail-container\", \"service_name\": \"novu-ee-inbound-mail-service\", \"repo\": \"inbound-mail-ee\"}")
           fi
 
           deploy_matrix="[$(IFS=','; echo "${deploy[*]}")]"
@@ -188,37 +185,15 @@ jobs:
             echo "Error: version must be semver (e.g. 1.2.3 or 1.2.3-rc.1), got: $INPUT_VERSION"
             exit 1
           fi
+          # Every service is published as novu/<service>-ee:<version>
           SERVICE_NAME="${{ matrix.name }}"
           LATEST_VERSION="$INPUT_VERSION"
-
-          # Extract auth provider if present
-          if [[ "$SERVICE_NAME" == *"-clerk" ]]; then
-            AUTH_PROVIDER="clerk"
-            SERVICE_COMMON_NAME="dashboard"
-            REPO_NAME="dashboard-ee"
-            IMAGE_TAG="${LATEST_VERSION}-clerk"
-          elif [[ "$SERVICE_NAME" == *"-betterauth" ]]; then
-            AUTH_PROVIDER="better-auth"
-            SERVICE_COMMON_NAME="dashboard"
-            REPO_NAME="dashboard-ee"
-            IMAGE_TAG="${LATEST_VERSION}-betterauth"
-          else
-            AUTH_PROVIDER=""
-            SERVICE_COMMON_NAME=$(echo "$SERVICE_NAME" | sed 's/-ee$//')
-            REPO_NAME="$SERVICE_NAME"
-            IMAGE_TAG="$LATEST_VERSION"
-          fi
+          SERVICE_COMMON_NAME=$(echo "$SERVICE_NAME" | sed 's/-ee$//')
 
           echo "LATEST_VERSION=$LATEST_VERSION" >> $GITHUB_ENV
           echo "SERVICE_NAME=$SERVICE_NAME" >> $GITHUB_ENV
           echo "SERVICE_COMMON_NAME=$SERVICE_COMMON_NAME" >> $GITHUB_ENV
-          echo "REPO_NAME=$REPO_NAME" >> $GITHUB_ENV
-          echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
-          echo "AUTH_PROVIDER=$AUTH_PROVIDER" >> $GITHUB_ENV
-          echo "This is the service name: $SERVICE_NAME with repo: $REPO_NAME and tag: $IMAGE_TAG"
-          if [ -n "$AUTH_PROVIDER" ]; then
-            echo "Auth provider: $AUTH_PROVIDER"
-          fi
+          echo "This is the service name: $SERVICE_NAME and release version: $LATEST_VERSION"
 
           # Optional multi-arch (amd64 + arm64). Default stays amd64-only for faster CI.
           if [ "${{ github.event.inputs.dual_arch }}" == "true" ]; then
@@ -296,7 +271,7 @@ jobs:
           DOCKER_BUILD_ARGUMENTS: >
             --platform=${{ env.DOCKER_PLATFORMS }}
             --provenance=false
-            --output=type=image,name=$REGISTRY/$REPOSITORY/$REPO_NAME,push-by-digest=true,name-canonical=true
+            --output=type=image,name=$REGISTRY/$REPOSITORY/$SERVICE_NAME,push-by-digest=true,name-canonical=true
         run: |
           cd apps/$SERVICE_COMMON_NAME
 
@@ -310,46 +285,32 @@ jobs:
             sed -i.bak 's/pm2-runtime start dist\/main\.js -i max/node dist\/main.js/g' Dockerfile && rm -f Dockerfile.bak
           fi
 
-          # Build dashboard with auth provider build args
+          # The enterprise self-hosted dashboard signs users in with Better Auth. The build
+          # argument is required: without it the dashboard build falls back to Clerk.
           if [[ "$SERVICE_COMMON_NAME" == "dashboard" ]]; then
-            if [[ "$AUTH_PROVIDER" == "clerk" ]]; then
-              echo "Building dashboard for Clerk authentication"
-              docker buildx build \
-                --load \
-                --platform=$DOCKER_PLATFORMS \
-                --provenance=false \
-                --build-arg VITE_EE_AUTH_PROVIDER=clerk \
-                --build-arg VITE_SELF_HOSTED=true \
-                --build-arg VITE_NOVU_ENTERPRISE=true \
-                -t novu-$SERVICE_COMMON_NAME \
-                -f dockerfile \
-                ../..
-            elif [[ "$AUTH_PROVIDER" == "better-auth" ]]; then
-              echo "Building dashboard for Better Auth authentication"
-              docker buildx build \
-                --load \
-                --platform=$DOCKER_PLATFORMS \
-                --provenance=false \
-                --build-arg VITE_EE_AUTH_PROVIDER=better-auth \
-                --build-arg VITE_SELF_HOSTED=true \
-                --build-arg VITE_NOVU_ENTERPRISE=true \
-                -t novu-$SERVICE_COMMON_NAME \
-                -f dockerfile \
-                ../..
-            fi
+            docker buildx build \
+              --load \
+              --platform=$DOCKER_PLATFORMS \
+              --provenance=false \
+              --build-arg VITE_EE_AUTH_PROVIDER=better-auth \
+              --build-arg VITE_SELF_HOSTED=true \
+              --build-arg VITE_NOVU_ENTERPRISE=true \
+              -t novu-$SERVICE_COMMON_NAME \
+              -f dockerfile \
+              ../..
           else
             pnpm run docker:build
           fi
 
-          docker tag novu-$SERVICE_COMMON_NAME $REGISTRY/$REPOSITORY/$REPO_NAME:$IMAGE_TAG
-          docker push $REGISTRY/$REPOSITORY/$REPO_NAME:$IMAGE_TAG
+          docker tag novu-$SERVICE_COMMON_NAME $REGISTRY/$REPOSITORY/$SERVICE_NAME:$LATEST_VERSION
+          docker push $REGISTRY/$REPOSITORY/$SERVICE_NAME:$LATEST_VERSION
 
       - name: Output image details
         env:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
           echo "Successfully built and pushed:"
-          echo "  - $REGISTRY/novu/$REPO_NAME:$IMAGE_TAG"
+          echo "  - $REGISTRY/novu/$SERVICE_NAME:$LATEST_VERSION"
           echo "Platform: $DOCKER_PLATFORMS"
           echo "Type: Enterprise Self-hosted"
 
@@ -390,7 +351,7 @@ jobs:
         with:
           task-definition: task-definition.json
           container-name: ${{ matrix.service.container_name }}
-          image: ${{ steps.login-ecr.outputs.registry }}/novu/${{ matrix.service.repo }}:${{ matrix.service.image_tag }}
+          image: ${{ steps.login-ecr.outputs.registry }}/novu/${{ matrix.service.repo }}:${{ github.event.inputs.version }}
 
       - name: Deploy to Amazon ECS service
         uses: aws-actions/amazon-ecs-deploy-task-definition@a00d4d57ac0de1a99b39fe469f3d898d38717c2b # v2.6.4
