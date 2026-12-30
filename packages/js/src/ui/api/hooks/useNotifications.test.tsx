@@ -548,6 +548,32 @@ describe('the Inbox when the user takes every loaded notification off the list',
     await inbox.unmount();
   });
 
+  it('shares the next notifications with a list of the host app that has the same filter', async () => {
+    serverInbox.set('alice', ['5', '4', '3', '2', '1']);
+    const inbox = mountInbox({ limit: 2 });
+    await wait();
+    let hostList: string[] | undefined;
+    // `useNotifications` from `@novu/react` does this. It is shown before the Inbox opens, so it asks first.
+    inbox.novu.on('notifications.list.updated', async ({ data: { notifications, hasMore } }) => {
+      if (hasMore && notifications.length === 0) {
+        const { data } = await inbox.novu.notifications.list({ archived: false, snoozed: false, limit: 2 });
+        hostList = data?.notifications.map(({ id }) => id);
+      }
+    });
+    inbox.setOpen(false);
+    inbox.setOpen(true);
+    await wait();
+    fakeFetch.mockClear();
+
+    await inbox.archive('5');
+    await inbox.archive('4');
+
+    expect(inbox.shown()).toEqual(['3', '2']);
+    expect(hostList).toEqual(['3', '2']);
+    expect(listRequests()).toBe(1);
+    await inbox.unmount();
+  });
+
   it('shows an empty list when the server has no more', async () => {
     serverInbox.set('alice', ['5', '4', '3']);
     const inbox = mountInbox({ limit: 2 });

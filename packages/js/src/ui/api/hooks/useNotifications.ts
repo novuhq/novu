@@ -5,7 +5,6 @@ import { isSameFilter } from '../../../utils/notification-utils';
 import { useNovu } from '../../context';
 import { createIdentitySwitchEffect, createSocketReconnectEffect } from '../../core/stores/events';
 import { createInfiniteScroll } from '../../helpers';
-import { refillList } from '../../internal/syncList';
 
 type UseNotificationsInfiniteScrollProps = {
   options: Accessor<Exclude<ListNotificationsArgs, 'offset'>>;
@@ -14,7 +13,7 @@ type UseNotificationsInfiniteScrollProps = {
 export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteScrollProps) => {
   const novuAccessor = useNovu();
   let filter = { ...props.options() };
-  /** How many `refillList` calls are running. */
+  /** How many `refill` calls are running. */
   const [refills, setRefills] = createSignal(0);
 
   const [data, { initialLoading, setEl, end, mutate, reset, clear }] = createInfiniteScroll(
@@ -38,7 +37,8 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
       mutate({ data: data.notifications, hasMore: data.hasMore });
       if (data.hasMore) {
         setRefills((running) => running + 1);
-        void refillList(novuAccessor(), filter).finally(() => setRefills((running) => running - 1));
+        const finish = () => setRefills((running) => running - 1);
+        void novuAccessor().notifications.cache.refill(filter).then(finish, finish);
       }
     };
 

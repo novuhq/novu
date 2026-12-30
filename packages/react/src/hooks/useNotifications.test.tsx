@@ -55,28 +55,30 @@ const fakeFetch = async (input: string, init: RequestInit) => {
 
 const settle = () => act(() => wait(50));
 
-const renderList = async (props: UseNotificationsProps) => {
-  const renders: UseNotificationsResult[] = [];
-  const List = () => {
-    renders.push(useNotifications(props));
+const renderLists = async (...lists: UseNotificationsProps[]) => {
+  const renders = lists.map((): UseNotificationsResult[] => []);
+  const List = ({ index }: { index: number }) => {
+    renders[index].push(useNotifications(lists[index]));
 
     return null;
   };
   render(
     <NovuProvider applicationIdentifier="app" subscriber="alice" realtime={false}>
-      <List />
+      {lists.map((_, index) => (
+        <List key={index} index={index} />
+      ))}
     </NovuProvider>
   );
   await settle();
 
-  const list = () => renders[renders.length - 1];
+  return renders.map((listRenders) => {
+    const list = () => listRenders[listRenders.length - 1];
 
-  return {
-    list,
-    shown: () => list().notifications?.map(({ id }) => id),
-    renders,
-  };
+    return { list, shown: () => list().notifications?.map(({ id }) => id), renders: listRenders };
+  });
 };
+
+const renderList = async (props: UseNotificationsProps) => (await renderLists(props))[0];
 
 beforeEach(() => {
   unreadIds = ['5', '4', '3', '2', '1'];
@@ -107,6 +109,21 @@ describe('a list whose loaded notifications the user takes off it', () => {
       expect(listRequests).toEqual([{ after: null }]);
     }
   );
+
+  it('shares the request for the next notifications with a list that has the same filter', async () => {
+    const lists = await renderLists({ read: false, limit: 2 }, { read: false, limit: 2 });
+    listRequests = [];
+
+    await act(() => Promise.all(lists[0].list().notifications?.map((notification) => notification.read()) ?? []));
+    await settle();
+
+    for (const { list, shown, renders } of lists) {
+      expect(shown()).toEqual(['3', '2']);
+      expect(list()).toMatchObject({ hasMore: true, isLoading: false, isFetching: false });
+      expect(renders.filter(({ notifications, isLoading }) => notifications?.length === 0 && !isLoading)).toEqual([]);
+    }
+    expect(listRequests).toEqual([{ after: null }]);
+  });
 
   it('is empty at the end of the list', async () => {
     const { list, shown } = await renderList({ read: false, limit: 2 });

@@ -115,35 +115,6 @@ const removeActions = [
   'notifications.delete_all',
 ] as const;
 
-/** Counts the user's own actions that the server has not answered yet. Returns a wait until there are none. */
-const trackActions = (emitter: NovuEventEmitter): (() => Promise<void>) => {
-  const waiting: Array<() => void> = [];
-  let running = 0;
-  const release = () => {
-    if (running === 0) {
-      waiting.splice(0).forEach((resolve) => resolve());
-    }
-  };
-
-  [...updateActions, ...removeActions].forEach((action) => {
-    emitter.on(`${action}.pending`, () => {
-      running += 1;
-    });
-    emitter.on(`${action}.resolved`, () => {
-      if (running > 0) {
-        running -= 1;
-      }
-      release();
-    });
-  });
-
-  return () =>
-    new Promise((resolve) => {
-      waiting.push(resolve);
-      release();
-    });
-};
-
 // Union type for all possible args in notification events
 type NotificationEventArgs =
   | ReadArgs
@@ -209,14 +180,26 @@ export class NotificationsCache {
   #reloads = new Map<string, { notificationIds: string[]; pages: Array<ListNotificationsResponse | undefined> }>();
   /** For each list request that is running, the ids that `applyChange` got in the meantime. */
   #changedWhileLoading = new Set<Set<string>>();
-  /** Resolves when the server has answered all of the user's own actions. */
-  private readonly settled: () => Promise<void>;
+  /** How many of the user's own actions the server has not answered yet. */
+  private runningActions = 0;
+  /** Who waits for these answers. */
+  private readonly waiting: Array<() => void> = [];
+  /** The next pages that `refill` is loading, by filter. */
+  private readonly refills = new Map<string, Promise<ListNotificationsResponse | undefined>>();
 
   constructor({ emitter, inboxService }: { emitter: NovuEventEmitter; inboxService: InboxService }) {
     this.#emitter = emitter;
     this.#inboxService = inboxService;
     // Before the handlers below, so that a list that they update already waits for the action.
-    this.settled = trackActions(emitter);
+    [...updateActions, ...removeActions].forEach((action) => {
+      this.#emitter.on(`${action}.pending`, () => {
+        this.runningActions += 1;
+      });
+      this.#emitter.on(`${action}.resolved`, () => {
+        this.runningActions = Math.max(0, this.runningActions - 1);
+        this.waiting.splice(0).forEach((resolve) => resolve());
+      });
+    });
     updateActions.forEach((action) => {
       this.#emitter.on(`${action}.pending`, this.handleNotificationEvent());
       this.#emitter.on(`${action}.resolved`, this.handleNotificationEvent());
@@ -493,13 +476,42 @@ export class NotificationsCache {
   }
 
   /**
-   * `takeEmptiedPage` for the user's own actions. They change the list before the server has them, and until it does,
-   * the next page brings back what they took off. So this waits for the server first.
+   * Loads the next page when the user's own actions emptied the last loaded page of the list of `filter` and the server
+   * has more, and returns the list. The actions change the list before the server has them, and until it does, the next
+   * page brings back what they took off. So this waits for the server first.
    *
    * @internal
    */
-  takeNextPage(filter: NotificationFilter): Promise<ListNotificationsArgs | undefined> {
-    return this.settled().then(() => this.takeEmptiedPage(filter));
+  async refill(filter: NotificationFilter): Promise<ListNotificationsResponse | undefined> {
+    // Not at once: `syncList` empties a list that it could not load, and then takes it out of the cache.
+    await Promise.resolve();
+    while (this.runningActions > 0) {
+      await new Promise<void>((resolve) => this.waiting.push(resolve));
+    }
+
+    const key = getFilterKey(filter);
+    const nextPage = this.takeEmptiedPage(filter);
+    if (nextPage) {
+      this.refills.set(
+        key,
+        this.loadNextPage(nextPage).finally(() => this.refills.delete(key))
+      );
+    }
+
+    // Lists with the same filter share the page that the first of them loads.
+    return this.refills.get(key);
+  }
+
+  private async loadNextPage(nextPage: ListNotificationsArgs): Promise<ListNotificationsResponse | undefined> {
+    const { data, filter, hasMore } = await this.load(() => this.#inboxService.fetchNotifications(nextPage));
+    this.update(nextPage, {
+      filter,
+      notifications: this.#normalizeNotifications(data),
+      // An empty page is the last one, whatever the server says. Without this the list would ask for it forever.
+      hasMore: hasMore && data.length > 0,
+    });
+
+    return this.getAll(nextPage);
   }
 
   private changeNotification(key: string, id: string, changes?: NotificationChanges): boolean {

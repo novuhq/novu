@@ -83,9 +83,17 @@ export class Notifications extends BaseModule {
         }
         this._emitter.emit('notifications.list.pending', { args, data });
 
+        if (isEmptied) {
+          data = await this.cache.refill(args);
+        }
+
         if (!data) {
-          const page = (isEmptied && (await this.cache.takeNextPage(args))) || args;
-          const response = await this.cache.load(() => this._inboxService.fetchNotifications(page));
+          const response = await this.cache.load(() =>
+            this._inboxService.fetchNotifications({
+              limit,
+              ...restOptions,
+            })
+          );
 
           data = {
             hasMore: response.hasMore,
@@ -94,8 +102,8 @@ export class Notifications extends BaseModule {
           };
 
           if (shouldUseCache) {
-            this.cache.set(page, data);
-            data = this.cache.getAll(page);
+            this.cache.set(args, data);
+            data = this.cache.getAll(args);
           }
         }
 
