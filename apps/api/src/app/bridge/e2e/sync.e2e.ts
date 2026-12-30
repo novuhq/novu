@@ -258,7 +258,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
 
     await bridgeServer.stop();
 
-    bridgeServer = new TestBridgeServer();
+    bridgeServer = new TestBridgeServer(await getPort());
     const workflowId2 = 'hello-world-2';
     const newWorkflow2 = workflow(
       workflowId2,
@@ -456,7 +456,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
 
     await bridgeServer.stop();
 
-    bridgeServer = new TestBridgeServer();
+    bridgeServer = new TestBridgeServer(await getPort());
     const newWorkflowWithName = workflow(
       workflowId,
       async ({ step }) => {
@@ -546,7 +546,7 @@ describe('Bridge Sync - /bridge/sync (POST) #novu-v2', () => {
 
     await bridgeServer.stop();
 
-    bridgeServer = new TestBridgeServer();
+    bridgeServer = new TestBridgeServer(await getPort());
     const newWorkflowWithName = workflow(workflowId, async ({ step }) => {
       await step.email('send-email', () => ({
         subject: 'Welcome!',
