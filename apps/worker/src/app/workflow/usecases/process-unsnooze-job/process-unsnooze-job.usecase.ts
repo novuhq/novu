@@ -52,30 +52,25 @@ export class ProcessUnsnoozeJob {
 
       const nowDate = new Date();
       const createdAtDate = new Date(snoozedNotification.createdAt);
+      const messagesOfRun = { _environmentId: job._environmentId, _notificationId: job._notificationId };
+      const unsnoozed = { snoozedUntil: null, createdAt: nowDate, read: false, lastReadDate: null };
+      // `strict: false` lets the update change `createdAt`, which the schema makes immutable.
+      const options = { timestamps: false, strict: false };
 
+      /*
+       * Two plain updates, not one aggregation-pipeline update: Amazon DocumentDB rejects a pipeline as the update
+       * document. Keep this order. The first update adds the new delivery date to the messages that have a list; the
+       * second gives a list to the ones that have none, and they must not match the first one after it.
+       */
       await this.messageRepository.update(
-        { _environmentId: job._environmentId, _notificationId: job._notificationId },
-        [
-          {
-            $set: {
-              snoozedUntil: null,
-              createdAt: nowDate,
-              read: false,
-              lastReadDate: null,
-              deliveredAt: {
-                $cond: {
-                  if: { $isArray: '$deliveredAt' },
-                  then: { $concatArrays: ['$deliveredAt', [nowDate]] },
-                  else: [createdAtDate, nowDate],
-                },
-              },
-            },
-          },
-        ],
-        {
-          timestamps: false,
-          strict: false,
-        }
+        { ...messagesOfRun, deliveredAt: { $type: 'array' } },
+        { $set: unsnoozed, $push: { deliveredAt: nowDate } },
+        options
+      );
+      await this.messageRepository.update(
+        { ...messagesOfRun, deliveredAt: { $not: { $type: 'array' } } },
+        { $set: { ...unsnoozed, deliveredAt: [createdAtDate, nowDate] } },
+        options
       );
 
       await Promise.all([
