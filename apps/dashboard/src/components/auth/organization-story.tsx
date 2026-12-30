@@ -1,6 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { cn } from '@/utils/ui';
 import { TrustedCompanies } from './trusted-companies';
 
 const TESTIMONIAL_ASSETS = '/images/auth/testimonials';
@@ -102,14 +101,11 @@ function TestimonialCard({
   slot,
   direction,
   reduceMotion,
-  onSelect,
 }: {
   testimonial: Testimonial;
   slot: number;
   direction: Direction;
   reduceMotion: boolean;
-  /** Set on the side quotes: a click brings them to the middle. */
-  onSelect?: () => void;
 }) {
   const isFeatured = slot === 0;
   const transition = reduceMotion ? { duration: 0 } : SLIDE_TRANSITION;
@@ -124,11 +120,7 @@ function TestimonialCard({
       exit="exit"
       transition={transition}
       style={{ zIndex: isFeatured ? 1 : 0 }}
-      onClick={onSelect}
-      className={cn(
-        'border-stroke-soft bg-bg-white absolute -left-[200px] -top-[101px] h-[202px] w-[400px] overflow-hidden rounded-xl border',
-        onSelect && 'cursor-pointer'
-      )}
+      className="border-stroke-soft bg-bg-white absolute -left-[200px] -top-[101px] h-[202px] w-[400px] overflow-hidden rounded-xl border"
     >
       <img
         src={`${TESTIMONIAL_ASSETS}/quote-mark.svg`}
@@ -154,13 +146,30 @@ function TestimonialCard({
   );
 }
 
+// Lies over a side quote and brings it to the middle. The quotes change places on every move, so the button is not part
+// of them: it stays where it is and keeps the keyboard focus.
+function SideQuoteButton({ step, onMove }: { step: Direction; onMove: (step: Direction) => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={step === 1 ? 'Next quote' : 'Previous quote'}
+      onClick={() => onMove(step)}
+      style={{ transform: `translate(-50%, -50%) translateX(${step * PEEK_OFFSET}px) scale(${PEEK_SCALE})` }}
+      className="focus-visible:ring-stroke-strong absolute z-[2] h-[202px] w-[400px] cursor-pointer rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
+    />
+  );
+}
+
 function TestimonialCarousel() {
   const [{ position, direction }, setSlide] = useState<{ position: number; direction: Direction }>({
     position: INITIAL_INDEX,
     direction: 1,
   });
-  const [isPaused, setIsPaused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [hasKeyboardFocus, setHasKeyboardFocus] = useState(false);
   const reduceMotion = useReducedMotion() ?? false;
+  const isPaused = isHovered || hasKeyboardFocus;
+  const featured = TESTIMONIALS[getTestimonialIndex(position)];
 
   const move = (step: Direction) => {
     setSlide((current) => ({ position: current.position + step, direction: step }));
@@ -180,26 +189,34 @@ function TestimonialCarousel() {
     <section
       aria-label="What our customers say"
       className="relative h-[202px] w-full shrink-0"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      // A mouse click focuses the button too, and must not keep the row frozen once the mouse is gone.
+      onFocus={(event) => setHasKeyboardFocus(event.target.matches(':focus-visible'))}
+      onBlur={() => setHasKeyboardFocus(false)}
     >
-      {/* Clipped at the panel's notch (41px past its edge) and drawn over it, so the right quote stops at the line. */}
-      <div className="absolute -inset-y-10 -right-[41px] left-0 z-10 overflow-hidden">
+      {/* Clipped at the panel's notch (41px past its edge) and drawn over it, so the right quote stops at the line.
+          `clip`, not `hidden`: focusing a half-hidden button would scroll a hidden box. */}
+      <div className="absolute -inset-y-10 -right-[41px] left-0 z-10 overflow-clip">
         <div className="absolute left-[calc(50%-20.5px)] top-1/2">
           <AnimatePresence initial={false} custom={{ direction }}>
-            {([-1, 0, 1] as const).map((slot) => (
+            {[-1, 0, 1].map((slot) => (
               <TestimonialCard
                 key={position + slot}
                 testimonial={TESTIMONIALS[getTestimonialIndex(position + slot)]}
                 slot={slot}
                 direction={direction}
                 reduceMotion={reduceMotion}
-                onSelect={slot === 0 ? undefined : () => move(slot)}
               />
             ))}
           </AnimatePresence>
+          <SideQuoteButton step={-1} onMove={move} />
+          <SideQuoteButton step={1} onMove={move} />
         </div>
       </div>
+      <p aria-live="polite" className="sr-only">
+        {hasKeyboardFocus && `${featured.quote} ${featured.name}, ${featured.role}`}
+      </p>
     </section>
   );
 }
