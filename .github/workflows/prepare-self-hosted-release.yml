@@ -222,15 +222,23 @@ jobs:
       - name: Check for EE files
         id: check-ee-files
         run: |
+          # Paths are relative to the image's working directory, where api, worker and ws keep node_modules.
           patterns=(
-            './node_modules/@novu/ee-**/dist/index.js'
+            './node_modules/@novu/ee-*/dist/index.js'
             './node_modules/@taskforcesh/bullmq-pro'  # Add more patterns as needed
           )
           for pattern in "${patterns[@]}"; do
-            if docker run --rm entrypoint sh novu-$SERVICE_COMMON_NAME -c "ls $pattern 2>/dev/null"; then
+            # `ls` exits 0 only when the pattern matches something in the image.
+            status=0
+            docker run --rm --entrypoint sh novu-$SERVICE_COMMON_NAME -c "ls -d $pattern 2>/dev/null" || status=$?
+            if [ "$status" -eq 0 ]; then
               echo "::error::'$pattern' files were detected in ${{ matrix.name }}."
               exit 1
-          fi
+            elif [ "$status" -ge 125 ]; then
+              # Docker reports 125 and above when the container or `sh` could not run, so nothing was checked.
+              echo "::error::The EE files check could not run in the Docker image ${{ matrix.name }} (exit code $status)."
+              exit 1
+            fi
           done
           echo "No matching EE files found in the Docker image ${{ matrix.name }}"
 
