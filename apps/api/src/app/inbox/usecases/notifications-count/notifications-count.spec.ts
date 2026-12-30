@@ -258,5 +258,25 @@ describe('NotificationsCount', () => {
         )
       ).to.be.true;
     });
+
+    it('should match the context keys of each filter, unless the command has its own', async () => {
+      const command: NotificationsCountCommand = {
+        organizationId: 'organizationId',
+        environmentId: 'environmentId',
+        subscriberId: 'subscriber-id',
+        filters: [{ contextKeys: ['tenant:acme'] }, { contextKeys: [] }, {}],
+      };
+      const matchedContextKeys = () => messageRepository.getCount.args.map(([, , , , , contextKeys]) => contextKeys);
+
+      subscriberRepository.findBySubscriberId.resolves({ _id: 'subscriber-id' } as any);
+
+      await notificationsCount.execute(command);
+      expect(matchedContextKeys()).to.deep.equal([['tenant:acme'], [], undefined]);
+
+      messageRepository.getCount.resetHistory();
+
+      await notificationsCount.execute({ ...command, contextKeys: [] });
+      expect(matchedContextKeys()).to.deep.equal([[], [], []]);
+    });
   });
 });

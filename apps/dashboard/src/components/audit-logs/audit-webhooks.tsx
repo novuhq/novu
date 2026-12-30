@@ -162,7 +162,7 @@ function AuditWebhooksPage({
     : ROUTES.ROOT;
 
   return (
-    <div className="flex h-full flex-col gap-3 p-2.5">
+    <div className="flex min-h-full flex-col gap-3 p-2.5">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-0.5">
           <div className="text-label-sm flex items-center gap-1.5">
@@ -191,7 +191,7 @@ function AuditWebhooksPage({
       <div
         key={state}
         className={cn(
-          'border-stroke-soft bg-bg-white flex min-h-[calc(100vh-240px)] flex-1 flex-col overflow-hidden rounded-lg border',
+          'border-stroke-soft bg-bg-white flex flex-1 flex-col overflow-hidden rounded-lg border',
           'animate-in fade-in-0 duration-150 ease-out motion-reduce:animate-none'
         )}
       >

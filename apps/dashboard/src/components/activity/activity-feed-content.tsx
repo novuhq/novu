@@ -36,7 +36,6 @@ type ActivityFeedContentProps = {
   initialFilters?: Partial<ActivityFiltersData>;
   hideFilters?: Array<'dateRange' | 'workflows' | 'channels' | 'transactionId' | 'subscriberId' | 'topicKey'>;
   className?: string;
-  contentHeight?: string;
   onTriggerWorkflow?: () => void;
 };
 
@@ -44,7 +43,6 @@ export function ActivityFeedContent({
   initialFilters = {},
   hideFilters = [],
   className,
-  contentHeight = 'h-[calc(100vh-140px)]',
   onTriggerWorkflow,
 }: ActivityFeedContentProps) {
   const { activityItemId, filters, filterValues, handleActivitySelect, handleFiltersChange } = useActivityUrlState();
@@ -172,7 +170,7 @@ export function ActivityFeedContent({
       : undefined;
 
   return (
-    <div className={cn('p-2.5', className)}>
+    <div className={cn('flex h-full flex-col p-2.5', className)}>
       <div className="flex items-center justify-between pb-2.5 gap-2">
         <ActivityFilters
           filters={mergedFilterValues}
@@ -184,7 +182,8 @@ export function ActivityFeedContent({
         />
         <UpdatedAgo lastUpdated={lastUpdated} onRefresh={handleRefresh} />
       </div>
-      <div className={`relative flex ${contentHeight}`}>
+      {/* The minimum keeps a row in view on a very short window, such as a phone on its side. */}
+      <div className="relative flex min-h-36 flex-1">
         <ResizablePanelGroup orientation="horizontal" className="gap-2" autoSaveId="activity-feed-panel-group">
           <ResizablePanel
             defaultSize="50%"
