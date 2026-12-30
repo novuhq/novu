@@ -289,6 +289,18 @@ describe('novu setup next', () => {
     expect(lines.join('\n')).not.toContain('npx novu setup done');
     expect(lines.join('\n')).not.toContain('npx novu setup next');
   });
+
+  it('tells the agent to style the Inbox like the app and check it before it reports the step', async () => {
+    const { deps, lines } = makeDeps({ getProgress: async () => progress(AgentSetupStepEnum.INBOX_ADDED) });
+
+    await runNext(deps);
+
+    const output = lines.join('\n');
+    expect(output).toContain('Make the Inbox look like a part of the app');
+    expect(output).toContain('`appearance` prop');
+    expect(output).toContain('compare it with the UI around it');
+    expect(lines[lines.length - 1]).toBe('Then run `npx novu setup done inbox-added`.');
+  });
 });
 
 describe('novu setup done', () => {
