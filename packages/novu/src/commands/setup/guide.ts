@@ -60,6 +60,8 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
       "Add Novu's `<Inbox />` component to the app's layout, with that application identifier and the id of the signed-in user as the subscriber.",
       'If the status lists a backend URL and a socket URL, this is not the US cloud: give both to `<Inbox />` and the backend URL to the server client.',
       ...INBOX_STYLING_INSTRUCTIONS,
+      // Here and not in the next step: a running app can load the Inbox before this step is reported, and Novu then skips that step.
+      'Start the app if it is not running and check the result. If you can see the page, open the Inbox and compare it with the UI around it: font, text size, colors, corners and the bell, in light and dark mode if the app has both. Fix what does not match. If you cannot see it, ask the user if it matches.',
       'Then run `npx novu setup done inbox-added`.',
     ],
   },
@@ -67,7 +69,6 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
     title: 'Open the app so the Inbox loads',
     instructions: [
       'Start the app and ask the user to open a page that shows the Inbox while signed in. Novu sees the first time it loads.',
-      'If you can see the page, open the Inbox and compare it with the UI around it: font, text size, colors, corners and the bell, in light and dark mode if the app has both. Fix what does not match. If you cannot see it, ask the user if it matches.',
       'Then run `npx novu setup next`.',
     ],
   },
