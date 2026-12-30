@@ -8,10 +8,17 @@ import {
   WebSocketsQueueService,
 } from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageRepository } from '@novu/dal';
-import { normalizeTagGroups, WebhookEventEnum, WebhookObjectTypeEnum, WebSocketEventEnum } from '@novu/shared';
+import {
+  MessagesStatusEnum,
+  normalizeTagGroups,
+  WebhookEventEnum,
+  WebhookObjectTypeEnum,
+  WebSocketEventEnum,
+} from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
 import { AnalyticsEventsEnum } from '../../utils';
+import { buildInboxJobs, buildStatusJobs } from '../../utils/inbox-jobs';
 import { validateDataStructure } from '../../utils/validate-data';
 import { UpdateAllNotificationsCommand } from './update-all-notifications.command';
 
@@ -65,7 +72,7 @@ export class UpdateAllNotifications {
       delete fromField.tags;
     }
 
-    const updatedMessages = await this.messageRepository.updateMessagesFromToStatus({
+    const { messages, refs } = await this.messageRepository.updateMessagesFromToStatus({
       environmentId: command.environmentId,
       subscriberId: subscriber._id,
       from: fromField,
@@ -73,7 +80,7 @@ export class UpdateAllNotifications {
       contextKeys: command.contextKeys,
     });
 
-    await this.sendWebhookEvents(command, updatedMessages);
+    await this.sendWebhookEvents(command, messages);
 
     await this.invalidateCache.invalidateQuery({
       key: buildMessageCountKey().invalidate({
@@ -91,17 +98,11 @@ export class UpdateAllNotifications {
       contextKeys: command.contextKeys,
     });
 
-    void this.webSocketsQueueService.add({
-      name: 'sendMessage',
-      data: {
-        event: WebSocketEventEnum.UNREAD,
-        userId: subscriber._id,
-        _environmentId: command.environmentId,
-        _organizationId: subscriber._organizationId,
-        contextKeys: command.contextKeys ?? [],
-      },
-      groupId: subscriber._organizationId,
-    });
+    void this.webSocketsQueueService.addBulk(
+      command.to.archived
+        ? buildInboxJobs(WebSocketEventEnum.ARCHIVED, refs)
+        : buildStatusJobs(refs, command.to.read ? MessagesStatusEnum.READ : MessagesStatusEnum.UNREAD)
+    );
   }
 
   private async sendWebhookEvents(command: UpdateAllNotificationsCommand, updatedMessages: MessageEntity[]) {

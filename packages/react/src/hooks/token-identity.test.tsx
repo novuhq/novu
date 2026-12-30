@@ -13,7 +13,7 @@ import { useChannelEndpoint } from './useChannelEndpoint';
 import { useChannelEndpoints } from './useChannelEndpoints';
 import { useCounts } from './useCounts';
 import { useCreateSubscription } from './useCreateSubscription';
-import { useNotifications } from './useNotifications';
+import { type UseNotificationsProps, useNotifications } from './useNotifications';
 import { usePreferences } from './usePreferences';
 import { useSchedule } from './useSchedule';
 import { useSubscription } from './useSubscription';
@@ -328,7 +328,16 @@ const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
       const page = after ? pages.findIndex((ids) => ids.at(-1) === after) + 1 : 0;
       if (page < 0 || page >= pages.length) throw new Error(`no page after ${after}`);
 
-      return json({ data: pages[page].map((id) => ({ id })), hasMore: page < pages.length - 1, filter: {} });
+      return json({
+        data: pages[page].map((id) => ({
+          id,
+          createdAt: id,
+          isArchived: false,
+          isSnoozed: params.get('snoozed') === 'true',
+        })),
+        hasMore: page < pages.length - 1,
+        filter: {},
+      });
     }
     const prefix = `${tenant ? `${tenant}_` : ''}${caller}${read === 'true' ? '_read' : ''}`;
     const ids = [...newNotificationsOf(caller), `${prefix}_notification`];
@@ -1131,6 +1140,171 @@ describe('hooks after the socket was down', () => {
 
     expect(FakeWebSocket.instances.filter((ws) => ws.readyState === FakeWebSocket.OPEN)).toHaveLength(1);
     expect(state).toEqual({ notifications: ['alice_sent_while_down', 'alice_notification'], unread: 1 });
+  });
+});
+
+describe('notifications changed by the API or another client', () => {
+  const receive = async (event: string, notificationIds: string[], change = {}) => {
+    await act(async () => {
+      for (const socket of FakeWebSocket.instances) {
+        socket.dispatchEvent(
+          new MessageEvent('message', { data: JSON.stringify({ event, data: { notificationIds, ...change } }) })
+        );
+      }
+    });
+    await flush();
+  };
+
+  const renderLists = async (...lists: UseNotificationsProps[]) => {
+    const shown: Array<string[] | undefined> = [];
+    const Probe = ({ index }: { index: number }) => {
+      shown[index] = useNotifications(lists[index]).notifications?.map((notification) => notification.id);
+
+      return null;
+    };
+    render(
+      <SignedInAs user="alice">
+        {lists.map((_, index) => (
+          <Probe key={index} index={index} />
+        ))}
+      </SignedInAs>
+    );
+    await flush();
+
+    return shown;
+  };
+
+  it('takes them off the list, and loads the next ones when none is left', async () => {
+    listPages.set('alice', [['4', '3', '2'], ['1']]);
+    const shown = await renderLists({});
+    expect(shown).toEqual([['4', '3', '2']]);
+
+    await receive('notification_archived', ['4']);
+    expect(shown).toEqual([['3', '2']]);
+
+    listPages.set('alice', [['1']]);
+    await receive('notification_deleted', ['3', '2']);
+    expect(shown).toEqual([['1']]);
+  });
+
+  it('keeps the archived ones in an archived list, and takes the deleted ones off it', async () => {
+    listPages.set('alice', [['2', '1']]);
+    const shown = await renderLists({ archived: true });
+
+    await receive('notification_archived', ['2']);
+    expect(shown).toEqual([['2', '1']]);
+
+    await receive('notification_deleted', ['2']);
+    expect(shown).toEqual([['1']]);
+  });
+
+  it('moves a notification between the lists that it leaves and enters', async () => {
+    const status = { isRead: false, isSeen: true, isArchived: false, isSnoozed: false };
+    listPages.set('alice', [['3', '1']]);
+    const shown = await renderLists({}, { read: false }, { realtime: false, seen: true });
+
+    await receive('notification_updated', ['2'], {
+      changes: { isSnoozed: false },
+      notification: { ...status, id: '2', createdAt: '2' },
+    });
+    expect(shown).toEqual([
+      ['3', '2', '1'],
+      ['3', '2', '1'],
+      ['3', '1'],
+    ]);
+
+    await receive('notification_updated', ['2'], { changes: { isRead: true } });
+    expect(shown).toEqual([
+      ['3', '2', '1'],
+      ['3', '1'],
+      ['3', '1'],
+    ]);
+
+    await receive('notification_updated', ['2'], { changes: { isSnoozed: true } });
+    expect(shown).toEqual([
+      ['3', '1'],
+      ['3', '1'],
+      ['3', '1'],
+    ]);
+  });
+
+  it('moves the seen ones out of an unseen list, and refreshes only the counts that depend on seen', async () => {
+    listPages.set('alice', [['3', '2', '1']]);
+    const Probe = () => {
+      useCounts({ filters: [{ seen: false }] });
+      useCounts({ filters: [{ read: false }] });
+      useCounts({ filters: [{ seen: false, archived: false }], realtime: false });
+
+      return null;
+    };
+    render(
+      <SignedInAs user="alice">
+        <Probe />
+      </SignedInAs>
+    );
+    const shown = await renderLists({ seen: false });
+    requests.length = 0;
+
+    await receive('notification_updated', ['3', '2'], { changes: { isSeen: true } });
+    await receive('unseen_count_changed', []);
+
+    expect(shown).toEqual([['1']]);
+    const counted = requests.filter(({ url }) => url.includes('/notifications/count'));
+    expect(counted.map(({ url }) => JSON.parse(new URL(url).searchParams.get('filters') ?? ''))).toEqual([
+      [{ seen: false }],
+    ]);
+  });
+
+  it('takes a notification off the snoozed list when its snooze ends', async () => {
+    listPages.set('alice', [['2', '1']]);
+    const shown = await renderLists({ snoozed: true }, {}, { archived: true });
+
+    await act(async () => {
+      const message = { _id: '2', transactionId: 'tx', content: 'Back', channel: 'in_app', cta: {}, severity: 'none' };
+      for (const socket of FakeWebSocket.instances) {
+        socket.dispatchEvent(
+          new MessageEvent('message', { data: JSON.stringify({ event: 'notification_received', data: { message } }) })
+        );
+      }
+    });
+    await flush();
+
+    expect(shown).toEqual([['1'], ['2', '1'], ['2', '1']]);
+  });
+
+  it('loads a list again that many notifications enter at once, and shows them with the ones it had', async () => {
+    listPages.set('alice', [['3', '1']]);
+    const shown = await renderLists(
+      { seen: true },
+      { read: true },
+      { archived: true },
+      { realtime: false, seen: true }
+    );
+    requests.length = 0;
+    listPages.set('alice', [['4', '3', '2', '1']]);
+
+    await receive('notification_updated', ['4', '2'], { changes: { isSeen: true } });
+
+    expect(shown).toEqual([
+      ['4', '3', '2', '1'],
+      ['3', '1'],
+      ['3', '1'],
+      ['4', '3', '2', '1'],
+    ]);
+    expect(requests.filter(({ url }) => url.includes('/inbox/notifications?'))).toHaveLength(1);
+
+    await receive('notification_archived', ['4', '2']);
+
+    expect(shown[2]).toEqual(['4', '3', '2', '1']);
+  });
+
+  it('leaves the list to the app with realtime off, also next to a list with realtime on', async () => {
+    listPages.set('alice', [['2', '1']]);
+    const shown = await renderLists({ realtime: false }, { read: false });
+
+    await receive('notification_archived', ['2']);
+
+    expect(shown).toEqual([['2', '1'], ['1']]);
   });
 });
 

@@ -125,6 +125,7 @@ export {
   InboxNotification,
   ListNotificationsResponse,
   Notification,
+  NotificationChanges,
   NotificationFilter,
   NotificationStatus,
   NovuOptions,

@@ -49,8 +49,9 @@ export type UseCountsProps = {
   filters: NotificationFilter[];
   /**
    * When `false`, disables the WebSocket subscriptions that auto-resync
-   * counts on `notifications.notification_received` and
-   * `notifications.unread_count_changed`. The filter-driven fetch and
+   * counts on `notifications.notification_received`,
+   * `notifications.unread_count_changed` and
+   * `notifications.unseen_count_changed`. The filter-driven fetch and
    * `refetch()` keep working. Use alongside
    * `useNotifications({ realtime: false })` when you drive live updates
    * yourself.
@@ -172,6 +173,16 @@ export const useCounts = (props: UseCountsProps): UseCountsResult => {
     enabled: realtime,
     eventHandler: () => {
       void sync();
+    },
+  });
+
+  useWebSocketEvent({
+    event: 'notifications.unseen_count_changed',
+    enabled: realtime,
+    eventHandler: () => {
+      if (filtersRef.current.some(({ seen }) => seen !== undefined)) {
+        void sync();
+      }
     },
   });
 

@@ -11,10 +11,9 @@ import {
   PinoLogger,
   SendWebhookMessage,
   StepType,
-  WebSocketsQueueService,
 } from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageRepository } from '@novu/dal';
-import { DeliveryLifecycleStatusEnum, WebhookEventEnum, WebhookObjectTypeEnum, WebSocketEventEnum } from '@novu/shared';
+import { DeliveryLifecycleStatusEnum, WebhookEventEnum, WebhookObjectTypeEnum } from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
 import { MarkManyNotificationsAsCommand } from './mark-many-notifications-as.command';
@@ -23,7 +22,6 @@ import { MarkManyNotificationsAsCommand } from './mark-many-notifications-as.com
 export class MarkManyNotificationsAs {
   constructor(
     private invalidateCacheService: InvalidateCacheService,
-    private webSocketsQueueService: WebSocketsQueueService,
     private getSubscriber: GetSubscriber,
     private messageRepository: MessageRepository,
     private messageInteractionService: MessageInteractionService,
@@ -44,7 +42,7 @@ export class MarkManyNotificationsAs {
       throw new BadRequestException(`Subscriber with id: ${command.subscriberId} is not found.`);
     }
 
-    const updatedMessages = await this.messageRepository.updateMessagesStatusByIds({
+    const { messages: updatedMessages } = await this.messageRepository.updateMessagesStatusByIds({
       environmentId: command.environmentId,
       subscriberId: subscriber._id,
       ids: command.ids,
@@ -96,18 +94,6 @@ export class MarkManyNotificationsAs {
     }
 
     await this.processWebhooksInBatches(eventTypes, updatedMessages, command, environment);
-
-    void this.webSocketsQueueService.add({
-      name: 'sendMessage',
-      data: {
-        event: WebSocketEventEnum.UNREAD,
-        userId: subscriber._id,
-        _environmentId: subscriber._environmentId,
-        _organizationId: subscriber._organizationId,
-        contextKeys: command.contextKeys ?? [],
-      },
-      groupId: subscriber._organizationId,
-    });
   }
 
   private async processWebhooksInBatches(

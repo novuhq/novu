@@ -6,3 +6,4 @@ export * from './createNotification';
 export * from './identity';
 export * from './parseMarkdown';
 export * from './socketReconnect';
+export * from './syncList';
