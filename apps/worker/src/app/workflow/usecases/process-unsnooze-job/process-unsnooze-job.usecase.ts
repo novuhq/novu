@@ -59,19 +59,16 @@ export class ProcessUnsnoozeJob {
 
       /*
        * Two plain updates, not one aggregation-pipeline update: Amazon DocumentDB rejects a pipeline as the update
-       * document. Keep this order. The first update adds the new delivery date to the messages that have a list; the
-       * second gives a list to the ones that have none, and they must not match the first one after it.
+       * document. Keep this order. The first update gives a list of delivery dates to the messages that have none.
+       * The second one has no condition on that list, so a delivery receipt that adds a date between the two updates
+       * cannot make a message miss it.
        */
       await this.messageRepository.update(
-        { ...messagesOfRun, deliveredAt: { $type: 'array' } },
-        { $set: unsnoozed, $push: { deliveredAt: nowDate } },
-        options
-      );
-      await this.messageRepository.update(
         { ...messagesOfRun, deliveredAt: { $not: { $type: 'array' } } },
-        { $set: { ...unsnoozed, deliveredAt: [createdAtDate, nowDate] } },
+        { $set: { deliveredAt: [createdAtDate] } },
         options
       );
+      await this.messageRepository.update(messagesOfRun, { $set: unsnoozed, $push: { deliveredAt: nowDate } }, options);
 
       await Promise.all([
         this.webSocketsQueueService.add({

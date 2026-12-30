@@ -113,6 +113,35 @@ describe('ProcessUnsnoozeJob', () => {
     expect((await findMessage(email._id)).deliveredAt).to.have.length(2);
   });
 
+  it('unsnoozes a message that gets its first delivery date between the two updates', async () => {
+    const receiptDate = new Date('2026-01-10T08:00:05.000Z');
+    await createSnoozedMessage({ deliveredAt: [firstDelivery] });
+    const email = await createMessage(ChannelTypeEnum.EMAIL);
+    const update = messageRepository.update.bind(messageRepository);
+    const stub = sinon.stub(messageRepository, 'update');
+    stub.callsFake(async (...args: Parameters<typeof update>) => {
+      const result = await update(...args);
+      if (stub.callCount === 1) {
+        // A delivery receipt of the email provider, as the enterprise inbound webhook stores it.
+        await update({ _id: email._id, _environmentId: run._environmentId }, { $push: { deliveredAt: receiptDate } });
+      }
+
+      return result;
+    });
+
+    try {
+      await usecase.execute(command);
+    } finally {
+      stub.restore();
+    }
+
+    const message = await findMessage(email._id);
+    expect(message.snoozedUntil).to.equal(null);
+    expect(new Date(message.createdAt as string).getTime()).to.be.at.least(startedAt);
+    expect(message.deliveredAt).to.include(receiptDate.getTime());
+    expect(message.deliveredAt[message.deliveredAt.length - 1]).to.be.at.least(startedAt);
+  });
+
   it('sends plain update documents, because Amazon DocumentDB rejects an aggregation pipeline', async () => {
     await createSnoozedMessage({ deliveredAt: [firstDelivery] });
     const update = sinon.spy(messageRepository, 'update');
