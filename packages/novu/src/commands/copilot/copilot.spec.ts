@@ -58,6 +58,7 @@ describe('runCopilot', () => {
       'Example payload: {"orderNumber":1001,"note":"it\'s here"}',
       'Trigger identifier: order-shipped',
       "Next: trigger it in the app's server code, where its event happens. Do not send a test yourself: the user sends the first notification from the Novu dashboard.",
+      "This is not the US cloud: create the @novu/api client with `serverURL: 'https://api.example.test'`. Without it the client calls the US cloud, which does not accept this key.",
     ]);
   });
 

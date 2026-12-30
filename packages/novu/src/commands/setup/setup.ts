@@ -3,6 +3,7 @@ import { CloudRegionEnum } from '../dev/enums';
 import { resolveRegionUrls } from '../dev/resolve-region-urls';
 import { browserDeviceAuth } from '../wizard/auth/device-auth';
 import { guideLines } from './guide';
+import { signedInHostLines } from './inbox-hosts';
 import { resolveProjectName } from './project-name';
 
 export type SetupCommandOptions = {
@@ -100,6 +101,9 @@ export async function runSetup(options: SetupCommandOptions, deps: SetupDeps): P
     deps.print(`Organization: ${session.organizationId}`);
   }
   deps.print(`API: ${apiUrl}`);
+  for (const line of signedInHostLines(apiUrl)) {
+    deps.print(line);
+  }
   for (const line of deps.writeEnv?.(session.secretKey) ?? []) {
     deps.print(line);
   }
@@ -110,7 +114,7 @@ export async function runSetup(options: SetupCommandOptions, deps: SetupDeps): P
 
     return session;
   }
-  for (const line of guideLines(progress)) {
+  for (const line of guideLines(progress, apiUrl)) {
     deps.print(line);
   }
 

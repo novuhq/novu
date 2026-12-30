@@ -76,15 +76,17 @@ describe('coding agents', () => {
   it('tells the agent to sign in to the EU region from the EU dashboard', () => {
     const prompt = buildAgentSetupPrompt('https://eu.api.novu.co');
 
-    expect(prompt).toContain('pass `--region eu` to `npx novu init --onboarding`');
+    expect(prompt).toContain('Sign in with exactly `npx novu init --onboarding --region eu`');
+    expect(prompt).toContain('continue only if its output says `API: https://eu.api.novu.co`');
     expect(prompt).not.toContain('novu@rc');
   });
 
   it('tells the agent to sign in to staging with the release candidate from the staging dashboard', () => {
     const prompt = buildAgentSetupPrompt('https://api.novu-staging.co/');
 
-    expect(prompt).toContain('use `npx novu@rc` in place of `npx novu`');
-    expect(prompt).toContain('pass `--region staging` to `npx novu init --onboarding`');
+    expect(prompt).toContain('Use `npx novu@rc` in place of `npx novu` in every command');
+    expect(prompt).toContain('Sign in with exactly `npx novu@rc init --onboarding --region staging`');
+    expect(prompt).toContain('continue only if its output says `API: https://api.novu-staging.co`');
   });
 
   it('adds the region after the shared text, which stays the same on every deployment', () => {

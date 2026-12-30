@@ -6,7 +6,7 @@ import {
 } from '@novu/shared';
 import { type SetupApi, SetupApiError, type SetupEnvironment } from './api';
 import { fullGuideLines, guideLines, stepTitle, TRIGGER_IN_APP_HINT } from './guide';
-import { inboxHostLines } from './inbox-hosts';
+import { inboxHostLines, serverClientHostLines } from './inbox-hosts';
 import { SetupError } from './setup';
 
 export type SetupCommandDeps = {
@@ -90,6 +90,9 @@ export async function runCreateWorkflow(
   deps.print(`Created workflow ${workflowId} (${name}) with an In-app step and an Email step.`);
   deps.print(`Trigger identifier: ${workflowId}`);
   deps.print(TRIGGER_IN_APP_HINT);
+  for (const line of serverClientHostLines(deps.apiUrl)) {
+    deps.print(line);
+  }
 }
 
 /** `novu setup test <workflow>`: triggers the workflow once for one subscriber. */
@@ -127,7 +130,7 @@ export async function runNext(deps: SetupCommandDeps): Promise<void> {
   await developmentEnvironment(deps.api);
 
   const progress = await call(() => deps.api.getProgress());
-  for (const line of progress ? guideLines(progress) : fullGuideLines()) {
+  for (const line of progress ? guideLines(progress, deps.apiUrl) : fullGuideLines(deps.apiUrl)) {
     deps.print(line);
   }
 }
@@ -154,7 +157,7 @@ export async function runStepDone(stepName: string, options: StepDoneOptions, de
 
   const progress = await call(() => deps.api.reportStep(step, note));
   if (!progress) {
-    for (const line of fullGuideLines()) {
+    for (const line of fullGuideLines(deps.apiUrl)) {
       deps.print(line);
     }
 
@@ -162,7 +165,7 @@ export async function runStepDone(stepName: string, options: StepDoneOptions, de
   }
 
   deps.print(`Recorded: ${stepTitle(step)}.`);
-  for (const line of guideLines(progress)) {
+  for (const line of guideLines(progress, deps.apiUrl)) {
     deps.print(line);
   }
 }
