@@ -13,27 +13,27 @@ import { Button } from '../primitives/button';
 const EmptyVariablesIllustration = () => {
   return (
     <svg width="137" height="126" viewBox="0 0 137 126" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="0.5" y="79.5" width="136" height="46" rx="8" stroke="#CACFD8" strokeDasharray="5 3" />
+      <rect x="0.5" y="79.5" width="136" height="46" rx="8" stroke="#d4d4d8" strokeDasharray="5 3" />
       <rect x="4.5" y="83.5" width="128" height="38" rx="5.5" fill="white" />
-      <rect x="4.5" y="83.5" width="128" height="38" rx="5.5" stroke="#F2F5F8" />
-      <rect x="14" y="97" width="36" height="5" rx="2.5" fill="#E1E4EA" />
-      <rect x="56" y="97" width="26" height="5" rx="2.5" fill="#E1E4EA" />
-      <rect x="88" y="97" width="40" height="5" rx="2.5" fill="#E1E4EA" />
+      <rect x="4.5" y="83.5" width="128" height="38" rx="5.5" stroke="#f4f4f5" />
+      <rect x="14" y="97" width="36" height="5" rx="2.5" fill="#e4e4e7" />
+      <rect x="56" y="97" width="26" height="5" rx="2.5" fill="#e4e4e7" />
+      <rect x="88" y="97" width="40" height="5" rx="2.5" fill="#e4e4e7" />
       <rect x="0.5" y="0.5" width="136" height="46" rx="8" stroke="#DD2450" />
       <rect x="4.5" y="4.5" width="128" height="38" rx="5.5" fill="white" />
       <rect x="4.5" y="4.5" width="128" height="38" rx="5.5" stroke="#FB3748" strokeOpacity="0.24" />
-      <text x="14" y="20" fontSize="7" fill="#99A0AE" fontFamily="monospace">
+      <text x="14" y="20" fontSize="7" fill="#a1a1aa" fontFamily="monospace">
         KEY
       </text>
-      <text x="60" y="20" fontSize="7" fill="#99A0AE" fontFamily="monospace">
+      <text x="60" y="20" fontSize="7" fill="#a1a1aa" fontFamily="monospace">
         VALUE
       </text>
       <text x="14" y="32" fontSize="7" fontFamily="monospace">
         <tspan fill="#D82651">API_KEY</tspan>
-        <tspan fill="#99A0AE"> = </tspan>
+        <tspan fill="#a1a1aa"> = </tspan>
         <tspan fill="#D82651">••••••••</tspan>
       </text>
-      <line x1="68.5" y1="49.5" x2="68.5" y2="77.5" stroke="#CACFD8" strokeWidth="1.33" strokeDasharray="5 3" />
+      <line x1="68.5" y1="49.5" x2="68.5" y2="77.5" stroke="#d4d4d8" strokeWidth="1.33" strokeDasharray="5 3" />
     </svg>
   );
 };
@@ -49,10 +49,10 @@ export const VariableListUpgradeCta = () => {
       <EmptyVariablesIllustration />
 
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="text-text-sub text-label-md block font-medium">
+        <span className="text-fg-subtle text-label-md block font-medium">
           One config is good. Environment-aware variables? Better.
         </span>
-        <p className="text-text-soft text-paragraph-sm max-w-[60ch]">
+        <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
           Unlock environment variables to manage secrets and config values across your environments without changing
           code.
         </p>

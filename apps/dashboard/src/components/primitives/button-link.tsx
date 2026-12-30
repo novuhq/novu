@@ -22,7 +22,7 @@ export const linkButtonVariants = tv({
       // focus
       'focus:outline-hidden focus-visible:underline',
       // disabled
-      'disabled:pointer-events-none disabled:text-text-disabled disabled:no-underline',
+      'disabled:pointer-events-none disabled:text-fg-disabled disabled:no-underline',
     ],
     icon: 'shrink-0',
   },
@@ -31,13 +31,13 @@ export const linkButtonVariants = tv({
       gray: {
         root: [
           // base
-          'text-text-sub',
+          'text-fg-subtle',
           // focus
-          'focus-visible:text-text-strong',
+          'focus-visible:text-fg-base',
         ],
       },
       black: {
-        root: 'text-text-strong',
+        root: 'text-fg-base',
       },
       primary: {
         root: [

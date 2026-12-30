@@ -39,7 +39,7 @@ type GuideStep = {
 
 function InlineLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="text-text-sub underline">
+    <a href={href} target="_blank" rel="noopener noreferrer" className="text-fg-subtle underline">
       {children}
     </a>
   );
@@ -54,7 +54,7 @@ function RecapToggleRow({ count, isExpanded, onToggle }: { count: number; isExpa
       <button
         type="button"
         onClick={onToggle}
-        className="text-text-sub hover:text-text-strong flex items-center gap-0.5 self-start transition-colors"
+        className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 self-start transition-colors"
       >
         <span className="text-label-xs font-medium">
           {isExpanded ? 'Hide instructions' : `Show all ${count} instructions`}
@@ -87,7 +87,7 @@ function ProductionReadyFooter({ ready }: { ready: boolean }) {
 
   return (
     <div className="py-4 pl-8">
-      <p className="text-text-soft text-label-xs font-medium leading-4">{message}</p>
+      <p className="text-fg-muted text-label-xs font-medium leading-4">{message}</p>
     </div>
   );
 }
@@ -180,19 +180,19 @@ export function WhatsAppWhatsNextGuide({ agent, integrationLink, justConnected =
         </p>
         <ol className="list-inside list-decimal space-y-1.5">
           <li>
-            <strong className="text-text-sub">Register a production phone number</strong>
+            <strong className="text-fg-subtle">Register a production phone number</strong>
             {' - under '}
-            <strong className="text-text-sub">Use cases → Customize → Basic setup → Step 2. Production setup</strong>
+            <strong className="text-fg-subtle">Use cases → Customize → Basic setup → Step 2. Production setup</strong>
             {', add and verify your business number.'}
           </li>
           <li>
-            <strong className="text-text-sub">Add a payment method</strong>
+            <strong className="text-fg-subtle">Add a payment method</strong>
             {' - on the same Production setup screen; required for template messages.'}
           </li>
           <li>
-            <strong className="text-text-sub">Verify your business (recommended)</strong>
+            <strong className="text-fg-subtle">Verify your business (recommended)</strong>
             {' - in '}
-            <strong className="text-text-sub">Business Settings → Security Center</strong>
+            <strong className="text-fg-subtle">Business Settings → Security Center</strong>
             {'; enables your display name and higher messaging limits ('}
             <InlineLink href={BUSINESS_VERIFICATION_HELP_URL}>help</InlineLink>
             {').'}
@@ -214,21 +214,21 @@ export function WhatsAppWhatsNextGuide({ agent, integrationLink, justConnected =
             {'In '}
             <InlineLink href={META_SYSTEM_USERS_URL}>Business Settings → System Users</InlineLink>
             {', create an '}
-            <strong className="text-text-sub">Admin</strong>
+            <strong className="text-fg-subtle">Admin</strong>
             {' system user'}
           </li>
           <li>{'Assign Assets - Full Control over the App + WhatsApp Business Account'}</li>
           <li>
             {'Generate New Token - '}
-            <strong className="text-text-sub">Never expires</strong>
+            <strong className="text-fg-subtle">Never expires</strong>
             {'; scopes '}
-            <code className="text-text-sub">whatsapp_business_messaging</code>
+            <code className="text-fg-subtle">whatsapp_business_messaging</code>
             {' + '}
-            <code className="text-text-sub">whatsapp_business_management</code>
+            <code className="text-fg-subtle">whatsapp_business_management</code>
           </li>
           <li>
             {'Paste into '}
-            <strong className="text-text-sub">Access Token</strong>
+            <strong className="text-fg-subtle">Access Token</strong>
             {' via the button (leave Phone Number ID / WABA ID / App Secret alone unless they changed)'}
           </li>
         </ol>
@@ -249,7 +249,7 @@ export function WhatsAppWhatsNextGuide({ agent, integrationLink, justConnected =
             onClick={() => {
               void handleConfirmPermanentToken();
             }}
-            className="text-text-sub hover:text-text-strong disabled:text-text-disabled self-start text-label-xs font-medium leading-4 transition-colors disabled:cursor-not-allowed"
+            className="text-fg-subtle hover:text-fg-base disabled:text-fg-disabled self-start text-label-xs font-medium leading-4 transition-colors disabled:cursor-not-allowed"
           >
             I&apos;ve already set a permanent token
           </button>
@@ -273,7 +273,7 @@ export function WhatsAppWhatsNextGuide({ agent, integrationLink, justConnected =
           <div
             className="absolute bottom-0 left-[22px] top-0 w-px"
             style={{
-              background: 'linear-gradient(to bottom, transparent 0%, #E1E4EA 10%, #E1E4EA 90%, transparent 100%)',
+              background: 'linear-gradient(to bottom, transparent 0%, #e4e4e7 10%, #e4e4e7 90%, transparent 100%)',
             }}
           />
           <RecapToggleRow

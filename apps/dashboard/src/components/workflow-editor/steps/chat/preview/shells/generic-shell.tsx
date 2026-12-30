@@ -8,7 +8,7 @@ import type { ChatShellProps } from './shell-types';
 export const GenericShell = ({ card, children }: ChatShellProps) => {
   return (
     <div
-      className="border-stroke-soft bg-bg-white pointer-events-none w-full rounded-lg border p-2.75"
+      className="border-base bg-base pointer-events-none w-full rounded-lg border p-2.75"
       style={{ fontFamily: 'Lato, Slack-Lato, "Helvetica Neue", Helvetica, Arial, sans-serif' }}
     >
       <div className="flex w-full items-start">

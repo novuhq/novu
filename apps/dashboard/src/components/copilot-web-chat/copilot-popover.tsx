@@ -111,8 +111,8 @@ function HeaderButton({
       disabled={disabled}
       aria-pressed={isPressed}
       className={cn(
-        'flex size-6 cursor-pointer items-center justify-center rounded-md text-text-soft hover:bg-bg-soft hover:text-text-strong disabled:pointer-events-none disabled:opacity-40',
-        isPressed && 'bg-bg-soft text-text-strong'
+        'flex size-6 cursor-pointer items-center justify-center rounded-md text-fg-muted hover:bg-neutral-200 hover:text-fg-base disabled:pointer-events-none disabled:opacity-40',
+        isPressed && 'bg-neutral-200 text-fg-base'
       )}
     >
       {children}
@@ -176,7 +176,7 @@ function CopilotPopover({
           transition={POPOVER_TRANSITION}
           style={getPanelStyle({ frame, drag, resize })}
           className={cn(
-            'fixed origin-bottom-right rounded-xl border border-stroke-soft bg-bg-white shadow-[0_2px_4px_rgba(15,18,26,0.04),0_12px_32px_-8px_rgba(15,18,26,0.08)]',
+            'fixed origin-bottom-right rounded-xl border border-base bg-base shadow-[0_2px_4px_rgba(15,18,26,0.04),0_12px_32px_-8px_rgba(15,18,26,0.08)]',
             !isMoving && (layout.offset ? MOVED_FRAME_TRANSITION : FRAME_TRANSITION),
             isOverSheet && !isModalDialogOpen ? 'z-[51]' : 'z-40'
           )}
@@ -185,12 +185,12 @@ function CopilotPopover({
             <div
               {...drag.handleProps}
               className={cn(
-                'flex h-11 shrink-0 touch-none select-none items-center gap-2 border-b border-stroke-soft bg-bg-weak pl-3.5 pr-2',
+                'flex h-11 shrink-0 touch-none select-none items-center gap-2 border-b border-base bg-subtle pl-3.5 pr-2',
                 drag.isDragging ? 'cursor-grabbing' : 'cursor-grab'
               )}
             >
               <BroomSparkle className="size-4 shrink-0" isAnimating={isBusy} />
-              <span className="min-w-0 flex-1 truncate text-label-sm text-text-sub">{title}</span>
+              <span className="min-w-0 flex-1 truncate text-label-sm text-fg-subtle">{title}</span>
               <HeaderButton
                 label="Chat history"
                 disabled={!isAvailable}

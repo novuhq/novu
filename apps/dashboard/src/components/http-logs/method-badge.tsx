@@ -7,7 +7,7 @@ type MethodBadgeProps = {
 
 export function MethodBadge({ method, className }: MethodBadgeProps) {
   return (
-    <span className={cn('text-label-xs text-text-soft font-code inline-flex items-center font-medium', className)}>
+    <span className={cn('text-label-xs text-fg-muted font-code inline-flex items-center font-medium', className)}>
       {method}
     </span>
   );

@@ -1,5 +1,5 @@
 export const Broom = (props: React.ComponentPropsWithoutRef<'svg'> & { fill?: string }) => {
-  const { fill = '#99a0ae' } = props;
+  const { fill = '#a1a1aa' } = props;
 
   return (
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" className="actual" viewBox="0 0 12 12" {...props}>

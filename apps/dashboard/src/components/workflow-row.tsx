@@ -310,9 +310,9 @@ export const WorkflowRow = ({ workflow }: WorkflowRowProps) => {
               <TooltipPortal>
                 <TooltipContent>
                   <span className="font-medium">Code Workflow</span>
-                  <span className="text-foreground-400 block text-xs">Managed via your codebase</span>
+                  <span className="text-fg-muted block text-xs">Managed via your codebase</span>
                   {workflow.isTranslationEnabled && (
-                    <span className="text-foreground-400 block text-xs">Translations enabled</span>
+                    <span className="text-fg-muted block text-xs">Translations enabled</span>
                   )}
                 </TooltipContent>
               </TooltipPortal>
@@ -325,7 +325,7 @@ export const WorkflowRow = ({ workflow }: WorkflowRowProps) => {
               <TooltipPortal>
                 <TooltipContent>
                   <span className="font-medium">Legacy Workflow</span>
-                  <span className="text-foreground-400 block text-xs">Opens in legacy dashboard</span>
+                  <span className="text-fg-muted block text-xs">Opens in legacy dashboard</span>
                 </TooltipContent>
               </TooltipPortal>
             </Tooltip>
@@ -341,9 +341,9 @@ export const WorkflowRow = ({ workflow }: WorkflowRowProps) => {
               <TooltipPortal>
                 <TooltipContent>
                   <span className="font-medium">UI Workflow</span>
-                  <span className="text-foreground-400 block text-xs">Managed in Novu Dashboard</span>
+                  <span className="text-fg-muted block text-xs">Managed in Novu Dashboard</span>
                   {workflow.isTranslationEnabled && (
-                    <span className="text-foreground-400 block text-xs">Translations enabled</span>
+                    <span className="text-fg-muted block text-xs">Translations enabled</span>
                   )}
                 </TooltipContent>
               </TooltipPortal>
@@ -354,7 +354,7 @@ export const WorkflowRow = ({ workflow }: WorkflowRowProps) => {
               <TruncatedText className="max-w-[32ch]">{workflow.name}</TruncatedText>
             </div>
             <div className="flex items-center gap-1 transition-opacity duration-200">
-              <TruncatedText className="text-foreground-400 font-code block max-w-[40ch] text-xs">
+              <TruncatedText className="text-fg-muted font-code block max-w-[40ch] text-xs">
                 {workflow.workflowId}
               </TruncatedText>
 
@@ -381,7 +381,7 @@ export const WorkflowRow = ({ workflow }: WorkflowRowProps) => {
         </WorkflowLinkTableCell>
 
         <WorkflowLinkTableCell
-          className="text-foreground-600 text-sm font-medium"
+          className="text-fg-subtle text-sm font-medium"
           to={shouldRenderLink ? workflowLink : undefined}
           isExternal={isV0Workflow}
         >
@@ -390,11 +390,11 @@ export const WorkflowRow = ({ workflow }: WorkflowRowProps) => {
               {formatDateSimple(workflow.lastTriggeredAt)}
             </TimeDisplayHoverCard>
           ) : (
-            <span className="text-foreground-400 text-sm font-normal">-</span>
+            <span className="text-fg-muted text-sm font-normal">-</span>
           )}
         </WorkflowLinkTableCell>
         <WorkflowLinkTableCell
-          className="text-foreground-600 text-sm font-medium"
+          className="text-fg-subtle text-sm font-medium"
           to={shouldRenderLink ? workflowLink : undefined}
           isExternal={isV0Workflow}
         >
@@ -542,7 +542,7 @@ export const WorkflowRow = ({ workflow }: WorkflowRowProps) => {
                   </DropdownMenuItem>
                   {currentEnvironment?.type === EnvironmentTypeEnum.DEV && (
                     <DropdownMenuItem
-                      className="text-destructive"
+                      className="text-fg-error"
                       disabled={workflow.origin === ResourceOriginEnum.EXTERNAL}
                       onClick={() => {
                         setTimeout(() => setIsDeleteModalOpen(true), 0);

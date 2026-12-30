@@ -9,7 +9,7 @@ export function NewVariablePreview({ onCreateClick }: INewVariablePreviewProps) 
   return (
     <VariablePreview className="min-w-[200px]">
       <VariablePreview.Content>
-        <div className="text-text-sub text-[10px] font-medium leading-normal">
+        <div className="text-fg-subtle text-[10px] font-medium leading-normal">
           <Badge variant="lighter" color="orange" size="sm" className="mb-2">
             💡 TIP
           </Badge>
@@ -21,7 +21,7 @@ export function NewVariablePreview({ onCreateClick }: INewVariablePreviewProps) 
             <a
               href="#"
               onClick={onCreateClick}
-              className="text-text-sub mt-2 block text-[10px] font-medium leading-normal underline"
+              className="text-fg-subtle mt-2 block text-[10px] font-medium leading-normal underline"
             >
               Insert & manage schema ↗
             </a>

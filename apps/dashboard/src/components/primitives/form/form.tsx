@@ -71,12 +71,7 @@ const FormLabel = React.forwardRef<
     const { formItemId } = useFormField();
 
     return (
-      <Label
-        ref={ref}
-        className={cn('text-foreground-950 flex items-center', className)}
-        htmlFor={formItemId}
-        {...props}
-      >
+      <Label ref={ref} className={cn('text-fg-base flex items-center', className)} htmlFor={formItemId} {...props}>
         {children}
 
         {required && <LabelAsterisk />}
@@ -93,7 +88,7 @@ const FormLabel = React.forwardRef<
                 e.stopPropagation();
               }}
             >
-              <RiQuestionLine className="text-foreground-400 inline size-4" />
+              <RiQuestionLine className="text-fg-muted inline size-4" />
             </TooltipTrigger>
             <TooltipContent className={cn('max-w-56 whitespace-pre-wrap', tooltipContentClassName)} side={tooltipSide}>
               {tooltip}

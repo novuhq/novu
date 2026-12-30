@@ -38,7 +38,7 @@ const TopicTableCell = (props: TopicTableCellProps) => {
   const { children, className, to, ...rest } = props;
 
   return (
-    <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-text-sub relative', className)} {...rest}>
+    <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-fg-subtle relative', className)} {...rest}>
       {to && (
         <Link to={to} className="absolute inset-0" tabIndex={-1}>
           <span className="sr-only">Edit topic</span>
@@ -92,7 +92,7 @@ export const TopicRow = ({ topic }: TopicRowProps) => {
         </TopicTableCell>
         <TopicTableCell to={topicLink}>
           <div className="flex items-center gap-1">
-            <div className="font-code text-text-soft max-w-[300px] truncate">{topic.key}</div>
+            <div className="font-code text-fg-muted max-w-[300px] truncate">{topic.key}</div>
             <CopyButton
               className="z-10 flex size-2 p-0 px-1 opacity-0 group-hover:opacity-100"
               valueToCopy={topic.key}
@@ -144,7 +144,7 @@ export const TopicRow = ({ topic }: TopicRowProps) => {
                 </Protect>
                 <Protect permission={PermissionsEnum.TOPIC_WRITE}>
                   <DropdownMenuItem
-                    className="text-destructive cursor-pointer"
+                    className="text-fg-error cursor-pointer"
                     onClick={() => {
                       setTimeout(() => setIsDeleteModalOpen(true), 0);
                     }}

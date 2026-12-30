@@ -55,7 +55,7 @@ export function GeneralSettings({
   const [showPrimaryConfirm, setShowPrimaryConfirm] = useState(false);
 
   return (
-    <div className="border-neutral-alpha-200 bg-background text-foreground-600 mx-0 mt-0 flex flex-col gap-2 rounded-lg border p-3">
+    <div className="border-neutral-alpha-200 bg-base text-fg-subtle mx-0 mt-0 flex flex-col gap-2 rounded-lg border p-3">
       <FormField
         control={control}
         name="active"

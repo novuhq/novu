@@ -73,7 +73,7 @@ function FormLabel({
         href={link.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-label-xs text-text-soft hover:text-text-sub inline-flex shrink-0 items-center gap-1"
+        className="text-label-xs text-fg-muted hover:text-fg-subtle inline-flex shrink-0 items-center gap-1"
       >
         {link.label}
         <RiArrowRightUpLine className="size-3.5" />
@@ -437,7 +437,7 @@ function PushResources({
             <div key={resource.key} className="grid grid-cols-[150px_1fr] items-center gap-3">
               <label
                 htmlFor={inputId}
-                className="text-foreground-600 font-medium inline-flex items-center gap-1 text-xs whitespace-nowrap"
+                className="text-fg-subtle font-medium inline-flex items-center gap-1 text-xs whitespace-nowrap"
               >
                 {resource.label}
               </label>
@@ -617,7 +617,7 @@ export function CredentialSection({
               // A locked value is still read, so it shows in the same grey as a saved secret's mask, not the faded
               // disabled one; an empty field keeps its faded placeholder.
               isGroupLocked &&
-                '[&_input:disabled]:text-text-sub [&_textarea:disabled]:text-text-sub [&_[role=combobox]:disabled]:opacity-100 [&_[role=combobox]:disabled]:text-text-sub'
+                '[&_input:disabled]:text-fg-subtle [&_textarea:disabled]:text-fg-subtle [&_[role=combobox]:disabled]:opacity-100 [&_[role=combobox]:disabled]:text-fg-subtle'
             )}
           >
             <InputControl

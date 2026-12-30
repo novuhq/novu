@@ -55,11 +55,11 @@ type CardItem =
 function ConnectorCardIcon({ connectorId }: { connectorId: ConnectorId }) {
   switch (connectorId) {
     case 'ai-sdk':
-      return <AiSdkIcon className="text-text-strong h-4 w-[18.5px]" />;
+      return <AiSdkIcon className="text-fg-base h-4 w-[18.5px]" />;
     case 'langchain':
       return <LangChainIcon className="size-[18px]" />;
     case 'custom-code':
-      return <RiFileCodeLine className="text-text-sub size-4" />;
+      return <RiFileCodeLine className="text-fg-subtle size-4" />;
     case 'claude':
       return <ClaudeIcon className="text-primary-base size-5" />;
     case 'claude-aws':
@@ -99,7 +99,7 @@ function ConnectAction({ isVisible }: { isVisible: boolean }) {
   return (
     <div
       className={cn(
-        'text-text-sub absolute right-2 top-2 flex items-center justify-center py-1 transition-opacity',
+        'text-fg-subtle absolute right-2 top-2 flex items-center justify-center py-1 transition-opacity',
         isVisible ? 'opacity-100' : 'opacity-0'
       )}
     >
@@ -144,10 +144,10 @@ function ConnectorCard({
       onFocus={() => setIsHovered(true)}
       onBlur={() => setIsHovered(false)}
       className={cn(
-        'group bg-bg-white border-stroke-weak relative flex flex-col items-start gap-2 overflow-hidden rounded-lg border p-2 text-left shadow-xs transition-colors',
+        'group bg-base border-neutral-100 relative flex flex-col items-start gap-2 overflow-hidden rounded-lg border p-2 text-left shadow-xs transition-colors',
         isCompact ? 'h-16 w-[150px]' : 'h-[68px] w-40',
-        'hover:border-stroke-soft focus-visible:border-stroke-soft focus-visible:outline-none',
-        isSelected && 'border-stroke-sub',
+        'hover:border-base focus-visible:border-base focus-visible:outline-none',
+        isSelected && 'border-strong',
         comingSoon && 'cursor-not-allowed',
         isDisabled && !comingSoon && 'cursor-default opacity-60',
         !isDisabled && 'cursor-pointer!'
@@ -172,8 +172,8 @@ function ConnectorCard({
       {!isSelected && !comingSoon ? <ConnectAction isVisible={isConnectVisible} /> : null}
       <span
         className={cn(
-          'text-text-sub min-w-0 text-label-xs font-medium leading-4',
-          !isDisabled && 'group-hover:text-text-strong group-focus-visible:text-text-strong'
+          'text-fg-subtle min-w-0 text-label-xs font-medium leading-4',
+          !isDisabled && 'group-hover:text-fg-base group-focus-visible:text-fg-base'
         )}
       >
         {label}

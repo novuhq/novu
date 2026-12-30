@@ -157,24 +157,24 @@ export function WhatsAppCredentialsPaste({ control, setValue, isReadOnly }: What
   }
 
   return (
-    <div className="border-stroke-weak bg-bg-white mb-3 flex flex-col overflow-hidden rounded-lg border">
+    <div className="border-neutral-100 bg-base mb-3 flex flex-col overflow-hidden rounded-lg border">
       <button
         type="button"
         onClick={toggleExpanded}
         aria-expanded={isExpanded}
         className={cn(
           'group flex w-full items-start gap-3 px-2 py-2 text-left transition-colors',
-          'hover:bg-bg-weak focus-visible:bg-bg-weak focus-visible:outline-none'
+          'hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none'
         )}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <span className="text-text-soft" aria-hidden="true">
+          <span className="text-fg-muted" aria-hidden="true">
             <RiClipboardLine className="size-5" />
           </span>
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-text-strong text-label-xs font-medium leading-4">Skip the back and forth.</p>
-            <p className="text-text-sub text-label-xs leading-4">
-              Open <strong className="text-text-strong">API Setup</strong> in Meta, hit CMD+A and CMD+C, paste below.
+            <p className="text-fg-base text-label-xs font-medium leading-4">Skip the back and forth.</p>
+            <p className="text-fg-subtle text-label-xs leading-4">
+              Open <strong className="text-fg-base">API Setup</strong> in Meta, hit CMD+A and CMD+C, paste below.
               We&apos;ll pull out the Access Token, Phone Number ID and WhatsApp Business Account ID for you.
             </p>
           </div>
@@ -190,7 +190,7 @@ export function WhatsAppCredentialsPaste({ control, setValue, isReadOnly }: What
             onLoad={handlePreviewLoaded}
             onError={handlePreviewLoaded}
             className={cn(
-              'border-stroke-weak absolute inset-0 block h-full w-full rounded border bg-bg-white',
+              'border-neutral-100 absolute inset-0 block h-full w-full rounded border bg-base',
               'object-contain object-right transition-opacity duration-300 ease-out',
               isPreviewLoaded ? 'opacity-100' : 'opacity-0'
             )}
@@ -199,7 +199,7 @@ export function WhatsAppCredentialsPaste({ control, setValue, isReadOnly }: What
       </button>
 
       {isExpanded && (
-        <div className="border-stroke-weak flex flex-col gap-2 border-t p-2">
+        <div className="border-neutral-100 flex flex-col gap-2 border-t p-2">
           <Textarea
             ref={textareaRef}
             value={draft}
@@ -218,7 +218,7 @@ export function WhatsAppCredentialsPaste({ control, setValue, isReadOnly }: What
       )}
 
       {outcome && (
-        <div className="border-stroke-weak border-t p-2">
+        <div className="border-neutral-100 border-t p-2">
           <PasteOutcomeSummary outcome={outcome} onDismiss={dismiss} />
         </div>
       )}
@@ -231,17 +231,17 @@ function PreviewSkeleton({ isHidden }: { isHidden: boolean }) {
     <div
       aria-hidden="true"
       className={cn(
-        'border-stroke-weak bg-bg-weak absolute inset-0 block overflow-hidden rounded border',
+        'border-neutral-100 bg-subtle absolute inset-0 block overflow-hidden rounded border',
         'transition-opacity duration-300 ease-out',
         isHidden ? 'pointer-events-none opacity-0' : 'opacity-100'
       )}
     >
       <div className="flex h-full w-full flex-col gap-1.5 p-2">
-        <div className="bg-bg-soft h-2 w-1/3 animate-pulse rounded-sm" />
-        <div className="bg-bg-soft h-2 w-2/3 animate-pulse rounded-sm [animation-delay:120ms]" />
-        <div className="bg-bg-soft mt-1 h-3 w-full animate-pulse rounded-sm [animation-delay:240ms]" />
-        <div className="bg-bg-soft h-2 w-1/2 animate-pulse rounded-sm [animation-delay:360ms]" />
-        <div className="bg-bg-soft mt-auto h-3 w-full animate-pulse rounded-sm [animation-delay:480ms]" />
+        <div className="bg-neutral-200 h-2 w-1/3 animate-pulse rounded-sm" />
+        <div className="bg-neutral-200 h-2 w-2/3 animate-pulse rounded-sm [animation-delay:120ms]" />
+        <div className="bg-neutral-200 mt-1 h-3 w-full animate-pulse rounded-sm [animation-delay:240ms]" />
+        <div className="bg-neutral-200 h-2 w-1/2 animate-pulse rounded-sm [animation-delay:360ms]" />
+        <div className="bg-neutral-200 mt-auto h-3 w-full animate-pulse rounded-sm [animation-delay:480ms]" />
       </div>
     </div>
   );
@@ -276,14 +276,14 @@ function OutcomeHeadline({ tone, outcome }: { tone: OutcomeTone; outcome: ApplyO
 
   if (tone === 'info') {
     return (
-      <p className="text-text-strong text-label-xs font-medium">
+      <p className="text-fg-base text-label-xs font-medium">
         Couldn&apos;t recognize a WhatsApp credentials block in the pasted text. Fill the fields below manually.
       </p>
     );
   }
 
   return (
-    <p className="text-text-strong text-label-xs font-medium">
+    <p className="text-fg-base text-label-xs font-medium">
       Filled {outcome.filled.length} of {WHATSAPP_FIELDS.length} fields
       {formatOverwrittenSuffix(outcome.overwritten.length)}.
     </p>
@@ -311,7 +311,7 @@ function PasteOutcomeSummary({ outcome, onDismiss }: { outcome: ApplyOutcome; on
   const showApiSetupGap = tone === 'success' && stillMissingFromApiSetup.length > 0;
 
   return (
-    <div className="border-stroke-weak bg-bg-white flex items-start gap-2 rounded-md border p-2">
+    <div className="border-neutral-100 bg-base flex items-start gap-2 rounded-md border p-2">
       <span className={cn('mt-0.5', TONE_ICON_CLASS[tone])}>
         <OutcomeIcon tone={tone} />
       </span>
@@ -319,16 +319,16 @@ function PasteOutcomeSummary({ outcome, onDismiss }: { outcome: ApplyOutcome; on
         <OutcomeHeadline tone={tone} outcome={outcome} />
 
         {showApiSetupGap && (
-          <p className="text-text-soft text-label-xs">
+          <p className="text-fg-muted text-label-xs">
             Still empty: {stillMissingFromApiSetup.map(getWhatsAppFieldDisplayName).join(', ')}.
           </p>
         )}
 
         {showAppSecretHint && (
-          <p className="text-text-soft text-label-xs leading-4">
-            <strong className="text-text-strong font-medium">App Secret</strong> lives on a different page in Meta. Open{' '}
-            <strong className="text-text-strong font-medium">App settings &gt; Basic</strong> from the bottom of the
-            left sidebar, then paste the value into the field below.
+          <p className="text-fg-muted text-label-xs leading-4">
+            <strong className="text-fg-base font-medium">App Secret</strong> lives on a different page in Meta. Open{' '}
+            <strong className="text-fg-base font-medium">App settings &gt; Basic</strong> from the bottom of the left
+            sidebar, then paste the value into the field below.
           </p>
         )}
 
@@ -340,7 +340,7 @@ function PasteOutcomeSummary({ outcome, onDismiss }: { outcome: ApplyOutcome; on
       </div>
       <button
         type="button"
-        className="text-text-soft hover:text-text-strong cursor-pointer"
+        className="text-fg-muted hover:text-fg-base cursor-pointer"
         aria-label="Dismiss"
         onClick={onDismiss}
       >
@@ -362,9 +362,9 @@ function MaskedFieldsHeadline({ outcome }: { outcome: ApplyOutcome }) {
 
   return (
     <>
-      <p className="text-text-strong text-label-xs font-medium">{headline}</p>
-      <p className="text-text-sub text-label-xs leading-4">
-        In Meta, click <span className="text-text-strong font-medium">Show</span> next to {formatList(maskedNames)} to
+      <p className="text-fg-base text-label-xs font-medium">{headline}</p>
+      <p className="text-fg-subtle text-label-xs leading-4">
+        In Meta, click <span className="text-fg-base font-medium">Show</span> next to {formatList(maskedNames)} to
         reveal {isSingular ? 'it' : 'them'}, then paste again.
       </p>
     </>

@@ -22,14 +22,14 @@ const ShimmerComponent = ({ children, as: Component = 'p', className, duration =
       animate={{ backgroundPosition: '0% center' }}
       className={cn(
         'relative inline-block bg-[length:250%_100%,auto] bg-clip-text text-transparent',
-        '[--shimmer-bg:linear-gradient(90deg,#0000_calc(50%-var(--spread)),hsl(var(--background)),#0000_calc(50%+var(--spread)))] [background-repeat:no-repeat,padding-box]',
+        '[--shimmer-bg:linear-gradient(90deg,#0000_calc(50%-var(--spread)),hsl(var(--bg-base)),#0000_calc(50%+var(--spread)))] [background-repeat:no-repeat,padding-box]',
         className
       )}
       initial={{ backgroundPosition: '100% center' }}
       style={
         {
           '--spread': `${dynamicSpread}px`,
-          backgroundImage: 'var(--shimmer-bg), linear-gradient(hsl(var(--text-soft)), hsl(var(--text-soft)))',
+          backgroundImage: 'var(--shimmer-bg), linear-gradient(hsl(var(--fg-muted)), hsl(var(--fg-muted)))',
         } as CSSProperties
       }
       transition={{

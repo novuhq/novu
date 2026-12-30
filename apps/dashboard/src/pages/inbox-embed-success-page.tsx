@@ -32,8 +32,8 @@ export function InboxEmbedSuccessPage() {
               <img src="/images/novu-logo-dark.svg" alt="Novu Logo" className="h-8" />
 
               <div className="flex flex-col items-center gap-1.5">
-                <h2 className="text-foreground-950 text-center text-lg">See how simple that was?</h2>
-                <p className="text-foreground-400 text-center text-xs">
+                <h2 className="text-fg-base text-center text-lg">See how simple that was?</h2>
+                <p className="text-fg-muted text-center text-xs">
                   Robust and flexible building blocks for application notifications.
                 </p>
               </div>

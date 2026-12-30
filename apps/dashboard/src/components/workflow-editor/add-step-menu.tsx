@@ -24,7 +24,7 @@ const MenuGroup = ({ children }: { children: ReactNode }) => {
 
 const MenuTitle = ({ children }: { children: ReactNode }) => {
   return (
-    <span className="bg-neutral-alpha-50 text-foreground-400 border-neutral-alpha-100 border-b p-1.5 text-xs uppercase">
+    <span className="bg-neutral-alpha-50 text-fg-muted border-neutral-alpha-100 border-b p-1.5 text-xs uppercase">
       {children}
     </span>
   );
@@ -56,9 +56,9 @@ const MenuItem = ({
       disabled={disabled}
       onClick={!disabled ? onClick : noop}
       className={cn(
-        'shadow-xs text-foreground-600 hover:bg-accent flex cursor-pointer items-center gap-2 rounded-lg p-1.5 text-left',
+        'shadow-xs text-fg-subtle hover:bg-base-hover flex cursor-pointer items-center gap-2 rounded-lg p-1.5 text-left',
         {
-          'text-foreground-300 cursor-not-allowed': disabled,
+          'text-fg-disabled cursor-not-allowed': disabled,
         }
       )}
       data-testid={`add-step-menu-item-${stepType}`}

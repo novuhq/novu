@@ -14,7 +14,7 @@ export function ReasoningRoot({ streaming, children }: PropsWithChildren<{ strea
 
 export function ReasoningTrigger({ active }: { active?: boolean }) {
   return (
-    <CollapsibleTrigger className="text-text-soft hover:text-text-strong group flex items-center gap-2 py-1.5 text-sm">
+    <CollapsibleTrigger className="text-fg-muted hover:text-fg-base group flex items-center gap-2 py-1.5 text-sm">
       <RiBrainLine className="size-4 shrink-0" />
       <span className="leading-none">{active ? 'Reasoning' : 'Reasoning'}</span>
       <RiArrowDownSLine className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" />
@@ -24,7 +24,7 @@ export function ReasoningTrigger({ active }: { active?: boolean }) {
 
 export function ReasoningContent({ children, ...props }: PropsWithChildren<{ 'aria-busy'?: boolean }>) {
   return (
-    <CollapsibleContent className="text-text-soft overflow-hidden text-sm" {...props}>
+    <CollapsibleContent className="text-fg-muted overflow-hidden text-sm" {...props}>
       <div className="max-h-64 overflow-y-auto ps-6 pt-2 pb-2 leading-relaxed">{children}</div>
     </CollapsibleContent>
   );

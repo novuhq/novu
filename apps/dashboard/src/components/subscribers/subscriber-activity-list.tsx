@@ -19,7 +19,7 @@ const statusToTooltipStyles: Record<string, string> = {
   completed: 'before:bg-success-lighter before:border before:border-success-lighter text-success-base',
   pending: 'before:bg-warning-lighter before:border before:border-warning-lighter text-warning-base',
   failed: 'before:bg-error-lighter before:border before:border-error-lighter text-error-base',
-  disabled: 'before:bg-faded-lighter before:border before:border-faded-light text-faded-base',
+  disabled: 'before:bg-neutral-100 before:border before:border-neutral-200 text-neutral-500',
 };
 
 const DEFAULT_EMPTY_DESCRIPTION =
@@ -69,11 +69,7 @@ export const SubscriberActivityList = ({
         className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-t-neutral-200"
       >
         {Array.from({ length: 10 }).map((_, index) => (
-          <motion.div
-            key={index}
-            variants={itemVariants}
-            className="border-b-stroke-soft flex w-full cursor-pointer border-b"
-          >
+          <motion.div key={index} variants={itemVariants} className="border-b-base flex w-full cursor-pointer border-b">
             <div className="flex max-w-96 items-center gap-2 px-3 py-2">
               <Skeleton className="size-3.5 min-w-3.5" />
               <div className="flex w-full flex-col gap-0.5">
@@ -115,7 +111,7 @@ export const SubscriberActivityList = ({
           <motion.div
             key={activity._id}
             variants={itemVariants}
-            className="border-b-stroke-soft flex w-full cursor-pointer border-b last:border-b-0"
+            className="border-b-base flex w-full cursor-pointer border-b last:border-b-0"
             onClick={() => {
               onActivitySelect(activity._id);
             }}
@@ -127,10 +123,10 @@ export const SubscriberActivityList = ({
                 <RouteFill className={cn('text-feature size-3.5 min-w-3.5')} />
               )}
               <div className="flex w-full flex-col gap-0.5">
-                <TruncatedText className={cn('text-label-xs', { 'text-foreground-400': !activity.template })}>
+                <TruncatedText className={cn('text-label-xs', { 'text-fg-muted': !activity.template })}>
                   {activity.template?.name ?? 'Deleted workflow'}
                 </TruncatedText>
-                <TruncatedText className="text-paragraph-2xs text-text-soft">
+                <TruncatedText className="text-paragraph-2xs text-fg-muted">
                   {activity.template?.triggers.map((trigger) => trigger.identifier).join(', ')}
                 </TruncatedText>
               </div>
@@ -142,7 +138,7 @@ export const SubscriberActivityList = ({
                     <StatusBadgeIcon as={Icon} />
                   </StatusBadge>
                 </TooltipTrigger>
-                <TooltipContent className="bg-background relative">
+                <TooltipContent className="bg-base relative">
                   <div
                     className={cn(
                       statusToTooltipStyles[variant ?? 'disabled'],
@@ -157,7 +153,7 @@ export const SubscriberActivityList = ({
             <div className={cn('flex w-40 items-center px-3 py-2', { 'opacity-50': !activity.template })}>
               <TimeDisplayHoverCard
                 date={new Date(activity.createdAt)}
-                className="text-label-xs text-text-soft flex w-full justify-end"
+                className="text-label-xs text-fg-muted flex w-full justify-end"
               >
                 {formatDateSimple(activity.createdAt, {
                   year: 'numeric',

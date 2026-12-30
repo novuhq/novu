@@ -19,17 +19,17 @@ function UsageBar({ usage }: { usage: WorkflowRunsUsage }) {
       return <div className="h-[5px] w-full rounded-[2px] bg-error-base" />;
     case 'within_included':
       return (
-        <div className="flex h-[5px] w-full overflow-hidden rounded-[2px] bg-bg-muted">
-          <div className="h-full bg-neutral-700" style={{ width: `${toPercent(current, scale)}%` }} />
+        <div className="flex h-[5px] w-full overflow-hidden rounded-[2px] bg-neutral-100">
+          <div className="h-full bg-neutral-800" style={{ width: `${toPercent(current, scale)}%` }} />
         </div>
       );
     case 'billed_on_demand':
       return (
-        <div className="flex h-[5px] w-full overflow-hidden rounded-[2px] bg-bg-muted">
-          <div className="h-full shrink-0 bg-neutral-700" style={{ width: `${toPercent(included, scale)}%` }} />
-          <div className="h-full w-px shrink-0 bg-bg-white" />
+        <div className="flex h-[5px] w-full overflow-hidden rounded-[2px] bg-neutral-100">
+          <div className="h-full shrink-0 bg-neutral-800" style={{ width: `${toPercent(included, scale)}%` }} />
+          <div className="h-full w-px shrink-0 bg-base" />
           <div
-            className="h-full shrink-0 bg-text-sub"
+            className="h-full shrink-0 bg-neutral-500"
             style={{ width: `${toPercent(Math.max(current - included, 0), scale)}%` }}
           />
         </div>
@@ -47,7 +47,7 @@ function UsageStatusLabel({ usage }: { usage: WorkflowRunsUsage }) {
 
   switch (state) {
     case 'within_included':
-      return <span className="text-text-soft">{Math.floor(toPercent(usage.current, usage.max))}% used</span>;
+      return <span className="text-fg-muted">{Math.floor(toPercent(usage.current, usage.max))}% used</span>;
     case 'billed_on_demand':
       return <span className="text-warning-base">Billed on-demand</span>;
     case 'paused':
@@ -71,19 +71,19 @@ export function WorkflowRunsUsageRow({ view }: WorkflowRunsUsageRowProps) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1 text-label-xs text-text-soft">
+        <div className="flex items-center gap-1 text-label-xs text-fg-muted">
           <RiBarChartBoxLine className="size-4" />
           <span>Workflow runs</span>
         </div>
         <span className="text-label-xs">
-          <span className="text-text-sub">{formatNumber(usage.current)}</span>{' '}
-          <span className="text-text-soft">/ {formatNumber(usage.max)}</span>
+          <span className="text-fg-subtle">{formatNumber(usage.current)}</span>{' '}
+          <span className="text-fg-muted">/ {formatNumber(usage.max)}</span>
         </span>
       </div>
       <UsageBar usage={usage} />
       <div className="flex items-center justify-between gap-2 text-label-xs">
         <UsageStatusLabel usage={usage} />
-        <span className="text-text-soft">
+        <span className="text-fg-muted">
           {usage.allowanceOverride !== null
             ? `${formatCompactNumber(usage.allowanceOverride)} usage alert cap`
             : `${formatCompactNumber(usage.displayedIncluded)} included`}

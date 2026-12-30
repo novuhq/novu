@@ -31,8 +31,8 @@ type Side = 'before' | 'after';
 
 // The value before reads on red, the value after on green, as a diff does; the text stays readable on both.
 const CHIP_TONE: Record<Side, string> = {
-  before: 'bg-error-lighter text-text-sub',
-  after: 'bg-success-lighter text-text-strong',
+  before: 'bg-error-lighter text-fg-subtle',
+  after: 'bg-success-lighter text-fg-base',
 };
 
 /**
@@ -71,7 +71,7 @@ export function AuditChangedFieldLines({
           label={
             <>
               Show {rest.length} more{' '}
-              <span className="text-text-soft">
+              <span className="text-fg-muted">
                 · {restFields} {restFields === 1 ? 'field' : 'fields'}
               </span>
             </>
@@ -102,26 +102,26 @@ function ChangedFieldPart({
   const stepTypeTag = group.kind === 'step' && group.stepType ? group.stepType.replace(/_/g, '-') : undefined;
 
   return (
-    <div className={cn(!isFirst && 'border-stroke-soft border-t')}>
+    <div className={cn(!isFirst && 'border-base border-t')}>
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
         aria-expanded={isOpen}
         aria-controls={regionId}
-        className="bg-bg-weak/70 hover:bg-bg-weak flex min-h-8 w-full items-center gap-1.5 py-1.5 pl-2.5 pr-3 text-left transition-colors duration-150 ease-out motion-reduce:transition-none"
+        className="bg-subtle/70 hover:bg-subtle flex min-h-8 w-full items-center gap-1.5 py-1.5 pl-2.5 pr-3 text-left transition-colors duration-150 ease-out motion-reduce:transition-none"
       >
         <RiArrowDownSLine
           aria-hidden
           className={cn(
-            'text-text-soft size-4 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none',
+            'text-fg-muted size-4 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none',
             !isOpen && '-rotate-90'
           )}
         />
-        <Icon aria-hidden className="text-text-soft size-3.5 shrink-0" />
-        {group.kind === 'step' && <span className="text-text-soft text-label-xs shrink-0">Step</span>}
-        <span className="text-text-strong text-label-xs truncate">{group.title}</span>
+        <Icon aria-hidden className="text-fg-muted size-3.5 shrink-0" />
+        {group.kind === 'step' && <span className="text-fg-muted text-label-xs shrink-0">Step</span>}
+        <span className="text-fg-base text-label-xs truncate">{group.title}</span>
         {stepTypeTag && (
-          <span className="font-code text-text-soft border-stroke-soft bg-bg-white text-label-xs shrink-0 rounded-[4px] border px-1 tracking-[-0.24px]">
+          <span className="font-code text-fg-muted border-base bg-base text-label-xs shrink-0 rounded-[4px] border px-1 tracking-[-0.24px]">
             {stepTypeTag}
           </span>
         )}
@@ -135,7 +135,7 @@ function ChangedFieldPart({
             {group.status === 'removed' ? 'Removed' : 'Added'}
           </span>
         )}
-        <span className="text-text-soft text-paragraph-xs ml-auto shrink-0 tabular-nums">{group.rows.length}</span>
+        <span className="text-fg-muted text-paragraph-xs ml-auto shrink-0 tabular-nums">{group.rows.length}</span>
       </button>
       {/* Folds by its own height, so the parts below slide up rather than jump. The grid clips the lines, not their
           row: mid-animation Chrome sizes the row shorter than the grid, and clipping at the row would show an empty
@@ -157,7 +157,7 @@ function ChangedFieldPart({
 
 function ChangedFieldRows({ rows }: { rows: ChangedFieldRow[] }) {
   return (
-    <ul className="divide-stroke-weak divide-y">
+    <ul className="divide-neutral-100 divide-y">
       {rows.map((row) => (
         <ChangedFieldRowView key={row.field} row={row} />
       ))}
@@ -171,7 +171,7 @@ function ChangedFieldRowView({ row }: { row: ChangedFieldRow }) {
 
   return (
     <li className="grid min-h-9 grid-cols-[148px_minmax(0,1fr)] items-baseline gap-x-3 py-2 pl-3.5 pr-3">
-      <span className="text-text-soft text-paragraph-xs break-words">
+      <span className="text-fg-muted text-paragraph-xs break-words">
         {row.name}
         {row.path && (
           <>
@@ -213,10 +213,10 @@ function FieldPath({ path }: { path: string }) {
 
 function SecretChanged() {
   return (
-    <span className="text-text-sub text-paragraph-xs inline-flex items-baseline gap-1">
-      <RiLockLine aria-hidden className="text-text-soft mt-px size-3.5 shrink-0 self-start" />
+    <span className="text-fg-subtle text-paragraph-xs inline-flex items-baseline gap-1">
+      <RiLockLine aria-hidden className="text-fg-muted mt-px size-3.5 shrink-0 self-start" />
       <span>
-        changed <span className="text-text-soft">· values are never kept</span>
+        changed <span className="text-fg-muted">· values are never kept</span>
       </span>
     </span>
   );
@@ -225,8 +225,8 @@ function SecretChanged() {
 /** A field a save kept only by name: the save changed more than its values can hold. */
 function OmittedChange() {
   return (
-    <span className="text-text-sub text-paragraph-xs">
-      changed <span className="text-text-soft">· values not kept, the save was too large</span>
+    <span className="text-fg-subtle text-paragraph-xs">
+      changed <span className="text-fg-muted">· values not kept, the save was too large</span>
     </span>
   );
 }
@@ -235,7 +235,7 @@ function InlineChange({ row }: { row: ChangedFieldRow }) {
   return (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1">
       <ChangeValue value={row.before} items={row.beforeItems} side="before" />
-      <span className="text-text-disabled">
+      <span className="text-fg-disabled">
         <span aria-hidden>→</span>
         <span className="sr-only">changed to</span>
       </span>
@@ -247,11 +247,11 @@ function InlineChange({ row }: { row: ChangedFieldRow }) {
 
 function ChangeValue({ value, items, side }: { value: ChangeValueText; items?: string[]; side: Side }) {
   if (value.text === undefined) {
-    return <span className="text-text-disabled text-paragraph-xs">—</span>;
+    return <span className="text-fg-disabled text-paragraph-xs">—</span>;
   }
 
   if (items?.length === 0) {
-    return <span className="text-text-soft text-paragraph-xs italic">empty list</span>;
+    return <span className="text-fg-muted text-paragraph-xs italic">empty list</span>;
   }
 
   if (items) {
@@ -297,7 +297,7 @@ function ValueBlock({ value, side }: { value: ChangeValueText; side: Side }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
   if (value.text === undefined) {
-    return <span className="text-text-disabled text-paragraph-xs">—</span>;
+    return <span className="text-fg-disabled text-paragraph-xs">—</span>;
   }
 
   const isLong = value.preview !== undefined;
@@ -318,7 +318,7 @@ function ValueBlock({ value, side }: { value: ChangeValueText; side: Side }) {
           type="button"
           onClick={() => setIsExpanded((expanded) => !expanded)}
           aria-expanded={isExpanded}
-          className="text-text-soft hover:text-text-sub text-label-xs ml-1.5 font-sans tracking-normal underline decoration-transparent underline-offset-[3px] transition duration-150 ease-out hover:decoration-current motion-reduce:transition-none"
+          className="text-fg-muted hover:text-fg-subtle text-label-xs ml-1.5 font-sans tracking-normal underline decoration-transparent underline-offset-[3px] transition duration-150 ease-out hover:decoration-current motion-reduce:transition-none"
         >
           {isExpanded ? 'Show less' : 'Show more'}
         </button>
@@ -330,7 +330,7 @@ function ValueBlock({ value, side }: { value: ChangeValueText; side: Side }) {
 /** A change whose long value the log cut, as every value past 4,000 characters is. */
 function CutMark() {
   return (
-    <span className="text-text-soft text-paragraph-xs font-sans" title="The log keeps only the start of a long value.">
+    <span className="text-fg-muted text-paragraph-xs font-sans" title="The log keeps only the start of a long value.">
       (cut)
     </span>
   );

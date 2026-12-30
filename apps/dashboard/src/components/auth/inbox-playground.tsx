@@ -62,7 +62,7 @@ export function InboxPlayground({ appId, subscriberId }: { appId: string; subscr
     return (
       <div className="flex flex-1 items-center justify-center">
         <div className="text-center">
-          <p className="text-gray-500">Loading environment...</p>
+          <p className="text-neutral-500">Loading environment...</p>
         </div>
       </div>
     );
@@ -139,7 +139,7 @@ export function InboxPlayground({ appId, subscriberId }: { appId: string; subscr
         <div className="flex flex-1 flex-col md:flex-row">
           <div className="hidden flex-1 items-start justify-start md:flex">
             <div className="ml-10 mt-9">
-              <div className="text-1xl font-medium text-gray-500">
+              <div className="text-1xl font-medium text-neutral-500">
                 {organization?.name ? `${organization.name} App` : 'ACME App'}
               </div>
             </div>
@@ -147,7 +147,7 @@ export function InboxPlayground({ appId, subscriberId }: { appId: string; subscr
 
           <div className="flex flex-1 flex-col items-center md:items-end">
             <div className="flex items-start justify-center px-4 py-6 md:justify-end md:px-0">
-              <div className="nv-no-scrollbar h-[380px] w-full max-w-[375px] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-[0_8px_25px_-8px_rgba(0,0,0,0.15)] md:mr-20 md:mt-16 md:h-[470px] md:w-[375px]">
+              <div className="nv-no-scrollbar h-[380px] w-full max-w-[375px] overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-[0_8px_25px_-8px_rgba(0,0,0,0.15)] md:mr-20 md:mt-16 md:h-[470px] md:w-[375px]">
                 <InboxPreviewContent />
               </div>
             </div>
@@ -175,7 +175,7 @@ export function InboxPlayground({ appId, subscriberId }: { appId: string; subscr
               <button
                 type="button"
                 onClick={handleSkipClick}
-                className="text-text-soft hover:text-text-sub cursor-pointer text-xs transition-colors mr-3"
+                className="text-fg-muted hover:text-fg-subtle cursor-pointer text-xs transition-colors mr-3"
               >
                 Skip
               </button>
@@ -188,7 +188,7 @@ export function InboxPlayground({ appId, subscriberId }: { appId: string; subscr
                 style={{
                   background:
                     'linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%), #DD2450',
-                  boxShadow: '0px 1px 2px rgba(14, 18, 27, 0.24), 0px 0px 0px 1px #DD2450',
+                  boxShadow: '0px 1px 2px rgba(24, 24, 27, 0.24), 0px 0px 0px 1px #DD2450',
                   fontFamily: 'Inter',
                   fontSize: '12px',
                   lineHeight: '16px',

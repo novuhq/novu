@@ -71,7 +71,7 @@ export const ReorderFilterItem = (props: ReorderFilterItemProps) => {
     <Reorder.Item
       ref={itemRef}
       value={value}
-      className="bg-bg-weak group mb-0 flex flex-col items-center gap-1.5 rounded-md p-1"
+      className="bg-subtle group mb-0 flex flex-col items-center gap-1.5 rounded-md p-1"
       whileDrag={{ scale: 1.02 }}
       transition={{
         type: 'keyframes',
@@ -106,7 +106,7 @@ export const ReorderFilterItem = (props: ReorderFilterItemProps) => {
       >
         <div className="flex items-center gap-1">
           <GripVertical
-            className="reorder-handle text-text-soft h-3.5 w-3.5"
+            className="reorder-handle text-fg-muted h-3.5 w-3.5"
             onPointerDown={(e) => controls.start(e)}
             onClick={preventClick}
           />
@@ -115,7 +115,7 @@ export const ReorderFilterItem = (props: ReorderFilterItemProps) => {
           <Tooltip>
             <TooltipTrigger className="cursor-pointer" asChild>
               <span>
-                <RiQuestionLine className="text-text-soft size-4" onClick={preventClick} />
+                <RiQuestionLine className="text-fg-muted size-4" onClick={preventClick} />
               </span>
             </TooltipTrigger>
             <TooltipContent side="top" align="center" className="max-w-xs">
@@ -131,7 +131,7 @@ export const ReorderFilterItem = (props: ReorderFilterItemProps) => {
             onRemove(value.value);
           }}
         >
-          <RiCloseLine className="size-3.5 text-neutral-400" />
+          <RiCloseLine className="size-3.5 text-fg-muted" />
         </span>
       </div>
       {hasParams && (
@@ -145,12 +145,12 @@ export const ReorderFilterItem = (props: ReorderFilterItemProps) => {
 
             return (
               <div className="flex flex-col gap-1" key={paramIndex}>
-                <label className="text-text-sub text-label-xs flex select-none gap-1">
+                <label className="text-fg-subtle text-label-xs flex select-none gap-1">
                   {param.label}
                   {param.tip && (
                     <Tooltip>
                       <TooltipTrigger className="relative cursor-pointer">
-                        <RiQuestionLine className="text-text-soft size-4" />
+                        <RiQuestionLine className="text-fg-muted size-4" />
                       </TooltipTrigger>
                       <TooltipContent side="top" className="max-w-xs">
                         <p className="text-label-xs">{param.tip}</p>

@@ -18,12 +18,12 @@ export function Stepper({ currentStep, totalSteps }: StepperProps) {
           <div
             key={idx}
             className={`h-1 flex-1 rounded-full transition-colors ${
-              idx < currentStep ? 'bg-foreground-950' : 'bg-foreground-950/10'
+              idx < currentStep ? 'bg-neutral-950' : 'bg-neutral-950/10'
             }`}
           />
         ))}
       </div>
-      <span className="text-foreground-600 text-xs font-medium leading-4">
+      <span className="text-fg-subtle text-xs font-medium leading-4">
         {currentStep}/{totalSteps}
       </span>
     </div>

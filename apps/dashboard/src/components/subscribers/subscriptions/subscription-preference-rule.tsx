@@ -56,9 +56,9 @@ export const SubscriptionPreferenceRule = ({ preference }: { preference: TopicSu
           <span className="text-label-xs truncate">{preference.workflow.name}</span>
           <div className="mt-0! flex items-center gap-1.5">
             {isExpanded ? (
-              <RiContractUpDownLine className="text-foreground-400 h-3 w-3" />
+              <RiContractUpDownLine className="text-fg-muted h-3 w-3" />
             ) : (
-              <RiExpandUpDownLine className="text-foreground-400 h-3 w-3" />
+              <RiExpandUpDownLine className="text-fg-muted h-3 w-3" />
             )}
           </div>
         </CardHeader>

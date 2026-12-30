@@ -161,16 +161,16 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
         onMouseLeave={handleMouseLeave}
         aria-disabled={isVariableInUse}
       >
-        <RiDeleteBin2Line className="size-3.5 text-neutral-400" />
+        <RiDeleteBin2Line className="size-3.5 text-fg-muted" />
       </Button>
     );
 
     return (
       <PopoverContent ref={ref} className="w-[320px] p-0" sideOffset={5} portal={false}>
-        <div className="bg-bg-weak border-b border-b-neutral-100">
+        <div className="bg-subtle border-b border-b-neutral-100">
           <div className="flex flex-row items-center justify-between space-y-0 px-1.5 py-1">
             <div className="flex w-full items-center justify-between gap-1">
-              <span className="text-subheading-2xs text-text-soft">SCHEMA CONFIGURATION</span>
+              <span className="text-subheading-2xs text-fg-muted">SCHEMA CONFIGURATION</span>
               {isVariableInUse ? (
                 <Popover open={showUsagePopover} onOpenChange={setShowUsagePopover} modal={false}>
                   <PopoverTrigger asChild>{deleteButton}</PopoverTrigger>
@@ -206,7 +206,7 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
           </div>
         </div>
         <div className="flex flex-col">
-          <div className="text-text-sub space-y-1 overflow-y-auto p-2">
+          <div className="text-fg-subtle space-y-1 overflow-y-auto p-2">
             <FormItem>
               <FormLabel className="text-xs">Property Name</FormLabel>
               <Controller
@@ -292,7 +292,7 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
           </div>
           <Separator />
 
-          <div className="text-text-sub space-y-1 p-2">
+          <div className="text-fg-subtle space-y-1 p-2">
             {(isStringType || isArrayType) && (
               <>
                 <div className="grid grid-cols-2 gap-2.5">

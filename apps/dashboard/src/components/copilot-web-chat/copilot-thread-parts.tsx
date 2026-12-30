@@ -41,7 +41,7 @@ export function CopilotUserBubble({ text, isFailed = false }: { text: string; is
     <div className="flex flex-col items-end">
       <div
         className={cn(
-          'max-w-[352px] whitespace-pre-wrap break-words rounded-2xl rounded-tr-[4px] bg-[#f4f4f5] px-3 py-2 text-xs leading-4 text-text-strong',
+          'max-w-[352px] whitespace-pre-wrap break-words rounded-2xl rounded-tr-[4px] bg-[#f4f4f5] px-3 py-2 text-xs leading-4 text-fg-base',
           isFailed && 'opacity-60'
         )}
       >
@@ -55,7 +55,7 @@ export function CopilotUserMessage({ message }: { message: AgentMessage }) {
   const text = getUserMessageText(message);
 
   if (isResumePrompt(text)) {
-    return <div className="text-right text-xs leading-4 text-text-soft">Resumed</div>;
+    return <div className="text-right text-xs leading-4 text-fg-muted">Resumed</div>;
   }
 
   return <CopilotUserBubble text={text} isFailed={message.status === 'failed'} />;
@@ -72,7 +72,7 @@ export function DotGrid({ columns, stepMs, className }: { columns: number; stepM
       {Array.from({ length: columns * columns }, (_, index) => (
         <span
           key={index}
-          className="size-0.5 animate-pulse rounded-full bg-text-sub motion-reduce:animate-none"
+          className="size-0.5 animate-pulse rounded-full bg-fg-subtle motion-reduce:animate-none"
           style={{ animationDelay: `${(Math.floor(index / columns) + (index % columns)) * stepMs}ms` }}
         />
       ))}
@@ -83,7 +83,7 @@ export function DotGrid({ columns, stepMs, className }: { columns: number; stepM
 /** Shown from a send until the agent produces content, and while its reasoning streams. */
 export function CopilotThinkingIndicator({ label = 'Working…' }: { label?: string }) {
   return (
-    <output className="flex items-center gap-2 text-xs leading-4 text-text-soft">
+    <output className="flex items-center gap-2 text-xs leading-4 text-fg-muted">
       <DotGrid columns={4} stepMs={150} className="size-3" />
       <Shimmer key={label} as="span" className="text-xs leading-4">
         {label}
@@ -111,8 +111,8 @@ function ThinkingBlock({ block }: { block: Extract<AssistantBlock, { kind: 'thin
       <div className="flex flex-col gap-1">
         <CopilotThinkingIndicator />
         {block.text.trim() && (
-          <div className="flex max-h-24 flex-col justify-end overflow-hidden border-l border-stroke-soft pl-3">
-            <p className="whitespace-pre-wrap text-xs leading-4 text-text-soft">{block.text}</p>
+          <div className="flex max-h-24 flex-col justify-end overflow-hidden border-l border-base pl-3">
+            <p className="whitespace-pre-wrap text-xs leading-4 text-fg-muted">{block.text}</p>
           </div>
         )}
       </div>
@@ -127,15 +127,13 @@ function ThinkingBlock({ block }: { block: Extract<AssistantBlock, { kind: 'thin
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="flex w-fit items-center gap-1 text-xs leading-4 text-text-soft hover:text-text-sub"
+        className="flex w-fit items-center gap-1 text-xs leading-4 text-fg-muted hover:text-fg-subtle"
       >
         {open ? <RiArrowDownSLine className="size-3.5" /> : <RiArrowRightSLine className="size-3.5" />}
         {seconds > 0 ? `Thought for ${seconds}s` : 'Thought'}
       </button>
       {open && (
-        <p className="whitespace-pre-wrap border-l border-stroke-soft pl-3 text-xs leading-4 text-text-soft">
-          {block.text}
-        </p>
+        <p className="whitespace-pre-wrap border-l border-base pl-3 text-xs leading-4 text-fg-muted">{block.text}</p>
       )}
     </div>
   );
@@ -144,9 +142,9 @@ function ThinkingBlock({ block }: { block: Extract<AssistantBlock, { kind: 'thin
 function StatusIcon({ status }: { status: ToolRow['status'] }) {
   if (status === 'done') return <RiCheckboxCircleFill className="size-3.5 text-success-base" />;
   if (status === 'error') return <RiCloseCircleFill className="size-3.5 text-error-base" />;
-  if (status === 'active') return <RiLoader4Line className="size-3.5 animate-spin text-text-sub" />;
+  if (status === 'active') return <RiLoader4Line className="size-3.5 animate-spin text-fg-subtle" />;
 
-  return <span className="size-2.5 rounded-full border border-stroke-soft" />;
+  return <span className="size-2.5 rounded-full border border-base" />;
 }
 
 function ToolRowView({ row }: { row: ToolRow }) {
@@ -155,11 +153,11 @@ function ToolRowView({ row }: { row: ToolRow }) {
       <span className="flex w-3.5 shrink-0 justify-center">
         <StatusIcon status={row.status} />
       </span>
-      <span className={cn('truncate text-xs leading-4', row.status === 'done' ? 'text-text-soft' : 'text-text-sub')}>
+      <span className={cn('truncate text-xs leading-4', row.status === 'done' ? 'text-fg-muted' : 'text-fg-subtle')}>
         {row.label}
       </span>
       {row.arg && (
-        <span className="max-w-[120px] truncate rounded bg-bg-weak px-1 font-mono text-[10px] leading-4 text-text-sub">
+        <span className="max-w-[120px] truncate rounded bg-subtle px-1 font-mono text-[10px] leading-4 text-fg-subtle">
           {row.arg}
         </span>
       )}
@@ -183,13 +181,13 @@ function ToolGroup({ block }: { block: Extract<AssistantBlock, { kind: 'tools' }
         type="button"
         onClick={() => setUserOpen(!expanded)}
         aria-expanded={expanded}
-        className="flex w-fit items-center gap-1 text-xs leading-4 text-text-sub hover:text-text-strong"
+        className="flex w-fit items-center gap-1 text-xs leading-4 text-fg-subtle hover:text-fg-base"
       >
         {expanded ? <RiArrowDownSLine className="size-3.5" /> : <RiArrowRightSLine className="size-3.5" />}
         <span className={cn(summary.isRunning && 'animate-pulse')}>{summary.title}</span>
       </button>
       {expanded && (
-        <div className="ml-[7px] mt-1 flex flex-col border-l border-stroke-soft pl-2.5">
+        <div className="ml-[7px] mt-1 flex flex-col border-l border-base pl-2.5">
           {block.rows.map((row) => (
             <ToolRowView key={row.id} row={row} />
           ))}
@@ -201,7 +199,7 @@ function ToolGroup({ block }: { block: Extract<AssistantBlock, { kind: 'tools' }
 
 function StoppedNote({ onResume }: { onResume?: () => void }) {
   return (
-    <div className="flex items-center gap-1.5 text-xs leading-4 text-text-soft">
+    <div className="flex items-center gap-1.5 text-xs leading-4 text-fg-muted">
       <span>Stopped</span>
       {onResume && (
         <>
@@ -241,10 +239,7 @@ function ChoicesBlock({
   const isLocked = !canChoose || block.streaming || isBusy || reply !== undefined;
 
   return (
-    <fieldset
-      aria-label="Choices"
-      className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-stroke-soft"
-    >
+    <fieldset aria-label="Choices" className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-base">
       {block.choices.map((choice, index) => {
         const isChosen = choice === reply;
 
@@ -256,20 +251,20 @@ function ChoicesBlock({
             disabled={isLocked}
             onClick={() => void sendMessage(choice)}
             className={cn(
-              'flex items-center gap-2 border-t border-stroke-weak py-2 pl-3 pr-2.5 text-left outline-none first:border-t-0 enabled:hover:bg-bg-weak focus-visible:bg-bg-weak focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-stroke-strong',
-              isChosen && 'bg-bg-weak'
+              'flex items-center gap-2 border-t border-neutral-100 py-2 pl-3 pr-2.5 text-left outline-none first:border-t-0 enabled:hover:bg-subtle focus-visible:bg-subtle focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-neutral-950',
+              isChosen && 'bg-subtle'
             )}
           >
             <span
               className={cn(
                 'min-w-0 flex-1 break-words text-xs leading-4',
-                isLocked && !isChosen ? 'text-text-soft' : 'text-text-strong'
+                isLocked && !isChosen ? 'text-fg-muted' : 'text-fg-base'
               )}
             >
               {choice}
             </span>
-            {isChosen && <RiCheckLine className="size-3.5 shrink-0 text-text-sub" aria-label="Chosen" />}
-            {!isLocked && <RiArrowRightSLine className="size-3.5 shrink-0 text-text-sub" aria-hidden />}
+            {isChosen && <RiCheckLine className="size-3.5 shrink-0 text-fg-subtle" aria-label="Chosen" />}
+            {!isLocked && <RiArrowRightSLine className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />}
           </button>
         );
       })}
@@ -300,11 +295,11 @@ export function CopilotAssistantMessage({
           return (
             <div
               key={block.key}
-              className="text-xs leading-4 text-text-strong [&_ol]:list-outside [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:mb-2 [&_ul]:list-outside [&_ul]:list-disc [&_ul]:pl-4"
+              className="text-xs leading-4 text-fg-base [&_ol]:list-outside [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:mb-2 [&_ul]:list-outside [&_ul]:list-disc [&_ul]:pl-4"
             >
               <CopilotMarkdown>{block.text}</CopilotMarkdown>
               {block.streaming && (
-                <span aria-hidden className="inline-block h-3.5 w-[7px] animate-pulse bg-text-strong align-middle" />
+                <span aria-hidden className="inline-block h-3.5 w-[7px] animate-pulse bg-fg-base align-middle" />
               )}
             </div>
           );
@@ -331,12 +326,12 @@ export function CopilotAssistantMessage({
 
 export function CopilotErrorNotice({ onRetry }: { onRetry?: () => void }) {
   return (
-    <div className="flex items-center gap-1.5 text-xs leading-4 text-text-sub">
+    <div className="flex items-center gap-1.5 text-xs leading-4 text-fg-subtle">
       <span>That didn't go as planned</span>
       {onRetry && (
         <>
           <span aria-hidden="true">·</span>
-          <button type="button" onClick={onRetry} className="flex items-center gap-1 text-text-strong hover:underline">
+          <button type="button" onClick={onRetry} className="flex items-center gap-1 text-fg-base hover:underline">
             <RiRefreshLine className="size-3" />
             Retry
           </button>

@@ -7,7 +7,7 @@ import { getChatPreviewSkin } from './shells/shell-registry';
 import type { ChatShellVariant } from './shells/shell-types';
 import { getProviderDisplayName } from './use-configured-chat-providers';
 
-const SKELETON_BAR = 'bg-gradient-to-r from-[#f1efef] via-[#f9f8f8] to-[#f9f8f8]/75';
+const SKELETON_BAR = 'bg-gradient-to-r from-neutral-100 via-neutral-50 to-neutral-50/75';
 
 type ChatShellContentProps = {
   providerId: string;
@@ -28,26 +28,26 @@ function UnsupportedPreview({ providerId }: { providerId: string }) {
   return (
     <div className="flex min-h-32 flex-1 flex-col items-center justify-center gap-6 px-4 text-center">
       <div className="flex flex-col items-center">
-        <div className="border-stroke-soft flex w-34 items-center rounded-lg border border-dashed p-1">
-          <div className="bg-bg-white border-stroke-soft flex flex-1 items-center justify-center rounded-md border p-3">
+        <div className="border-base flex w-34 items-center rounded-lg border border-dashed p-1">
+          <div className="bg-base border-base flex flex-1 items-center justify-center rounded-md border p-3">
             <div className="relative size-4 shrink-0">
               <ProviderIcon
                 providerId={providerId}
                 providerDisplayName={displayName}
                 className="size-4 opacity-60 grayscale"
               />
-              <span className="bg-bg-white absolute -bottom-1 -right-1 flex items-center justify-center rounded-full">
-                <RiCloseCircleLine className="text-text-soft size-3" />
+              <span className="bg-base absolute -bottom-1 -right-1 flex items-center justify-center rounded-full">
+                <RiCloseCircleLine className="text-fg-muted size-3" />
               </span>
             </div>
           </div>
         </div>
-        <div className="border-stroke-soft h-6 w-px border-l" />
-        <div className="border-stroke-weak rounded-lg border p-1">
-          <div className="bg-bg-white border-stroke-soft flex w-49.25 items-center gap-1 rounded border p-2">
+        <div className="border-base h-6 w-px border-l" />
+        <div className="border-neutral-100 rounded-lg border p-1">
+          <div className="bg-base border-base flex w-49.25 items-center gap-1 rounded border p-2">
             <div className="flex flex-1 flex-col gap-1">
               <div className="flex items-center gap-1">
-                <div className="bg-bg-weak size-3 shrink-0 rounded-full" />
+                <div className="bg-subtle size-3 shrink-0 rounded-full" />
                 <div className={cn('h-2 w-11 rounded-sm', SKELETON_BAR)} />
               </div>
               <div className="flex flex-wrap gap-x-0.5 gap-y-0.75">
@@ -61,9 +61,9 @@ function UnsupportedPreview({ providerId }: { providerId: string }) {
         </div>
       </div>
       <div className="flex max-w-50.5 flex-col gap-1">
-        <p className="text-text-soft text-xs font-normal leading-4 mb-2">Preview not supported</p>
-        <p className="text-text-soft text-xs font-normal leading-4">
-          Send a test to see how this message renders in <span className="text-text-sub">{displayName}</span>.
+        <p className="text-fg-muted text-xs font-normal leading-4 mb-2">Preview not supported</p>
+        <p className="text-fg-muted text-xs font-normal leading-4">
+          Send a test to see how this message renders in <span className="text-fg-subtle">{displayName}</span>.
         </p>
       </div>
     </div>
@@ -104,7 +104,7 @@ export function ChatShellContent({
   return (
     <Shell variant={variant}>
       <span
-        className={cn('text-foreground-950 min-h-4 text-xs font-normal min-w-0 whitespace-pre-wrap wrap-anywhere', {
+        className={cn('text-fg-base min-h-4 text-xs font-normal min-w-0 whitespace-pre-wrap wrap-anywhere', {
           'line-clamp-3': variant === 'mini',
         })}
         title={variant === 'mini' ? body : undefined}

@@ -26,12 +26,12 @@ export function showIntegrationDeletedToast({
     className: 'relative w-[380px] max-w-[calc(100vw-2rem)] gap-2.5 overflow-hidden',
     children: ({ close }) => (
       <>
-        <RiDeleteBin2Line className="text-text-strong mt-0.5 size-5 shrink-0" />
+        <RiDeleteBin2Line className="text-fg-base mt-0.5 size-5 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-label-sm text-text-strong truncate">{integration.name} deleted</span>
-          <span className="text-paragraph-xs text-text-sub">{description}</span>
+          <span className="text-label-sm text-fg-base truncate">{integration.name} deleted</span>
+          <span className="text-paragraph-xs text-fg-subtle">{description}</span>
         </div>
-        <ToastClose className="text-text-soft shrink-0" onClick={close} />
+        <ToastClose className="text-fg-muted shrink-0" onClick={close} />
         <ToastProgress durationMs={TOAST_DURATION_MS} />
       </>
     ),

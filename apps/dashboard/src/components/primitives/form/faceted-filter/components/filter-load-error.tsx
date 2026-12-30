@@ -5,7 +5,7 @@ import { FilterLoadError as FilterLoadErrorProps } from '../types';
 export function FilterLoadError({ message, onRetry }: FilterLoadErrorProps) {
   return (
     <div className="flex flex-col items-center gap-2 p-4" role="alert">
-      <span className="text-xs text-neutral-400">{message}</span>
+      <span className="text-xs text-fg-muted">{message}</span>
       <Button variant="secondary" mode="outline" size="2xs" onClick={onRetry}>
         Try again
       </Button>

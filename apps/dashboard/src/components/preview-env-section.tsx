@@ -69,7 +69,7 @@ export function PreviewEnvSection({ schema, env, onUpdate }: EnvSectionProps) {
               variant="secondary"
               mode="ghost"
               size="2xs"
-              className="text-foreground-600 gap-1"
+              className="text-fg-subtle gap-1"
             >
               <RiRefreshLine className="h-3 w-3" />
               Reset defaults
@@ -82,7 +82,7 @@ export function PreviewEnvSection({ schema, env, onUpdate }: EnvSectionProps) {
             Environment
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="text-foreground-400 inline-block hover:cursor-help">
+                <span className="text-fg-muted inline-block hover:cursor-help">
                   <RiInformation2Line className="size-3" />
                 </span>
               </TooltipTrigger>
@@ -98,14 +98,14 @@ export function PreviewEnvSection({ schema, env, onUpdate }: EnvSectionProps) {
         {schemaKeys.length > 0 ? (
           <>
             <EditableJsonViewer value={displayData} onChange={handleChange} className={ACCORDION_STYLES.jsonViewer} />
-            <div className="text-text-soft flex items-center gap-1.5 text-[10px] font-normal leading-[13px]">
+            <div className="text-fg-muted flex items-center gap-1.5 text-[10px] font-normal leading-[13px]">
               <RiInformation2Line className="h-3 w-3 shrink-0" />
               <span>
                 Changes here only affect the preview and won't be saved to environment variables.
                 {variablesPageUrl && (
                   <>
                     {' '}
-                    <Link to={variablesPageUrl} className="text-foreground-600 cursor-pointer font-medium">
+                    <Link to={variablesPageUrl} className="text-fg-subtle cursor-pointer font-medium">
                       Manage ↗
                     </Link>
                   </>
@@ -114,7 +114,7 @@ export function PreviewEnvSection({ schema, env, onUpdate }: EnvSectionProps) {
             </div>
           </>
         ) : (
-          <p className="text-text-disabled px-1 text-xs italic">No environment variables defined</p>
+          <p className="text-fg-disabled px-1 text-xs italic">No environment variables defined</p>
         )}
       </AccordionContent>
     </AccordionItem>

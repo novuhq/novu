@@ -213,7 +213,7 @@ export function EditableJsonViewer({
     <div
       ref={containerRef}
       className={cn(
-        'border-neutral-alpha-200 bg-background text-foreground-600',
+        'border-neutral-alpha-200 bg-base text-fg-subtle',
         'mx-0 mt-0 rounded-lg border border-dashed',
         'max-h-[400px] min-h-[100px] overflow-hidden',
         'font-mono text-xs',
@@ -238,7 +238,7 @@ export function EditableJsonViewer({
                 ))}
               </ul>
             }
-            className="bg-bg-weak border-stroke-soft mb-2"
+            className="bg-subtle border-base mb-2"
           />
         </div>
       )}

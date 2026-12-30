@@ -102,9 +102,9 @@ export const ChainOfThoughtStep = memo(
           <Collapsible className="group flex flex-1 gap-2 w-full" open={isOpen} onOpenChange={setIsOpen}>
             <div className="relative shrink-0 self-stretch">
               <CollapsibleTrigger className="block p-0 transition-opacity hover:opacity-80 h-5">
-                <Icon className="size-4 transition-transform text-text-soft cursor-pointer" />
+                <Icon className="size-4 transition-transform text-fg-muted cursor-pointer" />
               </CollapsibleTrigger>
-              <div className="line absolute top-5.5 bottom-0 left-1/2 -mx-px w-px bg-bg-soft" />
+              <div className="line absolute top-5.5 bottom-0 left-1/2 -mx-px w-px bg-neutral-200" />
             </div>
             <div className="relative flex min-w-0 flex-1 flex-col">
               {!!label && (
@@ -114,7 +114,7 @@ export const ChainOfThoughtStep = memo(
                   )}
                 >
                   <div className="min-w-0">{label}</div>
-                  <RiArrowRightSLine className="size-3.5 transition-transform group-data-[state=open]:rotate-90 text-text-soft" />
+                  <RiArrowRightSLine className="size-3.5 transition-transform group-data-[state=open]:rotate-90 text-fg-muted" />
                 </CollapsibleTrigger>
               )}
               <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
@@ -129,7 +129,7 @@ export const ChainOfThoughtStep = memo(
           <>
             <div className="relative mt-0.5">
               <Icon className="size-4" />
-              <div className="line absolute top-5.5 bottom-0 left-1/2 -mx-px w-px bg-bg-soft" />
+              <div className="line absolute top-5.5 bottom-0 left-1/2 -mx-px w-px bg-neutral-200" />
             </div>
             <div className="flex-1 space-y-2 overflow-hidden">
               {label && <div>{label}</div>}

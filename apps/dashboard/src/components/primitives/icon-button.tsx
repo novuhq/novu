@@ -30,7 +30,7 @@ export const IconButton = (props: IconButtonProps) => {
       className={cn(
         'cursor-pointer inline-flex select-none items-center justify-center whitespace-nowrap outline-hidden',
         paddingClass,
-        'text-text-sub transition duration-200 ease-out hover:bg-bg-weak',
+        'text-fg-subtle transition duration-200 ease-out hover:bg-subtle',
         className
       )}
       aria-label={ariaLabel ?? tooltip}

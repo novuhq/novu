@@ -119,8 +119,8 @@ export function StepEditorModeToggle() {
           className={cn(
             'flex cursor-pointer items-center gap-0.5 rounded border px-1 py-0.5 transition-colors',
             isCodeMode
-              ? 'border-stroke-weak bg-bg-weak text-text-sub hover:border-stroke-soft hover:bg-bg-white hover:text-text-strong'
-              : 'border-stroke-soft bg-bg-white text-text-strong'
+              ? 'border-neutral-100 bg-subtle text-fg-subtle hover:border-base hover:bg-base hover:text-fg-base'
+              : 'border-base bg-base text-fg-base'
           )}
         >
           <DraftingCompass className="size-3" />
@@ -143,7 +143,7 @@ export function StepEditorModeToggle() {
               <button
                 type="button"
                 disabled
-                className="flex cursor-not-allowed items-center gap-0.5 rounded border border-stroke-weak bg-bg-weak px-1 py-0.5 text-text-sub opacity-60"
+                className="flex cursor-not-allowed items-center gap-0.5 rounded border border-neutral-100 bg-subtle px-1 py-0.5 text-fg-subtle opacity-60"
               >
                 <FileCode2 className="size-3" />
                 <span className="text-code-xs">CUSTOM CODE</span>
@@ -162,8 +162,8 @@ export function StepEditorModeToggle() {
                 className={cn(
                   'flex cursor-pointer items-center gap-0.5 rounded border px-1 py-0.5 transition-colors',
                   isCodeMode
-                    ? 'border-stroke-soft bg-bg-white text-text-strong'
-                    : 'border-stroke-weak bg-bg-weak text-text-sub hover:border-stroke-soft hover:bg-bg-white hover:text-text-strong'
+                    ? 'border-base bg-base text-fg-base'
+                    : 'border-neutral-100 bg-subtle text-fg-subtle hover:border-base hover:bg-base hover:text-fg-base'
                 )}
               >
                 <FileCode2 className="size-3" />
@@ -178,17 +178,17 @@ export function StepEditorModeToggle() {
               variant="light"
               side="bottom"
               align="end"
-              className="w-[340px] overflow-hidden border-stroke-weak p-0 shadow-[0px_12px_24px_0px_rgba(14,18,27,0.06),0px_1px_2px_0px_rgba(14,18,27,0.03)]"
+              className="w-[340px] overflow-hidden border-neutral-100 p-0 shadow-[0px_12px_24px_0px_rgba(24,24,27,0.06),0px_1px_2px_0px_rgba(24,24,27,0.03)]"
             >
-              <div className="flex items-center gap-1.5 border-b border-stroke-weak bg-bg-weak px-2 py-1.5">
-                <FileCode2 className="size-3 shrink-0 text-text-strong" />
-                <span className="text-label-xs text-text-strong">Manage this step in your code</span>
+              <div className="flex items-center gap-1.5 border-b border-neutral-100 bg-subtle px-2 py-1.5">
+                <FileCode2 className="size-3 shrink-0 text-fg-base" />
+                <span className="text-label-xs text-fg-base">Manage this step in your code</span>
                 <Badge variant="lighter" color="gray" size="sm">
                   BETA
                 </Badge>
               </div>
               <div className="flex flex-col gap-3 px-2 py-2">
-                <p className="text-paragraph-xs text-text-sub">
+                <p className="text-paragraph-xs text-fg-subtle">
                   Write and deploy this step as a serverless function from your repository.
                 </p>
                 <ul className="flex flex-col gap-1.5">
@@ -208,25 +208,25 @@ export function StepEditorModeToggle() {
                       ]
                   ).map(({ label, detail }) => (
                     <li key={label} className="flex items-center gap-1">
-                      <Check className="size-3 shrink-0 text-text-sub" />
+                      <Check className="size-3 shrink-0 text-fg-subtle" />
                       <span className="text-paragraph-xs">
-                        <span className="font-medium text-text-strong">{label}:</span>
-                        <span className="text-text-sub"> {detail}</span>
+                        <span className="font-medium text-fg-base">{label}:</span>
+                        <span className="text-fg-subtle"> {detail}</span>
                       </span>
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className="flex items-center justify-between border-t border-stroke-weak bg-bg-weak px-2 py-1.5">
+              <div className="flex items-center justify-between border-t border-neutral-100 bg-subtle px-2 py-1.5">
                 <div className="flex items-center gap-1">
-                  <Check className="size-3 shrink-0 text-text-soft" />
-                  <span className="text-paragraph-xs text-text-soft">You can switch back anytime</span>
+                  <Check className="size-3 shrink-0 text-fg-muted" />
+                  <span className="text-paragraph-xs text-fg-muted">You can switch back anytime</span>
                 </div>
                 <a
                   href="https://docs.novu.co/platform/workflow/add-and-configure-steps/code-steps"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-0.5 text-label-xs text-text-strong hover:underline"
+                  className="flex items-center gap-0.5 text-label-xs text-fg-base hover:underline"
                 >
                   Learn more
                   <ArrowRight className="size-3" />

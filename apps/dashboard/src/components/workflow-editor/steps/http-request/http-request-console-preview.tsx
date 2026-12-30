@@ -36,12 +36,12 @@ function BrowserShell({
   className?: string;
 }) {
   return (
-    <div className={`overflow-clip rounded-lg border border-[#e1e4ea] ${className ?? ''}`}>
-      <div className="relative flex h-8 items-center justify-between border-b border-[#e1e4ea] bg-bg-weak px-3 py-2 ">
+    <div className={`overflow-clip rounded-lg border border-base ${className ?? ''}`}>
+      <div className="relative flex h-8 items-center justify-between border-b border-base bg-subtle px-3 py-2 ">
         <TrafficLights />
         <div className="absolute left-1/2 flex -translate-x-1/2 items-center gap-1">
-          <RiGlobalLine className="size-[14px] text-text-sub" />
-          <span className="font-medium text-[12px] leading-4 text-text-sub">Console</span>
+          <RiGlobalLine className="size-[14px] text-fg-subtle" />
+          <span className="font-medium text-[12px] leading-4 text-fg-subtle">Console</span>
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
@@ -51,9 +51,9 @@ function BrowserShell({
 }
 
 const JSON_THEME = {
-  plain: { color: '#99a0ae', backgroundColor: 'transparent' },
+  plain: { color: '#a1a1aa', backgroundColor: 'transparent' },
   styles: [
-    { types: ['punctuation', 'operator'], style: { color: '#99a0ae' } },
+    { types: ['punctuation', 'operator'], style: { color: '#a1a1aa' } },
     { types: ['property'], style: { color: '#fb4ba3' } },
     { types: ['string', 'number', 'boolean', 'null', 'keyword'], style: { color: '#7d52f4' } },
   ],
@@ -189,8 +189,8 @@ function ResponsePanel({ result, stepName }: { result: TestHttpEndpointResponse;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-clip rounded-bl-lg rounded-br-lg rounded-tl-[4px] rounded-tr-[4px] border border-[#e1e4ea]">
-        <div className="flex items-center justify-between border-b border-[#e1e4ea] bg-[#fbfbfb] px-2 py-1.5 shadow-[0px_1px_0px_0px_#d2d2d2]">
+      <div className="overflow-clip rounded-bl-lg rounded-br-lg rounded-tl-[4px] rounded-tr-[4px] border border-base">
+        <div className="flex items-center justify-between border-b border-base bg-subtle px-2 py-1.5 shadow-[0px_1px_0px_0px_#d2d2d2]">
           <div className="flex items-center gap-1">
             <span className="font-medium text-xs leading-4" style={{ color: statusColor }}>
               {result.statusCode} {statusText}
@@ -206,8 +206,8 @@ function ResponsePanel({ result, stepName }: { result: TestHttpEndpointResponse;
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs leading-normal text-text-sub">
-              <span className="text-[#717784]">[{result.durationMs}ms]</span>
+            <span className="font-mono text-xs leading-normal text-fg-subtle">
+              <span className="text-neutral-500">[{result.durationMs}ms]</span>
             </span>
             <CopyButton
               valueToCopy={responseToCopy}
@@ -224,12 +224,12 @@ function ResponsePanel({ result, stepName }: { result: TestHttpEndpointResponse;
       </div>
 
       {isSuccess && hasBody && (
-        <div className="flex items-center gap-2 overflow-clip rounded-md border border-[#e1e4ea] bg-white p-2">
+        <div className="flex items-center gap-2 overflow-clip rounded-md border border-base bg-white p-2">
           <div className="flex h-full shrink-0 items-stretch">
-            <div className="w-1 rounded-full bg-[#717784]" />
+            <div className="w-1 rounded-full bg-neutral-500" />
           </div>
-          <p className="text-xs leading-4 text-text-sub">
-            <span className="font-medium text-text-strong">Note: </span>
+          <p className="text-xs leading-4 text-fg-subtle">
+            <span className="font-medium text-fg-base">Note: </span>
             {'These values can be accessed in subsequent steps via '}
             <span className="font-mono font-medium tracking-[-0.24px]">{`{{steps.${stepName}.<key>}}`}</span>
           </p>
@@ -237,11 +237,11 @@ function ResponsePanel({ result, stepName }: { result: TestHttpEndpointResponse;
       )}
 
       {isSuccess && !hasBody && (
-        <div className="flex items-center gap-2 overflow-clip rounded-md border border-[#e1e4ea] bg-white p-2">
+        <div className="flex items-center gap-2 overflow-clip rounded-md border border-base bg-white p-2">
           <div className="flex h-full shrink-0 items-stretch">
             <div className="w-1 rounded-full bg-[#ff8447]" />
           </div>
-          <p className="text-xs leading-4 text-text-strong">No response body returned.</p>
+          <p className="text-xs leading-4 text-fg-base">No response body returned.</p>
         </div>
       )}
     </div>
@@ -304,7 +304,7 @@ function PreTestState({ novuSignature, onTest }: { novuSignature?: string; onTes
         variant="tip"
         title="Tip:"
         description="Use this pre-built prompt to let LLM implement this API faster."
-        className="bg-bg-white"
+        className="bg-base"
         ctaLabel="Copy prompt"
         onCtaClick={handleCopyPrompt}
       />
@@ -315,7 +315,7 @@ function PreTestState({ novuSignature, onTest }: { novuSignature?: string; onTes
             <>
               <button
                 type="button"
-                className="flex size-3.5 cursor-pointer items-center justify-center text-text-sub hover:text-text-strong disabled:opacity-50"
+                className="flex size-3.5 cursor-pointer items-center justify-center text-fg-subtle hover:text-fg-base disabled:opacity-50"
                 onClick={onTest}
                 disabled={isTestPending || !canTest}
               >
@@ -337,10 +337,10 @@ function PreTestState({ novuSignature, onTest }: { novuSignature?: string; onTes
           <CurlDisplay url={url} method={method} headers={activeHeaders} body={body} novuSignature={novuSignature} />
         </BrowserShell>
 
-        <div className="flex items-center justify-between overflow-clip rounded-md border border-[#e1e4ea] bg-[#fbfbfb] px-2 py-1.5 ">
+        <div className="flex items-center justify-between overflow-clip rounded-md border border-base bg-subtle px-2 py-1.5 ">
           <button
             type="button"
-            className="flex cursor-pointer items-center gap-1 text-text-sub hover:text-text-strong disabled:opacity-50"
+            className="flex cursor-pointer items-center gap-1 text-fg-subtle hover:text-fg-base disabled:opacity-50"
             onClick={onTest}
             disabled={isTestPending || !canTest}
           >
@@ -441,7 +441,7 @@ function ErrorState({
           <>
             <button
               type="button"
-              className="flex size-3.5 cursor-pointer items-center justify-center text-text-sub hover:text-text-strong disabled:opacity-50"
+              className="flex size-3.5 cursor-pointer items-center justify-center text-fg-subtle hover:text-fg-base disabled:opacity-50"
               onClick={onTest}
               disabled={isTestPending || !canTest}
             >
@@ -464,8 +464,8 @@ function ErrorState({
       </BrowserShell>
 
       <div className="flex flex-col gap-3">
-        <div className="overflow-clip rounded-bl-lg rounded-br-lg rounded-tl-[4px] rounded-tr-[4px] border border-[#e1e4ea]">
-          <div className="flex items-center justify-between border-b border-[#e1e4ea] bg-[#fbfbfb] px-2 py-1.5 shadow-[0px_1px_0px_0px_#d2d2d2]">
+        <div className="overflow-clip rounded-bl-lg rounded-br-lg rounded-tl-[4px] rounded-tr-[4px] border border-base">
+          <div className="flex items-center justify-between border-b border-base bg-subtle px-2 py-1.5 shadow-[0px_1px_0px_0px_#d2d2d2]">
             <div className="flex items-center gap-1">
               <span className="font-medium text-xs leading-4 text-[#fb3748]">
                 {statusCode} {statusText}
@@ -478,7 +478,7 @@ function ErrorState({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs leading-normal text-text-sub">~ {statusCode}</span>
+              <span className="font-mono text-xs leading-normal text-fg-subtle">~ {statusCode}</span>
               <CopyButton
                 valueToCopy={responseToCopy}
                 size="xs"

@@ -40,28 +40,28 @@ const CardContent = ({
       ) : (
         <Logo className={`h-4 w-4 ${transition}`} />
       )}
-      <span className="text-foreground-950 text-sm">{pluralizedDays} left on trial</span>
+      <span className="text-fg-base text-sm">{pluralizedDays} left on trial</span>
       <Tooltip>
         <TooltipTrigger className="ml-auto">
           <span className="relative flex size-4 items-center justify-center">
             <RiArrowRightDoubleLine
-              className={`text-foreground-400 size-4 opacity-100 ${transition} group-hover:opacity-0`}
+              className={`text-fg-muted size-4 opacity-100 ${transition} group-hover:opacity-0`}
             />
             <RiInformationFill
-              className={`text-foreground-400 absolute left-0 top-0 size-4 opacity-0 ${transition} group-hover:opacity-100`}
+              className={`text-fg-muted absolute left-0 top-0 size-4 opacity-0 ${transition} group-hover:opacity-100`}
             />
           </span>
         </TooltipTrigger>
         <TooltipContent variant="light" size="lg" side="right" className="w-48">
           <TooltipArrow variant="light" className="-translate-y-px" />
-          <span className="text-foreground-600 text-xs">
+          <span className="text-fg-subtle text-xs">
             After the trial ends, continue to enjoy Novu's free tier with up to 5 workflows and up to 10k workflow
             runs/month.
           </span>
         </TooltipContent>
       </Tooltip>
     </div>
-    <span className="text-foreground-600 text-xs">
+    <span className="text-fg-subtle text-xs">
       Enjoy unlimited access to Novu for free for the next {pluralizedDays}.
     </span>
     <div className={`max-h-3 overflow-hidden opacity-100 ${transition} group-hover:max-h-0 group-hover:opacity-0`}>
@@ -86,7 +86,7 @@ export const FreeTrialCard = ({ subscription, daysLeft }: { subscription?: GetSu
   const daysTotal = subscription && subscription.trial.daysTotal > 0 ? subscription.trial.daysTotal : 100;
   const pluralizedDays = pluralizeDaysLeft(daysLeft);
 
-  const cardClassName = 'bg-background group relative mb-2 flex cursor-pointer flex-col gap-2 rounded-lg p-3 shadow';
+  const cardClassName = 'bg-base group relative mb-2 flex cursor-pointer flex-col gap-2 rounded-lg p-3 shadow';
 
   return (
     <Link to={ROUTES.SETTINGS_BILLING} className={cardClassName}>

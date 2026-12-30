@@ -148,7 +148,7 @@ export function SenderPickerFields({
                 </SelectContent>
               </Select>
               {fieldState.error?.message && <FormMessage>{fieldState.error.message}</FormMessage>}
-              <p className="text-paragraph-xs text-text-soft">{listHint}</p>
+              <p className="text-paragraph-xs text-fg-muted">{listHint}</p>
             </FormItem>
           )}
         />
@@ -159,11 +159,11 @@ export function SenderPickerFields({
           isReadOnly={isReadOnly}
         />
       )}
-      <div className={cn('text-paragraph-xs text-text-soft flex flex-wrap gap-x-3 gap-y-1', isReadOnly && 'hidden')}>
+      <div className={cn('text-paragraph-xs text-fg-muted flex flex-wrap gap-x-3 gap-y-1', isReadOnly && 'hidden')}>
         {hasList && !showsList && (
           <button
             type="button"
-            className="hover:text-text-strong underline"
+            className="hover:text-fg-base underline"
             onClick={() => {
               setTypesAddress(false);
               // The list holds only the provider's senders, so a typed address makes way for a pick.
@@ -174,12 +174,7 @@ export function SenderPickerFields({
           </button>
         )}
         {!showsList && (
-          <a
-            href={sendersLink.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-text-strong underline"
-          >
+          <a href={sendersLink.url} target="_blank" rel="noopener noreferrer" className="hover:text-fg-base underline">
             {sendersLink.label}
           </a>
         )}
@@ -195,14 +190,14 @@ export function Note({ tone = 'info', children }: { tone?: 'info' | 'success' | 
     <p
       className={cn(
         'text-paragraph-xs flex items-start gap-1',
-        tone === 'warning' ? 'text-warning-base' : 'text-text-sub'
+        tone === 'warning' ? 'text-warning-base' : 'text-fg-subtle'
       )}
       aria-live="polite"
     >
       <Icon
         className={cn(
           'size-4 shrink-0',
-          tone === 'success' ? 'text-success-base' : tone === 'warning' ? 'text-warning-base' : 'text-text-soft'
+          tone === 'success' ? 'text-success-base' : tone === 'warning' ? 'text-warning-base' : 'text-fg-muted'
         )}
       />
       <span>{children}</span>

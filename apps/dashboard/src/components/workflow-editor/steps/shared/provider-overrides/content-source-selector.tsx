@@ -34,11 +34,11 @@ import {
 const SEARCH_ROW_THRESHOLD = 8;
 
 const MENU_ROW_CLASS =
-  'group flex min-h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 data-[selected=true]:bg-bg-muted';
+  'group flex min-h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 data-[selected=true]:bg-neutral-100';
 
 const SEPARATOR = (
   <div className="py-[3px]">
-    <div className="bg-stroke-weak h-px" />
+    <div className="bg-neutral-100 h-px" />
   </div>
 );
 
@@ -76,7 +76,7 @@ type OverrideSourceItemProps = {
 function NoSchemaBadge() {
   return (
     <span
-      className="text-text-soft border-stroke-soft shrink-0 rounded-sm border px-1 text-[10px] font-medium uppercase leading-4 tracking-[0.2px]"
+      className="text-fg-muted border-base shrink-0 rounded-sm border px-1 text-[10px] font-medium uppercase leading-4 tracking-[0.2px]"
       title="No schema — this override is passed through to the provider API without validation."
     >
       no schema
@@ -103,7 +103,7 @@ function OverrideSourceItem({
   const isInvalid = !!invalidSourcePaths?.has(getOverridePath(source));
   const canSelectDirectly = !supportsOverrides || option.hasOverride;
   const isDimmed = supportsOverrides && !option.hasOverride;
-  const detailNode = detail ? <span className="text-code-2xs text-text-soft shrink-0 truncate">{detail}</span> : null;
+  const detailNode = detail ? <span className="text-code-2xs text-fg-muted shrink-0 truncate">{detail}</span> : null;
 
   return (
     <CommandItem
@@ -113,9 +113,7 @@ function OverrideSourceItem({
       onSelect={() => onPick(source, canSelectDirectly)}
     >
       {icon}
-      <span className={cn('text-label-xs truncate', isDimmed ? dimmedLabelClassName : 'text-text-strong')}>
-        {label}
-      </span>
+      <span className={cn('text-label-xs truncate', isDimmed ? dimmedLabelClassName : 'text-fg-base')}>{label}</span>
       {!isDetailTrailing && detailNode}
       {isInvalid && <RiErrorWarningFill className="text-error-base size-3 shrink-0" />}
       {!option.isConnected && option.hasOverride && (
@@ -127,13 +125,13 @@ function OverrideSourceItem({
       {canAddOverrides && !option.hasOverride && (
         <span
           aria-hidden
-          className="border-stroke-soft bg-bg-white text-label-2xs text-text-sub hidden shrink-0 items-center gap-0.5 rounded border py-px pl-1 pr-1.5 group-data-[selected=true]:inline-flex"
+          className="border-base bg-base text-label-2xs text-fg-subtle hidden shrink-0 items-center gap-0.5 rounded border py-px pl-1 pr-1.5 group-data-[selected=true]:inline-flex"
         >
           <RiAddLine className="size-3" />
           Override
         </span>
       )}
-      {isSelected && canSelectDirectly && <RiCheckLine className="text-text-sub size-3.5 shrink-0" />}
+      {isSelected && canSelectDirectly && <RiCheckLine className="text-fg-subtle size-3.5 shrink-0" />}
     </CommandItem>
   );
 }
@@ -186,9 +184,9 @@ function ContentSourceTriggerLabel({
   if (selectedSource === DEFAULT_CONTENT_SOURCE) {
     return (
       <>
-        <span className="text-label-xs text-text-sub truncate">{DEFAULT_CONTENT_LABEL}</span>
+        <span className="text-label-xs text-fg-subtle truncate">{DEFAULT_CONTENT_LABEL}</span>
         {overrideCount > 0 && (
-          <span className="border-stroke-soft bg-bg-white text-label-2xs text-text-sub shrink-0 rounded border px-1.5 py-0.5">
+          <span className="border-base bg-base text-label-2xs text-fg-subtle shrink-0 rounded border px-1.5 py-0.5">
             {overrideCount === 1 ? '1 override' : `${overrideCount} overrides`}
           </span>
         )}
@@ -203,12 +201,12 @@ function ContentSourceTriggerLabel({
       <ProviderIcon providerId={selectedSource.providerId} providerDisplayName={providerName} className="size-3.5" />
       {isGrouped ? (
         <>
-          <span className="text-label-xs text-text-soft truncate">{providerName}</span>
-          <RiArrowRightSLine className="text-text-soft size-3 shrink-0" />
-          <span className="text-label-xs text-text-strong truncate">{ownerLabel}</span>
+          <span className="text-label-xs text-fg-muted truncate">{providerName}</span>
+          <RiArrowRightSLine className="text-fg-muted size-3 shrink-0" />
+          <span className="text-label-xs text-fg-base truncate">{ownerLabel}</span>
         </>
       ) : (
-        <span className="text-label-xs text-text-strong truncate">{providerName}</span>
+        <span className="text-label-xs text-fg-base truncate">{providerName}</span>
       )}
       {hasError && <RiErrorWarningFill className="text-error-base size-3 shrink-0" />}
     </>
@@ -276,7 +274,7 @@ export function ContentSourceSelector({
         <button
           type="button"
           aria-label={`Content source: ${getContentSourceLabel(selectedSource, providers)}`}
-          className="border-stroke-soft bg-bg-white hover:bg-bg-weak flex h-7 min-w-0 items-center gap-1 border-r pl-2 pr-1.5 transition-colors"
+          className="border-base bg-base hover:bg-subtle flex h-7 min-w-0 items-center gap-1 border-r pl-2 pr-1.5 transition-colors"
         >
           <ContentSourceTriggerLabel
             selectedSource={selectedSource}
@@ -284,7 +282,7 @@ export function ContentSourceSelector({
             overrideCount={supportsOverrides ? overrideCount : 0}
             hasError={hasSelectedSourceError}
           />
-          <RiExpandUpDownLine className="text-text-soft size-3 shrink-0" />
+          <RiExpandUpDownLine className="text-fg-muted size-3 shrink-0" />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -296,13 +294,13 @@ export function ContentSourceSelector({
       >
         <Command shouldFilter={false} className="rounded-lg">
           {isSearchable && (
-            <div className="border-stroke-soft flex items-center gap-1.5 border-b px-2 py-1.5">
-              <RiSearchLine className="text-text-soft size-[13px] shrink-0" />
+            <div className="border-base flex items-center gap-1.5 border-b px-2 py-1.5">
+              <RiSearchLine className="text-fg-muted size-[13px] shrink-0" />
               <CommandPrimitive.Input
                 value={query}
                 onValueChange={setQuery}
                 placeholder="Search integrations"
-                className="text-paragraph-xs text-text-strong placeholder:text-text-soft w-full bg-transparent outline-none"
+                className="text-paragraph-xs text-fg-base placeholder:text-fg-muted w-full bg-transparent outline-none"
               />
             </div>
           )}
@@ -313,9 +311,9 @@ export function ContentSourceSelector({
                 className={cn(MENU_ROW_CLASS, 'pl-1')}
                 onSelect={() => select(DEFAULT_CONTENT_SOURCE)}
               >
-                <span className="text-label-xs text-text-strong flex-1">{DEFAULT_CONTENT_LABEL}</span>
+                <span className="text-label-xs text-fg-base flex-1">{DEFAULT_CONTENT_LABEL}</span>
                 {selectedSource === DEFAULT_CONTENT_SOURCE && (
-                  <RiCheckLine className="text-text-sub size-3.5 shrink-0" />
+                  <RiCheckLine className="text-fg-subtle size-3.5 shrink-0" />
                 )}
               </CommandItem>
             )}
@@ -323,11 +321,11 @@ export function ContentSourceSelector({
             {providers.length > 0 && (
               <>
                 {!isFiltering && SEPARATOR}
-                <div className="text-subheading-2xs text-text-soft pb-0.5 pl-1.5 pt-1 uppercase">
+                <div className="text-subheading-2xs text-fg-muted pb-0.5 pl-1.5 pt-1 uppercase">
                   {supportsOverrides ? 'Overrides' : 'Providers'}
                 </div>
                 {visibleProviders.length === 0 && (
-                  <div className="text-paragraph-xs text-text-soft px-1.5 py-2">No integrations match "{query}"</div>
+                  <div className="text-paragraph-xs text-fg-muted px-1.5 py-2">No integrations match "{query}"</div>
                 )}
                 {visibleProviders.map(({ provider, showAllIntegrationsRow }) => {
                   const icon = (
@@ -349,7 +347,7 @@ export function ContentSourceSelector({
                         detail={provider.soleIntegrationIdentifier}
                         isDetailTrailing
                         icon={icon}
-                        dimmedLabelClassName="text-text-sub"
+                        dimmedLabelClassName="text-fg-subtle"
                         showNoSchemaBadge={showNoSchemaBadge}
                       />
                     );
@@ -359,25 +357,25 @@ export function ContentSourceSelector({
                     <Fragment key={provider.providerId}>
                       <div className="flex min-h-7 items-center gap-1.5 px-1.5 py-1">
                         {icon}
-                        <span className="text-label-xs text-text-strong min-w-0 flex-1 truncate">
+                        <span className="text-label-xs text-fg-base min-w-0 flex-1 truncate">
                           {provider.displayName}
                         </span>
                         {showNoSchemaBadge && <NoSchemaBadge />}
-                        <span className="text-paragraph-xs text-text-soft shrink-0">
+                        <span className="text-paragraph-xs text-fg-muted shrink-0">
                           {provider.integrations.length === 1
                             ? '1 integration'
                             : `${provider.integrations.length} integrations`}
                         </span>
                       </div>
                       <div className="flex pl-[13px]">
-                        <div className="bg-stroke-soft w-px shrink-0 self-stretch" />
+                        <div className="bg-border-base w-px shrink-0 self-stretch" />
                         <div className="flex min-w-0 flex-1 flex-col gap-px pl-1.5">
                           {showAllIntegrationsRow && (
                             <OverrideSourceItem
                               {...itemProps}
                               option={provider}
                               label={ALL_INTEGRATIONS_LABEL}
-                              dimmedLabelClassName="text-text-soft"
+                              dimmedLabelClassName="text-fg-muted"
                             />
                           )}
                           {provider.integrations.map((integration) => (
@@ -391,7 +389,7 @@ export function ContentSourceSelector({
                                   ? undefined
                                   : integration.source.integrationIdentifier
                               }
-                              dimmedLabelClassName="text-text-soft"
+                              dimmedLabelClassName="text-fg-muted"
                             />
                           ))}
                         </div>
@@ -411,8 +409,8 @@ export function ContentSourceSelector({
                 handleOpenChange(false);
               }}
             >
-              <span className="text-label-xs text-text-sub flex-1">Manage integrations</span>
-              <RiExternalLinkLine className="text-text-soft size-3 shrink-0" />
+              <span className="text-label-xs text-fg-subtle flex-1">Manage integrations</span>
+              <RiExternalLinkLine className="text-fg-muted size-3 shrink-0" />
             </CommandItem>
           </CommandList>
         </Command>

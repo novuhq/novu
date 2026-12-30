@@ -27,7 +27,7 @@ export function ConversationsContent({ className, redirectConversationSelectionT
   if (IS_SELF_HOSTED_CE) {
     return (
       <div className={cn('flex h-full p-2.5', className)}>
-        <div className="border-stroke-soft flex flex-1 items-center justify-center rounded-lg border bg-white">
+        <div className="border-base flex flex-1 items-center justify-center rounded-lg border bg-white">
           <ConversationsUpgradeCta source="activity-feed-conversations" />
         </div>
       </div>
@@ -159,7 +159,7 @@ function EnterpriseConversationsContent({ className, redirectConversationSelecti
                   initial={{ opacity: 0, x: 8 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
-                  className="border-stroke-soft h-full overflow-auto rounded-lg border bg-white"
+                  className="border-base h-full overflow-auto rounded-lg border bg-white"
                 >
                   {conversationItemId ? (
                     <ConversationDetail
@@ -169,7 +169,7 @@ function EnterpriseConversationsContent({ className, redirectConversationSelecti
                   ) : (
                     <div className="flex h-full w-full flex-col items-center justify-center gap-6 text-center">
                       <EmptyTopicsIllustration />
-                      <p className="text-text-soft text-paragraph-sm max-w-[60ch]">
+                      <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
                         Nothing to show,
                         <br />
                         Select a conversation on the left to view details here

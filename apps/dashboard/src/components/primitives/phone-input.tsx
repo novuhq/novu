@@ -80,7 +80,7 @@ const CountrySelect = ({ disabled, value: selectedCountry, options: countryList,
           <CommandInput
             placeholder="Search country..."
             inputRootClassName="rounded-b-none before:ring-0 before:border-b has-[input:focus]:shadow-none focus-within:shadow-none"
-            inlineLeadingNode={<RiSearchLine className="size-4 text-neutral-400" />}
+            inlineLeadingNode={<RiSearchLine className="size-4 text-fg-muted" />}
             /**
              * Scroll to top bug workaround: https://github.com/pacocoursey/cmdk/issues/233#issuecomment-2015998940
              */
@@ -158,7 +158,7 @@ const FlagComponent = ({ country, countryName }: RPNInput.FlagProps) => {
       className="bg-foreground/20 flex h-4 w-6 overflow-hidden rounded-sm drop-shadow-md [&_svg]:size-full"
       key={country}
     >
-      {Flag ? <Flag title={countryName} /> : <RiPhoneLine className="size-4 text-neutral-400" />}
+      {Flag ? <Flag title={countryName} /> : <RiPhoneLine className="size-4 text-fg-muted" />}
     </span>
   );
 };

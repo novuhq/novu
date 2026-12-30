@@ -152,7 +152,7 @@ export const ScheduleTable = (props: ScheduleTableProps) => {
                 >
                   <SelectTrigger
                     size="2xs"
-                    className={`shadow-regular-shadow-x-small min-w-[100px] w-full border border-[#E1E4EA]`}
+                    className={`shadow-regular-shadow-x-small min-w-[100px] w-full border border-base`}
                   >
                     <SelectValue placeholder="-" className="min-w-[100px]" />
                   </SelectTrigger>
@@ -201,7 +201,7 @@ export const ScheduleTable = (props: ScheduleTableProps) => {
                 >
                   <SelectTrigger
                     size="2xs"
-                    className={`shadow-regular-shadow-x-small min-w-[100px] w-full border border-[#E1E4EA]`}
+                    className={`shadow-regular-shadow-x-small min-w-[100px] w-full border border-base`}
                   >
                     <SelectValue placeholder="-" />
                   </SelectTrigger>

@@ -42,7 +42,7 @@ export function CopilotExternalLink({
         description={
           <>
             You're about to visit an external website:{' '}
-            <span className="break-all font-mono text-xs text-text-strong">{href}</span>
+            <span className="break-all font-mono text-xs text-fg-base">{href}</span>
           </>
         }
         confirmButtonText="Open link"

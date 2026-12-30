@@ -53,19 +53,17 @@ function TelegramMobileSetupCardShell({
 
   if (layout === 'inline') {
     return (
-      <div
-        className={cn('border-stroke-soft bg-bg-weak/50 flex w-full flex-row gap-3 rounded-md border p-3', className)}
-      >
+      <div className={cn('border-base bg-subtle/50 flex w-full flex-row gap-3 rounded-md border p-3', className)}>
         <div className="shrink-0">
           {link ? <QrPreview link={link} isRefreshing={isRefreshing} hideMeta size={120} /> : <QrSkeleton size={120} />}
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
           <div className="flex flex-col gap-1">
-            <div className="text-text-strong text-label-xs flex items-center gap-1.5 font-medium">
+            <div className="text-fg-base text-label-xs flex items-center gap-1.5 font-medium">
               <RiSmartphoneLine className="size-3.5" />
               Set up from your phone
             </div>
-            <p className="text-text-soft text-label-xs leading-4">
+            <p className="text-fg-muted text-label-xs leading-4">
               Scan or open the link on the device where BotFather sent the token and paste the entire message. Refreshes
               every 5 minutes.
             </p>
@@ -96,15 +94,15 @@ function TelegramMobileSetupCardShell({
   return (
     <div
       className={cn(
-        'border-stroke-soft bg-bg-weak/50 mt-2 flex w-full max-w-[280px] flex-col gap-2 rounded-md border p-3',
+        'border-base bg-subtle/50 mt-2 flex w-full max-w-[280px] flex-col gap-2 rounded-md border p-3',
         className
       )}
     >
-      <div className="text-text-strong text-label-xs flex items-center gap-1.5 font-medium">
+      <div className="text-fg-base text-label-xs flex items-center gap-1.5 font-medium">
         <RiSmartphoneLine className="size-3.5" />
         Set up from your phone
       </div>
-      <p className="text-text-soft text-label-xs leading-4">
+      <p className="text-fg-muted text-label-xs leading-4">
         Scan the QR code or open the link on the device where BotFather sent the token. Refreshes every 5 minutes.
       </p>
 
@@ -204,11 +202,11 @@ export function IntegrationStoreTelegramMobileSetupCard({
 function QrSkeleton({ size = 140 }: { size?: number }) {
   return (
     <div
-      className="border-stroke-soft bg-bg-white flex animate-pulse items-center justify-center rounded-md border"
+      className="border-base bg-base flex animate-pulse items-center justify-center rounded-md border"
       style={{ width: size, height: size }}
       aria-label="Loading QR code"
     >
-      <RiQrCodeLine className="text-text-soft size-8" />
+      <RiQrCodeLine className="text-fg-muted size-8" />
     </div>
   );
 }
@@ -230,7 +228,7 @@ function QrPreview({
 
   return (
     <>
-      <div className={cn('bg-bg-white rounded-md p-2 transition-opacity', isRefreshing && 'opacity-60')}>
+      <div className={cn('bg-base rounded-md p-2 transition-opacity', isRefreshing && 'opacity-60')}>
         <QRCode value={link.url} size={size} />
       </div>
       {!hideMeta && (
@@ -262,7 +260,7 @@ function ExpiresCountdown({ expiresAtMs }: { expiresAtMs: number }) {
 
   if (isStale) {
     return (
-      <div className="text-text-soft flex items-center gap-1 text-label-xs">
+      <div className="text-fg-muted flex items-center gap-1 text-label-xs">
         <RiRefreshLine className="size-3" />
         Refreshing…
       </div>
@@ -275,7 +273,7 @@ function ExpiresCountdown({ expiresAtMs }: { expiresAtMs: number }) {
   const nearExpiry = remainingMs < TOKEN_TTL_MS - LINK_REFRESH_INTERVAL_MS;
 
   return (
-    <div className={cn('text-text-soft flex items-center gap-1 text-label-xs', nearExpiry && 'text-warning-base')}>
+    <div className={cn('text-fg-muted flex items-center gap-1 text-label-xs', nearExpiry && 'text-warning-base')}>
       <RiRefreshLine className="size-3" />
       Refreshes in {padded}
     </div>
@@ -314,7 +312,7 @@ function RefreshLinkButton({
       leadingIcon={RiRefreshLine}
       onClick={onRefresh}
       disabled={isRefreshing}
-      className="text-text-sub gap-1.5 px-2 py-1.5"
+      className="text-fg-subtle gap-1.5 px-2 py-1.5"
     >
       Refresh
     </Button>
@@ -341,7 +339,7 @@ function CopyLinkButton({ url }: { url: string }) {
       size="xs"
       leadingIcon={RiFileCopyLine}
       onClick={handleCopy}
-      className="text-text-sub gap-1.5 px-2 py-1.5"
+      className="text-fg-subtle gap-1.5 px-2 py-1.5"
     >
       Copy link
     </Button>

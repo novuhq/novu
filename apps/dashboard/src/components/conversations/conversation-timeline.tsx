@@ -69,7 +69,7 @@ function formatActivityTimestamp(dateStr: string | undefined): string {
 function TimelineDivider() {
   return (
     <div className="px-[18px]">
-      <div className="border-stroke-soft h-2 border-l" />
+      <div className="border-base h-2 border-l" />
     </div>
   );
 }
@@ -82,17 +82,17 @@ function SenderHeader({ activity }: { activity: ConversationActivityDto }) {
 
   return (
     <div className="flex min-w-0 items-center gap-1">
-      <div className="bg-bg-weak flex h-5 shrink-0 items-center rounded p-0.5">
+      <div className="bg-subtle flex h-5 shrink-0 items-center rounded p-0.5">
         <RiCheckboxCircleFill className="text-success-base size-4" />
       </div>
       <div
         className={cn(
           'flex min-w-0 max-w-[150px] items-center gap-1 rounded border px-1 py-0.5',
-          isAgent ? 'border-stroke-soft bg-white' : 'border-stroke-soft bg-bg-weak'
+          isAgent ? 'border-base bg-white' : 'border-base bg-subtle'
         )}
       >
         {isAgent ? (
-          <RiRobot2Line className="text-text-sub size-4 shrink-0" />
+          <RiRobot2Line className="text-fg-subtle size-4 shrink-0" />
         ) : isNameHidden ? (
           <HiddenAvatar size={16} />
         ) : (
@@ -101,12 +101,12 @@ function SenderHeader({ activity }: { activity: ConversationActivityDto }) {
         {isNameHidden ? (
           <HiddenValue icon={false} />
         ) : (
-          <span className="text-text-sub text-label-xs min-w-0 truncate font-medium">{name}</span>
+          <span className="text-fg-subtle text-label-xs min-w-0 truncate font-medium">{name}</span>
         )}
       </div>
       {isAgent && (
-        <div className="border-stroke-soft flex shrink-0 items-center rounded border bg-white px-1 py-0.5">
-          <RiRobot2Line className="text-text-soft size-4" />
+        <div className="border-base flex shrink-0 items-center rounded border bg-white px-1 py-0.5">
+          <RiRobot2Line className="text-fg-muted size-4" />
         </div>
       )}
     </div>
@@ -121,23 +121,25 @@ function MessageTimestamp({ activity }: { activity: ConversationActivityDto }) {
       <div className="flex items-center gap-1">
         <div className="flex items-center gap-0.5">
           {isAgent ? (
-            <RiReplyLine className="text-text-soft size-3" />
+            <RiReplyLine className="text-fg-muted size-3" />
           ) : (
-            <RiShareForwardLine className="text-text-soft size-3" />
+            <RiShareForwardLine className="text-fg-muted size-3" />
           )}
-          <span className="text-text-soft text-[10px] font-medium leading-[14px]">
+          <span className="text-fg-muted text-[10px] font-medium leading-[14px]">
             {formatActivityTimestamp(activity.createdAt)}
             {activity.platform ? ' via' : ''}
           </span>
         </div>
         {activity.platform && (
-          <div className="border-stroke-soft bg-bg-weak flex items-center gap-[3px] rounded border px-1 py-0.5">
+          <div className="border-base bg-subtle flex items-center gap-[3px] rounded border px-1 py-0.5">
             <img
               src={`/images/providers/light/square/${getProviderSquareIconFileName(activity.platform)}.svg`}
               alt={activity.platform}
               className="size-3.5 object-contain"
             />
-            <span className="text-text-sub text-[10px] font-medium leading-[14px] capitalize">{activity.platform}</span>
+            <span className="text-fg-subtle text-[10px] font-medium leading-[14px] capitalize">
+              {activity.platform}
+            </span>
           </div>
         )}
       </div>
@@ -158,11 +160,11 @@ function MessageContent({ content }: { content: string }) {
         id={contentId}
         dir="auto"
         className={cn(
-          'text-label-xs min-w-0 flex-1 font-medium text-[#1a1a1a]',
+          'text-label-xs min-w-0 flex-1 font-medium text-fg-base',
           isCollapsed ? 'truncate' : 'wrap-break-word whitespace-pre-wrap'
         )}
       >
-        {isCollapsed ? preview : <MarkdownText className="text-label-xs text-[#1a1a1a]">{content}</MarkdownText>}
+        {isCollapsed ? preview : <MarkdownText className="text-label-xs text-fg-base">{content}</MarkdownText>}
       </div>
       {isLong && (
         <button
@@ -170,7 +172,7 @@ function MessageContent({ content }: { content: string }) {
           aria-expanded={expanded}
           aria-controls={contentId}
           onClick={() => setExpanded(!expanded)}
-          className="text-text-soft hover:text-text-sub flex shrink-0 cursor-pointer items-center gap-0.5 transition-colors"
+          className="text-fg-muted hover:text-fg-subtle flex shrink-0 cursor-pointer items-center gap-0.5 transition-colors"
         >
           <RiExpandUpDownLine className="size-3.5" />
           <span className="text-[10px] font-medium leading-[14px]">{expanded ? 'Collapse' : 'Show full message'}</span>
@@ -185,7 +187,7 @@ function MessageCard({ activity }: { activity: ConversationActivityDto }) {
   const content = getActivityContent(activity);
 
   return (
-    <div className={cn('border-stroke-soft flex flex-col rounded-md border', isAgent ? 'bg-bg-weak' : 'bg-white')}>
+    <div className={cn('border-base flex flex-col rounded-md border', isAgent ? 'bg-subtle' : 'bg-white')}>
       <div className="flex flex-col py-1">
         <div className="flex items-center justify-between gap-2 px-2 py-1">
           <SenderHeader activity={activity} />
@@ -219,9 +221,9 @@ function InlineLogRow({ activity }: { activity: ConversationActivityDto }) {
 
   const icon =
     signalType === 'trigger' || signalType === 'workflow_origin' ? (
-      <RiRouteFill className="text-text-soft size-3.5 shrink-0" />
+      <RiRouteFill className="text-fg-muted size-3.5 shrink-0" />
     ) : (
-      <RiRobot2Line className="text-text-soft size-3.5 shrink-0" />
+      <RiRobot2Line className="text-fg-muted size-3.5 shrink-0" />
     );
 
   return (
@@ -230,17 +232,17 @@ function InlineLogRow({ activity }: { activity: ConversationActivityDto }) {
       {activityFeedLink ? (
         <Link
           to={activityFeedLink}
-          className="text-text-sub text-label-xs min-w-0 truncate font-medium underline decoration-dashed underline-offset-[3px] decoration-[currentColor]/40 transition-colors hover:text-text-strong hover:decoration-[currentColor]/70"
+          className="text-fg-subtle text-label-xs min-w-0 truncate font-medium underline decoration-dashed underline-offset-[3px] decoration-[currentColor]/40 transition-colors hover:text-fg-base hover:decoration-[currentColor]/70"
         >
           <HiddenTextParts parts={label} />
         </Link>
       ) : (
-        <span className="text-text-sub text-label-xs min-w-0 truncate font-medium">
+        <span className="text-fg-subtle text-label-xs min-w-0 truncate font-medium">
           <HiddenTextParts parts={label} />
         </span>
       )}
-      <span className="text-text-soft font-code shrink-0 text-[11px] leading-normal">•</span>
-      <span className="text-text-soft shrink-0 text-[10px] font-medium leading-[14px]">
+      <span className="text-fg-muted font-code shrink-0 text-[11px] leading-normal">•</span>
+      <span className="text-fg-muted shrink-0 text-[10px] font-medium leading-[14px]">
         {formatActivityTimestamp(activity.createdAt)}
       </span>
     </div>
@@ -250,13 +252,13 @@ function InlineLogRow({ activity }: { activity: ConversationActivityDto }) {
 function ResolvedFooter({ totalCount }: { totalCount: number }) {
   return (
     <div className="relative flex items-center overflow-hidden py-2 pl-9">
-      <div className="border-stroke-soft absolute left-[18px] top-0 h-[calc(50%+1px)] w-3.5 rounded-bl-md border-b border-l" />
+      <div className="border-base absolute left-[18px] top-0 h-[calc(50%+1px)] w-3.5 rounded-bl-md border-b border-l" />
       <div className="flex items-center gap-1.5 px-1">
         <div className="flex items-center gap-1">
           <ConversationStatusBadge status="resolved" />
-          <span className="text-text-soft font-code text-[11px] leading-normal">•</span>
-          <div className="border-stroke-soft bg-bg-weak flex items-center gap-0.5 rounded border px-1 py-0.5">
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-text-sub shrink-0">
+          <span className="text-fg-muted font-code text-[11px] leading-normal">•</span>
+          <div className="border-base bg-subtle flex items-center gap-0.5 rounded border px-1 py-0.5">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-fg-subtle shrink-0">
               <path
                 d="M1.5 2.5h9v6h-3.3L5.4 10v-1.5H1.5v-6Z"
                 stroke="currentColor"
@@ -264,7 +266,7 @@ function ResolvedFooter({ totalCount }: { totalCount: number }) {
                 strokeLinejoin="round"
               />
             </svg>
-            <span className="text-text-sub text-label-xs font-medium">{totalCount}</span>
+            <span className="text-fg-subtle text-label-xs font-medium">{totalCount}</span>
           </div>
         </div>
       </div>
@@ -311,7 +313,7 @@ export function ConversationTimeline({
   if (activities.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-        <p className="text-text-soft text-paragraph-sm">No activities yet</p>
+        <p className="text-fg-muted text-paragraph-sm">No activities yet</p>
       </div>
     );
   }
@@ -321,8 +323,8 @@ export function ConversationTimeline({
   return (
     <div className="flex flex-col gap-3 p-3">
       <div>
-        <h3 className="text-text-sub text-label-sm font-medium">Conversation timeline</h3>
-        <p className="text-text-soft text-label-xs mt-0.5 font-medium">
+        <h3 className="text-fg-subtle text-label-sm font-medium">Conversation timeline</h3>
+        <p className="text-fg-muted text-label-xs mt-0.5 font-medium">
           Everything that happened in this conversation, in order
         </p>
       </div>

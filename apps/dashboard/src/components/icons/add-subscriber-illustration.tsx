@@ -5,10 +5,10 @@ type AddSubscriberIllustrationProps = HTMLAttributes<HTMLOrSVGElement>;
 export const AddSubscriberIllustration = (props: AddSubscriberIllustrationProps) => {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="137" height="126" fill="none" {...props}>
-      <rect width="135" height="45" x="1" y="80" stroke="#CACFD8" strokeDasharray="5 3" rx="7.5" />
+      <rect width="135" height="45" x="1" y="80" stroke="#d4d4d8" strokeDasharray="5 3" rx="7.5" />
       <rect width="127" height="37" x="5" y="84" fill="#fff" rx="5.5" />
-      <rect width="127" height="37" x="5" y="84" stroke="#F2F5F8" rx="5.5" />
-      <path fill="#99A0AE" d="M68.125 102.125v-2.25h.75v2.25h2.25v.75h-2.25v2.25h-.75v-2.25h-2.25v-.75h2.25Z" />
+      <rect width="127" height="37" x="5" y="84" stroke="#f4f4f5" rx="5.5" />
+      <path fill="#a1a1aa" d="M68.125 102.125v-2.25h.75v2.25h2.25v.75h-2.25v2.25h-.75v-2.25h-2.25v-.75h2.25Z" />
       <rect width="135" height="45" x="1" y="1" stroke="#DD2450" rx="7.5" />
       <rect width="128" height="38" x="4.5" y="4.5" fill="#fff" rx="6" />
       <rect width="127" height="37" x="5" y="5" stroke="#FB3748" strokeOpacity=".24" rx="5.5" />
@@ -20,7 +20,7 @@ export const AddSubscriberIllustration = (props: AddSubscriberIllustrationProps)
         />
       </g>
 
-      <path stroke="#CACFD8" strokeDasharray="5 3" strokeLinejoin="bevel" strokeWidth="1.33" d="M68.5 49.665v26.67" />
+      <path stroke="#d4d4d8" strokeDasharray="5 3" strokeLinejoin="bevel" strokeWidth="1.33" d="M68.5 49.665v26.67" />
     </svg>
   );
 };

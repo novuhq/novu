@@ -19,10 +19,10 @@ const FileImpl: FileMessagePartComponent = ({ filename, data, mimeType, sourceTy
   return (
     <div
       data-slot="file-root"
-      className="border-stroke-soft hover:bg-bg-weak inline-flex items-center gap-3 rounded-lg border px-3 py-2 text-sm"
+      className="border-base hover:bg-subtle inline-flex items-center gap-3 rounded-lg border px-3 py-2 text-sm"
     >
-      <RiFileLine className="text-text-soft size-5 shrink-0" aria-hidden />
-      <span className="text-label-sm text-text-strong min-w-0 flex-1 truncate font-medium">
+      <RiFileLine className="text-fg-muted size-5 shrink-0" aria-hidden />
+      <span className="text-label-sm text-fg-base min-w-0 flex-1 truncate font-medium">
         {filename || 'Unnamed file'}
       </span>
       {canDownload ? (
@@ -30,7 +30,7 @@ const FileImpl: FileMessagePartComponent = ({ filename, data, mimeType, sourceTy
           href={href}
           download={filename || 'download'}
           {...(kind === 'url' ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-          className="text-text-soft hover:text-text-strong shrink-0 rounded-md p-1"
+          className="text-fg-muted hover:text-fg-base shrink-0 rounded-md p-1"
         >
           <RiDownloadLine className="size-4" />
           <span className="sr-only">Download</span>

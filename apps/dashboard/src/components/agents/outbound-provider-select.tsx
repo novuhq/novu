@@ -81,7 +81,7 @@ function getInstanceKey(item: OutboundInstanceItem, index: number): string {
 }
 
 const groupHeadingClassName =
-  '**:[[cmdk-group-heading]]:text-text-soft **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
+  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
 
 export function OutboundProviderSelect({
   selectedId,
@@ -212,19 +212,19 @@ export function OutboundProviderSelect({
 
   const collapsedList = (
     <Command>
-      <div className="bg-bg-weak border-stroke-weak flex items-center gap-2 border-b py-1.5 pl-3 pr-3">
+      <div className="bg-subtle border-neutral-100 flex items-center gap-2 border-b py-1.5 pl-3 pr-3">
         <CommandInput
           placeholder="Search provider"
           size="xs"
           disabled={isBusy}
           inputRootClassName="min-w-0 flex-1 rounded-none border-none bg-transparent shadow-none divide-none before:ring-0 has-[input:focus]:shadow-none has-[input:focus]:ring-0 focus-within:shadow-none focus-within:ring-0"
           inputWrapperClassName="h-4 min-h-4 bg-transparent px-0 py-0 hover:[&:not(&:has(input:focus))]:bg-transparent has-[input:disabled]:bg-transparent"
-          className="text-text-sub text-label-xs leading-4 placeholder:text-text-sub h-4 min-h-4 py-0"
+          className="text-fg-subtle text-label-xs leading-4 placeholder:text-fg-subtle h-4 min-h-4 py-0"
         />
-        <RiSearchLine className="text-text-soft size-3 shrink-0" />
+        <RiSearchLine className="text-fg-muted size-3 shrink-0" />
       </div>
       <CommandList className="max-h-[260px] p-1">
-        <CommandEmpty className="text-text-soft text-label-xs py-4">No email providers found.</CommandEmpty>
+        <CommandEmpty className="text-fg-muted text-label-xs py-4">No email providers found.</CommandEmpty>
         {novuDemoIntegration ? (
           <CommandGroup heading="Default · for testing" className={groupHeadingClassName}>
             <CommandItem
@@ -232,7 +232,7 @@ export function OutboundProviderSelect({
               value={`${DEMO_PROVIDER_DISPLAY_NAME} demo novu email`}
               disabled={isBusy}
               onSelect={handleSelectDemo}
-              className={cn('flex items-center gap-2 rounded-md p-1', isDemoSelected && 'bg-bg-muted')}
+              className={cn('flex items-center gap-2 rounded-md p-1', isDemoSelected && 'bg-neutral-100')}
             >
               <div className="flex w-full min-w-0 items-center gap-1">
                 <ProviderIcon
@@ -240,7 +240,7 @@ export function OutboundProviderSelect({
                   providerDisplayName={DEMO_PROVIDER_DISPLAY_NAME}
                   className="size-4 shrink-0"
                 />
-                <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
                   {novuDemoIntegration.name || DEMO_PROVIDER_DISPLAY_NAME}
                 </span>
                 <DemoBadge />
@@ -267,7 +267,7 @@ export function OutboundProviderSelect({
                   }
                   void handleSelect({ providerId: pt.providerId, displayName: pt.displayName }, 0);
                 }}
-                className={cn('flex items-center gap-2 rounded-md p-1', isAnyInstanceSelected && 'bg-bg-muted')}
+                className={cn('flex items-center gap-2 rounded-md p-1', isAnyInstanceSelected && 'bg-neutral-100')}
               >
                 <div className="flex w-full min-w-0 items-center gap-1">
                   <ProviderIcon
@@ -275,11 +275,11 @@ export function OutboundProviderSelect({
                     providerDisplayName={pt.displayName}
                     className="size-4 shrink-0"
                   />
-                  <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                  <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
                     {pt.displayName}
                   </span>
                   {hasInstances && (
-                    <span className="text-text-soft flex items-center gap-0.5 text-[10px] leading-[15px] shrink-0">
+                    <span className="text-fg-muted flex items-center gap-0.5 text-[10px] leading-[15px] shrink-0">
                       {pt.integrations.length === 1 ? '1 connected' : `${pt.integrations.length} connected`}
                       <RiArrowRightSLine className="size-3" />
                     </span>
@@ -298,19 +298,19 @@ export function OutboundProviderSelect({
       <button
         type="button"
         onClick={() => setExpandedProviderId(null)}
-        className="bg-bg-weak border-stroke-weak hover:bg-bg-soft flex w-full items-center gap-1.5 border-b px-2 py-1.5 transition-colors"
+        className="bg-subtle border-neutral-100 hover:bg-neutral-200 flex w-full items-center gap-1.5 border-b px-2 py-1.5 transition-colors"
       >
-        <RiArrowLeftSLine className="text-text-soft size-3.5 shrink-0" />
+        <RiArrowLeftSLine className="text-fg-muted size-3.5 shrink-0" />
         <ProviderIcon
           providerId={expandedProvider.providerId}
           providerDisplayName={expandedProvider.displayName}
           className="size-4 shrink-0"
         />
-        <span className="text-text-sub text-label-xs font-medium leading-4">{expandedProvider.displayName}</span>
+        <span className="text-fg-subtle text-label-xs font-medium leading-4">{expandedProvider.displayName}</span>
       </button>
 
       <CommandList className="max-h-[260px] p-1">
-        <CommandEmpty className="text-text-soft text-label-xs py-4">No integrations found.</CommandEmpty>
+        <CommandEmpty className="text-fg-muted text-label-xs py-4">No integrations found.</CommandEmpty>
 
         <CommandGroup heading="Existing" className={groupHeadingClassName}>
           {expandedProvider.integrations.map((integration, index) => {
@@ -330,18 +330,18 @@ export function OutboundProviderSelect({
                 onSelect={() => void handleSelect(item, index)}
                 className={cn(
                   'flex items-center gap-2 rounded-md p-1',
-                  integration._id === selectedId && 'bg-bg-muted'
+                  integration._id === selectedId && 'bg-neutral-100'
                 )}
               >
                 <div className="flex w-full min-w-0 items-center gap-1">
-                  <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                  <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
                     {integration.name || expandedProvider.displayName}
                   </span>
                   {isRowPending ? (
-                    <RiLoader4Line className="text-text-soft size-3 shrink-0 animate-spin" aria-hidden />
+                    <RiLoader4Line className="text-fg-muted size-3 shrink-0 animate-spin" aria-hidden />
                   ) : (
                     <span
-                      className="font-code text-text-soft max-w-[min(7.5rem,45%)] min-w-0 shrink truncate text-[10px] leading-[15px] tracking-[-0.2px]"
+                      className="font-code text-fg-muted max-w-[min(7.5rem,45%)] min-w-0 shrink truncate text-[10px] leading-[15px] tracking-[-0.2px]"
                       title={integration.identifier}
                     >
                       {integration.identifier}
@@ -353,7 +353,7 @@ export function OutboundProviderSelect({
           })}
         </CommandGroup>
 
-        <div className="bg-stroke-weak mx-1 my-1 h-px" role="presentation" />
+        <div className="bg-neutral-100 mx-1 my-1 h-px" role="presentation" />
 
         <CommandItem
           value={`create new ${expandedProvider.displayName}`}
@@ -367,11 +367,11 @@ export function OutboundProviderSelect({
           className="flex items-center gap-1.5 rounded-md p-1"
         >
           {pendingKey === `${expandedProvider.providerId}-new-${expandedProvider.integrations.length}` ? (
-            <RiLoader4Line className="text-text-soft size-3 shrink-0 animate-spin" aria-hidden />
+            <RiLoader4Line className="text-fg-muted size-3 shrink-0 animate-spin" aria-hidden />
           ) : (
-            <RiAddLine className="text-text-soft size-3 shrink-0" aria-hidden />
+            <RiAddLine className="text-fg-muted size-3 shrink-0" aria-hidden />
           )}
-          <span className="text-text-sub text-label-xs font-medium leading-4">
+          <span className="text-fg-subtle text-label-xs font-medium leading-4">
             Create another {expandedProvider.displayName} integration
           </span>
         </CommandItem>
@@ -383,8 +383,8 @@ export function OutboundProviderSelect({
     <div className={cn('flex w-full flex-col gap-1', !hideLabel && 'min-w-[300px]')}>
       {!hideLabel && (
         <div className="flex items-center gap-px">
-          <span className="text-text-sub text-label-xs font-medium leading-4">Send emails via</span>
-          <span aria-hidden="true" className="text-text-soft ml-0.5 text-[10px]">
+          <span className="text-fg-subtle text-label-xs font-medium leading-4">Send emails via</span>
+          <span aria-hidden="true" className="text-fg-muted ml-0.5 text-[10px]">
             &#9432;
           </span>
         </div>
@@ -398,7 +398,7 @@ export function OutboundProviderSelect({
               aria-label={hideLabel ? 'Send emails via, select email provider' : undefined}
               disabled={isBusy}
               className={cn(
-                'border-stroke-soft bg-bg-white flex h-8 w-full items-center justify-between overflow-hidden rounded-md border px-1.5 py-1 shadow-xs disabled:opacity-60',
+                'border-base bg-base flex h-8 w-full items-center justify-between overflow-hidden rounded-md border px-1.5 py-1 shadow-xs disabled:opacity-60',
                 !hideLabel && 'max-w-[320px]'
               )}
             >
@@ -409,18 +409,18 @@ export function OutboundProviderSelect({
                     providerDisplayName={selected.displayName}
                     className="size-4 shrink-0"
                   />
-                  <span className="text-text-strong text-label-xs truncate font-medium leading-4">
+                  <span className="text-fg-base text-label-xs truncate font-medium leading-4">
                     {selected.displayName}
                   </span>
                   {selected.isDemo ? <DemoBadge /> : null}
                 </div>
               ) : (
-                <span className="text-text-soft text-label-xs font-medium leading-4">Select provider...</span>
+                <span className="text-fg-muted text-label-xs font-medium leading-4">Select provider...</span>
               )}
               {isBusy ? (
-                <RiLoader4Line className="text-text-soft size-3 shrink-0 animate-spin" aria-hidden />
+                <RiLoader4Line className="text-fg-muted size-3 shrink-0 animate-spin" aria-hidden />
               ) : (
-                <RiExpandUpDownLine className="text-text-soft size-3 shrink-0" />
+                <RiExpandUpDownLine className="text-fg-muted size-3 shrink-0" />
               )}
             </button>
           </PopoverTrigger>

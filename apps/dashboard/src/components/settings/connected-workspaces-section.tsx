@@ -59,7 +59,7 @@ export function ConnectedWorkspacesSection() {
 
   return (
     <div>
-      <h1 className="text-label-sm text-text-strong mb-2">Connected workspaces</h1>
+      <h1 className="text-label-sm text-fg-base mb-2">Connected workspaces</h1>
       <CopilotConnectProvider fallback={<ConnectedWorkspacesSkeleton />}>
         <ConnectedWorkspacesContent organizationId={currentOrganization._id} />
       </CopilotConnectProvider>
@@ -127,9 +127,9 @@ function ConnectedWorkspacesContent({ organizationId }: ConnectedWorkspacesConte
           </div>
           {workspaceName && connectedDate ? (
             <span className="text-label-xs">
-              <span className="text-text-sub">{workspaceName} · </span>
-              <span className="text-text-soft">Enabled </span>
-              <span className="text-text-sub">{connectedDate}</span>
+              <span className="text-fg-subtle">{workspaceName} · </span>
+              <span className="text-fg-muted">Enabled </span>
+              <span className="text-fg-subtle">{connectedDate}</span>
             </span>
           ) : null}
         </ActionFade>
@@ -200,8 +200,8 @@ function ConnectedWorkspacesContent({ organizationId }: ConnectedWorkspacesConte
   }
 
   return (
-    <div className="border-stroke-soft divide-stroke-soft divide-y overflow-hidden rounded-xl border">
-      <div className="flex items-center justify-between gap-4 p-3 bg-bg-weak">
+    <div className="border-base divide-base divide-y overflow-hidden rounded-xl border">
+      <div className="flex items-center justify-between gap-4 p-3 bg-subtle">
         <WorkspaceRowLabel />
         <ActionSlot>
           <AnimatePresence mode="wait" initial={false}>
@@ -240,9 +240,9 @@ function WorkspaceRowLabel() {
     <div className="flex flex-col min-w-0 justify-between gap-1">
       <div className="flex items-center gap-1.5">
         <img src={slackIcon} alt="" className="size-4 shrink-0" />
-        <span className="text-label-sm text-text-strong font-medium leading-5">Slack workspace</span>
+        <span className="text-label-sm text-fg-base font-medium leading-5">Slack workspace</span>
       </div>
-      <span className="text-paragraph-xs text-text-soft leading-4">
+      <span className="text-paragraph-xs text-fg-muted leading-4">
         Create and edit workflows directly from Slack via Novu Copilot
       </span>
     </div>
@@ -252,8 +252,8 @@ function WorkspaceRowLabel() {
 function UserLinkRowLabel() {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-label-sm text-text-strong font-medium leading-5">Link your Slack account</span>
-      <span className="text-paragraph-xs text-text-soft leading-4">
+      <span className="text-label-sm text-fg-base font-medium leading-5">Link your Slack account</span>
+      <span className="text-paragraph-xs text-fg-muted leading-4">
         Link your profile for @mentions and message attribution
       </span>
     </div>
@@ -303,8 +303,8 @@ function ActionFade({ children, className }: ActionFadeProps) {
  */
 function ConnectedWorkspacesSkeleton() {
   return (
-    <div className="border-stroke-soft divide-stroke-soft divide-y overflow-hidden rounded-xl border">
-      <div className="flex items-center justify-between gap-4 p-3 bg-bg-weak">
+    <div className="border-base divide-base divide-y overflow-hidden rounded-xl border">
+      <div className="flex items-center justify-between gap-4 p-3 bg-subtle">
         <WorkspaceRowLabel />
         <ActionSlot>
           <Skeleton className="h-7 w-[104px]" />

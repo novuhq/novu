@@ -53,7 +53,7 @@ export function ExternalLink({
         variant="gray"
         size={size}
         underline={underline}
-        className={cn('text-foreground-400', className)}
+        className={cn('text-fg-muted', className)}
         onClick={handleClick}
         trailingIcon={getTrailingIcon()}
         id={id}

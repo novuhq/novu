@@ -565,8 +565,8 @@ export function IntegrationSettings({
       )}
       <div
         className={cn(
-          'text-foreground-600 flex flex-col gap-2',
-          layout !== 'manage' && 'border-neutral-alpha-200 bg-background mx-0 mt-0 rounded-lg border p-3'
+          'text-fg-subtle flex flex-col gap-2',
+          layout !== 'manage' && 'border-neutral-alpha-200 bg-base mx-0 mt-0 rounded-lg border p-3'
         )}
       >
         {isSlackOnboarding && <SlackCredentialsPaste control={control} setValue={setValue} isReadOnly={isReadOnly} />}
@@ -756,7 +756,7 @@ export function IntegrationSettings({
       </LinkButton>
       {canVerifyCredentials &&
         (isCheckingCredentials ? (
-          <output className="text-label-xs text-text-disabled inline-flex items-center gap-1">
+          <output className="text-label-xs text-fg-disabled inline-flex items-center gap-1">
             <VerifyingIndicator />
             {isSavingVerifiedCredentials ? 'Saving…' : 'Verifying…'}
           </output>

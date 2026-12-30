@@ -77,14 +77,14 @@ function QuestionSelect<TValue extends string>({
 
   return (
     <div className="flex max-w-[350px] flex-col gap-1.5">
-      <Label id={labelId} className="text-text-sub cursor-default font-normal">
+      <Label id={labelId} className="text-fg-subtle cursor-default font-normal">
         {label}
       </Label>
       <Select value={value} onValueChange={(next) => onChange(next as TValue)}>
         <SelectTrigger
           size="2xs"
           aria-labelledby={labelId}
-          rightIcon={<RiExpandUpDownLine className="text-text-soft size-4" />}
+          rightIcon={<RiExpandUpDownLine className="text-fg-muted size-4" />}
         >
           <SelectValue placeholder="Select an option" />
         </SelectTrigger>
@@ -111,7 +111,7 @@ function ChannelQuestion({
 
   return (
     <fieldset aria-labelledby={labelId} className="flex flex-col gap-2 border-0 p-0">
-      <Label id={labelId} className="text-text-sub cursor-default font-normal">
+      <Label id={labelId} className="text-fg-subtle cursor-default font-normal">
         Where do you want to connect your agent?
       </Label>
       <div className="flex max-w-[400px] flex-wrap gap-2">
@@ -145,7 +145,7 @@ function InteractionQuestion({
 
   return (
     <fieldset aria-labelledby={labelId} className="flex flex-col gap-2 border-0 p-0">
-      <Label id={labelId} className="text-text-sub cursor-default font-normal">
+      <Label id={labelId} className="text-fg-subtle cursor-default font-normal">
         How should users interact with your agent?
       </Label>
       <div className="flex max-w-[400px] flex-wrap gap-2">
@@ -268,7 +268,7 @@ export function AgentsPersonalizePage() {
       />
 
       <h1 className="text-foreground text-label-lg text-xl font-normal">{PAGE_TITLE}</h1>
-      <p className="text-text-soft text-label-xs mt-2 max-w-[340px] font-normal">
+      <p className="text-fg-muted text-label-xs mt-2 max-w-[340px] font-normal">
         Tell us about the agent you want to connect and how it should reach users.
       </p>
 

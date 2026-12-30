@@ -21,7 +21,7 @@ function WebhookOverrideNotice({
   ignoredSources: WebhookSchemaSourceRef[];
 }) {
   return (
-    <div className="text-text-soft flex items-start gap-1">
+    <div className="text-fg-muted flex items-start gap-1">
       <RiLightbulbLine className="mt-0.5 size-3 shrink-0" />
       <span className="min-w-0 flex-1 text-xs">
         {isIntegrationOverride ? (

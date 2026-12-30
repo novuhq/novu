@@ -32,9 +32,9 @@ export type SendblueSetupGuideProps = {
 
 const SENDBLUE_MANUAL_INSTRUCTIONS = (
   <>
-    In the Sendblue dashboard open <strong className="text-text-sub">API &gt; Webhooks</strong>, add a{' '}
-    <strong className="text-text-sub">receive</strong> webhook using the Callback URL and secret from{' '}
-    <strong className="text-text-sub">Edit credentials</strong> below, then save.
+    In the Sendblue dashboard open <strong className="text-fg-subtle">API &gt; Webhooks</strong>, add a{' '}
+    <strong className="text-fg-subtle">receive</strong> webhook using the Callback URL and secret from{' '}
+    <strong className="text-fg-subtle">Edit credentials</strong> below, then save.
   </>
 );
 
@@ -95,7 +95,7 @@ function SendblueWebhookPanel({
         <button
           type="button"
           onClick={onOpenCredentials}
-          className="text-text-sub hover:text-text-strong w-fit text-label-xs font-medium underline"
+          className="text-fg-subtle hover:text-fg-base w-fit text-label-xs font-medium underline"
         >
           View Callback URL and secret in Edit credentials
         </button>
@@ -124,9 +124,9 @@ function RecipientNotVerifiedPanel({
   onTryAgain: () => void;
 }) {
   return (
-    <div className="border-stroke-weak bg-bg-weak flex w-full flex-col gap-3 rounded-lg border p-3">
-      <p className="text-text-strong text-label-xs font-medium leading-4">You need to message this number first</p>
-      <p className="text-text-soft text-label-xs leading-4">
+    <div className="border-neutral-100 bg-subtle flex w-full flex-col gap-3 rounded-lg border p-3">
+      <p className="text-fg-base text-label-xs font-medium leading-4">You need to message this number first</p>
+      <p className="text-fg-muted text-label-xs leading-4">
         Sendblue only allows replies to numbers that have already texted it. Send a quick message to start the
         conversation, then try again.
       </p>
@@ -140,7 +140,7 @@ function RecipientNotVerifiedPanel({
         <button
           type="button"
           onClick={onTryAgain}
-          className="text-text-sub hover:text-text-strong text-label-xs font-medium underline"
+          className="text-fg-subtle hover:text-fg-base text-label-xs font-medium underline"
         >
           I've sent a message, try again
         </button>
@@ -269,16 +269,16 @@ export function SendblueSetupGuide({
               href={SENDBLUE_DASHBOARD_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-text-sub underline"
+              className="text-fg-subtle underline"
             >
               Sendblue dashboard
             </a>
             {', copy your '}
-            <strong className="text-text-sub">API Key</strong>
+            <strong className="text-fg-subtle">API Key</strong>
             {', '}
-            <strong className="text-text-sub">Secret Key</strong>
+            <strong className="text-fg-subtle">Secret Key</strong>
             {', and one of your registered '}
-            <strong className="text-text-sub">phone numbers</strong>
+            <strong className="text-fg-subtle">phone numbers</strong>
             {' (in E.164 format, e.g. +15551234567), then save them in the credentials form.'}
           </span>
         }
@@ -326,7 +326,7 @@ export function SendblueSetupGuide({
             {fromNumber ? (
               <>
                 {' ('}
-                <strong className="text-text-sub">{fromNumber}</strong>
+                <strong className="text-fg-subtle">{fromNumber}</strong>
                 {')'}
               </>
             ) : null}

@@ -168,15 +168,15 @@ function AuditWebhooksPage({
           <div className="text-label-sm flex items-center gap-1.5">
             <Link
               to={backTo}
-              className="text-text-sub hover:text-text-strong flex items-center gap-1 transition-colors duration-150"
+              className="text-fg-subtle hover:text-fg-base flex items-center gap-1 transition-colors duration-150"
             >
               <RiArrowLeftLine className="size-4" />
               Audit logs
             </Link>
-            <span className="text-text-soft">/</span>
-            <span className="text-text-strong">Webhooks</span>
+            <span className="text-fg-muted">/</span>
+            <span className="text-fg-base">Webhooks</span>
           </div>
-          <p className="text-paragraph-xs text-text-soft">
+          <p className="text-paragraph-xs text-fg-muted">
             Only for audit events, across your organization. Separate from your <EnvironmentWebhooksLink />, which send
             each environment's notification events, such as message delivered.{' '}
             <a href={AUDIT_WEBHOOKS_DOCS_URL} target="_blank" rel="noopener noreferrer" className={INLINE_LINK_CLASS}>
@@ -191,7 +191,7 @@ function AuditWebhooksPage({
       <div
         key={state}
         className={cn(
-          'border-stroke-soft bg-bg-white flex flex-1 flex-col overflow-hidden rounded-lg border',
+          'border-base bg-base flex flex-1 flex-col overflow-hidden rounded-lg border',
           'animate-in fade-in-0 duration-150 ease-out motion-reduce:animate-none'
         )}
       >
@@ -245,7 +245,7 @@ function GateScreen({ state }: { state: GateState }) {
 
   return (
     <div className="flex flex-1 items-center justify-center">
-      <RiLoaderLine className="text-text-soft size-5 animate-spin" />
+      <RiLoaderLine className="text-fg-muted size-5 animate-spin" />
     </div>
   );
 }
@@ -261,8 +261,8 @@ function AuditWebhookPortal({ token, path }: { token: AuditWebhookPortalToken; p
 function PortalError({ message, onRetry }: { message?: string; onRetry: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-      <p className="text-label-sm text-text-strong">Couldn’t open audit webhooks</p>
-      {message && <p className="text-paragraph-xs text-text-soft">{message}</p>}
+      <p className="text-label-sm text-fg-base">Couldn’t open audit webhooks</p>
+      {message && <p className="text-paragraph-xs text-fg-muted">{message}</p>}
       <Button variant="secondary" mode="outline" size="xs" onClick={onRetry}>
         Try again
       </Button>
@@ -281,12 +281,12 @@ function SetUpAuditWebhooks({
 }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <span className="border-stroke-soft bg-bg-weak text-text-sub flex size-10 items-center justify-center rounded-lg border">
+      <span className="border-base bg-subtle text-fg-subtle flex size-10 items-center justify-center rounded-lg border">
         <RiWebhookLine className="size-5" />
       </span>
       <div className="flex max-w-[340px] flex-col gap-1">
-        <h3 className="text-label-md text-text-strong">Audit log webhooks</h3>
-        <p className="text-paragraph-sm text-text-soft">
+        <h3 className="text-label-md text-fg-base">Audit log webhooks</h3>
+        <p className="text-paragraph-sm text-fg-muted">
           Send each audit event to Splunk, Datadog or your own URL. Separate from your <EnvironmentWebhooksLink />,
           which send each environment's notification events, such as message delivered.
         </p>

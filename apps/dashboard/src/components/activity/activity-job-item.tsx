@@ -58,14 +58,14 @@ export function ActivityJobItem({ job, isFirst, isLast }: ActivityJobItemProps) 
                 {getJobIcon(job)}
               </div>
             </div>
-            <span className="text-foreground-950 text-xs capitalize">{getJobDisplayLabel(job)}</span>
+            <span className="text-fg-base text-xs capitalize">{getJobDisplayLabel(job)}</span>
           </div>
 
           <Button
             variant="secondary"
             mode="ghost"
             size="xs"
-            className="text-foreground-600 mt-0! h-5 gap-0 p-0 leading-[12px] hover:bg-transparent"
+            className="text-fg-subtle mt-0! h-5 gap-0 p-0 leading-[12px] hover:bg-transparent"
           >
             Show more
             <ChevronDown className={cn('ml-1 h-4 w-4 transition-transform', isExpanded && 'rotate-180')} />
@@ -75,7 +75,7 @@ export function ActivityJobItem({ job, isFirst, isLast }: ActivityJobItemProps) 
         {!isExpanded && (
           <CardContent className="rounded-lg bg-neutral-50 p-2">
             <div className="flex items-center justify-between">
-              <TruncatedText className="text-foreground-400 max-w-[300px] pr-2 text-xs">
+              <TruncatedText className="text-fg-muted max-w-[300px] pr-2 text-xs">
                 {getStatusMessage(job)}
               </TruncatedText>
               <Badge variant="lighter" color="gray" size="sm" className="whitespace-nowrap">
@@ -130,7 +130,7 @@ function getStatusMessage(job: IActivityJob): string | React.ReactNode {
         {lastExecutionDetail.raw ? (
           <TraceTooltip message={lastExecutionDetail.detail} raw={lastExecutionDetail.raw} variant="info" />
         ) : (
-          <span className={job.status === JobStatusEnum.FAILED ? 'text-destructive' : 'text-text-soft'}>
+          <span className={job.status === JobStatusEnum.FAILED ? 'text-fg-error' : 'text-fg-muted'}>
             <TruncatedText>{lastExecutionDetail.detail}</TruncatedText>
           </span>
         )}
@@ -239,14 +239,14 @@ function TraceTooltip({
     <Tooltip>
       <TooltipTrigger asChild>
         <button type="button" className="flex items-center gap-1 text-left hover:cursor-default">
-          <span className={cn('text-destructive', variant === 'error' ? 'text-destructive' : 'text-text-soft')}>
+          <span className={cn('text-fg-error', variant === 'error' ? 'text-fg-error' : 'text-fg-muted')}>
             {message}
           </span>
-          <Info className={cn('h-3 w-3 shrink-0', variant === 'error' ? 'text-destructive' : 'text-text-soft')} />
+          <Info className={cn('h-3 w-3 shrink-0', variant === 'error' ? 'text-fg-error' : 'text-fg-muted')} />
         </button>
       </TooltipTrigger>
       <TooltipContent side="right" className="max-w-[400px] border border-neutral-200 bg-white p-3 shadow-lg">
-        <pre className="text-foreground-700 max-h-[300px] w-full overflow-auto rounded bg-neutral-50 p-2 font-mono text-xs">
+        <pre className="text-neutral-700 max-h-[300px] w-full overflow-auto rounded bg-neutral-50 p-2 font-mono text-xs">
           <JsonWithHiddenValues text={formatJSONString(raw)} />
         </pre>
       </TooltipContent>
@@ -259,7 +259,7 @@ const JOB_COLOR_CLASSES: Record<ProviderColorToken, { border: string; text: stri
   stable: { border: 'border-stable', text: 'text-stable' },
   information: { border: 'border-information', text: 'text-information' },
   feature: { border: 'border-feature', text: 'text-feature' },
-  destructive: { border: 'border-destructive', text: 'text-destructive' },
+  destructive: { border: 'border-error', text: 'text-fg-error' },
   verified: { border: 'border-verified', text: 'text-verified' },
   alert: { border: 'border-alert', text: 'text-alert' },
   highlighted: { border: 'border-highlighted', text: 'text-highlighted' },
@@ -283,13 +283,13 @@ function getJobClasses(status: JobStatusEnum) {
     case JobStatusEnum.COMPLETED:
       return 'text-success';
     case JobStatusEnum.FAILED:
-      return 'text-destructive';
+      return 'text-fg-error';
     case JobStatusEnum.DELAYED:
       return 'text-warning';
     case JobStatusEnum.MERGED:
-      return 'text-neutral-300';
+      return 'text-fg-disabled';
     default:
-      return 'text-neutral-300';
+      return 'text-fg-disabled';
   }
 }
 
@@ -317,7 +317,7 @@ function JobDetails({ job }: { job: IActivityJob }) {
                   <RiCheckboxCircleLine className="text-success h-4 w-4 shrink-0" />
                   <div className="flex items-center gap-2 truncate">
                     <span className="truncate text-xs text-neutral-500">{event.type}</span>
-                    <span className="text-xs text-neutral-400">
+                    <span className="text-xs text-fg-muted">
                       {`${format(new Date(job.updatedAt), 'HH:mm')} UTC`}
                     </span>
                   </div>

@@ -137,12 +137,12 @@ export const DigestDelayTabs = ({ isDigest = true }: { isDigest?: boolean }) => 
             </TabsList>
           </div>
           <Separator className="before:bg-neutral-100" />
-          <div className="bg-background flex flex-col gap-2 rounded-b-lg p-2">
+          <div className="bg-base flex flex-col gap-2 rounded-b-lg p-2">
             <TabsContent value={REGULAR_TYPE} className="m-0">
               <RegularType isReadOnly={isReadOnly} isDigest={isDigest} />
               {isDigest && (
                 <>
-                  <Separator className="my-2 stroke-stroke-weak" />
+                  <Separator className="my-2 stroke-neutral-100" />
                   <LookbackWindow isReadOnly={isReadOnly} />
                 </>
               )}

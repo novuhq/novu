@@ -28,7 +28,7 @@ export const FixedThrottle = () => {
 
   return (
     <div className="flex items-center justify-between">
-      <span className="text-foreground-600 text-xs font-medium">Throttle for</span>
+      <span className="text-fg-subtle text-xs font-medium">Throttle for</span>
       <AmountInput
         fields={{ inputKey: AMOUNT_KEY, selectKey: UNIT_KEY }}
         options={THROTTLE_TIME_UNIT_OPTIONS}

@@ -46,8 +46,8 @@ export function HiddenAvatar({ size = 32, className }: HiddenAvatarProps) {
       aria-hidden
       className={cn('shrink-0 rounded-full', SIZE_CLASS_NAMES[size], className)}
     >
-      <circle cx="16" cy="16" r="15.5" className="fill-bg-weak stroke-stroke-weak" />
-      <path d={DITHER_PATH} className="fill-faded-base" opacity={0.6} />
+      <circle cx="16" cy="16" r="15.5" className="fill-bg-subtle stroke-neutral-100" />
+      <path d={DITHER_PATH} className="fill-neutral-500" opacity={0.6} />
     </svg>
   );
 }

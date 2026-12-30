@@ -18,8 +18,8 @@ export function OnboardingStepHeader({ current, total, onBack, className }: Onbo
       disabled={!onBack}
       className={cn('mb-5 flex cursor-pointer items-center gap-0.5 disabled:cursor-default', className)}
     >
-      <RiArrowLeftSLine className="text-text-sub size-4" />
-      <span className="text-text-sub text-xs">
+      <RiArrowLeftSLine className="text-fg-subtle size-4" />
+      <span className="text-fg-subtle text-xs">
         {current}/{total}
       </span>
     </button>

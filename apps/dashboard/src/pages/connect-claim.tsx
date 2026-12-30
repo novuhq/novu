@@ -188,27 +188,27 @@ function ConnectClaimContent({ token }: { token: string | null }) {
           <img src="/images/novu-logo-dark.svg" className="w-24" alt="Novu" />
 
           <div className="flex w-full flex-col items-center gap-3">
-            <h1 className="text-label-sm text-text-strong text-center font-medium tracking-[-0.084px]">
+            <h1 className="text-label-sm text-fg-base text-center font-medium tracking-[-0.084px]">
               Keep the agent you just built
             </h1>
-            <p className="text-label-xs text-text-sub text-center">
+            <p className="text-label-xs text-fg-subtle text-center">
               We'll move your agent, its connected channel, and your conversation into your new Development environment.
               The agent picks the conversation back up right where it left off.
             </p>
           </div>
 
           {reason ? (
-            <div className="text-text-sub flex w-full items-start gap-2 rounded-lg border border-dashed border-stroke-soft p-3 text-label-xs">
+            <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xs">
               <span>{reason}</span>
             </div>
           ) : setupError ? (
             <div className="flex w-full flex-col gap-3">
-              <div className="text-text-sub flex w-full items-start gap-2 rounded-lg border border-dashed border-stroke-soft p-3 text-label-xs">
+              <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xs">
                 <span>{setupError}</span>
               </div>
               <button
                 type="button"
-                className="text-label-xs text-text-strong w-full rounded-lg border border-stroke-soft px-3 py-2 font-medium"
+                className="text-label-xs text-fg-base w-full rounded-lg border border-base px-3 py-2 font-medium"
                 onClick={() => {
                   setEnvironmentSetupError(null);
                   setIsEnvironmentReady(false);
@@ -238,19 +238,19 @@ function ConnectClaimContent({ token }: { token: string | null }) {
             </div>
           ) : claimError ? (
             <div className="flex w-full flex-col gap-3">
-              <div className="text-text-sub flex w-full items-start gap-2 rounded-lg border border-dashed border-stroke-soft p-3 text-label-xs">
+              <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xs">
                 <span>{claimError}</span>
               </div>
               <button
                 type="button"
-                className="text-label-xs text-text-strong w-full rounded-lg border border-stroke-soft px-3 py-2 font-medium"
+                className="text-label-xs text-fg-base w-full rounded-lg border border-base px-3 py-2 font-medium"
                 onClick={handleRetry}
               >
                 Try again
               </button>
             </div>
           ) : (
-            <div className="text-text-sub flex w-full items-center justify-center gap-2 p-3 text-label-xs">
+            <div className="text-fg-subtle flex w-full items-center justify-center gap-2 p-3 text-label-xs">
               <RiLoader4Line className="size-4 shrink-0 animate-spin" />
               <span>Setting up your agent…</span>
             </div>

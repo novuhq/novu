@@ -39,15 +39,15 @@ export function ActivityTableRow({ activity, isSelected, onClick, onAskCopilot, 
       <TableCell className="p-1.5">
         <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-col">
-            <span className="text-foreground-950 text-label-xs flex items-center gap-1">
+            <span className="text-fg-base text-label-xs flex items-center gap-1">
               <div className="relative flex items-center justify-center gap-0.5">
                 <ActivityStatusBadge jobs={activity.jobs} />
               </div>
               {activity.template?.name || 'Deleted workflow'}
             </span>
-            <span className="text-foreground-400 text-[10px] leading-[14px]">
+            <span className="text-fg-muted text-[10px] leading-[14px]">
               <div
-                className="bg-bg-weak font-code inline-block rounded-sm px-1.5"
+                className="bg-subtle font-code inline-block rounded-sm px-1.5"
                 title={`${activity.transactionId}${subscriberDisplay ? ` • ${subscriberDisplay}` : ''}`}
               >
                 {truncatedTransactionId}
@@ -64,7 +64,7 @@ export function ActivityTableRow({ activity, isSelected, onClick, onAskCopilot, 
                 event.stopPropagation();
                 onAskCopilot(activity);
               }}
-              className="ml-auto flex size-6 shrink-0 items-center justify-center rounded-md opacity-0 transition-opacity hover:bg-bg-soft focus-visible:opacity-100 group-hover:opacity-100"
+              className="ml-auto flex size-6 shrink-0 items-center justify-center rounded-md opacity-0 transition-opacity hover:bg-neutral-200 focus-visible:opacity-100 group-hover:opacity-100"
             >
               <BroomSparkle className="size-3.5" />
             </button>
@@ -73,7 +73,7 @@ export function ActivityTableRow({ activity, isSelected, onClick, onAskCopilot, 
       </TableCell>
 
       <TableCell className="flex flex-col p-1.5 text-right">
-        <span className="text-text-soft font-code mb-0.5 text-[11px] font-normal leading-normal">
+        <span className="text-fg-muted font-code mb-0.5 text-[11px] font-normal leading-normal">
           {formatDateSimple(activity.createdAt)}
         </span>
         <div className="ml-auto gap-1 text-right">

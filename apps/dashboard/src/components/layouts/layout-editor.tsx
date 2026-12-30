@@ -60,8 +60,8 @@ export const LayoutEditor = () => {
       <ResizableLayout autoSaveId="layout-editor-page-layout">
         <ResizableLayout.ContextPanel>
           <PanelHeader icon={RiCodeBlock} title="Preview sandbox" className="p-3" />
-          <div className="bg-bg-weak flex-1 overflow-hidden">
-            <div className="h-full overflow-y-auto bg-bg-white">
+          <div className="bg-subtle flex-1 overflow-hidden">
+            <div className="h-full overflow-y-auto bg-base">
               <LayoutPreviewContextPanel />
             </div>
           </div>
@@ -104,7 +104,7 @@ export const LayoutEditor = () => {
                             </div>
                           </div>
                           <div className="space-y-2">
-                            <h3 className="text-base font-medium text-neutral-600">Step editor unavailable</h3>
+                            <h3 className="text-base font-medium text-fg-subtle">Step editor unavailable</h3>
                             <p className="text-sm leading-relaxed text-neutral-500">
                               Step editing is only available in development environments. Switch to a development
                               environment to modify this step.
@@ -146,7 +146,7 @@ export const LayoutEditor = () => {
                 </PanelHeader>
                 <div className="flex-1 overflow-hidden">
                   <div
-                    className="bg-bg-weak relative h-full overflow-y-auto p-3"
+                    className="bg-subtle relative h-full overflow-y-auto p-3"
                     style={{
                       backgroundImage: 'radial-gradient(circle, hsl(var(--neutral-alpha-100)) 1px, transparent 1px)',
                       backgroundSize: '20px 20px',

@@ -7,7 +7,7 @@ export function SdkBanner() {
         <RiInformation2Line className="text-warning size-4 font-medium" />
         <span className="text-xs">Step configuration is only available via our SDKs currently.</span>
       </div>
-      <span className="text-foreground-600 text-xs">
+      <span className="text-fg-subtle text-xs">
         We're bringing support for all step types to the dashboard. In the meantime, you can continue to use our{' '}
         <a
           href="https://docs.novu.co/framework/typescript/overview"

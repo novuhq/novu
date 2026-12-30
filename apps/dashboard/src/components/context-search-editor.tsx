@@ -76,10 +76,10 @@ export function ContextSearchEditor({ value, onUpdate, schema, error }: ContextS
             <div className="flex flex-col items-start gap-0.5">
               <div className="flex items-center gap-2">
                 <span className="font-medium">{originalContext.id}</span>
-                <span className="text-xs text-foreground-400">({originalContext.type})</span>
+                <span className="text-xs text-fg-muted">({originalContext.type})</span>
               </div>
               {originalContext.data && Object.keys(originalContext.data).length > 0 && (
-                <span className="text-xs text-foreground-400">{Object.keys(originalContext.data).join(', ')}</span>
+                <span className="text-xs text-fg-muted">{Object.keys(originalContext.data).join(', ')}</span>
               )}
             </div>
           );
@@ -92,7 +92,7 @@ export function ContextSearchEditor({ value, onUpdate, schema, error }: ContextS
           className={ACCORDION_STYLES.jsonViewer}
           schema={schema}
         />
-        {error && <p className="text-destructive text-xs">{error}</p>}
+        {error && <p className="text-fg-error text-xs">{error}</p>}
       </div>
     </div>
   );

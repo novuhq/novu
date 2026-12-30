@@ -66,7 +66,7 @@ function getRoleBadgeStyle(role: string): string {
     case MemberRoleEnum.AUTHOR:
       return 'bg-purple-100 text-purple-700';
     default:
-      return 'bg-neutral-100 text-foreground-700';
+      return 'bg-neutral-100 text-neutral-700';
   }
 }
 
@@ -285,21 +285,21 @@ function MemberListItem({
           {member.user.image ? (
             <img src={member.user.image} alt={member.user.name} className="h-full w-full object-cover" />
           ) : (
-            <AvatarFallback className="bg-neutral-100 text-foreground-700 text-sm font-medium">
+            <AvatarFallback className="bg-neutral-100 text-neutral-700 text-sm font-medium">
               {getInitials(member.user.name)}
             </AvatarFallback>
           )}
         </Avatar>
         <div className="flex flex-col">
-          <span className="text-sm font-medium text-foreground-950">
+          <span className="text-sm font-medium text-fg-base">
             {member.user.name}
-            {isCurrentUser && <span className="ml-1.5 text-foreground-600">(You)</span>}
+            {isCurrentUser && <span className="ml-1.5 text-fg-subtle">(You)</span>}
           </span>
-          <span className="text-xs text-foreground-600">{member.user.email}</span>
+          <span className="text-xs text-fg-subtle">{member.user.email}</span>
         </div>
       </div>
       <div className="flex items-center gap-3">
-        {isPending && <RiLoader4Line className="size-4 animate-spin text-foreground-600" />}
+        {isPending && <RiLoader4Line className="size-4 animate-spin text-fg-subtle" />}
         <MemberRoleControl
           member={member}
           roleOptions={roleOptions}
@@ -316,7 +316,7 @@ function MemberListItem({
             disabled={isPending}
             className="h-8 w-8 p-0"
           >
-            <RiDeleteBinLine className="size-4 text-destructive" />
+            <RiDeleteBinLine className="size-4 text-fg-error" />
           </Button>
         )}
       </div>
@@ -345,17 +345,17 @@ function InvitationListItem({
     >
       <div className="flex items-center gap-3">
         <Avatar className="h-10 w-10">
-          <AvatarFallback className="bg-neutral-100 text-foreground-700 text-sm font-medium">
+          <AvatarFallback className="bg-neutral-100 text-neutral-700 text-sm font-medium">
             {getInitials(invitation.email)}
           </AvatarFallback>
         </Avatar>
         <div className="flex flex-col">
-          <span className="text-sm font-medium text-foreground-950">{invitation.email}</span>
-          <span className="text-xs text-foreground-600">Pending invitation</span>
+          <span className="text-sm font-medium text-fg-base">{invitation.email}</span>
+          <span className="text-xs text-fg-subtle">Pending invitation</span>
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-foreground-700">
+        <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-700">
           {getRoleLabel(invitation.role)}
         </span>
         {canManageMembers && (
@@ -370,7 +370,7 @@ function InvitationListItem({
             {isCancelling ? (
               <RiLoader4Line className="size-4 animate-spin" />
             ) : (
-              <RiCloseLine className="size-4 text-foreground-600" />
+              <RiCloseLine className="size-4 text-fg-subtle" />
             )}
           </Button>
         )}
@@ -383,8 +383,8 @@ function LeaveOrganizationSection({ isSoleOwner, onLeave }: { isSoleOwner: boole
   return (
     <div className="flex items-center justify-between gap-4 rounded-lg border border-neutral-200 bg-white p-4">
       <div className="flex flex-col">
-        <h3 className="text-sm font-medium text-foreground-950">Leave organization</h3>
-        <p className="mt-1 text-xs text-foreground-600">
+        <h3 className="text-sm font-medium text-fg-base">Leave organization</h3>
+        <p className="mt-1 text-xs text-fg-subtle">
           {isSoleOwner
             ? 'You are the only owner. Make another member an Owner first.'
             : 'Remove yourself from this organization.'}
@@ -670,7 +670,7 @@ export function TeamMembers(_props: { appearance?: ClerkAppearanceTheme }) {
   if (isLoading && !organizationData) {
     return (
       <div className="flex items-center justify-center py-12">
-        <RiLoader4Line className="size-6 animate-spin text-foreground-600" />
+        <RiLoader4Line className="size-6 animate-spin text-fg-subtle" />
       </div>
     );
   }
@@ -690,12 +690,12 @@ export function TeamMembers(_props: { appearance?: ClerkAppearanceTheme }) {
   return (
     <div className="space-y-6">
       <div className="border-b border-neutral-100 pb-4">
-        <h2 className="text-lg font-semibold text-foreground-950">
-          Members <span className="text-foreground-600">({members.length})</span>
+        <h2 className="text-lg font-semibold text-fg-base">
+          Members <span className="text-fg-subtle">({members.length})</span>
         </h2>
-        <p className="mt-1 text-sm text-foreground-600">Manage who has access to this organization</p>
+        <p className="mt-1 text-sm text-fg-subtle">Manage who has access to this organization</p>
         {canManageMembers && !isRbacEnabled && (
-          <p className="mt-1 text-xs text-foreground-600">
+          <p className="mt-1 text-xs text-fg-subtle">
             Role-based access control is off, so every member has full access. Author and Viewer roles become available
             when it is enabled.
           </p>
@@ -705,8 +705,8 @@ export function TeamMembers(_props: { appearance?: ClerkAppearanceTheme }) {
       {canManageMembers && (
         <div className="rounded-lg border border-neutral-200 bg-white p-4">
           <div className="mb-4 flex items-center gap-2">
-            <RiUserAddLine className="size-5 text-foreground-600" />
-            <h3 className="text-sm font-medium text-foreground-950">Invite new member</h3>
+            <RiUserAddLine className="size-5 text-fg-subtle" />
+            <h3 className="text-sm font-medium text-fg-base">Invite new member</h3>
           </div>
 
           <form onSubmit={handleInvite} className="space-y-3">
@@ -761,9 +761,7 @@ export function TeamMembers(_props: { appearance?: ClerkAppearanceTheme }) {
                 )}
               </Button>
             </div>
-            <p className="text-xs text-foreground-600">
-              An invitation link will be generated and copied to your clipboard
-            </p>
+            <p className="text-xs text-fg-subtle">An invitation link will be generated and copied to your clipboard</p>
           </form>
         </div>
       )}
@@ -775,12 +773,12 @@ export function TeamMembers(_props: { appearance?: ClerkAppearanceTheme }) {
             className="flex w-full items-center justify-between p-4 text-left transition-colors hover:bg-neutral-50"
           >
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-medium text-foreground-950">
-                Pending Invitations <span className="text-foreground-600">({pendingInvitations.length})</span>
+              <h3 className="text-sm font-medium text-fg-base">
+                Pending Invitations <span className="text-fg-subtle">({pendingInvitations.length})</span>
               </h3>
             </div>
             <RiArrowDownSLine
-              className={`size-5 text-foreground-600 transition-transform ${showPendingInvites ? 'rotate-180' : ''}`}
+              className={`size-5 text-fg-subtle transition-transform ${showPendingInvites ? 'rotate-180' : ''}`}
             />
           </button>
 
@@ -830,7 +828,7 @@ export function TeamMembers(_props: { appearance?: ClerkAppearanceTheme }) {
 
           {members.length === 0 && (
             <div className="py-8 text-center">
-              <p className="text-sm text-foreground-600">No members found</p>
+              <p className="text-sm text-fg-subtle">No members found</p>
             </div>
           )}
         </div>

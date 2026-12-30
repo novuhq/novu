@@ -119,7 +119,7 @@ export const VariableList = () => {
           <TableBody>
             {hasNoResults && (
               <TableRow>
-                <TableCell colSpan={4} className="text-text-soft py-10 text-center text-sm">
+                <TableCell colSpan={4} className="text-fg-muted py-10 text-center text-sm">
                   {debouncedSearch ? 'No variables match your search.' : 'No variables yet. Create your first one.'}
                 </TableCell>
               </TableRow>

@@ -80,16 +80,13 @@ export function PayloadSchemaPreview({
   }, [focusPath, scrollNonce, expandedGaps, lineDiff, focus, scrollPaneRef]);
 
   return (
-    <div
-      ref={rootRef}
-      className="mt-1 flex min-w-0 flex-col gap-2.5 rounded-lg border border-stroke-soft bg-bg-white p-3"
-    >
+    <div ref={rootRef} className="mt-1 flex min-w-0 flex-col gap-2.5 rounded-lg border border-base bg-base p-3">
       {note && (
-        <div className="flex items-center gap-2 rounded-md bg-bg-muted px-2.5 py-[7px]">
+        <div className="flex items-center gap-2 rounded-md bg-neutral-100 px-2.5 py-[7px]">
           <span className="flex size-4 shrink-0 items-center justify-center">
             <TriangleAlert className="size-3.5 text-warning-base" />
           </span>
-          <p className="text-label-xs text-text-sub">{note}</p>
+          <p className="text-label-xs text-fg-subtle">{note}</p>
         </div>
       )}
 
@@ -101,7 +98,7 @@ export function PayloadSchemaPreview({
       )}
 
       {hasLineChanges && (
-        <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-stroke-weak bg-bg-weak p-1.5">
+        <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-neutral-100 bg-subtle p-1.5">
           <div className="flex gap-1.5">
             <EnvironmentHeader name={environmentNames.target} tone="feature" />
             <EnvironmentHeader name={environmentNames.source} tone="warning" />
@@ -136,9 +133,9 @@ export function PayloadSchemaPreview({
 
 function ValidationValue({ name, enabled }: { name: string; enabled: boolean }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md bg-bg-muted px-2.5 py-1.5">
-      <span className="truncate text-label-xs text-text-soft">{name}</span>
-      <span className="shrink-0 text-label-xs text-text-strong">{enabled ? 'Validation on' : 'Validation off'}</span>
+    <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md bg-neutral-100 px-2.5 py-1.5">
+      <span className="truncate text-label-xs text-fg-muted">{name}</span>
+      <span className="shrink-0 text-label-xs text-fg-base">{enabled ? 'Validation on' : 'Validation off'}</span>
     </div>
   );
 }
@@ -156,7 +153,7 @@ export function EnvironmentHeader({ name, tone }: { name: string; tone: 'feature
       >
         <RiTerminalFill className="size-4" />
       </span>
-      <span className="truncate text-label-xs text-text-strong">{name}</span>
+      <span className="truncate text-label-xs text-fg-base">{name}</span>
     </div>
   );
 }
@@ -217,14 +214,14 @@ export function DiffColumn({
 }) {
   if (emptyLabel) {
     return (
-      <div className="flex min-h-24 min-w-0 flex-1 items-center justify-center self-stretch rounded-md border border-stroke-soft bg-bg-white p-3">
-        <span className="text-center text-paragraph-xs text-text-soft">{emptyLabel}</span>
+      <div className="flex min-h-24 min-w-0 flex-1 items-center justify-center self-stretch rounded-md border border-base bg-base p-3">
+        <span className="text-center text-paragraph-xs text-fg-muted">{emptyLabel}</span>
       </div>
     );
   }
 
   return (
-    <div className="min-w-0 flex-1 overflow-x-auto rounded-md border border-stroke-soft bg-bg-white">
+    <div className="min-w-0 flex-1 overflow-x-auto rounded-md border border-base bg-base">
       <div className="w-max min-w-full">
         {blocks.map((block) => {
           if (block.kind === 'gap' && !expandedGaps.has(block.id)) {
@@ -255,7 +252,7 @@ function sideLine(row: DiffRow, side: DiffSide): DiffLine | null {
 }
 
 function lineBackground(line: DiffLine | null): string {
-  if (!line) return 'bg-bg-weak';
+  if (!line) return 'bg-subtle';
 
   switch (line.type) {
     case 'removed':
@@ -298,13 +295,13 @@ function DiffCell({
       <span
         className={cn(
           'flex w-[30px] shrink-0 items-center justify-center tracking-[-0.24px]',
-          changed ? 'text-text-sub' : 'text-text-soft'
+          changed ? 'text-fg-subtle' : 'text-fg-muted'
         )}
       >
         {line?.lineNumber}
       </span>
       <span className="relative min-w-0 flex-1 pl-[39px] pr-3 leading-6">
-        {changed && <span className="absolute left-2 text-text-sub">{marker}</span>}
+        {changed && <span className="absolute left-2 text-fg-subtle">{marker}</span>}
         {line && <JsonLineText text={line.text} />}
       </span>
     </div>
@@ -316,7 +313,7 @@ function GapRow({ count, onExpand }: { count: number; onExpand: () => void }) {
     <button
       type="button"
       onClick={onExpand}
-      className="flex h-6 w-full bg-bg-weak font-code text-xs text-text-sub hover:text-text-strong"
+      className="flex h-6 w-full bg-subtle font-code text-xs text-fg-subtle hover:text-fg-base"
     >
       <span className="w-[30px] shrink-0" />
       <span className="whitespace-pre pl-[39px] pr-3 leading-6">{`⋯  ${count} unchanged lines`}</span>
@@ -331,8 +328,8 @@ function JsonValueText({ value, isPropertyValue }: { value: string; isPropertyVa
 
   return (
     <>
-      <span className={isPunctuation ? 'text-text-sub' : 'text-text-strong'}>{body}</span>
-      {hasComma && <span className="text-text-sub">,</span>}
+      <span className={isPunctuation ? 'text-fg-subtle' : 'text-fg-base'}>{body}</span>
+      {hasComma && <span className="text-fg-subtle">,</span>}
     </>
   );
 }
@@ -441,7 +438,7 @@ function JsonLineText({ text }: { text: string }) {
     <span className="whitespace-pre">
       <span>{indent}</span>
       <span className="text-feature-base">{key}</span>
-      <span className="text-text-sub">{separator}</span>
+      <span className="text-fg-subtle">{separator}</span>
       <JsonValueText value={value} isPropertyValue />
     </span>
   );

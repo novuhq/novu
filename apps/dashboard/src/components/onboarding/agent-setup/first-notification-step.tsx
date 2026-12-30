@@ -14,7 +14,7 @@ const DARK_BUTTON =
 // The neutral button of the prompt card.
 const NEUTRAL_BUTTON_STYLE = {
   backgroundImage:
-    'linear-gradient(180deg, #ffffff29 0%, #ffffff00 100%), linear-gradient(90deg, #0e121b 0%, #0e121b 100%)',
+    'linear-gradient(180deg, #ffffff29 0%, #ffffff00 100%), linear-gradient(90deg, #18181b 0%, #18181b 100%)',
 } as const;
 
 function TerminalCommand({
@@ -40,7 +40,7 @@ function TerminalCommand({
   return (
     <div className="flex h-[120px] w-full max-w-[400px] flex-col overflow-hidden rounded-lg bg-[#0a0a0ae6] shadow-[inset_0_0_0_1px_#18181b,inset_0_0_0_1.5px_#ffffff0d]">
       <div className="flex shrink-0 items-center justify-between py-2 pl-4 pr-2">
-        <span className="text-xs font-medium leading-4 text-[#99a0ae]">Terminal</span>
+        <span className="text-xs font-medium leading-4 text-fg-muted">Terminal</span>
         <button
           type="button"
           onClick={handleCopy}
@@ -55,7 +55,7 @@ function TerminalCommand({
           className="flex size-5 items-center justify-center rounded hover:bg-[#ffffff14] disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white"
         >
           {isCopied ? (
-            <RiCheckLine className="size-3.5 text-[#99a0ae]" />
+            <RiCheckLine className="size-3.5 text-fg-muted" />
           ) : (
             <img src={`${ASSETS}/terminal-copy.svg`} alt="" className="size-[13px]" />
           )}
@@ -64,7 +64,7 @@ function TerminalCommand({
       <div className="relative mx-1 mb-1 min-h-0 flex-1 overflow-hidden rounded-lg border border-[#2e2e2ee6] bg-[#171717e6]">
         {/* The command is longer than the block. It scrolls, and the copy button takes all of it. */}
         <div className="font-code flex size-full gap-2 overflow-auto p-2 text-xs leading-4 tracking-[-0.02em] [scrollbar-width:none]">
-          <span aria-hidden className="shrink-0 text-[#525866]">
+          <span aria-hidden className="shrink-0 text-fg-subtle">
             ❯
           </span>
           <pre className="font-code h-max pb-3 pr-6 text-white">{command}</pre>
@@ -112,7 +112,7 @@ export function SendFirstNotification({ state }: { state: FirstNotificationState
         </button>
         <span
           aria-live="polite"
-          className={cn('text-xs font-medium leading-4', status?.isError ? 'text-[#fb3748]' : 'text-[#99a0ae]')}
+          className={cn('text-xs font-medium leading-4', status?.isError ? 'text-[#fb3748]' : 'text-fg-muted')}
         >
           {status?.text}
         </span>
@@ -169,11 +169,11 @@ export function DeliveredFirstNotification({
           </span>
           Success
         </span>
-        <span aria-hidden className="text-[#99a0ae]">
+        <span aria-hidden className="text-fg-muted">
           ·
         </span>
-        <span className="text-[#99a0ae]">
-          Last event received <span className="text-[#525866]">{formatDeliveredAgo(delivered.deliveredAt, now)}</span>
+        <span className="text-fg-muted">
+          Last event received <span className="text-fg-subtle">{formatDeliveredAgo(delivered.deliveredAt, now)}</span>
         </span>
       </div>
       <div className="flex flex-col items-start gap-3 py-4">
@@ -187,11 +187,11 @@ export function DeliveredFirstNotification({
           <img src={`${ASSETS}/arrow-right-white.svg`} alt="" className="size-4 shrink-0" />
         </button>
         <div className="flex items-center gap-2 text-xs font-medium leading-4">
-          <span className="text-[#525866]">Next step:</span>
+          <span className="text-fg-subtle">Next step:</span>
           <button
             type="button"
             onClick={handleConnectMcp}
-            className={cn('flex items-center gap-1 rounded text-[#0e121b] hover:underline', FOCUS_RING)}
+            className={cn('flex items-center gap-1 rounded text-fg-base hover:underline', FOCUS_RING)}
           >
             Connect the Novu MCP
             <img src={`${ASSETS}/arrow-right.svg`} alt="" className="size-5 shrink-0" />

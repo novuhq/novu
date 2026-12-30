@@ -91,11 +91,11 @@ export function ChangeNote({
   className?: string;
 }) {
   return (
-    <div className={cn('flex items-start gap-2 rounded-md bg-bg-muted px-2.5 py-[7px]', className)}>
+    <div className={cn('flex items-start gap-2 rounded-md bg-neutral-100 px-2.5 py-[7px]', className)}>
       <span className="flex size-4 shrink-0 items-center justify-center">
         <Icon className={cn('size-3.5', tone === 'error' ? 'text-error-base' : 'text-warning-base')} />
       </span>
-      <p className="text-label-xs text-text-sub">{text}</p>
+      <p className="text-label-xs text-fg-subtle">{text}</p>
     </div>
   );
 }

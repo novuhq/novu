@@ -23,24 +23,24 @@ type HelpRowProps = {
   onSelect: () => void;
 };
 
-const SELECTED_TEXT = 'group-data-[selected=true]/help-row:text-text-strong';
+const SELECTED_TEXT = 'group-data-[selected=true]/help-row:text-fg-base';
 const ITEM_LABEL = 'text-[13px] font-medium leading-5 tracking-[-0.078px]';
 
 const ROW_STYLES: Record<HelpRowKind, { row: string; label: string }> = {
   item: {
-    row: 'gap-2.5 px-2 py-1.5 data-[selected=true]:bg-bg-weak data-[selected=true]:shadow-xs',
+    row: 'gap-2.5 px-2 py-1.5 data-[selected=true]:bg-subtle data-[selected=true]:shadow-xs',
     label: ITEM_LABEL,
   },
   result: {
-    row: 'gap-2.5 px-2.5 py-2 data-[selected=true]:bg-bg-weak data-[selected=true]:shadow-xs',
+    row: 'gap-2.5 px-2.5 py-2 data-[selected=true]:bg-subtle data-[selected=true]:shadow-xs',
     label: ITEM_LABEL,
   },
   tile: {
-    row: 'gap-3 py-1.5 pl-1.5 pr-2.5 active:ring-stroke-sub data-[selected=true]:shadow-xs data-[selected=true]:ring-1 data-[selected=true]:ring-inset data-[selected=true]:ring-stroke-soft',
+    row: 'gap-3 py-1.5 pl-1.5 pr-2.5 active:ring-border-strong data-[selected=true]:shadow-xs data-[selected=true]:ring-1 data-[selected=true]:ring-inset data-[selected=true]:ring-border-base',
     label: ITEM_LABEL,
   },
   action: {
-    row: 'gap-3 border border-transparent py-1.5 pl-1.5 pr-2.5 active:border-stroke-sub data-[selected=true]:border-stroke-soft data-[selected=true]:bg-bg-white data-[selected=true]:shadow-xs',
+    row: 'gap-3 border border-transparent py-1.5 pl-1.5 pr-2.5 active:border-strong data-[selected=true]:border-base data-[selected=true]:bg-base data-[selected=true]:shadow-xs',
     label: 'text-label-sm tracking-[-0.084px]',
   },
 };
@@ -52,19 +52,19 @@ function HelpRowLeading({ kind, icon: Icon }: { kind: HelpRowKind; icon: IconTyp
       return (
         <Icon
           aria-hidden
-          className="size-4 shrink-0 text-text-soft transition-colors group-data-[selected=true]/help-row:text-text-sub"
+          className="size-4 shrink-0 text-fg-muted transition-colors group-data-[selected=true]/help-row:text-fg-subtle"
         />
       );
     case 'tile':
       return (
-        <span className="flex shrink-0 rounded-6 border border-stroke-soft bg-bg-weak p-1.5">
-          <Icon aria-hidden className="size-4 text-icon-sub" />
+        <span className="flex shrink-0 rounded-6 border border-base bg-subtle p-1.5">
+          <Icon aria-hidden className="size-4 text-fg-subtle" />
         </span>
       );
     case 'action':
       return (
-        <span className="flex shrink-0 rounded-6 bg-bg-weak p-1 shadow-xs">
-          <Icon aria-hidden className="size-4 text-icon-sub" />
+        <span className="flex shrink-0 rounded-6 bg-subtle p-1 shadow-xs">
+          <Icon aria-hidden className="size-4 text-fg-subtle" />
         </span>
       );
     default: {
@@ -76,7 +76,7 @@ function HelpRowLeading({ kind, icon: Icon }: { kind: HelpRowKind; icon: IconTyp
 }
 
 function HelpRowTrailing({ kind }: { kind: HelpRowKind }) {
-  const className = 'size-3.5 shrink-0 text-text-soft group-data-[selected=true]/help-row:hidden';
+  const className = 'size-3.5 shrink-0 text-fg-muted group-data-[selected=true]/help-row:hidden';
 
   switch (kind) {
     case 'item':
@@ -108,8 +108,8 @@ export function HelpRow({ value, icon, label, description, kind = 'item', onSele
     >
       <HelpRowLeading kind={kind} icon={icon} />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
-        <span className={cn('truncate text-text-sub transition-colors', SELECTED_TEXT, styles.label)}>{label}</span>
-        {description ? <span className="truncate text-paragraph-xs text-text-soft">{description}</span> : null}
+        <span className={cn('truncate text-fg-subtle transition-colors', SELECTED_TEXT, styles.label)}>{label}</span>
+        {description ? <span className="truncate text-paragraph-xs text-fg-muted">{description}</span> : null}
       </span>
       <HelpRowTrailing kind={kind} />
       <Kbd variant="raised" aria-hidden className="hidden rounded-4 px-1 group-data-[selected=true]/help-row:flex">

@@ -7,16 +7,16 @@ export type NoticeTone = 'error' | 'warning' | 'information';
 
 const NOTICE_TONE_CLASS_NAME: Record<NoticeTone, { strip: string; action: string }> = {
   error: {
-    strip: 'bg-error-base text-static-white',
-    action: 'text-static-white',
+    strip: 'bg-error-base text-fg-on-color',
+    action: 'text-fg-on-color',
   },
   warning: {
-    strip: 'bg-warning-base text-static-black',
-    action: 'text-static-black',
+    strip: 'bg-warning-base text-fg-base',
+    action: 'text-fg-base',
   },
   information: {
-    strip: 'bg-information-base text-static-white',
-    action: 'text-static-white',
+    strip: 'bg-information-base text-fg-on-color',
+    action: 'text-fg-on-color',
   },
 };
 

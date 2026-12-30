@@ -15,8 +15,8 @@ export const RequestLogsEmptyState = () => {
     <div className="flex h-full w-full flex-col items-center justify-center gap-6">
       <EmptyTopicsIllustration />
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="text-text-sub text-label-md block font-medium">No activity in past 90 days</span>
-        <p className="text-text-soft text-paragraph-sm max-w-[60ch]">
+        <span className="text-fg-subtle text-label-md block font-medium">No activity in past 90 days</span>
+        <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
           Your HTTP requests are empty. Once they start appearing, you'll be able to track notifications, troubleshoot
           issues, and view delivery details.
         </p>

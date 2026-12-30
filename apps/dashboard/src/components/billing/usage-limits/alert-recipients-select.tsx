@@ -18,8 +18,8 @@ export function AlertRecipientsSelect({ control }: AlertRecipientsSelectProps) {
   const { field } = useController({ control, name: 'alerts.sendTo' });
 
   return (
-    <div className="flex items-center rounded-4 bg-bg-white p-2 shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
-      <div className="flex flex-1 items-center gap-px text-label-xs text-text-sub">
+    <div className="flex items-center rounded-4 bg-base p-2 shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
+      <div className="flex flex-1 items-center gap-px text-label-xs text-fg-subtle">
         Send to
         <InfoTooltip content="Only admins notifies organization owners and admins. All members notifies everyone in the organization." />
       </div>
@@ -27,8 +27,8 @@ export function AlertRecipientsSelect({ control }: AlertRecipientsSelectProps) {
         <SelectTrigger
           ref={field.ref}
           size="2xs"
-          className="w-1/2 rounded-6 border-stroke-soft bg-bg-white text-text-strong"
-          rightIcon={<RiExpandUpDownLine className="size-3 text-text-soft" />}
+          className="w-1/2 rounded-6 border-base bg-base text-fg-base"
+          rightIcon={<RiExpandUpDownLine className="size-3 text-fg-muted" />}
           aria-label="Send to"
           onBlur={field.onBlur}
         >

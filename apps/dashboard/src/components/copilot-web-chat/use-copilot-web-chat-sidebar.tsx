@@ -28,7 +28,7 @@ export function useCopilotWebChatSidebar({
 
   return {
     copilotContent: (
-      <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-bg-white">
+      <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-base">
         <CopilotThreadPanel />
       </div>
     ),

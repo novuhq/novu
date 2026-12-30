@@ -86,7 +86,7 @@ function SingleSelectTrigger({ value, placeholder }: { value?: string; placehold
   return (
     <div className="flex max-w-full flex-1 items-center gap-2 overflow-hidden">
       {value && <FlagCircle locale={value} size="sm" />}
-      <span className="text-xs font-normal text-neutral-950">
+      <span className="text-xs font-normal text-fg-base">
         {currentLocale ? (
           <TruncatedText>
             {currentLocale.langIso} - {currentLocale.langName}
@@ -94,7 +94,7 @@ function SingleSelectTrigger({ value, placeholder }: { value?: string; placehold
         ) : value ? (
           <TruncatedText>{value}</TruncatedText>
         ) : (
-          <span className="text-neutral-400">{placeholder}</span>
+          <span className="text-fg-muted">{placeholder}</span>
         )}
       </span>
     </div>
@@ -109,7 +109,7 @@ function MultiSelectTrigger({ value, placeholder }: { value?: string[]; placehol
   const totalSelectedCount = selectedLocales.length + customLocales.length;
 
   if (totalSelectedCount === 0) {
-    return <span className="text-xs font-normal text-neutral-400">{placeholder}</span>;
+    return <span className="text-xs font-normal text-fg-muted">{placeholder}</span>;
   }
 
   if (totalSelectedCount <= 4) {
@@ -118,15 +118,15 @@ function MultiSelectTrigger({ value, placeholder }: { value?: string[]; placehol
         {selectedLocales.map((locale, index) => (
           <div key={locale.langIso} className="flex shrink-0 items-center gap-1">
             <FlagCircle locale={locale.langIso} size="sm" />
-            <span className="text-xs font-normal text-neutral-950">{locale.langIso}</span>
-            {index < totalSelectedCount - 1 && <span className="text-neutral-400">•</span>}
+            <span className="text-xs font-normal text-fg-base">{locale.langIso}</span>
+            {index < totalSelectedCount - 1 && <span className="text-fg-muted">•</span>}
           </div>
         ))}
         {customLocales.map((locale, index) => (
           <div key={locale} className="flex shrink-0 items-center gap-1">
             <FlagCircle locale={locale} size="sm" />
-            <span className="text-xs font-normal text-neutral-950">{locale}</span>
-            {selectedLocales.length + index < totalSelectedCount - 1 && <span className="text-neutral-400">•</span>}
+            <span className="text-xs font-normal text-fg-base">{locale}</span>
+            {selectedLocales.length + index < totalSelectedCount - 1 && <span className="text-fg-muted">•</span>}
           </div>
         ))}
       </div>
@@ -140,7 +140,7 @@ function MultiSelectTrigger({ value, placeholder }: { value?: string[]; placehol
         maxVisible={10}
         size="md"
       />
-      <span className="text-xs font-normal text-neutral-950">{totalSelectedCount} locales selected</span>
+      <span className="text-xs font-normal text-fg-base">{totalSelectedCount} locales selected</span>
     </div>
   );
 }
@@ -254,7 +254,7 @@ export function LocaleSelect(props: LocaleSelectProps) {
         {isOpen && (
           <div
             className={cn(
-              'border-border bg-background absolute z-[9999] mt-1 w-full min-w-[320px] rounded-lg border shadow-lg',
+              'border-border bg-base absolute z-[9999] mt-1 w-full min-w-[320px] rounded-lg border shadow-lg',
               dropdownPosition === 'right' ? 'right-0' : 'left-0'
             )}
           >
@@ -285,8 +285,8 @@ export function LocaleSelect(props: LocaleSelectProps) {
                         key={locale.langIso}
                         type="button"
                         className={cn(
-                          'hover:bg-accent focus:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors focus:outline-hidden',
-                          isSelected && 'bg-accent'
+                          'hover:bg-base-hover focus:bg-base-hover flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors focus:outline-hidden',
+                          isSelected && 'bg-base-hover'
                         )}
                         onClick={() => handleSelect(locale.langIso)}
                         onMouseDown={(e) => e.preventDefault()}

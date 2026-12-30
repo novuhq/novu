@@ -22,7 +22,7 @@ export function DataPrivacyInfo({
         <button
           type="button"
           aria-label={label}
-          className="text-icon-soft hover:text-icon-sub flex size-4 shrink-0 items-center justify-center"
+          className="text-fg-muted hover:text-fg-subtle flex size-4 shrink-0 items-center justify-center"
         >
           <RiInformation2Line className="size-3" />
         </button>
@@ -34,11 +34,11 @@ export function DataPrivacyInfo({
         align="start"
         sideOffset={4}
         alignOffset={-12}
-        className="text-paragraph-xs text-text-sub border-stroke-soft rounded-8 flex flex-col gap-2 px-3 pb-3 pt-2.5 leading-[1.6] shadow-[0_0_0_1px_#00000014,0_2px_4px_#00000014,0_4px_8px_#00000014]"
+        className="text-paragraph-xs text-fg-subtle border-base rounded-8 flex flex-col gap-2 px-3 pb-3 pt-2.5 leading-[1.6] shadow-[0_0_0_1px_#00000014,0_2px_4px_#00000014,0_4px_8px_#00000014]"
       >
         {(title || description) && (
           <div className="flex flex-col gap-1">
-            {title && <span className="text-label-xs text-text-strong">{title}</span>}
+            {title && <span className="text-label-xs text-fg-base">{title}</span>}
             {description && <p>{description}</p>}
           </div>
         )}
@@ -60,7 +60,7 @@ export function DataPrivacyTooltipContent({
       variant="light"
       sideOffset={sideOffset}
       className={cn(
-        'border-stroke-soft rounded-4 text-paragraph-xs text-text-strong whitespace-nowrap px-1.5 py-0.5 shadow-[0_12px_24px_0_#0e121b0f,0_1px_2px_0_#0e121b08]',
+        'border-base rounded-4 text-paragraph-xs text-fg-base whitespace-nowrap px-1.5 py-0.5 shadow-[0_12px_24px_0_#18181b0f,0_1px_2px_0_#18181b08]',
         className
       )}
       {...props}
@@ -68,7 +68,7 @@ export function DataPrivacyTooltipContent({
       {children}
       <TooltipArrow asChild variant="light" width={8} height={4}>
         <svg viewBox="0 0 8 4" className="-translate-y-px overflow-visible">
-          <path d="M0 0L4 4L8 0" className="fill-bg-white stroke-stroke-soft" />
+          <path d="M0 0L4 4L8 0" className="fill-bg-base stroke-border-base" />
         </svg>
       </TooltipArrow>
     </TooltipContent>

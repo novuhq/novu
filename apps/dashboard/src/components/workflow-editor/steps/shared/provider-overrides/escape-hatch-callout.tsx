@@ -31,7 +31,7 @@ export function EscapeHatchCallout({ providerId, displayName }: EscapeHatchCallo
           {docReference && (
             <>
               {' '}
-              <a href={docReference} target="_blank" rel="noopener noreferrer" className="text-text-sub underline">
+              <a href={docReference} target="_blank" rel="noopener noreferrer" className="text-fg-subtle underline">
                 {displayName} API reference
               </a>
             </>

@@ -48,7 +48,7 @@ function slugify(text: string): string {
 }
 
 const CheckCircleIcon = (props: React.ComponentPropsWithoutRef<typeof RiCheckLine>) => {
-  return <RiCheckLine {...props} className={cn('p-0.5 rounded-full bg-[#F8F8F9]', props.className)} />;
+  return <RiCheckLine {...props} className={cn('p-0.5 rounded-full bg-subtle', props.className)} />;
 };
 
 const BroomIcon = (props: React.ComponentPropsWithoutRef<typeof Broom>) => {
@@ -56,7 +56,7 @@ const BroomIcon = (props: React.ComponentPropsWithoutRef<typeof Broom>) => {
 };
 
 const ErrorCircleIcon = (props: React.ComponentPropsWithoutRef<typeof RiCloseCircleLine>) => {
-  return <RiCloseCircleLine {...props} className={cn('p-0.5 rounded-full text-destructive', props.className)} />;
+  return <RiCloseCircleLine {...props} className={cn('p-0.5 rounded-full text-fg-error', props.className)} />;
 };
 
 type WorkflowMetadataOutput = {
@@ -70,7 +70,7 @@ type WorkflowMetadataOutput = {
 function MetadataRow({ term, children }: { term: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-5 py-0.5 pl-1 pr-1.5">
-      <span className="font-mono text-label-xs font-medium text-text-soft">{term}</span>
+      <span className="font-mono text-label-xs font-medium text-fg-muted">{term}</span>
       <div className="flex items-center gap-1 overflow-hidden">{children}</div>
     </div>
   );
@@ -101,7 +101,7 @@ function WorkflowInitializedSection({
     <ChainOfThoughtStep
       label={
         <span className={cn('flex items-center justify-between gap-1')}>
-          <span className="text-label-xs font-medium text-text-soft">Workflow metadata</span>
+          <span className="text-label-xs font-medium text-fg-muted">Workflow metadata</span>
         </span>
       }
       status="complete"
@@ -111,12 +111,12 @@ function WorkflowInitializedSection({
     >
       <div className="flex flex-col gap-1.5 rounded-lg p-2">
         <MetadataRow term="Workflow">
-          <span className="font-mono text-code-xs text-text-sub truncate" title={output.name}>
+          <span className="font-mono text-code-xs text-fg-subtle truncate" title={output.name}>
             {output.name}
           </span>
         </MetadataRow>
         <MetadataRow term="ID">
-          <span className="font-mono text-code-xs text-text-sub truncate" title={workflowId}>
+          <span className="font-mono text-code-xs text-fg-subtle truncate" title={workflowId}>
             {workflowId}
           </span>
         </MetadataRow>
@@ -124,31 +124,31 @@ function WorkflowInitializedSection({
           <Collapsible defaultOpen={false} className="group [&[data-state=open]_.chevron-icon]:rotate-90">
             <div className="flex flex-col gap-1 py-0.5 pl-1 pr-1.5">
               <CollapsibleTrigger className="flex w-full items-center justify-between gap-5 text-left transition-opacity hover:opacity-80">
-                <span className="font-mono text-label-xs font-medium text-text-soft">Description</span>
-                <RiArrowRightSLine className="chevron-icon size-3.5 transition-transform text-text-soft" />
+                <span className="font-mono text-label-xs font-medium text-fg-muted">Description</span>
+                <RiArrowRightSLine className="chevron-icon size-3.5 transition-transform text-fg-muted" />
               </CollapsibleTrigger>
               <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-                <span className="font-mono text-code-xs text-text-sub text-left">{output.description}</span>
+                <span className="font-mono text-code-xs text-fg-subtle text-left">{output.description}</span>
               </CollapsibleContent>
             </div>
           </Collapsible>
         )}
         {output.severity && (
           <MetadataRow term="Severity">
-            <span className="font-mono text-code-xs text-text-sub capitalize">{output.severity}</span>
+            <span className="font-mono text-code-xs text-fg-subtle capitalize">{output.severity}</span>
           </MetadataRow>
         )}
         {output.critical != null && (
           <MetadataRow term="Critical">
-            <span className="font-mono text-code-xs text-text-sub">{output.critical ? 'ON' : 'OFF'}</span>
+            <span className="font-mono text-code-xs text-fg-subtle">{output.critical ? 'ON' : 'OFF'}</span>
           </MetadataRow>
         )}
         {output.tags && output.tags.length > 0 && (
           <Collapsible defaultOpen={false} className="group [&[data-state=open]_.chevron-icon]:rotate-90">
             <div className="flex flex-col gap-1 py-0.5 pl-1 pr-1.5">
               <CollapsibleTrigger className="flex w-full items-center justify-between gap-5 text-left transition-opacity hover:opacity-80">
-                <span className="font-mono text-label-xs font-medium text-text-soft">Tags</span>
-                <RiArrowRightSLine className="chevron-icon size-3.5 transition-transform text-text-soft" />
+                <span className="font-mono text-label-xs font-medium text-fg-muted">Tags</span>
+                <RiArrowRightSLine className="chevron-icon size-3.5 transition-transform text-fg-muted" />
               </CollapsibleTrigger>
               <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
                 <div className="flex flex-wrap items-center gap-2">
@@ -168,7 +168,7 @@ function WorkflowInitializedSection({
 }
 
 const stepItemBaseClasses =
-  "flex items-center gap-2 rounded-lg border border-[#E1E4EA] px-2 py-1 not-last:relative not-last:after:content-[''] not-last:after:absolute not-last:after:-bottom-[9px] not-last:after:left-4.5 not-last:after:h-[9px] not-last:after:border-l not-last:after:border-bg-soft";
+  "flex items-center gap-2 rounded-lg border border-base px-2 py-1 not-last:relative not-last:after:content-[''] not-last:after:absolute not-last:after:-bottom-[9px] not-last:after:left-4.5 not-last:after:h-[9px] not-last:after:border-l not-last:after:border-neutral-200";
 
 const stepTransition = { duration: 0.25, ease: [0.16, 1, 0.3, 1] } as const;
 
@@ -228,7 +228,7 @@ function WorkflowStepItem({
         >
           <Skeleton className="flex size-5 items-center justify-center opacity-40 rounded-full" />
           <Skeleton className="w-20 h-4" />
-          <RiLoader3Line className="size-4 ml-auto text-[#E1E4EA] animate-spin" />
+          <RiLoader3Line className="size-4 ml-auto text-neutral-200 animate-spin" />
         </motion.div>
       ) : (
         <motion.div
@@ -236,7 +236,7 @@ function WorkflowStepItem({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={stepTransition}
-          className={cn(stepItemBaseClasses, 'bg-bg-weak', isClickable && 'cursor-pointer hover:bg-bg-weak/80')}
+          className={cn(stepItemBaseClasses, 'bg-subtle', isClickable && 'cursor-pointer hover:bg-subtle/80')}
           onClick={isClickable ? handleClick : undefined}
         >
           <div
@@ -245,8 +245,8 @@ function WorkflowStepItem({
           >
             <Icon className="size-3" />
           </div>
-          <span className="text-label-xs text-text-sub truncate">{output?.name ?? ''}</span>
-          <span className="block truncate text-label-xs text-text-soft font-code italic font-normal">
+          <span className="text-label-xs text-fg-subtle truncate">{output?.name ?? ''}</span>
+          <span className="block truncate text-label-xs text-fg-muted font-code italic font-normal">
             {output?.stepId ?? ''}
           </span>
           <span className="ml-auto flex items-center gap-1 text-label-xs text-success-base">
@@ -297,7 +297,7 @@ function StepTool({
     <span className="text-label-xs font-medium">{labelError}</span>
   ) : (
     <span className={cn('flex items-center justify-between gap-1')}>
-      <span className="text-label-xs font-medium text-text-soft">{labelComplete}</span>
+      <span className="text-label-xs font-medium text-fg-muted">{labelComplete}</span>
     </span>
   );
 
@@ -311,8 +311,8 @@ function StepTool({
       autoCollapse={hasError}
     >
       {hasError ? (
-        <div className="rounded-lg border border-destructive/20 bg-destructive/5 my-2 px-2 py-1">
-          <span className="text-label-xs text-destructive">{error}</span>
+        <div className="rounded-lg border border-error/20 bg-error-base/5 my-2 px-2 py-1">
+          <span className="text-label-xs text-fg-error">{error}</span>
         </div>
       ) : (
         <div className="flex flex-col gap-2 p-2 pl-0 pr-0">
@@ -348,7 +348,7 @@ function PayloadSchemaToolItem({ output, isStreaming }: { output?: PayloadSchema
           >
             <Skeleton className="flex size-5 items-center justify-center opacity-40 rounded-full" />
             <Skeleton className="w-20 h-4" />
-            <RiLoader3Line className="size-4 ml-auto text-[#E1E4EA] animate-spin" />
+            <RiLoader3Line className="size-4 ml-auto text-neutral-200 animate-spin" />
           </motion.div>
         ) : (
           <motion.div
@@ -356,13 +356,13 @@ function PayloadSchemaToolItem({ output, isStreaming }: { output?: PayloadSchema
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={stepTransition}
-            className={cn(stepItemBaseClasses, 'bg-bg-weak', isClickable && 'cursor-pointer hover:bg-bg-weak/80')}
+            className={cn(stepItemBaseClasses, 'bg-subtle', isClickable && 'cursor-pointer hover:bg-subtle/80')}
             onClick={isClickable ? () => setIsDrawerOpen(true) : undefined}
           >
-            <div className="flex size-5 min-w-5 items-center justify-center border opacity-40 rounded-full border-text-soft text-text-soft">
+            <div className="flex size-5 min-w-5 items-center justify-center border opacity-40 rounded-full border-fg-muted text-fg-muted">
               <RiListView className="size-3" />
             </div>
-            <span className="text-label-xs text-text-sub truncate">Payload Schema</span>
+            <span className="text-label-xs text-fg-subtle truncate">Payload Schema</span>
             <span className="ml-auto flex items-center gap-1">
               {addedCount > 0 && (
                 <Badge variant="lighter" color="green">
@@ -410,7 +410,7 @@ function PayloadSchemaTool({
     <span className="text-label-xs font-medium">Failed to Update Payload Schema</span>
   ) : (
     <span className={cn('flex items-center justify-between gap-1')}>
-      <span className="text-label-xs font-medium text-text-soft">Updated Payload Schema</span>
+      <span className="text-label-xs font-medium text-fg-muted">Updated Payload Schema</span>
     </span>
   );
 
@@ -424,8 +424,8 @@ function PayloadSchemaTool({
       autoCollapse={hasError}
     >
       {hasError ? (
-        <div className="rounded-lg border border-destructive/20 bg-destructive/5 my-2 px-2 py-1">
-          <span className="text-label-xs text-destructive">{error}</span>
+        <div className="rounded-lg border border-error/20 bg-error-base/5 my-2 px-2 py-1">
+          <span className="text-label-xs text-fg-error">{error}</span>
         </div>
       ) : (
         <div className="flex flex-col gap-2 p-2 pl-0 pr-0">
@@ -520,7 +520,7 @@ export function ChatChainOfThought({ message }: ChatChainOfThoughtReasoningProps
   );
 
   return (
-    <ChainOfThought open className="text-text-soft">
+    <ChainOfThought open className="text-fg-muted">
       <ChainOfThoughtContent className="mb-2">
         <div className="flex flex-col gap-3">
           {toolParts.map((tool) => {
@@ -538,7 +538,7 @@ export function ChatChainOfThought({ message }: ChatChainOfThoughtReasoningProps
                     isStreaming ? (
                       <Shimmer className={cn('text-label-xs font-medium')}>{label}</Shimmer>
                     ) : (
-                      <span className="text-label-xs font-medium text-text-soft">{label}</span>
+                      <span className="text-label-xs font-medium text-fg-muted">{label}</span>
                     )
                   }
                   collapsible

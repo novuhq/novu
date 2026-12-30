@@ -19,7 +19,7 @@ export function LogsTableRow({ log, onClick, isSelected }: LogsTableRowProps) {
 
   return (
     <TableRow
-      className={`cursor-pointer hover:bg-neutral-50 ${isSelected ? 'bg-bg-weak' : ''}`}
+      className={`cursor-pointer hover:bg-neutral-50 ${isSelected ? 'bg-subtle' : ''}`}
       onClick={() => onClick?.(log)}
     >
       <TableCell className="px-2 py-1.5">
@@ -27,12 +27,12 @@ export function LogsTableRow({ log, onClick, isSelected }: LogsTableRowProps) {
           <HttpStatusBadge statusCode={log.statusCode} className="block min-w-0 truncate leading-5" />
           <MethodBadge method={log.method} className="shrink-0" />
           {/* The path fills the free width. The status label shrinks only when the path is at its minimum width. */}
-          <TruncatedText className="text-text-sub font-code text-label-xs min-w-16 flex-1 basis-16">
+          <TruncatedText className="text-fg-subtle font-code text-label-xs min-w-16 flex-1 basis-16">
             {log.path}
           </TruncatedText>
           {apiKeyEnding && (
             <span
-              className="text-text-soft font-code text-label-xs ml-auto flex shrink-0 items-center gap-1"
+              className="text-fg-muted font-code text-label-xs ml-auto flex shrink-0 items-center gap-1"
               title={`Secret key ending in ${apiKeyEnding}`}
             >
               <RiKey2Line className="size-3" />
@@ -41,7 +41,7 @@ export function LogsTableRow({ log, onClick, isSelected }: LogsTableRowProps) {
           )}
         </div>
       </TableCell>
-      <TableCell className="text-text-soft text-label-xs font-code w-[200px] px-2 py-1.5">
+      <TableCell className="text-fg-muted text-label-xs font-code w-[200px] px-2 py-1.5">
         <TimeDisplayHoverCard date={new Date(log.createdAt)} className="block w-full text-right">
           {formatDateSimple(log.createdAt, {
             year: 'numeric',

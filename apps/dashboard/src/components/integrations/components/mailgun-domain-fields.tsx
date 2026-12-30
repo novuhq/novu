@@ -221,7 +221,7 @@ export function MailgunDomainFields({
             isReadOnly={isReadOnly}
           />
           <div className="mb-2 flex flex-col gap-1">
-            <span id={regionLabelId} className="text-label-xs text-text-sub">
+            <span id={regionLabelId} className="text-label-xs text-fg-subtle">
               Region
             </span>
             <SetupSegmentedControl
@@ -235,16 +235,16 @@ export function MailgunDomainFields({
         </>
       )}
       {note && (
-        <p className="text-paragraph-xs text-text-sub flex items-start gap-1" aria-live="polite">
-          <RiInformationFill className="text-text-soft size-4 shrink-0" />
+        <p className="text-paragraph-xs text-fg-subtle flex items-start gap-1" aria-live="polite">
+          <RiInformationFill className="text-fg-muted size-4 shrink-0" />
           {note}
         </p>
       )}
-      <div className={cn('text-paragraph-xs text-text-soft flex flex-wrap gap-x-3 gap-y-1', isReadOnly && 'hidden')}>
+      <div className={cn('text-paragraph-xs text-fg-muted flex flex-wrap gap-x-3 gap-y-1', isReadOnly && 'hidden')}>
         {hasList && !showsList && (
           <button
             type="button"
-            className="hover:text-text-strong underline"
+            className="hover:text-fg-base underline"
             onClick={() => {
               setTypesDomain(false);
               // The list holds only the account's domains, so a typed one makes way for a pick.
@@ -255,7 +255,7 @@ export function MailgunDomainFields({
           </button>
         )}
         {userCredential && !showsUser && (
-          <button type="button" className="hover:text-text-strong underline" onClick={() => setShowsUser(true)}>
+          <button type="button" className="hover:text-fg-base underline" onClick={() => setShowsUser(true)}>
             Change the API user name
           </button>
         )}

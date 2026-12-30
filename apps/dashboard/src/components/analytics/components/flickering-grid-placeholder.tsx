@@ -35,16 +35,16 @@ export function FlickeringGridPlaceholder({
           gridGap={2}
           maxOpacity={0.14}
           minOpacity={0.06}
-          color="hsl(var(--text-disabled))"
+          color="hsl(var(--fg-disabled))"
         />
       </motion.div>
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 z-1 bg-linear-to-b from-bg-white to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 z-1 bg-linear-to-b from-bg-base to-transparent"
         style={{ height: topFadeHeight }}
         aria-hidden
       />
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-1 bg-linear-to-t from-bg-white to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-1 bg-linear-to-t from-bg-base to-transparent"
         style={{ height: bottomFadeHeight }}
         aria-hidden
       />

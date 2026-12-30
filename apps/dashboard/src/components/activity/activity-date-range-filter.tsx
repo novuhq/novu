@@ -152,7 +152,7 @@ export function ActivityDateRangeFilter({
           variant="secondary"
           mode="outline"
           size="sm"
-          className="h-7 max-w-[260px] border-neutral-200 bg-white px-1.5 text-neutral-600 ring-0"
+          className="h-7 max-w-[260px] border-neutral-200 bg-white px-1.5 text-fg-subtle ring-0"
         >
           <CalendarIcon className="size-4 shrink-0" />
           <span className="truncate text-xs font-normal">{formatTrigger(value)}</span>
@@ -160,16 +160,16 @@ export function ActivityDateRangeFilter({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="flex w-[727px] max-w-[calc(100vw-2rem)] overflow-hidden border-stroke-soft p-0 shadow-md"
+        className="flex w-[727px] max-w-[calc(100vw-2rem)] overflow-hidden border-base p-0 shadow-md"
       >
-        <div className="w-[150px] shrink-0 border-r border-stroke-soft bg-bg-white p-2">
+        <div className="w-[150px] shrink-0 border-r border-base bg-base p-2">
           <div className="flex flex-col gap-2">
             {presetOptions.map((option) => {
               const isSelected = value.kind === 'preset' && value.preset === option.value;
               const rowClassName = cn(
                 'flex h-8 w-full items-center gap-2 rounded-lg px-3 text-left text-label-xs font-medium',
-                isSelected ? 'bg-bg-weak text-text-strong' : 'text-text-sub hover:bg-bg-weak',
-                option.disabled && 'text-text-disabled hover:bg-transparent'
+                isSelected ? 'bg-subtle text-fg-base' : 'text-fg-subtle hover:bg-subtle',
+                option.disabled && 'text-fg-disabled hover:bg-transparent'
               );
 
               if (!option.disabled) {
@@ -205,7 +205,7 @@ export function ActivityDateRangeFilter({
           </div>
         </div>
 
-        <div className="min-w-0 flex-1 bg-bg-white">
+        <div className="min-w-0 flex-1 bg-base">
           <ActivityCalendar
             mode="range"
             numberOfMonths={2}
@@ -216,26 +216,26 @@ export function ActivityDateRangeFilter({
             className="p-0"
           />
 
-          <div className="flex min-h-12 items-center gap-2 border-t border-stroke-soft p-2">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-label-xs font-medium text-text-sub">
+          <div className="flex min-h-12 items-center gap-2 border-t border-base p-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-label-xs font-medium text-fg-subtle">
               <span>{draftRange?.from ? format(draftRange.from, 'MMM dd, yyyy') : 'Start date'}</span>
               <input
                 aria-label="Start time"
                 value={startTime}
                 onChange={(event) => setStartTime(event.target.value)}
                 placeholder="00:00"
-                className="h-7 w-[54px] rounded-md border border-stroke-soft bg-bg-white px-1.5 font-mono text-label-xs text-text-strong outline-none focus:ring-2 focus:ring-primary-alpha-10"
+                className="h-7 w-[54px] rounded-md border border-base bg-base px-1.5 font-mono text-label-xs text-fg-base outline-none focus:ring-2 focus:ring-primary-alpha-10"
               />
-              <span className="text-text-soft">→</span>
+              <span className="text-fg-muted">→</span>
               <span>{draftRange?.to ? format(draftRange.to, 'MMM dd, yyyy') : 'End date'}</span>
               <input
                 aria-label="End time"
                 value={endTime}
                 onChange={(event) => setEndTime(event.target.value)}
                 placeholder="23:59"
-                className="h-7 w-[54px] rounded-md border border-stroke-soft bg-bg-white px-1.5 font-mono text-label-xs text-text-strong outline-none focus:ring-2 focus:ring-primary-alpha-10"
+                className="h-7 w-[54px] rounded-md border border-base bg-base px-1.5 font-mono text-label-xs text-fg-base outline-none focus:ring-2 focus:ring-primary-alpha-10"
               />
-              <span className="text-text-soft">{timeZoneLabel}</span>
+              <span className="text-fg-muted">{timeZoneLabel}</span>
             </div>
             <Button
               variant="secondary"

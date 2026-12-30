@@ -22,8 +22,8 @@ const ROW_OPACITY: Record<IllustrationVariant, number[]> = {
 };
 
 const ROW_TONES = {
-  plain: { row: '', fill: 'bg-stroke-soft', pill: 'border border-stroke-soft bg-bg-weak' },
-  muted: { row: '', fill: 'bg-bg-weak', pill: 'border border-bg-weak bg-bg-weak' },
+  plain: { row: '', fill: 'bg-border-base', pill: 'border border-base bg-subtle' },
+  muted: { row: '', fill: 'bg-subtle', pill: 'border border-bg-subtle bg-subtle' },
   failed: { row: 'bg-error-lighter', fill: 'bg-error-lighter', pill: 'bg-error-lighter' },
 };
 
@@ -42,12 +42,12 @@ const BADGES: Record<IllustrationVariant, IconType> = {
   locked: RiLock2Line,
 };
 
-const BADGE_TILE = 'border-stroke-soft bg-bg-white text-icon-strong';
+const BADGE_TILE = 'border-base bg-base text-fg-base';
 const ERROR_BADGE_TILE =
-  'border-error-lighter bg-bg-white bg-[linear-gradient(hsl(var(--error-lighter)),hsl(var(--error-lighter)))] text-error-base';
+  'border-error-lighter bg-base bg-[linear-gradient(hsl(var(--error-lighter)),hsl(var(--error-lighter)))] text-error-base';
 
 /** The design's outlined small button: 28px tall, with a soft shadow under its 1px ring. */
-const STATE_BUTTON = 'rounded-[6px] border-0 px-2.5 shadow-[0_1px_3px_0_rgba(14,18,27,0.12)] ring-1 ring-stroke-soft';
+const STATE_BUTTON = 'rounded-[6px] border-0 px-2.5 shadow-[0_1px_3px_0_rgba(24,24,27,0.12)] ring-1 ring-border-base';
 
 /** A small log card with a badge in its corner, drawn the way the audit log's states show it. */
 function AuditLogsIllustration({ variant, tag }: { variant: IllustrationVariant; tag?: string }) {
@@ -55,14 +55,14 @@ function AuditLogsIllustration({ variant, tag }: { variant: IllustrationVariant;
 
   return (
     <div className="relative h-[132px] w-[216px] shrink-0" aria-hidden>
-      <div className="border-stroke-soft bg-bg-weak absolute left-7 top-2.5 h-[70px] w-40 rounded-10 border" />
-      <div className="border-stroke-soft bg-bg-white absolute left-4 top-5 flex w-[184px] flex-col rounded-10 border py-1 shadow-[0_16px_32px_-12px_rgba(14,18,27,0.05)]">
+      <div className="border-base bg-subtle absolute left-7 top-2.5 h-[70px] w-40 rounded-10 border" />
+      <div className="border-base bg-base absolute left-4 top-5 flex w-[184px] flex-col rounded-10 border py-1 shadow-[0_16px_32px_-12px_rgba(24,24,27,0.05)]">
         {BAR_WIDTHS.map((barWidth, index) => {
           const tone = ROW_TONES[rowToneOf(variant, index)];
 
           return (
             <Fragment key={barWidth}>
-              {index > 0 && <div className="bg-stroke-soft h-px self-stretch" />}
+              {index > 0 && <div className="bg-border-base h-px self-stretch" />}
               <div
                 className={cn('flex items-center gap-1.5 self-stretch px-2.5 py-[7px]', tone.row)}
                 style={{ opacity: ROW_OPACITY[variant][index] }}
@@ -77,7 +77,7 @@ function AuditLogsIllustration({ variant, tag }: { variant: IllustrationVariant;
         })}
       </div>
       {tag && (
-        <span className="border-stroke-soft bg-bg-white text-text-sub font-code shadow-md absolute left-1/2 top-[5px] inline-flex max-w-[200px] -translate-x-1/2 rounded-[6px] border px-2 py-1 text-[10px] font-medium leading-[normal]">
+        <span className="border-base bg-base text-fg-subtle font-code shadow-md absolute left-1/2 top-[5px] inline-flex max-w-[200px] -translate-x-1/2 rounded-[6px] border px-2 py-1 text-[10px] font-medium leading-[normal]">
           <span className="truncate">{tag}</span>
         </span>
       )}
@@ -119,8 +119,8 @@ function StateLayout({
     <StateArea>
       <AuditLogsIllustration variant={variant} tag={tag} />
       <div className="flex w-[380px] max-w-full flex-col items-center gap-1">
-        <h3 className="text-label-sm text-text-strong tracking-[-0.084px]">{title}</h3>
-        <p className="text-paragraph-xs text-text-soft">{description}</p>
+        <h3 className="text-label-sm text-fg-base tracking-[-0.084px]">{title}</h3>
+        <p className="text-paragraph-xs text-fg-muted">{description}</p>
       </div>
       {action}
     </StateArea>
@@ -139,7 +139,7 @@ function StateLink({ children }: { children: React.ReactElement }) {
   );
 }
 
-const LINK_ARROW = <RiArrowRightUpLine className="text-icon-sub size-3.5 shrink-0" />;
+const LINK_ARROW = <RiArrowRightUpLine className="text-fg-subtle size-3.5 shrink-0" />;
 
 /**
  * No events in the chosen time range, with no other filter on. The log may hold older events, so the state names the
@@ -287,12 +287,12 @@ export function AuditWebhooksUnavailableState({ backTo }: { backTo: string }) {
 export function AuditLogsListEnd({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3 px-10 py-5">
-      <span className="bg-stroke-soft h-px flex-1" />
-      <span className="text-paragraph-xs text-text-soft flex items-center gap-1.5">
-        <RiHistoryLine className="text-icon-soft size-3.5" />
+      <span className="bg-border-base h-px flex-1" />
+      <span className="text-paragraph-xs text-fg-muted flex items-center gap-1.5">
+        <RiHistoryLine className="text-fg-muted size-3.5" />
         {label}
       </span>
-      <span className="bg-stroke-soft h-px flex-1" />
+      <span className="bg-border-base h-px flex-1" />
     </div>
   );
 }

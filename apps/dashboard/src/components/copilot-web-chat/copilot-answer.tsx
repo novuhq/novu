@@ -33,7 +33,7 @@ function ThoughtFor({ details }: { details: CopilotAnswerDetails }) {
   const label = formatCopilotThoughtFor(details.thoughtMs);
 
   if (details.thoughts.length === 0) {
-    return <span className="text-xs leading-4 text-text-soft">{label}</span>;
+    return <span className="text-xs leading-4 text-fg-muted">{label}</span>;
   }
 
   return (
@@ -42,13 +42,13 @@ function ThoughtFor({ details }: { details: CopilotAnswerDetails }) {
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="flex w-fit items-center gap-1 text-xs leading-4 text-text-soft hover:text-text-sub"
+        className="flex w-fit items-center gap-1 text-xs leading-4 text-fg-muted hover:text-fg-subtle"
       >
         {open ? <RiArrowDownSLine className="size-3.5" /> : <RiArrowRightSLine className="size-3.5" />}
         {label}
       </button>
       {open && (
-        <div className="flex flex-col gap-2 border-l border-stroke-soft pl-3 text-xs leading-4 text-text-soft [&_ol]:list-outside [&_ol]:list-decimal [&_ol]:pl-4 [&_ul]:list-outside [&_ul]:list-disc [&_ul]:pl-4">
+        <div className="flex flex-col gap-2 border-l border-base pl-3 text-xs leading-4 text-fg-muted [&_ol]:list-outside [&_ol]:list-decimal [&_ol]:pl-4 [&_ul]:list-outside [&_ul]:list-disc [&_ul]:pl-4">
           {details.thoughts.map((thought, index) => (
             <MessageResponse key={index}>{thought}</MessageResponse>
           ))}
@@ -66,7 +66,7 @@ function ActionButton({ label, onClick, children }: { label: string; onClick: ()
           type="button"
           aria-label={label}
           onClick={onClick}
-          className="flex items-center justify-center rounded-md p-1 text-text-soft outline-none transition-colors hover:bg-bg-weak hover:text-text-sub focus-visible:ring-1 focus-visible:ring-stroke-strong"
+          className="flex items-center justify-center rounded-md p-1 text-fg-muted outline-none transition-colors hover:bg-subtle hover:text-fg-subtle focus-visible:ring-1 focus-visible:ring-neutral-950"
         >
           {children}
         </button>
@@ -136,7 +136,7 @@ function CopilotFollowUps({
 }) {
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="text-label-xs text-text-sub">Follow up…</p>
+      <p className="text-label-xs text-fg-subtle">Follow up…</p>
       {followUps.map((followUp, index) => {
         const Icon = followUp.url ? RiArrowRightUpLine : RiArrowRightSLine;
 
@@ -146,9 +146,9 @@ function CopilotFollowUps({
             type="button"
             title={followUp.text}
             onClick={() => onFollowUp(followUp, index)}
-            className="flex max-w-full items-center gap-1.5 rounded-full border border-stroke-soft bg-bg-white px-2.5 py-[5px] text-left text-label-xs text-text-strong outline-none transition-colors hover:bg-bg-weak focus-visible:ring-1 focus-visible:ring-stroke-strong"
+            className="flex max-w-full items-center gap-1.5 rounded-full border border-base bg-base px-2.5 py-[5px] text-left text-label-xs text-fg-base outline-none transition-colors hover:bg-subtle focus-visible:ring-1 focus-visible:ring-neutral-950"
           >
-            <Icon className="size-3.5 shrink-0 text-text-sub" aria-hidden />
+            <Icon className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
             <span className="truncate">{followUp.text}</span>
           </button>
         );

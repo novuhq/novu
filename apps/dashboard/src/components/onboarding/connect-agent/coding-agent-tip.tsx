@@ -12,9 +12,9 @@ export function CodingAgentTip() {
   const prompt = buildOnboardingAgentPrompt(apiHostnameManager.getHostname());
 
   return (
-    <div className="w-full max-w-[650px] rounded-xl border border-[#f2f5f8] bg-[#fbfbfb] p-[3px]">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#e1e4ea] bg-white py-1 pl-[9px] pr-[5px]">
-        <p className="min-w-0 flex-1 text-sm font-medium leading-5 tracking-[-0.084px] text-[#2f3037]">
+    <div className="w-full max-w-[650px] rounded-xl border border-neutral-100 bg-subtle p-[3px]">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-base bg-white py-1 pl-[9px] pr-[5px]">
+        <p className="min-w-0 flex-1 text-sm font-medium leading-5 tracking-[-0.084px] text-fg-base">
           Let your coding agent connect it for you.
         </p>
         <div className="flex items-center gap-1.5">

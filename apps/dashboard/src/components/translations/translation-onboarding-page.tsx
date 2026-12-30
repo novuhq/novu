@@ -68,7 +68,7 @@ export const TranslationOnboardingPage = () => {
   if (isLoading) {
     return (
       <div className="flex h-full w-full items-center justify-center">
-        <div className="text-text-soft">Loading...</div>
+        <div className="text-fg-muted">Loading...</div>
       </div>
     );
   }
@@ -79,8 +79,8 @@ export const TranslationOnboardingPage = () => {
         {/* Header Section */}
         <EmptyTranslationsIllustration />
         <div className="flex flex-col gap-1">
-          <h2 className="text-text-strong text-base font-medium">No translations yet. Let&apos;s set things up</h2>
-          <p className="text-text-soft text-xs font-medium">Start localizing your notifications in just a few steps.</p>
+          <h2 className="text-fg-base text-base font-medium">No translations yet. Let&apos;s set things up</h2>
+          <p className="text-fg-muted text-xs font-medium">Start localizing your notifications in just a few steps.</p>
         </div>
 
         <div className="flex flex-col items-start">
@@ -95,7 +95,7 @@ export const TranslationOnboardingPage = () => {
                 rightContent={
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-text-sub text-xs font-medium">Default language</span>
+                      <span className="text-fg-subtle text-xs font-medium">Default language</span>
                     </div>
                     <FormField
                       control={form.control}
@@ -143,7 +143,7 @@ export const TranslationOnboardingPage = () => {
                 rightContent={
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-text-sub text-xs font-medium">Target languages</span>
+                      <span className="text-fg-subtle text-xs font-medium">Target languages</span>
                     </div>
                     <FormField
                       control={form.control}

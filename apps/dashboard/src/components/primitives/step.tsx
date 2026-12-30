@@ -9,13 +9,13 @@ const stepVariants = cva(
     variants: {
       variant: {
         // use solid bg here because we usually stack these on top of each other
-        neutral: 'border-neutral-100 text-neutral-400',
+        neutral: 'border-neutral-100 text-fg-muted',
         feature: 'border-feature/30 text-feature/30',
         information: 'border-information/30 text-information/30',
         highlighted: 'border-highlighted/30 text-highlighted/30',
         stable: 'border-stable/30 text-stable/30',
         verified: 'border-verified/30 text-verified/30',
-        destructive: 'border-destructive/30 text-destructive/30',
+        destructive: 'border-error/30 text-fg-error/30',
         warning: 'border-warning/30 text-warning/30',
         alert: 'border-alert/30 text-alert/30',
       },

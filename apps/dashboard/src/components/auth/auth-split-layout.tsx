@@ -147,7 +147,7 @@ export function AuthSplitLayout({ children, story, showFooterLinks = true }: Aut
     <div className="flex min-h-screen w-full flex-col bg-[#fafafa] md:flex-row">
       <div className="relative z-10 flex w-full shrink-0 items-center justify-center bg-white md:w-1/2">
         <StoryBackdrop />
-        <span className="font-code absolute left-6 z-10 top-6 hidden text-[11px] uppercase leading-none tracking-[0.08em] text-[#99a0ae] md:block">
+        <span className="font-code absolute left-6 z-10 top-6 hidden text-[11px] uppercase leading-none tracking-[0.08em] text-fg-muted md:block">
           Novu / Onboarding
         </span>
         {story ?? (
@@ -175,7 +175,7 @@ export function AuthSplitLayout({ children, story, showFooterLinks = true }: Aut
                   href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs font-medium leading-4 text-[#99a0ae] underline hover:text-[#525866]"
+                  className="text-xs font-medium leading-4 text-fg-muted underline hover:text-fg-subtle"
                 >
                   {link.label}
                 </a>

@@ -59,10 +59,10 @@ export function ChangesSummaryBar({ total, breaking }: { total: number; breaking
   const breakingLabel = breaking === 1 ? 'breaking change' : 'breaking changes';
 
   return (
-    <div className="flex shrink-0 items-center justify-between border-b border-stroke-weak bg-bg-weak px-5 py-3">
+    <div className="flex shrink-0 items-center justify-between border-b border-neutral-100 bg-subtle px-5 py-3">
       <div className="flex items-end gap-0.5">
-        <span className="text-label-md leading-5 text-text-strong">{total}</span>
-        <span className="ml-1 text-label-xs text-text-soft">{totalLabel}</span>
+        <span className="text-label-md leading-5 text-fg-base">{total}</span>
+        <span className="ml-1 text-label-xs text-fg-muted">{totalLabel}</span>
       </div>
 
       {breaking > 0 && (
@@ -175,14 +175,14 @@ function ChangeCard({
     <div
       ref={registerNode(changeNodeKey(row.id))}
       className={cn(
-        'flex min-w-0 scroll-mt-3 flex-col gap-3 rounded-xl border border-stroke-soft bg-bg-white p-3 transition-opacity',
+        'flex min-w-0 scroll-mt-3 flex-col gap-3 rounded-xl border border-base bg-base p-3 transition-opacity',
         !selected && 'opacity-50'
       )}
     >
       <div className="flex min-w-0 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
-          <Icon className="size-4 shrink-0 text-text-sub" />
-          <span className="truncate text-label-sm text-text-strong">{row.name}</span>
+          <Icon className="size-4 shrink-0 text-fg-subtle" />
+          <span className="truncate text-label-sm text-fg-base">{row.name}</span>
           {row.status !== 'modified' && <ResourceStatusBadge status={row.status} />}
         </div>
 
@@ -199,7 +199,7 @@ function ChangeCard({
 
       {sections.length > 0 && (
         <>
-          <div className="h-px w-full bg-stroke-weak" role="separator" />
+          <div className="h-px w-full bg-neutral-100" role="separator" />
           <div className="flex flex-col gap-2">
             {sections.map((section) => {
               const nodeKey = changeNodeKey(row.id, section.key);
@@ -277,8 +277,8 @@ const UTC_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('default', { ...DATE_TIM
 function UpdatedAgoLabel({ relativeTime }: { relativeTime: string }) {
   return (
     <span className="text-label-xs whitespace-nowrap">
-      <span className="text-text-soft">Updated </span>
-      <span className="text-text-sub transition-colors group-hover:text-text-strong">{relativeTime}</span>
+      <span className="text-fg-muted">Updated </span>
+      <span className="text-fg-subtle transition-colors group-hover:text-fg-base">{relativeTime}</span>
     </span>
   );
 }
@@ -309,7 +309,7 @@ function ChangeCardMeta({
         <button
           type="button"
           aria-label={`Updated ${relativeTime}`}
-          className="group shrink-0 cursor-default rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-stroke-strong"
+          className="group shrink-0 cursor-default rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-neutral-950"
         >
           <UpdatedAgoLabel relativeTime={relativeTime} />
         </button>
@@ -319,22 +319,22 @@ function ChangeCardMeta({
           align="end"
           sideOffset={6}
           collisionPadding={12}
-          className="z-[80] w-auto rounded-lg border-stroke-soft bg-bg-white p-0 shadow-popover"
+          className="z-[80] w-auto rounded-lg border-base bg-base p-0 shadow-popover"
         >
           <div className="flex min-w-[200px] flex-col">
             {authorName && (
               <div className="flex items-center gap-2 px-2.5 py-2">
                 <Avatar className="size-6">
-                  <AvatarFallback className="bg-primary-base text-[11px] font-medium text-static-white">
+                  <AvatarFallback className="bg-primary-base text-[11px] font-medium text-fg-on-color">
                     {authorName.charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-label-2xs leading-4 text-text-soft">Last updated by</span>
+                  <span className="text-label-2xs leading-4 text-fg-muted">Last updated by</span>
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="max-w-40 truncate text-label-xs text-text-strong">{authorName}</span>
+                    <span className="max-w-40 truncate text-label-xs text-fg-base">{authorName}</span>
                     {isCurrentUser && (
-                      <Kbd variant="flat" className="h-4 rounded bg-bg-weak">
+                      <Kbd variant="flat" className="h-4 rounded bg-subtle">
                         You
                       </Kbd>
                     )}
@@ -343,24 +343,24 @@ function ChangeCardMeta({
               </div>
             )}
 
-            <div className={cn('flex flex-col gap-1 px-2.5 py-2', authorName && 'border-t border-stroke-weak')}>
+            <div className={cn('flex flex-col gap-1 px-2.5 py-2', authorName && 'border-t border-neutral-100')}>
               <div className="flex items-center justify-between gap-6">
-                <span className="text-label-xs text-text-soft">Local</span>
-                <span className="text-label-xs text-text-sub tabular-nums">
+                <span className="text-label-xs text-fg-muted">Local</span>
+                <span className="text-label-xs text-fg-subtle tabular-nums">
                   {LOCAL_DATE_TIME_FORMATTER.format(updatedAtDate)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-6">
-                <span className="text-label-xs text-text-soft">UTC</span>
-                <span className="text-label-xs text-text-sub tabular-nums">
+                <span className="text-label-xs text-fg-muted">UTC</span>
+                <span className="text-label-xs text-fg-subtle tabular-nums">
                   {UTC_DATE_TIME_FORMATTER.format(updatedAtDate)}
                 </span>
               </div>
             </div>
 
             {hasDiff && (
-              <div className="flex items-center justify-between gap-6 border-t border-stroke-weak px-2.5 py-2">
-                <span className="text-label-xs text-text-soft">Lines changed</span>
+              <div className="flex items-center justify-between gap-6 border-t border-neutral-100 px-2.5 py-2">
+                <span className="text-label-xs text-fg-muted">Lines changed</span>
                 <DiffStat stat={diffStat} />
               </div>
             )}
@@ -420,14 +420,14 @@ function ChangeSectionRow({
   }, [targetNonce, canExpand]);
 
   return (
-    <div ref={ref} className="flex min-w-0 scroll-mt-3 flex-col rounded-lg border border-stroke-weak bg-bg-weak p-1.5">
+    <div ref={ref} className="flex min-w-0 scroll-mt-3 flex-col rounded-lg border border-neutral-100 bg-subtle p-1.5">
       <div className="flex items-center justify-between gap-2 px-1 py-0.5">
         <div className="flex min-w-0 items-center gap-1">
           <span className="flex size-4 shrink-0 items-center justify-center">
-            <Icon className="size-3.5 text-text-sub" />
+            <Icon className="size-3.5 text-fg-subtle" />
           </span>
-          <span className="truncate text-label-xs text-text-strong">{section.label}</span>
-          {section.meta && <span className="min-w-0 truncate text-paragraph-xs text-text-soft">{section.meta}</span>}
+          <span className="truncate text-label-xs text-fg-base">{section.label}</span>
+          {section.meta && <span className="min-w-0 truncate text-paragraph-xs text-fg-muted">{section.meta}</span>}
           {section.status === 'breaking' && <BreakingBadge />}
           {section.status === 'deleted' && stepItems.length === 0 && <ResourceStatusBadge status="deleted" />}
         </div>
@@ -438,7 +438,7 @@ function ChangeSectionRow({
             <button
               type="button"
               onClick={() => setExpanded((open) => !open)}
-              className="flex size-4 items-center justify-center text-text-soft"
+              className="flex size-4 items-center justify-center text-fg-muted"
               aria-expanded={expanded}
               aria-label={expanded ? `Collapse ${section.label}` : `Expand ${section.label}`}
             >
@@ -473,7 +473,7 @@ function ChangeSectionRow({
       )}
 
       {expanded && section.fieldsDiff && !section.layoutPreview && (
-        <div className="mt-1 flex min-w-0 flex-col gap-1 rounded-lg border border-stroke-soft bg-bg-white p-1.5">
+        <div className="mt-1 flex min-w-0 flex-col gap-1 rounded-lg border border-base bg-base p-1.5">
           <div className="flex gap-1.5">
             <EnvironmentHeader name={environmentNames.target} tone="feature" />
             <EnvironmentHeader name={environmentNames.source} tone="warning" />

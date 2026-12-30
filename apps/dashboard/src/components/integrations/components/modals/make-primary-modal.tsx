@@ -72,7 +72,7 @@ export function MakePrimaryModal({
     <DrawerConfirmDialog
       isOpen={isOpen}
       icon={<RiStarLine className="size-[18px]" />}
-      iconTileClassName="bg-bg-weak border-stroke-soft text-text-strong border"
+      iconTileClassName="bg-subtle border-base text-fg-base border"
       title={`Make ${newPrimaryName} your primary ${channelNoun(channel)} provider?`}
       description={`${channelLabel} steps${where} will send through ${newPrimaryName} from now on.${stays}${conditions}`}
       note={note}

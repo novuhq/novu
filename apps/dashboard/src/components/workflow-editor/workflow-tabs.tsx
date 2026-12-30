@@ -69,7 +69,7 @@ function showTriggerFailedToast(workflowName: string | undefined) {
         <ToastIcon variant="error" />
         <div className="flex flex-col gap-2">
           <span className="font-medium">Test workflow failed</span>
-          <span className="text-foreground-600 inline">
+          <span className="text-fg-subtle inline">
             Workflow <span className="font-bold">{workflowName}</span> cannot be triggered. Ensure that it is active and
             requires no further actions.
           </span>
@@ -90,11 +90,11 @@ function showTriggerSuccessToast(transactionId: string, onViewActivity: () => vo
         <ToastIcon variant="success" />
         <div className="flex flex-1 flex-col items-start gap-3">
           <div className="flex flex-col items-start justify-center gap-1.5 self-stretch">
-            <div className="text-foreground-950 text-sm font-medium">Workflow triggered successfully</div>
+            <div className="text-fg-base text-sm font-medium">Workflow triggered successfully</div>
             <div className="flex items-center gap-2 self-stretch">
               <div className="flex-1 min-w-0">
-                <div className="text-foreground-600 text-xs">Transaction ID</div>
-                <div className="text-foreground-600 text-sm truncate" title={transactionId}>
+                <div className="text-fg-subtle text-xs">Transaction ID</div>
+                <div className="text-fg-subtle text-sm truncate" title={transactionId}>
                   {transactionId}
                 </div>
               </div>
@@ -366,7 +366,7 @@ export const WorkflowTabs = () => {
             <ToastIcon variant="success" />
             <div className="flex flex-col gap-1">
               <span>Postman collection copied to clipboard</span>
-              <span className="text-foreground-600 text-xs">Import it in Postman: File → Import → Raw text</span>
+              <span className="text-fg-subtle text-xs">Import it in Postman: File → Import → Raw text</span>
             </div>
             <ToastClose onClick={close} />
           </>

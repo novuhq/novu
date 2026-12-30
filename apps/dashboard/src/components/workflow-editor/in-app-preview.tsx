@@ -17,10 +17,10 @@ type InAppPreviewBellProps = HTMLAttributes<HTMLDivElement>;
 export const InAppPreviewBell = (props: InAppPreviewBellProps) => {
   const { className, ...rest } = props;
   return (
-    <div className={cn('flex items-center justify-end p-2 text-neutral-300', className)} {...rest}>
+    <div className={cn('flex items-center justify-end p-2 text-fg-disabled', className)} {...rest}>
       <span className="relative rounded-lg bg-neutral-50 p-1">
         <InboxBell className="relative size-5" />
-        <div className="bg-primary border-background absolute right-1 top-1 h-2 w-2 translate-y-px rounded-full border border-solid" />
+        <div className="bg-primary border-bg-base absolute right-1 top-1 h-2 w-2 translate-y-px rounded-full border border-solid" />
       </span>
     </div>
   );
@@ -34,7 +34,7 @@ export const InAppPreview = (props: InAppPreviewProps) => {
   return (
     <div
       className={cn(
-        'border-foreground-200 to-background/90 pointer-events-none relative mx-auto flex h-full w-full flex-col rounded-xl shadow-sm',
+        'border-neutral-200 to-bg-base/90 pointer-events-none relative mx-auto flex h-full w-full flex-col rounded-xl shadow-sm',
         className
       )}
       {...rest}
@@ -50,7 +50,7 @@ export const InAppPreviewHeader = (props: InAppPreviewHeaderProps) => {
   return (
     <div
       className={cn(
-        'border-b-neutral-alpha-100 z-20 flex items-center justify-between rounded-t-xl border-b bg-[oklch(from_#525252_l_c_h/0.025)] px-4 pb-2 pt-2.5 text-neutral-300',
+        'border-b-neutral-alpha-100 z-20 flex items-center justify-between rounded-t-xl border-b bg-[oklch(from_#525252_l_c_h/0.025)] px-4 pb-2 pt-2.5 text-fg-disabled',
         className
       )}
       {...rest}
@@ -84,7 +84,7 @@ export const InAppPreviewAvatar = (props: InAppPreviewAvatarProps) => {
   }
 
   if (!src) {
-    return <div className={cn('bg-background size-7 rounded-full')} />;
+    return <div className={cn('bg-base size-7 rounded-full')} />;
   }
 
   // A step avatar taken from the preview subscriber (`{{subscriber.avatar}}`) reads `••••••` while Hide hides it.
@@ -92,7 +92,7 @@ export const InAppPreviewAvatar = (props: InAppPreviewAvatarProps) => {
     return <HiddenAvatar className="size-7" />;
   }
 
-  return <img src={src} alt="avatar" className={cn('bg-background size-7 rounded-full')} {...rest} />;
+  return <img src={src} alt="avatar" className={cn('bg-base size-7 rounded-full')} {...rest} />;
 };
 
 type InAppPreviewNotificationProps = HTMLAttributes<HTMLDivElement>;
@@ -122,7 +122,7 @@ export const InAppPreviewSubject = (props: InAppPreviewSubjectProps) => {
 
   return (
     <Markdown
-      className={cn('text-foreground-600 truncate text-xs font-medium', className)}
+      className={cn('text-fg-subtle truncate text-xs font-medium', className)}
       {...rest}
       data-testid="in-app-preview-subject"
     />
@@ -145,7 +145,7 @@ export const InAppPreviewBody = (props: InAppPreviewBodyProps) => {
 
   return (
     <Markdown
-      className={cn('text-foreground-400 whitespace-pre-wrap text-xs font-normal', className)}
+      className={cn('text-fg-muted whitespace-pre-wrap text-xs font-normal', className)}
       {...rest}
       data-testid="in-app-preview-body"
     />

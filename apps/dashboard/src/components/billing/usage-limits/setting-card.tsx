@@ -10,7 +10,7 @@ const COLLAPSE_TRANSITION = { duration: 0.2, ease: 'easeInOut' } as const;
 export function InfoTooltip({ content }: { content: string }) {
   return (
     <Tooltip>
-      <TooltipTrigger type="button" className="inline-flex size-5 items-center justify-center text-text-soft">
+      <TooltipTrigger type="button" className="inline-flex size-5 items-center justify-center text-fg-muted">
         <RiInformation2Line className="size-[15px]" />
       </TooltipTrigger>
       <TooltipContent className="max-w-56">{content}</TooltipContent>
@@ -31,7 +31,7 @@ export function SettingCard({ label, tooltip, description, checked, onCheckedCha
   const switchId = useId();
 
   return (
-    <div className="flex flex-col rounded-8 bg-bg-weak p-1">
+    <div className="flex flex-col rounded-8 bg-subtle p-1">
       <div className="flex items-start justify-between gap-5 px-1.5 py-1">
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-px">
@@ -48,7 +48,7 @@ export function SettingCard({ label, tooltip, description, checked, onCheckedCha
                 transition={COLLAPSE_TRANSITION}
                 className="overflow-hidden"
               >
-                <p className="pt-0.5 text-label-xs text-text-soft">{description}</p>
+                <p className="pt-0.5 text-label-xs text-fg-muted">{description}</p>
               </motion.div>
             )}
           </AnimatePresence>

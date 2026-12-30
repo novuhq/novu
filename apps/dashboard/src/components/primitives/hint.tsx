@@ -9,14 +9,14 @@ const HINT_ICON_NAME = 'HintIcon';
 
 export const hintVariants = tv({
   slots: {
-    root: 'group flex items-center gap-1 text-paragraph-xs text-text-sub',
-    icon: 'size-4 shrink-0 text-text-soft self-start',
+    root: 'group flex items-center gap-1 text-paragraph-xs text-fg-subtle',
+    icon: 'size-4 shrink-0 text-fg-muted self-start',
   },
   variants: {
     disabled: {
       true: {
-        root: 'text-text-disabled',
-        icon: 'text-text-disabled',
+        root: 'text-fg-disabled',
+        icon: 'text-fg-disabled',
       },
     },
     hasError: {

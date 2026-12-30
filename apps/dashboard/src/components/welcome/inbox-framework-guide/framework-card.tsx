@@ -38,7 +38,7 @@ export function FrameworkCard({ framework, isSelected, onSelect }: FrameworkCard
           <motion.div variants={ICON_VARIANTS} animate={isSelected ? 'hover' : 'initial'} className="relative text-2xl">
             {framework.icon}
           </motion.div>
-          <span className="text-sm text-[#525866]">{framework.name}</span>
+          <span className="text-sm text-fg-subtle">{framework.name}</span>
         </CardContent>
       </Card>
     </motion.div>

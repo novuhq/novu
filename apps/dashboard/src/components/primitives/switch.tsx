@@ -23,16 +23,16 @@ const Switch = React.forwardRef<
       className={cn(
         // base
         'group/switch relative inline-flex h-[16px] w-[28px] shrink-0 cursor-pointer items-center rounded-full outline-none transition-all',
-        'bg-bg-soft',
+        'bg-neutral-200',
         'before:absolute before:inset-0 before:rounded-full before:content-[""] before:shadow-switch-track',
         'after:absolute after:inset-0 after:rounded-full after:content-[""] after:bg-linear-to-b after:from-black/5 after:to-transparent after:opacity-0 after:transition-opacity',
         !disabled && [
           // hover
-          'hover:bg-bg-sub data-[state=unchecked]:hover:after:opacity-100',
+          'hover:bg-neutral-300 data-[state=unchecked]:hover:after:opacity-100',
           // focus
           'focus-visible:shadow-switch-track-focus',
           // pressed
-          'active:bg-bg-soft',
+          'active:bg-neutral-200',
           // checked
           'data-[state=checked]:bg-primary-base',
           // checked hover
@@ -45,7 +45,7 @@ const Switch = React.forwardRef<
         // disabled
         disabled && [
           showDisabledCursor && 'cursor-not-allowed',
-          'bg-bg-soft!',
+          'bg-neutral-200!',
           'before:shadow-switch-track-disabled after:opacity-0',
         ],
         className
@@ -59,12 +59,12 @@ const Switch = React.forwardRef<
           'translate-x-0.5 data-[state=checked]:translate-x-[14px]',
           !disabled && [
             // default
-            'bg-static-white shadow-switch-handle',
+            'bg-neutral-0 shadow-switch-handle',
             // pressed
             'group-active/switch:scale-90',
           ],
           // disabled
-          disabled && 'bg-static-white! shadow-switch-handle-disabled!'
+          disabled && 'bg-neutral-0! shadow-switch-handle-disabled!'
         )}
       />
     </SwitchPrimitives.Root>

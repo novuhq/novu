@@ -9,7 +9,7 @@ import { cn } from '@/utils/ui';
  */
 export function PageShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-bg-weak flex min-h-dvh flex-col items-center justify-between px-4 py-8">
+    <div className="bg-subtle flex min-h-dvh flex-col items-center justify-between px-4 py-8">
       {/* These pages carry a bearer token in the URL path. The app-wide
           Referrer-Policy (no-referrer-when-downgrade) would otherwise send the
           full tokenized URL to cross-origin destinations — e.g. the Facebook
@@ -34,12 +34,7 @@ export function PageShell({ children }: { children: React.ReactNode }) {
 
 export function Card({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div
-      className={cn(
-        'border-stroke-soft bg-bg-white shadow-regular-xs flex w-full flex-col rounded-xl border p-5',
-        className
-      )}
-    >
+    <div className={cn('border-base bg-base shadow-regular-xs flex w-full flex-col rounded-xl border p-5', className)}>
       {children}
     </div>
   );
@@ -51,7 +46,7 @@ function PoweredByNovu() {
       href="https://novu.co"
       target="_blank"
       rel="noopener noreferrer"
-      className="text-text-soft hover:text-text-strong mt-8 inline-flex items-center gap-2 text-label-xs transition"
+      className="text-fg-muted hover:text-fg-base mt-8 inline-flex items-center gap-2 text-label-xs transition"
       aria-label="Powered by Novu"
     >
       <span>Powered by</span>

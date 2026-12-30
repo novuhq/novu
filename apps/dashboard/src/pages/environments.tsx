@@ -36,7 +36,7 @@ export function EnvironmentsPage() {
   return (
     <>
       <PageMeta title={`Environments`} />
-      <DashboardLayout headerStartItems={<h1 className="text-foreground-950">Environments</h1>}>
+      <DashboardLayout headerStartItems={<h1 className="text-fg-base">Environments</h1>}>
         {canAccessEnvironments ? (
           <div className="flex flex-col justify-between gap-2 py-2">
             <div className="flex justify-end">

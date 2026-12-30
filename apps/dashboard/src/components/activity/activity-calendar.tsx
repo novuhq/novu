@@ -76,8 +76,8 @@ function NavButton({
       disabled={isOutOfRange}
       onClick={() => target && !isOutOfRange && onNavigate(target)}
       className={cn(
-        'flex items-center justify-center rounded-md bg-bg-white p-px text-text-sub shadow-xs',
-        'transition-[color,opacity] duration-150 ease-out hover:text-text-strong disabled:opacity-40',
+        'flex items-center justify-center rounded-md bg-base p-px text-fg-subtle shadow-xs',
+        'transition-[color,opacity] duration-150 ease-out hover:text-fg-base disabled:opacity-40',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-base'
       )}
     >
@@ -109,7 +109,7 @@ function CalendarMonthCaption({
   return (
     <div
       {...props}
-      className={cn('flex w-full items-center justify-center gap-1.5 bg-bg-weak', SIZES[size].caption, className)}
+      className={cn('flex w-full items-center justify-center gap-1.5 bg-subtle', SIZES[size].caption, className)}
     >
       {displayIndex === 0 ? (
         <NavButton direction="previous" target={previousMonth} onNavigate={goToMonth} />
@@ -118,7 +118,7 @@ function CalendarMonthCaption({
       )}
       <span
         data-animated-caption={animatedCaption}
-        className="relative z-10 min-w-0 flex-1 text-center text-label-xs font-medium text-text-sub"
+        className="relative z-10 min-w-0 flex-1 text-center text-label-xs font-medium text-fg-subtle"
       >
         {format(calendarMonth.date, 'MMMM yyyy')}
       </span>
@@ -163,19 +163,19 @@ export function ActivityCalendar({
         hideNavigation
         // Months slide in and out; each animation is one class, which the picker adds and removes itself.
         animate={animate && !prefersReducedMotion}
-        className={cn('bg-bg-white p-2', className)}
+        className={cn('bg-base p-2', className)}
         classNames={{
           root: cn('w-fit', defaultClassNames.root),
-          months: cn('flex gap-0 divide-x divide-stroke-soft', defaultClassNames.months),
+          months: cn('flex gap-0 divide-x divide-base', defaultClassNames.months),
           month: cn(sizes.month, defaultClassNames.month),
           month_grid: cn('w-full border-collapse', defaultClassNames.month_grid),
           weekdays: cn('flex', defaultClassNames.weekdays),
-          weekday: cn('text-center font-medium uppercase text-text-soft', sizes.weekday, defaultClassNames.weekday),
+          weekday: cn('text-center font-medium uppercase text-fg-muted', sizes.weekday, defaultClassNames.weekday),
           week: cn('flex w-full', sizes.week, defaultClassNames.week),
           // The range's band fades in and out with the picked days.
           day: cn('relative p-0 text-center transition-colors duration-150 ease-out', sizes.day, defaultClassNames.day),
           day_button: cn(
-            'font-mono text-label-xs font-medium text-text-sub transition-colors duration-150 ease-out hover:bg-bg-weak',
+            'font-mono text-label-xs font-medium text-fg-subtle transition-colors duration-150 ease-out hover:bg-subtle',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-base',
             sizes.dayButton,
             defaultClassNames.day_button
@@ -185,12 +185,12 @@ export function ActivityCalendar({
           // only builds classes spelled out in full.
           selected: cn(
             '[&:not(.calendar-range-middle)>button]:bg-primary-base',
-            '[&:not(.calendar-range-middle)>button]:text-static-white',
+            '[&:not(.calendar-range-middle)>button]:text-fg-on-color',
             '[&:not(.calendar-range-middle)>button]:hover:bg-primary-base',
             defaultClassNames.selected
           ),
           range_start: cn(
-            'bg-primary-alpha-10 [&>button]:bg-primary-base [&>button]:text-static-white',
+            'bg-primary-alpha-10 [&>button]:bg-primary-base [&>button]:text-fg-on-color',
             sizes.rangeStart,
             defaultClassNames.range_start
           ),
@@ -202,14 +202,14 @@ export function ActivityCalendar({
             defaultClassNames.range_middle
           ),
           range_end: cn(
-            'bg-primary-alpha-10 [&>button]:bg-primary-base [&>button]:text-static-white',
+            'bg-primary-alpha-10 [&>button]:bg-primary-base [&>button]:text-fg-on-color',
             sizes.rangeEnd,
             defaultClassNames.range_end
           ),
           today: cn('[&>button]:font-bold [&>button]:text-primary-base', defaultClassNames.today),
-          outside: cn('[&>button]:text-text-disabled', defaultClassNames.outside),
+          outside: cn('[&>button]:text-fg-disabled', defaultClassNames.outside),
           disabled: cn(
-            '[&>button]:cursor-not-allowed [&>button]:text-text-disabled [&>button]:hover:bg-transparent',
+            '[&>button]:cursor-not-allowed [&>button]:text-fg-disabled [&>button]:hover:bg-transparent',
             defaultClassNames.disabled
           ),
           hidden: cn('invisible', defaultClassNames.hidden),

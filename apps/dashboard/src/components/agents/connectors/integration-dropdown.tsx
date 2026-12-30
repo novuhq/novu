@@ -15,7 +15,7 @@ import { getClaudeManagedAgentIntegrations } from './claude-managed-integrations
 import type { ConnectorOption } from './connector-options';
 
 const GROUP_HEADING_CLASSNAME =
-  '**:[[cmdk-group-heading]]:text-text-soft **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
+  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
 
 export type IntegrationDropdownStatus = 'idle' | 'valid' | 'missing';
 
@@ -38,7 +38,7 @@ function StatusBadge({ status }: { status: IntegrationDropdownStatus }) {
   if (status === 'valid') {
     return (
       <span className="bg-success-base flex size-3.5 items-center justify-center rounded-full">
-        <RiCheckLine className="text-static-white size-2.5" aria-hidden />
+        <RiCheckLine className="text-fg-on-color size-2.5" aria-hidden />
       </span>
     );
   }
@@ -67,7 +67,7 @@ function TriggerGlyph({ status, showBadge }: { status: IntegrationDropdownStatus
           </motion.span>
         ) : null}
       </AnimatePresence>
-      <RiExpandUpDownLine className="text-text-soft size-3.5" aria-hidden />
+      <RiExpandUpDownLine className="text-fg-muted size-3.5" aria-hidden />
     </span>
   );
 }
@@ -121,7 +121,7 @@ export function IntegrationDropdown({
         color="gray"
         variant="lighter"
         size="md"
-        className="border-stroke-weak bg-bg-weak min-w-0 max-w-full truncate rounded-sm border"
+        className="border-neutral-100 bg-subtle min-w-0 max-w-full truncate rounded-sm border"
       >
         <span className="truncate">{selectedIntegration.name}</span>
       </Badge>
@@ -134,11 +134,11 @@ export function IntegrationDropdown({
         <button
           type="button"
           disabled={disabled}
-          className="border-stroke-soft bg-bg-white flex h-8 w-full items-center justify-between overflow-hidden rounded-md border px-2 py-1 shadow-xs disabled:opacity-60"
+          className="border-base bg-base flex h-8 w-full items-center justify-between overflow-hidden rounded-md border px-2 py-1 shadow-xs disabled:opacity-60"
         >
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             {connector.icon}
-            <span className="text-text-strong text-label-xs shrink-0 font-medium leading-4">{connector.label}</span>
+            <span className="text-fg-base text-label-xs shrink-0 font-medium leading-4">{connector.label}</span>
             {renderTriggerSecondary()}
           </div>
           <TriggerGlyph status={status} showBadge={showStatusBadge} />
@@ -152,7 +152,7 @@ export function IntegrationDropdown({
       >
         <Command shouldFilter={false} loop className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <CommandList className="min-h-0 flex-1 overflow-y-auto p-1">
-            <CommandEmpty className="text-text-soft text-label-xs py-4">{emptyLabel}</CommandEmpty>
+            <CommandEmpty className="text-fg-muted text-label-xs py-4">{emptyLabel}</CommandEmpty>
             <CommandGroup className="p-0">
               <CommandItem
                 value={`__setup-${connector.id}`}
@@ -163,10 +163,10 @@ export function IntegrationDropdown({
                 className="flex cursor-pointer items-center gap-1.5 rounded-md p-1"
               >
                 {connector.icon}
-                <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
                   {setupItemLabel}
                 </span>
-                <RiAddLine className="text-text-soft size-3.5 shrink-0" aria-hidden />
+                <RiAddLine className="text-fg-muted size-3.5 shrink-0" aria-hidden />
               </CommandItem>
             </CommandGroup>
 
@@ -196,14 +196,14 @@ export function IntegrationDropdown({
                         <div
                           className={cn(
                             'flex w-full min-w-0 items-center gap-1.5 break-normal p-1',
-                            isCurrent && 'bg-bg-muted'
+                            isCurrent && 'bg-neutral-100'
                           )}
                         >
                           {connector.icon}
-                          <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                          <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
                             {integration.name}
                           </span>
-                          <span className="text-text-soft text-label-xs shrink-0 truncate font-mono">
+                          <span className="text-fg-muted text-label-xs shrink-0 truncate font-mono">
                             {integration.identifier}
                           </span>
                         </div>

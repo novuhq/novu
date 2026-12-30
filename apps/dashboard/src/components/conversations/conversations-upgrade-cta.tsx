@@ -56,13 +56,13 @@ export function ConversationsUpgradeCta({ source, variant = 'default', className
 
       <div className="flex flex-col items-center gap-2">
         <span
-          className={cn('text-text-sub block font-medium', variant === 'compact' ? 'text-label-sm' : 'text-label-md')}
+          className={cn('text-fg-subtle block font-medium', variant === 'compact' ? 'text-label-sm' : 'text-label-md')}
         >
           {copy.title}
         </span>
         <p
           className={cn(
-            'text-text-soft max-w-[48ch]',
+            'text-fg-muted max-w-[48ch]',
             variant === 'compact' ? 'text-label-xs leading-4' : 'text-paragraph-sm'
           )}
         >
@@ -97,7 +97,7 @@ function ConversationsUpgradeIllustration({ variant }: { variant: 'default' | 'c
 
   return (
     <div className={cn('flex items-center justify-center rounded-xl border border-neutral-200 bg-white', sizeClass)}>
-      <RiChat3Line className={cn('text-neutral-400', iconClass)} />
+      <RiChat3Line className={cn('text-fg-muted', iconClass)} />
     </div>
   );
 }

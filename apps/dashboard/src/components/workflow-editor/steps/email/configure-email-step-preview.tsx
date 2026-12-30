@@ -22,7 +22,7 @@ const MiniEmailPreview = (props: MiniEmailPreviewProps) => {
   return (
     <div
       className={cn(
-        'border-neutral-alpha-200 before:to-background relative isolate rounded-lg border before:pointer-events-none before:absolute before:inset-0 before:-m-px before:rounded-lg before:bg-linear-to-b before:from-transparent before:bg-clip-padding',
+        'border-neutral-alpha-200 before:to-bg-base relative isolate rounded-lg border before:pointer-events-none before:absolute before:inset-0 before:-m-px before:rounded-lg before:bg-linear-to-b before:from-transparent before:bg-clip-padding',
         className
       )}
       {...rest}
@@ -113,9 +113,9 @@ export function ConfigureEmailStepPreview(props: ConfigureEmailStepPreviewProps)
   if (previewData.result.type === 'email') {
     return (
       <MiniEmailPreview className={className} previewFrom={previewData.result.preview.from} {...rest}>
-        <span className="text-foreground-600 max-w-[20ch] truncate">{previewData.result.preview.subject}</span>
+        <span className="text-fg-subtle max-w-[20ch] truncate">{previewData.result.preview.subject}</span>
         <span> - </span>
-        <span className="text-foreground-400">{getPlainText(previewData.result.preview.body)}</span>
+        <span className="text-fg-muted">{getPlainText(previewData.result.preview.body)}</span>
       </MiniEmailPreview>
     );
   }

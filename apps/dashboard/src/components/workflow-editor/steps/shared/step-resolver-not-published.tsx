@@ -74,8 +74,8 @@ function StepResolverIllustration() {
       </defs>
 
       {/* ─── Card 1: Handler File ─── */}
-      <rect x="0.5" y="0.5" width="158" height="95" rx="7.5" stroke="#CACFD8" />
-      <rect x="4.5" y="4.5" width="150" height="87" rx="5.5" fill="white" stroke="#F2F5F8" />
+      <rect x="0.5" y="0.5" width="158" height="95" rx="7.5" stroke="#d4d4d8" />
+      <rect x="4.5" y="4.5" width="150" height="87" rx="5.5" fill="white" stroke="#f4f4f5" />
       {/* File tab */}
       <rect x="8" y="9" width="142" height="19" rx="2.5" fill="#F8F8F8" stroke="#EFEFEF" strokeWidth="0.75" />
       {/* < / > icon */}
@@ -117,12 +117,12 @@ function StepResolverIllustration() {
       </text>
 
       {/* ─── Connector 1 ─── */}
-      <line x1="160" y1="48" x2="190" y2="48" stroke="#E1E4EA" strokeWidth="1" strokeDasharray="4 3" />
-      <path d="M186 44L192 48L186 52Z" fill="#CACFD8" />
+      <line x1="160" y1="48" x2="190" y2="48" stroke="#e4e4e7" strokeWidth="1" strokeDasharray="4 3" />
+      <path d="M186 44L192 48L186 52Z" fill="#d4d4d8" />
 
       {/* ─── Card 2: CLI Terminal ─── */}
-      <rect x="193.5" y="0.5" width="157" height="95" rx="7.5" stroke="#CACFD8" />
-      <rect x="197.5" y="4.5" width="149" height="87" rx="5.5" fill="#F8F8F8" stroke="#F2F5F8" />
+      <rect x="193.5" y="0.5" width="157" height="95" rx="7.5" stroke="#d4d4d8" />
+      <rect x="197.5" y="4.5" width="149" height="87" rx="5.5" fill="#F8F8F8" stroke="#f4f4f5" />
       {/* Traffic dots */}
       <circle cx="208" cy="14" r="3" fill="#E2E2E2" />
       <circle cx="218" cy="14" r="3" fill="#E2E2E2" />
@@ -163,12 +163,12 @@ function StepResolverIllustration() {
       </text>
 
       {/* ─── Connector 2 ─── */}
-      <line x1="352" y1="48" x2="382" y2="48" stroke="#E1E4EA" strokeWidth="1" strokeDasharray="4 3" />
-      <path d="M378 44L384 48L378 52Z" fill="#CACFD8" />
+      <line x1="352" y1="48" x2="382" y2="48" stroke="#e4e4e7" strokeWidth="1" strokeDasharray="4 3" />
+      <path d="M378 44L384 48L378 52Z" fill="#d4d4d8" />
 
       {/* ─── Card 3: Novu Cloud ─── */}
-      <rect x="385.5" y="0.5" width="158" height="95" rx="7.5" stroke="#CACFD8" strokeDasharray="5 3" />
-      <rect x="389.5" y="4.5" width="150" height="87" rx="5.5" fill="white" stroke="#F2F5F8" />
+      <rect x="385.5" y="0.5" width="158" height="95" rx="7.5" stroke="#d4d4d8" strokeDasharray="5 3" />
+      <rect x="389.5" y="4.5" width="150" height="87" rx="5.5" fill="white" stroke="#f4f4f5" />
       {/* Novu logo (300×300 → 26px: scale≈0.0867, centered at x=464, top at y=16) */}
       <g transform="translate(451,16) scale(0.0867)">
         <path
@@ -191,7 +191,7 @@ function StepResolverIllustration() {
         NOVU CLOUD
       </text>
       {/* Serverless badge */}
-      <rect x="432" y="59" width="64" height="14" rx="7" fill="#F4F5F6" stroke="#EFEFEF" strokeWidth="0.75" />
+      <rect x="432" y="59" width="64" height="14" rx="7" fill="#f4f4f5" stroke="#EFEFEF" strokeWidth="0.75" />
       <circle cx="442" cy="66" r="2.5" fill="#D4D4D4" />
       <text x="448" y="69.5" fontFamily="ui-monospace,monospace" fontSize="7" fill="#ABABAB">
         Serverless
@@ -262,12 +262,12 @@ export const StepResolverNotPublished = ({ workflowId, stepId }: StepResolverNot
   const fallbackCopy = `npx novu step publish --workflow=${workflowId} --step=${stepId} --secret-key=<your-secret-key>${apiUrl ? ` --api-url=${apiUrl}` : ''}`;
 
   return (
-    <div className="h-full overflow-y-auto bg-[#fbfbfb]">
+    <div className="h-full overflow-y-auto bg-subtle">
       <div className="mx-auto flex w-full max-w-[780px] flex-col p-6">
         <AnimatePresence>
           {!infoCardDismissed && (
             <motion.div
-              className="relative mb-4 overflow-hidden rounded-[6px] border border-[#e1e4ea] bg-white shadow-[0px_1px_2px_0px_rgba(10,13,20,0.03)]"
+              className="relative mb-4 overflow-hidden rounded-[6px] border border-base bg-white shadow-[0px_1px_2px_0px_rgba(24,24,27,0.03)]"
               initial={{ opacity: 0, y: -6, scale: 0.99 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}
@@ -286,34 +286,34 @@ export const StepResolverNotPublished = ({ workflowId, stepId }: StepResolverNot
                   fillRule="evenodd"
                   clipRule="evenodd"
                   d="M231 120.241C231 128.307 221.208 132.301 215.567 126.536L100.084 8.50548C115.699 2.9969 132.5 0 150 0C179.836 0 207.638 8.711 231 23.7285V120.241ZM273 64.1228V120.241C273 165.946 217.51 188.577 185.546 155.908L61.3582 28.9807C24.1534 56.2779 0 100.318 0 150C0 181.941 9.98339 211.55 27 235.877V180.059C27 134.354 82.4899 111.723 114.454 144.392L238.471 271.145C275.773 243.857 300 199.758 300 150C300 118.059 290.017 88.45 273 64.1228ZM84.433 173.764L199.697 291.571C184.144 297.031 167.419 300 150 300C120.164 300 92.3624 291.289 69 276.272V180.059C69 171.993 78.7923 167.999 84.433 173.764Z"
-                  fill="#e1e4ea"
+                  fill="#e4e4e7"
                 />
               </svg>
               <button
                 type="button"
                 onClick={handleDismissInfoCard}
-                className="absolute right-3 top-3 z-10 flex size-5 items-center justify-center rounded text-[#99a0ae] transition-colors hover:bg-[#f4f5f6] hover:text-[#525866]"
+                className="absolute right-3 top-3 z-10 flex size-5 items-center justify-center rounded text-fg-muted transition-colors hover:bg-neutral-100 hover:text-fg-subtle"
               >
                 <RiCloseLine className="size-4" />
               </button>
               <div className="relative z-0 flex flex-col gap-3 p-3">
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-1.5">
-                    <FileCode2 className="size-[14px] shrink-0 text-[#525866]" strokeWidth={1.5} />
-                    <span className="text-label-sm text-[#525866]">Resolve this step from your code</span>
+                    <FileCode2 className="size-[14px] shrink-0 text-fg-subtle" strokeWidth={1.5} />
+                    <span className="text-label-sm text-fg-subtle">Resolve this step from your code</span>
                     <Badge variant="lighter" color="gray" size="sm">
                       BETA
                     </Badge>
                   </div>
-                  <p className="text-label-xs text-[#99a0ae]">
+                  <p className="text-label-xs text-fg-muted">
                     Instead of defining content in the editor, your application generates the output for this step.
                   </p>
                 </div>
                 <ul className="flex flex-col gap-1.5">
                   {FEATURE_BULLETS.map((bullet) => (
                     <li key={bullet} className="flex items-center gap-1">
-                      <RiCheckLine className="size-3 shrink-0 text-[#525866]" />
-                      <span className="text-label-xs text-[#525866]">{bullet}</span>
+                      <RiCheckLine className="size-3 shrink-0 text-fg-subtle" />
+                      <span className="text-label-xs text-fg-subtle">{bullet}</span>
                     </li>
                   ))}
                 </ul>
@@ -340,17 +340,17 @@ export const StepResolverNotPublished = ({ workflowId, stepId }: StepResolverNot
           <div className="relative pl-8">
             <div
               className="absolute left-8 top-0 h-full w-px"
-              style={{ background: 'linear-gradient(to bottom, transparent, #e1e4ea 32px, #e1e4ea 75%, transparent)' }}
+              style={{ background: 'linear-gradient(to bottom, transparent, #e4e4e7 32px, #e4e4e7 75%, transparent)' }}
             />
-            <div className="absolute left-[22px] top-8 z-10 flex size-5 items-center justify-center rounded-full bg-[#f4f5f6] shadow-[0px_0px_0px_1px_white,0px_0px_0px_2px_#e1e4ea]">
-              <span className="text-label-xs text-[#0e121b]">1</span>
+            <div className="absolute left-[22px] top-8 z-10 flex size-5 items-center justify-center rounded-full bg-neutral-100 shadow-[0px_0px_0px_1px_white,0px_0px_0px_2px_#e4e4e7]">
+              <span className="text-label-xs text-fg-base">1</span>
             </div>
             <div className="flex max-w-[560px] flex-col gap-6 pb-8 pl-8 pt-8">
               <div className="flex flex-col gap-1.5">
-                <p className="text-label-sm text-[#2f3037]">Publish your step handler</p>
-                <p className="text-label-xs text-[#99a0ae]">
+                <p className="text-label-sm text-fg-base">Publish your step handler</p>
+                <p className="text-label-xs text-fg-muted">
                   Run this from your project root. The CLI scaffolds{' '}
-                  <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[10px] text-[#525866]">
+                  <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[10px] text-fg-subtle">
                     novu/{workflowId}/{stepId}.step.tsx
                   </code>{' '}
                   if it doesn't exist yet: edit it with your logic and re-run to redeploy anytime.
@@ -384,7 +384,7 @@ export const StepResolverNotPublished = ({ workflowId, stepId }: StepResolverNot
               <span className="text-label-sm bg-gradient-to-r from-[#dd2476] to-[#ff512f] bg-clip-text text-transparent">
                 Waiting for first deployment…
               </span>
-              <p className="text-label-xs text-[#99a0ae]">
+              <p className="text-label-xs text-fg-muted">
                 Run the command above from your project to publish this step.
                 <br />
                 Once deployed, you'll be able to preview and trigger notifications here.

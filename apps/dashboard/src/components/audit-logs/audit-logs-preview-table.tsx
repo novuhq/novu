@@ -208,7 +208,7 @@ function ActorImage({ picture }: { picture: ActorPicture }) {
     const SymbolIcon = picture.kind === 'secret-key' ? RiKey2Line : RiUserLine;
 
     return (
-      <span className="border-stroke-weak bg-bg-weak text-icon-sub flex size-6 items-center justify-center rounded-full border">
+      <span className="border-neutral-100 bg-subtle text-fg-subtle flex size-6 items-center justify-center rounded-full border">
         <SymbolIcon className="size-2.5" />
       </span>
     );
@@ -229,7 +229,7 @@ function ActorCell({ actor }: { actor: PreviewActor }) {
       <span className="relative flex size-6 shrink-0">
         <ActorImage picture={actor.picture} />
         {BadgeIcon && (
-          <span className="border-stroke-weak bg-bg-white text-text-strong absolute left-[13px] top-[13px] flex size-3.5 items-center justify-center rounded-full border-[0.5px]">
+          <span className="border-neutral-100 bg-base text-fg-base absolute left-[13px] top-[13px] flex size-3.5 items-center justify-center rounded-full border-[0.5px]">
             <BadgeIcon className="size-2" />
           </span>
         )}
@@ -237,13 +237,13 @@ function ActorCell({ actor }: { actor: PreviewActor }) {
       <span className="flex min-w-0 flex-1 flex-col justify-center">
         <span
           className={cn(
-            'text-label-xs text-text-strong max-w-[150px] truncate',
+            'text-label-xs text-fg-base max-w-[150px] truncate',
             actor.picture.kind === 'former-member' && 'line-through'
           )}
         >
           {actor.name}
         </span>
-        {actor.detail && <span className="text-text-soft text-[11px] font-normal leading-[14px]">{actor.detail}</span>}
+        {actor.detail && <span className="text-fg-muted text-[11px] font-normal leading-[14px]">{actor.detail}</span>}
       </span>
     </div>
   );
@@ -254,17 +254,15 @@ function ResourceCell({ resource }: { resource: PreviewRow['resource'] }) {
 
   return (
     <div className="flex min-w-[180px] flex-1 items-center gap-1.5 overflow-hidden">
-      <span className="border-stroke-weak bg-bg-weak flex size-5 shrink-0 items-center justify-center rounded-[5px] border">
+      <span className="border-neutral-100 bg-subtle flex size-5 shrink-0 items-center justify-center rounded-[5px] border">
         {typeof ResourceIcon === 'string' ? (
           <img src={ResourceIcon} alt="" className="size-3" />
         ) : (
-          <ResourceIcon className="text-icon-strong size-3.5" />
+          <ResourceIcon className="text-fg-base size-3.5" />
         )}
       </span>
-      <span className="text-label-xs text-text-strong min-w-0 max-w-[260px] truncate">{resource.name}</span>
-      <span className="text-paragraph-xs text-text-soft min-w-0 max-w-[160px] shrink-[2] truncate">
-        {resource.type}
-      </span>
+      <span className="text-label-xs text-fg-base min-w-0 max-w-[260px] truncate">{resource.name}</span>
+      <span className="text-paragraph-xs text-fg-muted min-w-0 max-w-[160px] shrink-[2] truncate">{resource.type}</span>
     </div>
   );
 }
@@ -277,21 +275,21 @@ function EnvironmentCell({ environment }: { environment: PreviewRow['environment
           <RiTerminalFill className="size-[13.333px]" />
         </span>
       )}
-      <span className="text-paragraph-xs text-text-sub">{environment ?? '—'}</span>
+      <span className="text-paragraph-xs text-fg-subtle">{environment ?? '—'}</span>
     </div>
   );
 }
 
 function PreviewRowView({ row }: { row: PreviewRow }) {
   return (
-    <div className="border-stroke-weak bg-bg-white flex h-11 items-center gap-4 border-b px-3">
+    <div className="border-neutral-100 bg-base flex h-11 items-center gap-4 border-b px-3">
       <div className="flex w-[150px] shrink-0 items-center gap-1.5 whitespace-nowrap">
-        <span className="text-paragraph-xs text-text-sub">{row.day}</span>
-        <span className="text-label-xs text-text-soft font-code tracking-[-0.24px]">{row.time}</span>
+        <span className="text-paragraph-xs text-fg-subtle">{row.day}</span>
+        <span className="text-label-xs text-fg-muted font-code tracking-[-0.24px]">{row.time}</span>
       </div>
       <ActorCell actor={row.actor} />
       <div className="flex w-[230px] shrink-0 items-center gap-2">
-        <span className="bg-bg-weak text-label-xs text-text-sub font-code max-w-[226px] truncate rounded-4 px-1.5 py-0.5 tracking-[-0.24px]">
+        <span className="bg-subtle text-label-xs text-fg-subtle font-code max-w-[226px] truncate rounded-4 px-1.5 py-0.5 tracking-[-0.24px]">
           {row.event}
         </span>
       </div>
@@ -299,9 +297,9 @@ function PreviewRowView({ row }: { row: PreviewRow }) {
       <EnvironmentCell environment={row.environment} />
       <div className="flex w-[120px] shrink-0 items-center whitespace-nowrap">
         {row.ip ? (
-          <span className="text-label-xs text-text-sub font-code tracking-[-0.24px]">{row.ip}</span>
+          <span className="text-label-xs text-fg-subtle font-code tracking-[-0.24px]">{row.ip}</span>
         ) : (
-          <span className="text-paragraph-xs text-text-soft">—</span>
+          <span className="text-paragraph-xs text-fg-muted">—</span>
         )}
       </div>
     </div>
@@ -314,9 +312,9 @@ function PreviewRowView({ row }: { row: PreviewRow }) {
  */
 export function AuditLogsPreviewTable() {
   return (
-    <div className="border-stroke-soft bg-bg-white overflow-hidden rounded-8 border">
+    <div className="border-base bg-base overflow-hidden rounded-8 border">
       <div className="flex min-w-[1124px] flex-col">
-        <div className="border-stroke-soft bg-bg-weak text-label-xs text-text-sub flex h-9 items-center gap-4 border-b px-3">
+        <div className="border-base bg-subtle text-label-xs text-fg-subtle flex h-9 items-center gap-4 border-b px-3">
           <span className="w-[150px] shrink-0">Date</span>
           <span className="w-[200px] shrink-0">Actor</span>
           <span className="w-[230px] shrink-0">Event</span>

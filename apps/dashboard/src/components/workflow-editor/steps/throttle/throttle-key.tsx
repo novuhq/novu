@@ -42,7 +42,7 @@ export const ThrottleKey = () => {
             <div className="flex flex-row gap-1">
               <div className="flex h-[28px] items-center gap-1">
                 <Code2 className="text-feature size-3 min-w-3" />
-                <span className="text-foreground-600 whitespace-nowrap text-xs font-normal">subscriberId - </span>
+                <span className="text-fg-subtle whitespace-nowrap text-xs font-normal">subscriberId - </span>
               </div>
               <VariableSelect
                 key={field.value || 'empty'} // This key is used to force the component to re-render when the value changes
@@ -61,7 +61,7 @@ export const ThrottleKey = () => {
                 placeholder="payload."
                 className="w-full"
                 emptyState={
-                  <p className="text-foreground-600 mt-1 p-1 text-xs">
+                  <p className="text-fg-subtle mt-1 p-1 text-xs">
                     Refine the throttle aggregation key further by specifying a payload variable
                   </p>
                 }

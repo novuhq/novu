@@ -82,7 +82,7 @@ function HelpPanelPopover({ isOpen, inputRef, anchors, onOpen, onClose }: HelpPa
         align="end"
         collisionPadding={VIEWPORT_GUTTER}
         aria-label="Help"
-        className="w-[400px] min-w-0 max-w-[calc(100vw-20px)] overflow-hidden rounded-12 border-stroke-soft bg-bg-weak p-0 shadow-md"
+        className="w-[400px] min-w-0 max-w-[calc(100vw-20px)] overflow-hidden rounded-12 border-base bg-subtle p-0 shadow-md"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           inputRef.current?.focus();

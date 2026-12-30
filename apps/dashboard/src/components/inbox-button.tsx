@@ -73,14 +73,14 @@ const InboxInner = ({
             >
               <div className="relative flex items-center justify-center">
                 <InboxBellFilledDev
-                  className={`text-foreground-600 size-4 cursor-pointer stroke-[0.5px]`}
+                  className={`text-fg-subtle size-4 cursor-pointer stroke-[0.5px]`}
                   bellClassName={`origin-top ${jingle ? 'animate-swing' : ''}`}
                   ringerClassName={`origin-top ${jingle ? 'animate-jingle' : ''}`}
                   codeClassName={isWorkflowEditorPage ? 'block' : 'hidden'}
                 />
                 {unreadCount.total > 0 && (
                   <div className="absolute right-[-4px] top-[-6px] flex h-3 w-3 items-center justify-center rounded-full border-[3px] border-[white] bg-white">
-                    <span className="bg-destructive block h-1.5 w-1.5 animate-[pulse-shadow_1s_ease-in-out_infinite] rounded-full [--pulse-color:var(--destructive)] [--pulse-size:3px]"></span>
+                    <span className="bg-error-base block h-1.5 w-1.5 animate-[pulse-shadow_1s_ease-in-out_infinite] rounded-full [--pulse-color:var(--red-600)] [--pulse-size:3px]"></span>
                   </div>
                 )}
               </div>

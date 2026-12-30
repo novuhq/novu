@@ -16,12 +16,7 @@ type VariablePreviewContentProps = {
 
 function Content({ children, className = '' }: VariablePreviewContentProps) {
   return (
-    <div
-      className={cn(
-        `border-stroke-soft flex flex-col justify-center gap-2 rounded-sm border bg-white p-1.5`,
-        className
-      )}
-    >
+    <div className={cn(`border-base flex flex-col justify-center gap-2 rounded-sm border bg-white p-1.5`, className)}>
       {children}
     </div>
   );

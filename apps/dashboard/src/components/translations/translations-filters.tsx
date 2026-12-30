@@ -58,7 +58,7 @@ function FilterResetButton({ isVisible, isFetching, onReset }: FilterResetButton
       <Button variant="secondary" mode="ghost" size="2xs" onClick={onReset}>
         Reset
       </Button>
-      {isFetching && <RiLoader4Line className="h-3 w-3 animate-spin text-neutral-400" />}
+      {isFetching && <RiLoader4Line className="h-3 w-3 animate-spin text-fg-muted" />}
     </div>
   );
 }
@@ -219,7 +219,7 @@ function ActionButtons() {
         {/* <TooltipContent>
           <div className="max-w-xs">
             <p className="font-medium">Export Master JSON</p>
-            <p className="mt-1 text-xs text-neutral-400">
+            <p className="mt-1 text-xs text-fg-muted">
               Download a JSON file containing all translation resources for {defaultLocale} (default langauge). Send
               this to translation services or translators, then import the translated version back.
             </p>
@@ -240,7 +240,7 @@ function ActionButtons() {
         <TooltipContent>
           <div className="max-w-xs">
             <p className="font-medium">Import Master JSON</p>
-            <p className="mt-1 text-xs text-neutral-400">
+            <p className="mt-1 text-xs text-fg-muted">
               {!canEdit
                 ? 'Edit translations in your development environment.'
                 : 'Upload a translated JSON file to import or update translations. Locale is automatically detected from filename (e.g., en_US.json, fr_FR.json). The system will match resources by ID and create new ones or update existing translations.'}

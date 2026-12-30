@@ -30,7 +30,7 @@ function DnsRecordsBody({ domain, isLoading }: { domain?: DomainResponse; isLoad
   if (!domain?.expectedDnsRecords?.length) {
     return (
       <TableRow className="[&>td]:border-0">
-        <TableCell colSpan={6} className="text-text-soft px-2 py-4 text-center text-label-xs">
+        <TableCell colSpan={6} className="text-fg-muted px-2 py-4 text-center text-label-xs">
           No DNS records available.
         </TableCell>
       </TableRow>
@@ -41,8 +41,8 @@ function DnsRecordsBody({ domain, isLoading }: { domain?: DomainResponse; isLoad
     <>
       {domain.expectedDnsRecords.map((record, i) => (
         <TableRow key={i} className="[&>td]:border-0">
-          <TableCell className="font-code text-code-xs text-text-sub px-2 py-4">{record.type}</TableCell>
-          <TableCell className="font-code text-code-xs text-text-sub px-2 py-4">
+          <TableCell className="font-code text-code-xs text-fg-subtle px-2 py-4">{record.type}</TableCell>
+          <TableCell className="font-code text-code-xs text-fg-subtle px-2 py-4">
             <span className="flex min-w-0 items-center gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -53,7 +53,7 @@ function DnsRecordsBody({ domain, isLoading }: { domain?: DomainResponse; isLoad
               <CopyButton valueToCopy={record.name} size="2xs" className="shrink-0" />
             </span>
           </TableCell>
-          <TableCell className="font-code text-code-xs text-text-sub px-2 py-4">
+          <TableCell className="font-code text-code-xs text-fg-subtle px-2 py-4">
             <span className="flex min-w-0 items-center gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -64,8 +64,8 @@ function DnsRecordsBody({ domain, isLoading }: { domain?: DomainResponse; isLoad
               <CopyButton valueToCopy={record.content} size="2xs" className="shrink-0" />
             </span>
           </TableCell>
-          <TableCell className="text-label-xs text-text-sub px-2 py-4">{record.ttl}</TableCell>
-          <TableCell className="text-label-xs text-text-sub px-2 py-4">{record.priority}</TableCell>
+          <TableCell className="text-label-xs text-fg-subtle px-2 py-4">{record.ttl}</TableCell>
+          <TableCell className="text-label-xs text-fg-subtle px-2 py-4">{record.priority}</TableCell>
           <TableCell className="px-2 py-4">
             <MxRecordStatusBadge configured={domain.mxRecordConfigured} />
           </TableCell>
@@ -90,12 +90,12 @@ export function DomainDnsRecords({ domain, isLoading = false }: DomainDnsRecords
 
   return (
     <div className="space-y-3">
-      <p className="text-xs font-medium text-foreground-400">Add the following MX record at your DNS provider:</p>
+      <p className="text-xs font-medium text-fg-muted">Add the following MX record at your DNS provider:</p>
 
       {showApexWarning && <ApexDomainMxWarning />}
 
       <Table className="table-fixed" containerClassname="rounded-none border-0 shadow-none overflow-x-auto">
-        <TableHeader className="shadow-none [&>tr>th]:bg-bg-weak [&>tr>th]:border-stroke-weak [&>tr>th]:border-y [&>tr>th:first-child]:rounded-l-lg [&>tr>th:first-child]:border-l [&>tr>th:last-child]:rounded-r-lg [&>tr>th:last-child]:border-r">
+        <TableHeader className="shadow-none [&>tr>th]:bg-subtle [&>tr>th]:border-neutral-100 [&>tr>th]:border-y [&>tr>th:first-child]:rounded-l-lg [&>tr>th:first-child]:border-l [&>tr>th:last-child]:rounded-r-lg [&>tr>th:last-child]:border-r">
           <TableRow>
             <TableHead className="h-8 px-2 text-label-xs w-[52px]">Type</TableHead>
             <TableHead className="h-8 px-2 text-label-xs">Name</TableHead>

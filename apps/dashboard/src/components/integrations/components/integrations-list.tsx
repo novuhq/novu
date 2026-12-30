@@ -307,8 +307,8 @@ function AvailableToAddSection({ providers }: { providers: IProviderConfig[] }) 
   return (
     <div className="space-y-4">
       <div className="flex h-7 items-center gap-2">
-        <h2 className="text-label-sm text-text-strong">Available to add</h2>
-        <span className="text-paragraph-sm text-text-soft">{providers.length}</span>
+        <h2 className="text-label-sm text-fg-base">Available to add</h2>
+        <span className="text-paragraph-sm text-fg-muted">{providers.length}</span>
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         {providers.map((provider) => (

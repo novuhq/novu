@@ -25,8 +25,8 @@ function LauncherStatus({ state }: { state: LauncherState }) {
     case 'working':
       return (
         <>
-          <span className="text-label-xs text-text-soft">Working…</span>
-          <RiArrowUpSLine className="size-4 text-text-soft" />
+          <span className="text-label-xs text-fg-muted">Working…</span>
+          <RiArrowUpSLine className="size-4 text-fg-muted" />
         </>
       );
     case 'ready':
@@ -53,9 +53,7 @@ function LauncherStatus({ state }: { state: LauncherState }) {
 function LauncherIcon({ state }: { state: LauncherState }) {
   switch (state) {
     case 'working':
-      return (
-        <DotGrid columns={3} stepMs={120} className="size-4 gap-[2px] [&>span]:size-[3px] [&>span]:bg-text-soft" />
-      );
+      return <DotGrid columns={3} stepMs={120} className="size-4 gap-[2px] [&>span]:size-[3px] [&>span]:bg-fg-muted" />;
     case 'error':
       return <RiErrorWarningFill className="size-4 text-error-base" />;
     case 'idle':
@@ -91,14 +89,14 @@ function getLauncherClassName({
   isHiddenWhileOpen: boolean;
 }): string {
   return cn(
-    'fixed right-4 flex h-[38px] items-center rounded-full border border-stroke-soft py-2 pr-2.5 transition-[padding,background-color] duration-150 ease-out motion-reduce:transition-colors',
+    'fixed right-4 flex h-[38px] items-center rounded-full border border-base py-2 pr-2.5 transition-[padding,background-color] duration-150 ease-out motion-reduce:transition-colors',
     isRaised ? 'z-[51]' : 'z-40',
     // Kept mounted, so closing the panel can still hand the focus back to it.
     isOpen && isHiddenWhileOpen && 'invisible',
     isOpen ? 'pl-2.5' : 'pl-3',
-    isOff && 'bg-bg-weak',
+    isOff && 'bg-subtle',
     isDisabled && 'cursor-not-allowed',
-    !isOff && 'bg-bg-white shadow-[0_8px_12px_rgba(15,23,41,0.04),0_1px_1px_rgba(15,23,41,0.04)] hover:bg-bg-weak'
+    !isOff && 'bg-base shadow-[0_8px_12px_rgba(15,23,41,0.04),0_1px_1px_rgba(15,23,41,0.04)] hover:bg-subtle'
   );
 }
 
@@ -156,7 +154,7 @@ export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: bool
         isHiddenWhileOpen,
       })}
     >
-      {isOpen ? <RiArrowDownSLine className="size-4 text-text-sub" /> : <LauncherIcon state={state} />}
+      {isOpen ? <RiArrowDownSLine className="size-4 text-fg-subtle" /> : <LauncherIcon state={state} />}
       <motion.span
         initial={false}
         animate={isOpen ? { width: 0, opacity: 0 } : { width: 'auto', opacity: 1 }}
@@ -164,7 +162,7 @@ export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: bool
         className="overflow-hidden"
       >
         <span className="flex items-center gap-2 whitespace-nowrap pl-2">
-          <span className={cn('text-label-sm', isOff ? 'text-text-soft' : 'text-text-strong')}>
+          <span className={cn('text-label-sm', isOff ? 'text-fg-muted' : 'text-fg-base')}>
             {getLauncherLabel(state, isCloudOnly)}
           </span>
           <LauncherStatus state={state} />

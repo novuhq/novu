@@ -34,7 +34,7 @@ function StepButton({ icon: Icon, label, onClick, disabled, className }: StepBut
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'flex w-[30px] shrink-0 items-center justify-center border-stroke-weak bg-bg-white text-text-sub transition hover:bg-bg-weak hover:text-text-strong disabled:pointer-events-none disabled:text-text-disabled',
+        'flex w-[30px] shrink-0 items-center justify-center border-neutral-100 bg-base text-fg-subtle transition hover:bg-subtle hover:text-fg-base disabled:pointer-events-none disabled:text-fg-disabled',
         className
       )}
     >
@@ -90,7 +90,7 @@ export function OnDemandLimitStepper({ ref, value, onChange, onBlur, ...inputPro
             className="col-start-1 row-start-1 h-8 w-0 min-w-full text-center text-label-xs mask-none"
           />
         </span>
-        <InlineAffix className="whitespace-nowrap text-label-xs text-text-soft">runs / month</InlineAffix>
+        <InlineAffix className="whitespace-nowrap text-label-xs text-fg-muted">runs / month</InlineAffix>
       </InputWrapper>
       <StepButton
         icon={RiAddFill}

@@ -32,8 +32,8 @@ function buildItems(steps: readonly CopilotStepEventData[], activeLabel: string 
 function Rail({ dot, hasLine }: { dot?: ReactNode; hasLine: boolean }) {
   return (
     <span aria-hidden className="flex w-4 shrink-0 flex-col items-center gap-px self-stretch pt-0.5">
-      {dot && <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-bg-weak">{dot}</span>}
-      <span className={cn('w-px flex-1 bg-stroke-soft', !hasLine && 'invisible')} />
+      {dot && <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-subtle">{dot}</span>}
+      <span className={cn('w-px flex-1 bg-border-base', !hasLine && 'invisible')} />
     </span>
   );
 }
@@ -44,10 +44,10 @@ function StepRow({ step, hasLine }: { step: CopilotStepEventData; hasLine: boole
   const dot = step.isError ? (
     <RiCloseLine className="size-2.5 text-error-base" />
   ) : (
-    <RiCheckLine className="size-2.5 text-text-soft" />
+    <RiCheckLine className="size-2.5 text-fg-muted" />
   );
   const label = (
-    <span className="min-w-0 truncate text-label-xs text-text-soft group-hover:text-text-sub">{step.label}</span>
+    <span className="min-w-0 truncate text-label-xs text-fg-muted group-hover:text-fg-subtle">{step.label}</span>
   );
 
   return (
@@ -62,12 +62,12 @@ function StepRow({ step, hasLine }: { step: CopilotStepEventData; hasLine: boole
             className="group flex w-fit min-w-0 max-w-full items-center gap-1 text-left"
           >
             {label}
-            <Chevron className="size-3.5 shrink-0 text-text-soft" />
+            <Chevron className="size-3.5 shrink-0 text-fg-muted" />
           </button>
         ) : (
           label
         )}
-        {isOpen && step.detail && <p className="whitespace-pre-wrap text-xs leading-4 text-text-soft">{step.detail}</p>}
+        {isOpen && step.detail && <p className="whitespace-pre-wrap text-xs leading-4 text-fg-muted">{step.detail}</p>}
       </div>
     </li>
   );
@@ -89,7 +89,7 @@ function ChecklistRow({ item, hasLine }: { item: ChecklistItem; hasLine: boolean
     case 'active':
       return (
         <li className="flex gap-2">
-          <Rail dot={<RiLoader4Line className="size-2.5 animate-spin text-text-sub" />} hasLine={false} />
+          <Rail dot={<RiLoader4Line className="size-2.5 animate-spin text-fg-subtle" />} hasLine={false} />
           {/* A flex column, as in a step row: the inline-block label would otherwise sit on the thread's 24px line,
               below the spinner. */}
           <div className="flex min-w-0 flex-1 flex-col items-start pb-2 pt-0.5">
@@ -161,9 +161,9 @@ export function CopilotTurnSteps({
         type="button"
         onClick={() => setIsOpen((value) => !value)}
         aria-expanded={isOpen}
-        className="flex w-fit items-center gap-1.5 pb-2 text-label-xs text-text-strong hover:text-text-sub"
+        className="flex w-fit items-center gap-1.5 pb-2 text-label-xs text-fg-base hover:text-fg-subtle"
       >
-        <Triangle className="size-[15px] text-text-soft" />
+        <Triangle className="size-[15px] text-fg-muted" />
         {`Thought for ${seconds}s`}
       </button>
       {isOpen && <Checklist items={buildItems(steps, undefined)} />}

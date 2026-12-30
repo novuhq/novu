@@ -258,7 +258,7 @@ const TagInput = forwardRef<HTMLInputElement, TagInputProps>((props, ref) => {
             {(filteredSuggestions.length > 0 || isNewTag) && (
               <PopoverContent
                 className={cn(
-                  'bg-bg-white text-foreground-600 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 relative z-50 max-h-96 w-(--radix-popover-trigger-width) overflow-hidden rounded-[8px] border border-stroke-soft p-1.5 shadow-lg',
+                  'bg-base text-fg-subtle data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 relative z-50 max-h-96 w-(--radix-popover-trigger-width) overflow-hidden rounded-[8px] border border-base p-1.5 shadow-lg',
                   popoverClassName
                 )}
                 portal={false}
@@ -278,12 +278,12 @@ const TagInput = forwardRef<HTMLInputElement, TagInputProps>((props, ref) => {
                       }}
                       onSelect={() => addTag(inputValue)}
                     >
-                      <span className="text-foreground-400 text-xs font-medium">Create:</span>
-                      <span className="ml-1 truncate text-xs text-text-strong">{inputValue.trim()}</span>
+                      <span className="text-fg-muted text-xs font-medium">Create:</span>
+                      <span className="ml-1 truncate text-xs text-fg-base">{inputValue.trim()}</span>
                     </CommandItem>
                   )}
 
-                  {isNewTag && filteredSuggestions.length > 0 && <div className="bg-stroke-soft my-1 h-px" />}
+                  {isNewTag && filteredSuggestions.length > 0 && <div className="bg-border-base my-1 h-px" />}
 
                   {filteredSuggestions.map((tag) => (
                     <CommandItem

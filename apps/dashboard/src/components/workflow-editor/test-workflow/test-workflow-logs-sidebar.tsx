@@ -91,14 +91,16 @@ export const TestWorkflowLogsSidebar = (props: TestWorkflowLogsSidebarProps) => 
             )}
             {props.workflow?.lastTriggeredAt && !isPending && !error && (
               <div className="border-t border-neutral-100 p-3">
-                <div className="border-stroke-soft bg-bg-weak rounded-8 flex items-center justify-between gap-3 border p-3 py-2">
+                <div className="border-base bg-subtle rounded-8 flex items-center justify-between gap-3 border p-3 py-2">
                   <div className="flex items-center gap-3">
                     <div className="bg-success-100 flex size-6 items-center justify-center rounded-full">
                       <RiCheckboxCircleFill className="text-success size-5" />
                     </div>
                     <div>
                       <div className="text-success text-label-xs">You have triggered the workflow!</div>
-                      <div className="text-text-sub text-label-xs">Now integrate the workflow in your application.</div>
+                      <div className="text-fg-subtle text-label-xs">
+                        Now integrate the workflow in your application.
+                      </div>
                     </div>
                   </div>
                   <Button variant="secondary" mode="outline" size="2xs" onClick={() => setShowInstructions(true)}>
@@ -115,7 +117,7 @@ export const TestWorkflowLogsSidebar = (props: TestWorkflowLogsSidebarProps) => 
             <WorkflowTriggerInboxIllustration />
           </div>
           <div className="flex flex-col gap-2">
-            <p className="text-foreground-400 max-w-[30ch] text-sm">
+            <p className="text-fg-muted max-w-[30ch] text-sm">
               No logs to show, trigger test run to see workflow run appear here
             </p>
           </div>

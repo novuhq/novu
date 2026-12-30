@@ -68,13 +68,13 @@ export function EmailAgentIntegrationGuide({
   // surfaced here once the guide retires; see `EmailConnectedView`.
   const renderEmailCard = (showOutboundProvider: boolean) =>
     showEmailCard && emailIntegration && integrationId ? (
-      <div className="bg-bg-weak flex flex-col rounded-[10px] p-1">
+      <div className="bg-subtle flex flex-col rounded-[10px] p-1">
         <div className="flex items-center px-2 py-1.5">
-          <span className="text-text-soft font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
+          <span className="text-fg-muted font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
             EMAIL
           </span>
         </div>
-        <div className="bg-bg-white flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
+        <div className="bg-base flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
           {showInboxSection && integrationLink ? (
             <EmailInboxCardBody
               emailIntegration={emailIntegration}

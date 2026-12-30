@@ -17,7 +17,7 @@ export function TrustedCompanies({ label = 'TRUSTED BY' }: TrustedCompaniesProps
         <div className="h-px shrink grow basis-0 bg-black/[0.07]" />
         <div className="inline-flex flex-col items-start justify-start px-4">
           <div className="flex flex-col items-center justify-start">
-            <div className="text-text-soft text-center text-[10px] font-normal leading-[18px] tracking-[1.4px]">
+            <div className="text-fg-muted text-center text-[10px] font-normal leading-[18px] tracking-[1.4px]">
               {label}
             </div>
           </div>
@@ -60,7 +60,7 @@ function LegacyTrustedCompanies({ label = 'TRUSTED BY' }: TrustedCompaniesProps)
         <div className="h-px shrink grow basis-0 bg-black/5" />
         <div className="inline-flex flex-col items-start justify-start px-4">
           <div className="flex flex-col items-center justify-start">
-            <div className="text-center text-[10px] font-normal leading-[18px] tracking-wider text-[#99a0ad]">
+            <div className="text-center text-[10px] font-normal leading-[18px] tracking-wider text-fg-muted">
               {label}
             </div>
           </div>

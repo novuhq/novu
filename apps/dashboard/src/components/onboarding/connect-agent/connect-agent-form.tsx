@@ -178,7 +178,7 @@ function AgentScopeTabs({
   disabled?: boolean;
 }) {
   return (
-    <div className="inline-flex w-fit items-start gap-px rounded-[5px] bg-bg-weak p-px">
+    <div className="inline-flex w-fit items-start gap-px rounded-[5px] bg-subtle p-px">
       <button
         type="button"
         aria-pressed={scope === 'create'}
@@ -188,8 +188,8 @@ function AgentScopeTabs({
           'flex items-center gap-1.5 rounded-[4px] px-2 py-1 text-label-xs font-medium transition-colors',
           'disabled:cursor-not-allowed disabled:opacity-50',
           scope === 'create'
-            ? 'bg-bg-white text-text-strong shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
-            : 'text-text-sub hover:text-text-strong'
+            ? 'bg-base text-fg-base shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
+            : 'text-fg-subtle hover:text-fg-base'
         )}
       >
         Create new agent
@@ -203,8 +203,8 @@ function AgentScopeTabs({
           'flex items-center gap-1.5 rounded-[4px] px-2 py-1 text-label-xs font-medium transition-colors',
           'disabled:cursor-not-allowed disabled:opacity-50',
           scope === 'existing'
-            ? 'bg-bg-white text-text-strong shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
-            : 'text-text-sub hover:text-text-strong'
+            ? 'bg-base text-fg-base shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
+            : 'text-fg-subtle hover:text-fg-base'
         )}
       >
         Connect existing agent
@@ -329,10 +329,10 @@ export function ConnectAgentForm({
         rightContent={
           <div className="flex w-full flex-col gap-2.5">
             <div className="flex items-center gap-1">
-              <span className="text-text-strong text-label-xs font-medium">Connector Integration</span>
+              <span className="text-fg-base text-label-xs font-medium">Connector Integration</span>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="text-text-soft ml-0.5 inline-flex cursor-default items-center">
+                  <span className="text-fg-muted ml-0.5 inline-flex cursor-default items-center">
                     <RiInformation2Line className="size-3.5" aria-hidden />
                   </span>
                 </TooltipTrigger>
@@ -351,7 +351,7 @@ export function ConnectAgentForm({
               onRequestSetupCredentials={onRequestSetupCredentials}
             />
             {isClaudeSelected && (
-              <p className="text-text-soft text-label-xs font-normal leading-4 flex items-center gap-1">
+              <p className="text-fg-muted text-label-xs font-normal leading-4 flex items-center gap-1">
                 <RiInformation2Line className="size-3.5" aria-hidden /> Novu hosts the loop on Anthropic Managed Agents.
               </p>
             )}
@@ -612,7 +612,7 @@ function renderRightColumn({
         disabled={disabled}
       />
       {isClaudeSelected && templateSelection.kind !== 'existing' && (
-        <p className="text-text-soft text-label-xs font-normal leading-4 flex items-center gap-1">
+        <p className="text-fg-muted text-label-xs font-normal leading-4 flex items-center gap-1">
           <RiInformation2Line className="size-3.5" aria-hidden /> Sent to Claude as the system prompt.
         </p>
       )}
@@ -793,14 +793,14 @@ function PromptModeContent({
     <>
       {header && (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-text-strong text-label-xs font-medium leading-4">{header.label}</span>
+          <span className="text-fg-base text-label-xs font-medium leading-4">{header.label}</span>
           {!aiGeneration.isGenerating && (
             <button
               type="button"
               onClick={() => aiGeneration.onModeChange(header.toggleTo)}
               disabled={disabled}
               className={cn(
-                'text-text-sub hover:text-text-strong text-label-xs inline-flex items-center gap-0.5 font-medium leading-4',
+                'text-fg-subtle hover:text-fg-base text-label-xs inline-flex items-center gap-0.5 font-medium leading-4',
                 'disabled:cursor-not-allowed disabled:opacity-50'
               )}
             >

@@ -90,9 +90,9 @@ export function PlanLimitUpgradeDialog({
             ) : (
               // Softer, non-upsell badge — shown to enterprise/unlimited customers
               // for whom upgrading is not the answer.
-              <div className="bg-bg-weak flex items-center gap-1 rounded px-2 py-1">
-                <RiInformationLine className="text-text-soft h-3 w-3" />
-                <span className="text-text-sub text-[10px] font-medium uppercase leading-normal">Limit reached</span>
+              <div className="bg-subtle flex items-center gap-1 rounded px-2 py-1">
+                <RiInformationLine className="text-fg-muted h-3 w-3" />
+                <span className="text-fg-subtle text-[10px] font-medium uppercase leading-normal">Limit reached</span>
               </div>
             )}
             <DialogClose>
@@ -103,7 +103,7 @@ export function PlanLimitUpgradeDialog({
 
           <div className="flex min-w-0 flex-col gap-1 overflow-hidden">
             <DialogTitle className="text-md font-medium tracking-normal">{title}</DialogTitle>
-            <DialogDescription className="text-foreground-600 min-w-0 overflow-hidden">{description}</DialogDescription>
+            <DialogDescription className="text-fg-subtle min-w-0 overflow-hidden">{description}</DialogDescription>
           </div>
 
           <DialogFooter>

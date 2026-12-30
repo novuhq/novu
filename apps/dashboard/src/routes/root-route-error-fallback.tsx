@@ -125,15 +125,15 @@ export function RootRouteErrorFallback(props: RootRouteErrorFallbackProps) {
     <TooltipProvider delayDuration={100}>
       <div
         className={cn(
-          'text-text-strong relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-5 py-12',
-          'bg-bg-weak',
-          'bg-[radial-gradient(ellipse_150%_145%_at_50%_48%,hsl(var(--bg-weak))_0%,hsl(var(--bg-weak))_76%,hsl(var(--bg-white))_100%)]'
+          'text-fg-base relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-5 py-12',
+          'bg-subtle',
+          'bg-[radial-gradient(ellipse_150%_145%_at_50%_48%,hsl(var(--bg-subtle))_0%,hsl(var(--bg-subtle))_76%,hsl(var(--bg-base))_100%)]'
         )}
       >
         <div className="flex w-full max-w-lg flex-col gap-8">
           <motion.header className="space-y-2">
             <motion.p
-              className="text-text-soft font-code text-[11px] font-medium tracking-wide uppercase"
+              className="text-fg-muted font-code text-[11px] font-medium tracking-wide uppercase"
               custom={0}
               variants={lineVariants}
               initial={prefersReducedMotion ? false : 'hidden'}
@@ -142,7 +142,7 @@ export function RootRouteErrorFallback(props: RootRouteErrorFallbackProps) {
               Client error
             </motion.p>
             <motion.h1
-              className="text-text-strong text-xl font-medium tracking-tight sm:text-2xl"
+              className="text-fg-base text-xl font-medium tracking-tight sm:text-2xl"
               custom={1}
               variants={lineVariants}
               initial={prefersReducedMotion ? false : 'hidden'}
@@ -151,7 +151,7 @@ export function RootRouteErrorFallback(props: RootRouteErrorFallbackProps) {
               This is on us, not you.
             </motion.h1>
             <motion.p
-              className="text-text-sub text-paragraph-sm max-w-prose leading-relaxed"
+              className="text-fg-subtle text-paragraph-sm max-w-prose leading-relaxed"
               custom={2}
               variants={lineVariants}
               initial={prefersReducedMotion ? false : 'hidden'}
@@ -161,7 +161,7 @@ export function RootRouteErrorFallback(props: RootRouteErrorFallbackProps) {
             </motion.p>
             {IS_SELF_HOSTED ? (
               <motion.p
-                className="text-text-soft text-paragraph-sm max-w-prose leading-relaxed"
+                className="text-fg-muted text-paragraph-sm max-w-prose leading-relaxed"
                 custom={3}
                 variants={lineVariants}
                 initial={prefersReducedMotion ? false : 'hidden'}
@@ -173,14 +173,14 @@ export function RootRouteErrorFallback(props: RootRouteErrorFallbackProps) {
           </motion.header>
 
           <motion.div
-            className="border-stroke-soft overflow-hidden rounded-xl border bg-bg-white shadow-xs"
+            className="border-base overflow-hidden rounded-xl border bg-base shadow-xs"
             custom={0}
             variants={sectionVariants}
             initial={prefersReducedMotion ? false : 'hidden'}
             animate={prefersReducedMotion ? undefined : 'visible'}
           >
-            <div className="border-stroke-soft flex items-center justify-between gap-3 border-b bg-bg-weak px-2.5 py-2.5 sm:px-4">
-              <span className="text-text-sub font-code min-w-0 truncate text-xs leading-snug" title={path}>
+            <div className="border-base flex items-center justify-between gap-3 border-b bg-subtle px-2.5 py-2.5 sm:px-4">
+              <span className="text-fg-subtle font-code min-w-0 truncate text-xs leading-snug" title={path}>
                 {path}
               </span>
               <CopyButton
@@ -190,7 +190,7 @@ export function RootRouteErrorFallback(props: RootRouteErrorFallbackProps) {
                 aria-label="Copy JSON payload"
               />
             </div>
-            <pre className="text-text-soft font-code m-0 max-h-48 overflow-auto px-4 py-4 text-[13px] leading-relaxed whitespace-pre-wrap break-all">
+            <pre className="text-fg-muted font-code m-0 max-h-48 overflow-auto px-4 py-4 text-[13px] leading-relaxed whitespace-pre-wrap break-all">
               {supportSnippet}
             </pre>
           </motion.div>
@@ -232,7 +232,7 @@ export function RootRouteErrorFallback(props: RootRouteErrorFallbackProps) {
                 variant="secondary"
                 mode="ghost"
                 size="sm"
-                className="text-text-sub gap-2"
+                className="text-fg-subtle gap-2"
                 onClick={() => window.open(SELF_HOSTED_DOCS_URL, '_blank', 'noopener,noreferrer')}
               >
                 <BookOpen className="size-4 shrink-0" aria-hidden="true" strokeWidth={1.75} />

@@ -17,7 +17,7 @@ export const TooltipIconButton = forwardRef<HTMLButtonElement, TooltipIconButton
             ref={ref}
             type={type}
             className={cn(
-              'text-text-sub hover:bg-bg-weak hover:text-text-strong inline-flex size-6 items-center justify-center rounded-md p-1',
+              'text-fg-subtle hover:bg-subtle hover:text-fg-base inline-flex size-6 items-center justify-center rounded-md p-1',
               className
             )}
             {...rest}

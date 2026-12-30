@@ -60,15 +60,15 @@ function SearchField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-stroke-soft bg-bg-weak py-1.5 pl-2.5 pr-1.5 transition-shadow focus-within:border-stroke-sub focus-within:shadow-[0_0_0_2px_rgba(0,0,0,0.1)]">
-      <RiSearchLine className="size-3.5 shrink-0 text-text-soft" aria-hidden />
+    <div className="flex items-center gap-2 rounded-lg border border-base bg-subtle py-1.5 pl-2.5 pr-1.5 transition-shadow focus-within:border-strong focus-within:shadow-[0_0_0_2px_rgba(0,0,0,0.1)]">
+      <RiSearchLine className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
       <input
         ref={inputRef}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder="Search chats"
         aria-label="Search chats"
-        className="min-w-0 flex-1 bg-transparent text-[13px] leading-[18px] text-text-strong outline-none placeholder:text-text-soft"
+        className="min-w-0 flex-1 bg-transparent text-[13px] leading-[18px] text-fg-base outline-none placeholder:text-fg-muted"
       />
       {value ? (
         <button
@@ -78,12 +78,12 @@ function SearchField({
             onChange('');
             inputRef.current?.focus();
           }}
-          className="flex size-4 shrink-0 items-center justify-center text-text-soft transition-colors hover:text-text-sub"
+          className="flex size-4 shrink-0 items-center justify-center text-fg-muted transition-colors hover:text-fg-subtle"
         >
           <RiCloseLine className="size-[13px]" aria-hidden />
         </button>
       ) : (
-        <Kbd variant="flat" aria-hidden className="font-code font-normal text-text-soft">
+        <Kbd variant="flat" aria-hidden className="font-code font-normal text-fg-muted">
           /
         </Kbd>
       )}
@@ -122,23 +122,21 @@ function HistoryRow({
         aria-current={isCurrent ? 'true' : undefined}
         title={isDisabled ? 'Wait for the Copilot to finish' : item.title}
         className={cn(
-          'flex w-full items-center gap-2.5 rounded-lg px-2 py-[7px] text-left outline-none transition-colors hover:bg-bg-weak focus-visible:bg-bg-weak focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-stroke-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
-          isCurrent && 'bg-bg-weak'
+          'flex w-full items-center gap-2.5 rounded-lg px-2 py-[7px] text-left outline-none transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-neutral-950 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
+          isCurrent && 'bg-subtle'
         )}
       >
-        <span className="flex size-[26px] shrink-0 items-center justify-center rounded-md border border-stroke-soft bg-bg-white">
-          <Icon className="size-3.5 text-text-sub" aria-hidden />
+        <span className="flex size-[26px] shrink-0 items-center justify-center rounded-md border border-base bg-base">
+          <Icon className="size-3.5 text-fg-subtle" aria-hidden />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span
-            className={cn('truncate text-[13px] leading-[18px]', isSearching ? 'text-text-soft' : 'text-text-strong')}
-          >
+          <span className={cn('truncate text-[13px] leading-[18px]', isSearching ? 'text-fg-muted' : 'text-fg-base')}>
             {splitTitleMatches(item.title, query).map((segment) => {
               const key = offset;
               offset += segment.text.length;
 
               return segment.isMatch ? (
-                <mark key={key} className="bg-transparent text-text-strong">
+                <mark key={key} className="bg-transparent text-fg-base">
                   {segment.text}
                 </mark>
               ) : (
@@ -146,10 +144,10 @@ function HistoryRow({
               );
             })}
           </span>
-          {meta && <span className="truncate text-[11px] leading-4 text-text-soft">{meta}</span>}
+          {meta && <span className="truncate text-[11px] leading-4 text-fg-muted">{meta}</span>}
         </span>
         {isWorking && (
-          <span className="flex shrink-0 items-center gap-1 text-[11px] leading-4 text-text-sub">
+          <span className="flex shrink-0 items-center gap-1 text-[11px] leading-4 text-fg-subtle">
             <RiLoader4Line className="size-[13px] animate-spin" aria-hidden />
             Working
           </span>
@@ -162,7 +160,7 @@ function HistoryRow({
 function HistorySection({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section aria-label={label}>
-      <h3 className="pb-1 pl-2 pt-2.5 font-code text-[11px] uppercase leading-4 text-text-soft">{label}</h3>
+      <h3 className="pb-1 pl-2 pt-2.5 font-code text-[11px] uppercase leading-4 text-fg-muted">{label}</h3>
       <ul className="flex flex-col gap-0.5">{children}</ul>
     </section>
   );
@@ -280,7 +278,7 @@ export function CopilotHistoryPanel() {
     if (!isAvailable) {
       return (
         <CenteredStatus>
-          <span className="text-xs leading-4 text-text-soft">Copilot is off</span>
+          <span className="text-xs leading-4 text-fg-muted">Copilot is off</span>
         </CenteredStatus>
       );
     }
@@ -296,11 +294,11 @@ export function CopilotHistoryPanel() {
     if (conversationsQuery.isError && items.length === 0) {
       return (
         <CenteredStatus>
-          <span className="text-xs leading-4 text-text-soft">Couldn’t load your chats.</span>
+          <span className="text-xs leading-4 text-fg-muted">Couldn’t load your chats.</span>
           <button
             type="button"
             onClick={() => void refetch()}
-            className="text-xs font-medium leading-4 text-text-strong transition-opacity hover:opacity-80"
+            className="text-xs font-medium leading-4 text-fg-base transition-opacity hover:opacity-80"
           >
             Retry
           </button>
@@ -319,7 +317,7 @@ export function CopilotHistoryPanel() {
     return (
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {sections.length === 0 && (
-          <p className="px-2 pt-6 text-center text-xs leading-4 text-text-soft">
+          <p className="px-2 pt-6 text-center text-xs leading-4 text-fg-muted">
             {getEmptyListMessage(query.trim(), items.length > 0)}
           </p>
         )}
@@ -333,7 +331,7 @@ export function CopilotHistoryPanel() {
             type="button"
             disabled={isFetchingNextPage}
             onClick={() => void fetchNextPage()}
-            className="mx-auto mt-2 block text-xs leading-4 text-text-sub hover:text-text-strong hover:underline disabled:opacity-60"
+            className="mx-auto mt-2 block text-xs leading-4 text-fg-subtle hover:text-fg-base hover:underline disabled:opacity-60"
           >
             {isFetchingNextPage ? 'Loading…' : 'Load older chats'}
           </button>
@@ -361,7 +359,7 @@ export function CopilotHistoryPanel() {
             <ToggleGroupItem
               key={value}
               value={value}
-              className="h-auto min-w-0 rounded-full border border-stroke-soft px-2 py-[3px] text-paragraph-xs text-text-sub hover:bg-bg-weak hover:text-text-strong data-[state=on]:border-bg-strong data-[state=on]:bg-bg-strong data-[state=on]:text-text-white data-[state=on]:hover:bg-bg-strong"
+              className="h-auto min-w-0 rounded-full border border-base px-2 py-[3px] text-paragraph-xs text-fg-subtle hover:bg-subtle hover:text-fg-base data-[state=on]:border-neutral-950 data-[state=on]:bg-neutral-950 data-[state=on]:text-fg-on-color data-[state=on]:hover:bg-neutral-950"
             >
               {label}
             </ToggleGroupItem>
@@ -369,7 +367,7 @@ export function CopilotHistoryPanel() {
         </ToggleGroup>
       </div>
       {renderBody()}
-      <div className="flex shrink-0 items-center gap-2 border-t border-stroke-soft bg-bg-weak px-3 py-2.5">
+      <div className="flex shrink-0 items-center gap-2 border-t border-base bg-subtle px-3 py-2.5">
         <Button
           variant="secondary"
           mode="outline"
@@ -380,7 +378,7 @@ export function CopilotHistoryPanel() {
         >
           {conversationsQuery.isSuccess && hasNoChats ? 'Start a chat' : 'New chat'}
         </Button>
-        <span className="ml-auto text-[11px] leading-4 text-text-soft">Chats are private to you</span>
+        <span className="ml-auto text-[11px] leading-4 text-fg-muted">Chats are private to you</span>
       </div>
     </div>
   );

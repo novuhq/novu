@@ -35,7 +35,7 @@ const ContextTableCell = (props: ContextTableCellProps) => {
   const { children, className, to, ...rest } = props;
 
   return (
-    <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-text-sub relative', className)} {...rest}>
+    <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-fg-subtle relative', className)} {...rest}>
       {to && (
         <Link to={to} className="absolute inset-0" tabIndex={-1}>
           <span className="sr-only">Edit context</span>
@@ -83,7 +83,7 @@ export const ContextRow = ({ context }: ContextRowProps) => {
         </ContextTableCell>
         <ContextTableCell to={contextLink}>
           <div className="flex items-center gap-1">
-            <div className="font-code text-text-soft max-w-[300px] truncate">{context.id}</div>
+            <div className="font-code text-fg-muted max-w-[300px] truncate">{context.id}</div>
             <CopyButton
               className="z-10 flex size-2 p-0 px-1 opacity-0 group-hover:opacity-100"
               valueToCopy={context.id}
@@ -131,7 +131,7 @@ export const ContextRow = ({ context }: ContextRowProps) => {
                 </Protect>
                 <Protect permission={PermissionsEnum.WORKFLOW_WRITE}>
                   <DropdownMenuItem
-                    className="text-destructive cursor-pointer"
+                    className="text-fg-error cursor-pointer"
                     onClick={() => {
                       setTimeout(() => setIsDeleteModalOpen(true), 0);
                     }}

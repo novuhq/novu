@@ -118,7 +118,7 @@ function PromotionalBannerContent({ onDismiss, onReactionSelect, content }: UseP
   return (
     <motion.div
       {...ANIMATION_CONFIG.banner}
-      className="flex flex-col gap-6 rounded-2xl border border-[#E6E9F0] bg-white p-3 shadow-lg"
+      className="flex flex-col gap-6 rounded-2xl border border-base bg-white p-3 shadow-lg"
     >
       <BannerHeader
         emoji={content.emoji}
@@ -155,7 +155,7 @@ function BannerHeader({
   return (
     <div className="flex items-start justify-between">
       <motion.div {...ANIMATION_CONFIG.content} className="flex flex-col gap-2">
-        <h3 className="text-foreground-950 flex items-center gap-2 text-xs font-semibold">
+        <h3 className="text-fg-base flex items-center gap-2 text-xs font-semibold">
           {emoji && (
             <motion.span animate={{ rotate: [0, -10, 10, -10, 0] }} transition={{ duration: 0.5, delay: 0.2 }}>
               {emoji}
@@ -163,7 +163,7 @@ function BannerHeader({
           )}
           {title}
         </h3>
-        <p className="text-foreground-600 text-xs">{description}</p>
+        <p className="text-fg-subtle text-xs">{description}</p>
       </motion.div>
       {onDismiss && (
         <CompactButton
@@ -193,7 +193,7 @@ function ThankYouMessage() {
         🙏
       </motion.span>
       <div className="space-y-1">
-        <p className="text-foreground-950 text-sm font-medium">Thank you for your feedback!</p>
+        <p className="text-fg-base text-sm font-medium">Thank you for your feedback!</p>
       </div>
     </motion.div>
   );
@@ -215,7 +215,7 @@ function FeedbackSection({
       transition={{ delay: 0.2 }}
       className="flex flex-col gap-3"
     >
-      <h3 className="text-foreground-950 text-xs font-semibold">{question}</h3>
+      <h3 className="text-fg-base text-xs font-semibold">{question}</h3>
       <Card className="border-netural-200 overflow-hidden rounded-lg">
         <CardContent className="p-0">
           <ToggleGroup
@@ -229,7 +229,7 @@ function FeedbackSection({
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 + index * 0.1 }}
-                className="w-full rounded-none border-r border-[#D1D5DB] transition-colors last:border-r-0 hover:bg-[#F8F9FB] data-[state=on]:bg-[#F8F9FB]"
+                className="w-full rounded-none border-r border-strong transition-colors last:border-r-0 hover:bg-subtle data-[state=on]:bg-subtle"
                 whileTap={{ scale: 0.95 }}
               >
                 <ToggleGroupItem className="w-full py-2.5 text-xl transition-colors" value={reaction.value}>

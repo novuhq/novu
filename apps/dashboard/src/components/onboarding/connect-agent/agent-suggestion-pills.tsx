@@ -63,7 +63,7 @@ export function AgentSuggestionPills({
             transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
             className={cn(ROW_HEIGHT_CLASS, 'flex min-w-0 items-center gap-1')}
           >
-            <Broom fill="#525866" className="text-text-sub h-3 w-3 shrink-0 animate-pulse" />
+            <Broom fill="#52525b" className="text-fg-subtle h-3 w-3 shrink-0 animate-pulse" />
             <Shimmer className="text-label-xs">Generating personal suggestions for you...</Shimmer>
           </motion.div>
         ) : (
@@ -114,13 +114,13 @@ function SuggestionPill({ suggestion, disabled, onSelect }: SuggestionPillProps)
       onClick={() => onSelect(suggestion)}
       disabled={disabled}
       className={cn(
-        'bg-bg-white border-stroke-soft hover:bg-bg-weak inline-flex shrink-0 items-center gap-2 rounded-full border px-1.5 py-1 transition-colors',
+        'bg-base border-base hover:bg-subtle inline-flex shrink-0 items-center gap-2 rounded-full border px-1.5 py-1 transition-colors',
         'disabled:cursor-not-allowed disabled:opacity-50'
       )}
     >
       <span className="inline-flex items-center gap-1">
         <OrbIcon className="text-feature size-4 shrink-0 opacity-70" aria-hidden />
-        <span className="text-text-sub text-label-xs font-medium leading-4">{suggestion.label}</span>
+        <span className="text-fg-subtle text-label-xs font-medium leading-4">{suggestion.label}</span>
       </span>
       {(visibleIcons.length > 0 || overflowCount > 0) && (
         <span className="inline-flex items-center gap-0.5">
@@ -128,7 +128,7 @@ function SuggestionPill({ suggestion, disabled, onSelect }: SuggestionPillProps)
             <span
               key={server.id}
               title={resolveMcpName(server)}
-              className="border-stroke-soft-100 inline-flex size-[18px] items-center justify-center rounded-[4px] border bg-[#fbfbfb]"
+              className="border-stroke-soft-100 inline-flex size-[18px] items-center justify-center rounded-[4px] border bg-subtle"
             >
               <McpIcon mcpId={server.id} fallbackUrl={server.iconUrl} className="size-[14px]" />
             </span>
@@ -136,7 +136,7 @@ function SuggestionPill({ suggestion, disabled, onSelect }: SuggestionPillProps)
           {overflowCount > 0 && (
             <span
               title={overflowTitle}
-              className="border-stroke-soft-100 text-text-soft inline-flex size-[18px] items-center justify-center rounded-[4px] border bg-[#fbfbfb] text-[10px] font-medium leading-[14px]"
+              className="border-stroke-soft-100 text-fg-muted inline-flex size-[18px] items-center justify-center rounded-[4px] border bg-subtle text-[10px] font-medium leading-[14px]"
             >
               +{overflowCount}
             </span>

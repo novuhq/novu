@@ -68,7 +68,7 @@ export const CreateTopicDrawer = forwardRef<HTMLDivElement, CreateTopicDrawerPro
         <SheetContent ref={combinedRef} className="w-[400px]" aria-describedby="create-topic-description">
           <SheetHeader className="p-0">
             <SheetTitle className="sr-only">Add topic</SheetTitle>
-            <header className="border-bg-soft flex h-12 w-full flex-row items-center gap-3 border-b p-3.5">
+            <header className="border-neutral-200 flex h-12 w-full flex-row items-center gap-3 border-b p-3.5">
               <div className="flex flex-1 items-center gap-1 overflow-hidden text-sm font-medium">
                 <RiDiscussLine className="size-5 p-0.5" />
                 <TruncatedText className="flex-1">Add topic</TruncatedText>

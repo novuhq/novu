@@ -7,7 +7,7 @@ import { cn } from '../../utils/ui';
 function IconCheck({ ...rest }: React.SVGProps<SVGSVGElement>) {
   return (
     <svg width="10" height="8" viewBox="0 0 10 8" fill="none" xmlns="http://www.w3.org/2000/svg" {...rest}>
-      <path d="M1 3.5L4 6.5L9 1.5" strokeWidth="1.5" className="stroke-static-white" />
+      <path d="M1 3.5L4 6.5L9 1.5" strokeWidth="1.5" className="stroke-neutral-0" />
     </svg>
   );
 }
@@ -15,7 +15,7 @@ function IconCheck({ ...rest }: React.SVGProps<SVGSVGElement>) {
 function IconIndeterminate({ ...rest }: React.SVGProps<SVGSVGElement>) {
   return (
     <svg width="8" height="2" viewBox="0 0 8 2" fill="none" xmlns="http://www.w3.org/2000/svg" {...rest}>
-      <path d="M0 1H8" strokeWidth="1.5" className="stroke-static-white" />
+      <path d="M0 1H8" strokeWidth="1.5" className="stroke-neutral-0" />
     </svg>
   );
 }
@@ -49,13 +49,13 @@ const Checkbox = React.forwardRef<
           height="16"
           rx="4"
           className={cn(
-            'fill-bg-soft transition duration-200 ease-out',
+            'fill-neutral-200 transition duration-200 ease-out',
             // hover
-            'group-hover/checkbox:fill-bg-sub',
+            'group-hover/checkbox:fill-neutral-300',
             // focus
             'group-focus/checkbox:fill-primary-base',
             // disabled
-            'group-disabled/checkbox:fill-bg-soft',
+            'group-disabled/checkbox:fill-neutral-200',
             // hover
             'group-data-[state=checked]/checkbox:group-hover/checkbox:fill-primary-darker',
             'group-data-[state=indeterminate]/checkbox:group-hover/checkbox:fill-primary-darker',
@@ -66,8 +66,8 @@ const Checkbox = React.forwardRef<
             'group-data-[state=checked]/checkbox:fill-primary-base',
             'group-data-[state=indeterminate]/checkbox:fill-primary-base',
             // disabled checked
-            'group-data-[state=checked]/checkbox:group-disabled/checkbox:fill-bg-soft',
-            'group-data-[state=indeterminate]/checkbox:group-disabled/checkbox:fill-bg-soft'
+            'group-data-[state=checked]/checkbox:group-disabled/checkbox:fill-neutral-200',
+            'group-data-[state=indeterminate]/checkbox:group-disabled/checkbox:fill-neutral-200'
           )}
         />
         <g filter={`url(#${filterId})`}>
@@ -78,7 +78,7 @@ const Checkbox = React.forwardRef<
             height="13"
             rx="2.6"
             className={cn(
-              'fill-bg-white transition duration-200 ease-out',
+              'fill-bg-base transition duration-200 ease-out',
               // disabled
               'group-disabled/checkbox:hidden',
               // checked

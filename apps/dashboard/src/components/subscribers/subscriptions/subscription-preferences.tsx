@@ -29,7 +29,7 @@ interface SubscriptionOverviewProps {
 
 const SubscriptionPreferencesHeader = () => {
   return (
-    <header className="border-bg-soft flex h-12 w-full shrink-0 flex-row items-center gap-3 border-b px-3 py-4">
+    <header className="border-neutral-200 flex h-12 w-full shrink-0 flex-row items-center gap-3 border-b px-3 py-4">
       <div className="flex flex-1 items-center gap-1 overflow-hidden text-sm font-medium">
         <RiMindMap className="size-5 p-0.5" />
         <TruncatedText className="flex-1 pr-10">Subscription preferences</TruncatedText>
@@ -41,10 +41,10 @@ const SubscriptionPreferencesHeader = () => {
 const SubscriptionOverview = ({ children, className, isCopyable, label, value }: SubscriptionOverviewProps) => {
   return (
     <div className={cn('flex items-center justify-between gap-2 overflow-hidden', className)}>
-      <span className="text-text-soft font-code shrink-0 text-xs font-medium">{label}</span>
+      <span className="text-fg-muted font-code shrink-0 text-xs font-medium">{label}</span>
       <div className="relative flex min-w-0 items-center gap-2 overflow-hidden">
         {isCopyable && value && <CopyButton valueToCopy={value} size="2xs" className="h-1 shrink-0 p-0.5" />}
-        <span className="text-foreground-600 truncate font-mono text-xs" title={value}>
+        <span className="text-fg-subtle truncate font-mono text-xs" title={value}>
           {children ?? value}
         </span>
       </div>
@@ -66,7 +66,7 @@ export const SubscriptionPreferences = ({
       <div className="flex h-full flex-col">
         <SubscriptionPreferencesHeader />
         <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-          <div className="flex flex-col gap-2 border-b border-bg-soft p-4">
+          <div className="flex flex-col gap-2 border-b border-neutral-200 p-4">
             <motion.div {...fadeIn}>
               <div className="mb-2 flex flex-col gap-[12px]">
                 <SubscriptionOverview label="Subscription" value={''}>
@@ -81,7 +81,7 @@ export const SubscriptionPreferences = ({
               </div>
             </motion.div>
           </div>
-          <div className="flex flex-col gap-2 px-3 py-2 border-b border-bg-soft">
+          <div className="flex flex-col gap-2 px-3 py-2 border-b border-neutral-200">
             <span className="text-xs font-medium">Preference rules</span>
           </div>
           <div className="flex flex-col gap-2 p-3">
@@ -103,8 +103,8 @@ export const SubscriptionPreferences = ({
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 flex-col gap-2 border-t border-bg-soft p-3">
-          <span className="text-xs font-medium text-text-soft">Quick actions</span>
+        <div className="flex shrink-0 flex-col gap-2 border-t border-neutral-200 p-3">
+          <span className="text-xs font-medium text-fg-muted">Quick actions</span>
           <div className="flex gap-2">
             <Button variant="secondary" size="2xs" mode="outline" leadingIcon={RiDiscussLine} disabled>
               View topic
@@ -123,8 +123,8 @@ export const SubscriptionPreferences = ({
       <div className="flex h-full flex-col">
         <SubscriptionPreferencesHeader />
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
-          <span className="text-foreground-600 text-sm font-medium">Couldn't load subscription preferences</span>
-          <span className="text-text-soft text-xs">Close the panel and try again.</span>
+          <span className="text-fg-subtle text-sm font-medium">Couldn't load subscription preferences</span>
+          <span className="text-fg-muted text-xs">Close the panel and try again.</span>
         </div>
       </div>
     );
@@ -135,8 +135,8 @@ export const SubscriptionPreferences = ({
       <div className="flex h-full flex-col">
         <SubscriptionPreferencesHeader />
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
-          <span className="text-foreground-600 text-sm font-medium">Subscription not found</span>
-          <span className="text-text-soft text-xs">
+          <span className="text-fg-subtle text-sm font-medium">Subscription not found</span>
+          <span className="text-fg-muted text-xs">
             It may have been removed, or it is no longer available in this environment.
           </span>
         </div>
@@ -149,7 +149,7 @@ export const SubscriptionPreferences = ({
       <div className="flex h-full flex-col">
         <SubscriptionPreferencesHeader />
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex flex-col gap-2 border-b border-bg-soft p-4">
+          <div className="flex flex-col gap-2 border-b border-neutral-200 p-4">
             <motion.div {...fadeIn}>
               <div className="mb-2 flex flex-col gap-[12px]">
                 <SubscriptionOverview
@@ -162,7 +162,7 @@ export const SubscriptionPreferences = ({
               </div>
             </motion.div>
           </div>
-          <div className="flex flex-col gap-2 px-3 py-2 border-b border-bg-soft">
+          <div className="flex flex-col gap-2 px-3 py-2 border-b border-neutral-200">
             <span className="text-xs font-medium">Preference rules</span>
           </div>
           <div className="flex flex-col gap-2 p-3 overflow-auto">
@@ -171,12 +171,12 @@ export const SubscriptionPreferences = ({
                 <SubscriptionPreferenceRule key={preference.workflow.id} preference={preference} />
               ))
             ) : (
-              <span className="text-text-soft text-xs">No preference rules are defined for this subscription.</span>
+              <span className="text-fg-muted text-xs">No preference rules are defined for this subscription.</span>
             )}
           </div>
         </div>
-        <div className="flex shrink-0 flex-col gap-2 border-t border-bg-soft p-3">
-          <span className="text-xs font-medium text-text-soft">Quick actions</span>
+        <div className="flex shrink-0 flex-col gap-2 border-t border-neutral-200 p-3">
+          <span className="text-xs font-medium text-fg-muted">Quick actions</span>
           <div className="flex gap-2">
             <Button
               variant="secondary"

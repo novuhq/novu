@@ -28,7 +28,7 @@ export const statusBadgeVariants = tv({
   variants: {
     variant: {
       stroke: {
-        root: 'bg-bg-white text-text-sub ring-1 ring-inset ring-stroke-soft',
+        root: 'bg-base text-fg-subtle ring-1 ring-inset ring-border-base',
       },
       light: {},
     },
@@ -46,8 +46,8 @@ export const statusBadgeVariants = tv({
         dot: 'text-error-base',
       },
       disabled: {
-        icon: 'text-faded-base',
-        dot: 'text-faded-base',
+        icon: 'text-neutral-500',
+        dot: 'text-neutral-500',
       },
     },
   },
@@ -77,7 +77,7 @@ export const statusBadgeVariants = tv({
       variant: 'light',
       status: 'disabled',
       class: {
-        root: 'bg-faded-lighter text-text-sub',
+        root: 'bg-neutral-100 text-fg-subtle',
       },
     },
   ],

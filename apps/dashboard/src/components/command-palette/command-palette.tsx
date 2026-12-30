@@ -34,7 +34,7 @@ import { useCommandRegistry } from './hooks/use-command-registry';
 const CategoryIconWrapper = ({ children }: { children: React.ReactNode }) => {
   return (
     <div
-      className={'flex size-6 items-center justify-center rounded-8 bg-bg-weak text-text-sub border border-neutral-200'}
+      className={'flex size-6 items-center justify-center rounded-8 bg-subtle text-fg-subtle border border-neutral-200'}
     >
       <div className="size-3.5 flex items-center justify-center">{children}</div>
     </div>
@@ -84,18 +84,18 @@ function CommandFooter({ commands }: { commands: CommandType[] }) {
   const selectedCommand = commands.find((cmd) => `${cmd.label} ${cmd.keywords?.join(' ') || ''}` === selectedValue);
 
   return (
-    <CommandMenu.Footer className="border-t border-stroke-soft bg-bg-weak">
+    <CommandMenu.Footer className="border-t border-base bg-subtle">
       <div className="flex items-center justify-between w-full py-2 pt-1.5">
         <div className="flex items-center gap-1.5">
           <div className="flex items-center gap-0.5">
-            <CommandMenu.FooterKeyBox className="border-stroke-soft bg-bg-white">
-              <RiArrowUpLine className="size-3 text-icon-sub" />
+            <CommandMenu.FooterKeyBox className="border-base bg-base">
+              <RiArrowUpLine className="size-3 text-fg-subtle" />
             </CommandMenu.FooterKeyBox>
-            <CommandMenu.FooterKeyBox className="border-stroke-soft bg-bg-white">
-              <RiArrowDownLine className="size-3 text-icon-sub" />
+            <CommandMenu.FooterKeyBox className="border-base bg-base">
+              <RiArrowDownLine className="size-3 text-fg-subtle" />
             </CommandMenu.FooterKeyBox>
           </div>
-          <span className="text-paragraph-xs text-text-soft">Navigate</span>
+          <span className="text-paragraph-xs text-fg-muted">Navigate</span>
         </div>
         <Button variant="primary" size="2xs" mode="gradient">
           <span>{getCategoryActionLabel(selectedCommand?.category, selectedValue)}</span>
@@ -191,8 +191,8 @@ export function CommandPalette() {
 
   return (
     <CommandMenu.Dialog open={isOpen} onOpenChange={closeCommandPalette} onCloseAutoFocus={handleCloseAutoFocus}>
-      <div className="group/cmd-input flex items-center gap-2 p-3 bg-bg-weak">
-        <RiSearchLine className={cn('size-5 text-text-soft')} />
+      <div className="group/cmd-input flex items-center gap-2 p-3 bg-subtle">
+        <RiSearchLine className={cn('size-5 text-fg-muted')} />
         <CommandMenu.Input
           value={search}
           onValueChange={setSearch}
@@ -200,11 +200,11 @@ export function CommandPalette() {
             IS_AI_FEATURES_ENABLED ? 'Type a command, search or ask Novu AI...' : 'Type a command or search...'
           }
           autoFocus
-          className="text-label-md text-text-sub placeholder:text-text-soft"
+          className="text-label-md text-fg-subtle placeholder:text-fg-muted"
         />
         <button
           onClick={closeCommandPalette}
-          className="size-4 items-center justify-center rounded-6 text-text-soft hover:text-icon-sub transition-colors"
+          className="size-4 items-center justify-center rounded-6 text-fg-muted hover:text-fg-subtle transition-colors"
         >
           <RiCloseLine className="size-4" />
         </button>
@@ -223,7 +223,7 @@ export function CommandPalette() {
                 <CategoryIconWrapper>
                   <RiSparklingLine />
                 </CategoryIconWrapper>
-                <span className="text-text-sub text-label-sm flex-1 truncate">
+                <span className="text-fg-subtle text-label-sm flex-1 truncate">
                   {copilotPrompt ? `Ask Copilot "${copilotPrompt}"` : 'Ask Copilot'}
                 </span>
               </div>
@@ -250,11 +250,11 @@ export function CommandPalette() {
                 >
                   <div className="flex items-center gap-1.5 flex-1">
                     <CategoryIconWrapper>{command.icon || getDefaultIcon(command.category)}</CategoryIconWrapper>
-                    <span className="text-text-sub text-label-sm flex-1 truncate">{command.label}</span>
+                    <span className="text-fg-subtle text-label-sm flex-1 truncate">{command.label}</span>
                   </div>
                   {command.metadata?.workflowId && (
                     <span
-                      className="text-paragraph-sm text-text-soft ml-auto max-w-32 truncate"
+                      className="text-paragraph-sm text-fg-muted ml-auto max-w-32 truncate"
                       title={command.metadata.workflowId}
                     >
                       {command.metadata.workflowId}
@@ -277,7 +277,7 @@ export function CommandPalette() {
                 <CategoryIconWrapper>
                   <RiSparklingLine />
                 </CategoryIconWrapper>
-                <span className="text-text-sub text-label-sm flex-1 truncate">Ask AI "{search}"</span>
+                <span className="text-fg-subtle text-label-sm flex-1 truncate">Ask AI "{search}"</span>
               </div>
             </CommandMenu.Item>
           </CommandMenu.Group>

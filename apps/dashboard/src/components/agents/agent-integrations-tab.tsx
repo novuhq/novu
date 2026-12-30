@@ -148,9 +148,9 @@ type IntegrationsHubPlaceholderProps = {
 
 function IntegrationsHubPlaceholder({ title, description }: IntegrationsHubPlaceholderProps) {
   return (
-    <div className="border-stroke-soft bg-bg-weak/30 flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed px-6 py-16 text-center">
-      <p className="text-text-strong text-label-sm font-medium">{title}</p>
-      <p className="text-text-soft text-label-sm mt-2 max-w-sm leading-5">{description}</p>
+    <div className="border-base bg-subtle/30 flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed px-6 py-16 text-center">
+      <p className="text-fg-base text-label-sm font-medium">{title}</p>
+      <p className="text-fg-muted text-label-sm mt-2 max-w-sm leading-5">{description}</p>
     </div>
   );
 }
@@ -226,7 +226,7 @@ function IntegrationsMainPanel({
       title="No integrations linked yet"
       description={
         <>
-          Use <span className="text-text-strong">Add channel</span> in the list to connect an integration from this
+          Use <span className="text-fg-base">Add channel</span> in the list to connect an integration from this
           environment.
         </>
       }
@@ -488,15 +488,15 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
               }}
             />
           )}
-          <div className="bg-bg-weak flex flex-col gap-2 rounded p-1 py-1.5">
-            <p className="text-text-sub px-1 pt-1 text-label-xs font-medium leading-4">Connected channels</p>
+          <div className="bg-subtle flex flex-col gap-2 rounded p-1 py-1.5">
+            <p className="text-fg-subtle px-1 pt-1 text-label-xs font-medium leading-4">Connected channels</p>
             {isLoading ? (
               <>
-                <div className="text-text-soft px-1 pt-1 text-label-xs font-medium leading-4">In-app</div>
+                <div className="text-fg-muted px-1 pt-1 text-label-xs font-medium leading-4">In-app</div>
                 {[0, 1].map((key) => (
                   <div
                     key={key}
-                    className="bg-bg-white border-stroke-weak flex items-center gap-1.5 rounded-md border px-2 py-1.5"
+                    className="bg-base border-neutral-100 flex items-center gap-1.5 rounded-md border px-2 py-1.5"
                   >
                     <Skeleton className="size-4 shrink-0 rounded" />
                     <Skeleton className="h-4 flex-1 rounded" />
@@ -507,7 +507,7 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
               <>
                 {grouped.map(({ channel, items }) => (
                   <div key={channel} className="flex flex-col gap-2">
-                    <p className="text-text-soft px-1 text-label-xs font-medium leading-4">
+                    <p className="text-fg-muted px-1 text-label-xs font-medium leading-4">
                       {CONNECTED_PROVIDER_CHANNEL_LABEL[channel]}
                     </p>
                     {items.map((link) => {
@@ -527,8 +527,8 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
                           onClick={() => handleLinkedRowClick(link)}
                           aria-label={`${channelDisplayName}, ${statusLabel}`}
                           className={cn(
-                            'bg-bg-white border-stroke-weak hover:border-stroke-soft flex w-full items-center justify-between gap-1.5 rounded-md border px-2 py-1.5 text-left transition-colors',
-                            isSelected && 'border-stroke-soft'
+                            'bg-base border-neutral-100 hover:border-base flex w-full items-center justify-between gap-1.5 rounded-md border px-2 py-1.5 text-left transition-colors',
+                            isSelected && 'border-base'
                           )}
                         >
                           <span className="flex min-w-0 items-center gap-1.5">
@@ -537,7 +537,7 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
                               providerDisplayName={channelDisplayName}
                               className="size-4 shrink-0"
                             />
-                            <span className="text-text-sub text-label-sm min-w-0 truncate font-medium leading-5">
+                            <span className="text-fg-subtle text-label-sm min-w-0 truncate font-medium leading-5">
                               {channelDisplayName}
                             </span>
                           </span>
@@ -550,7 +550,7 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
                             ) : (
                               <div className="bg-success-base size-1.5 shrink-0 rounded-full" />
                             )}
-                            <RiArrowRightSLine className="text-text-soft size-4 shrink-0" />
+                            <RiArrowRightSLine className="text-fg-muted size-4 shrink-0" />
                           </span>
                         </button>
                       );
@@ -571,7 +571,7 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
                   </div>
                 ))}
 
-                {links.length > 0 ? <div className="bg-stroke-weak h-px" role="presentation" /> : null}
+                {links.length > 0 ? <div className="bg-neutral-100 h-px" role="presentation" /> : null}
 
                 {!readOnly && (
                   <AddChannelPicker
@@ -585,13 +585,13 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
                       <button
                         type="button"
                         disabled={isBusy}
-                        className="bg-bg-white border-stroke-weak hover:border-stroke-soft text-text-sub flex h-auto w-full items-center justify-between gap-1.5 rounded-md border px-2 py-1.5 text-left font-medium transition-colors disabled:opacity-60"
+                        className="bg-base border-neutral-100 hover:border-base text-fg-subtle flex h-auto w-full items-center justify-between gap-1.5 rounded-md border px-2 py-1.5 text-left font-medium transition-colors disabled:opacity-60"
                       >
                         <span className="flex items-center gap-1.5">
                           <RiAddLine className="size-4 shrink-0" aria-hidden />
                           <span className="text-label-sm leading-5">Add channel</span>
                         </span>
-                        <RiArrowRightSLine className="text-text-soft size-4 shrink-0" aria-hidden />
+                        <RiArrowRightSLine className="text-fg-muted size-4 shrink-0" aria-hidden />
                       </button>
                     )}
                   />
@@ -601,13 +601,13 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
           </div>
 
           <p className="text-label-xs px-0.5 leading-4">
-            <span className="text-text-soft">{lastUpdatedParts.prefix}</span>
-            <span className="text-text-sub font-medium">{lastUpdatedParts.emphasis}</span>
+            <span className="text-fg-muted">{lastUpdatedParts.prefix}</span>
+            <span className="text-fg-subtle font-medium">{lastUpdatedParts.emphasis}</span>
           </p>
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 mt-10 md:mt-0 border-t border-stroke-weak md:border-t-0 pt-4 md:pt-0">
+      <div className="min-w-0 flex-1 mt-10 md:mt-0 border-t border-neutral-100 md:border-t-0 pt-4 md:pt-0">
         {mainPanel}
       </div>
     </div>

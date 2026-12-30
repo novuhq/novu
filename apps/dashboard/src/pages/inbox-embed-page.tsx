@@ -33,8 +33,8 @@ function MobileEmbedSkip() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <h2 className="text-foreground-950 text-xl font-semibold">Continue on desktop</h2>
-            <p className="text-foreground-400 text-sm leading-relaxed">
+            <h2 className="text-fg-base text-xl font-semibold">Continue on desktop</h2>
+            <p className="text-fg-muted text-sm leading-relaxed">
               Embedding the Inbox component requires a code editor and development environment. Open Novu on your
               computer to complete this step.
             </p>
@@ -46,7 +46,7 @@ function MobileEmbedSkip() {
             </div>
             <div className="min-w-0 flex-1 text-left">
               <p className="text-sm font-medium text-neutral-800">Open on your computer</p>
-              <p className="truncate text-xs text-neutral-400">Complete the Inbox integration</p>
+              <p className="truncate text-xs text-fg-muted">Complete the Inbox integration</p>
             </div>
           </div>
 

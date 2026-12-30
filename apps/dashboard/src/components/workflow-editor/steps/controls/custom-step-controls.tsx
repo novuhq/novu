@@ -70,7 +70,7 @@ export const CustomStepControls = (props: CustomStepControlsProps) => {
               </div>
             </AccordionTrigger>
             <AccordionContent>
-              <div className="bg-background rounded-md border border-dashed p-3">
+              <div className="bg-base rounded-md border border-dashed p-3">
                 <div className="flex w-full flex-col items-center justify-center gap-6">
                   <div className="flex w-full flex-col items-center gap-4">
                     <div className="flex w-full flex-col items-center justify-center py-2">
@@ -93,7 +93,7 @@ export const CustomStepControls = (props: CustomStepControlsProps) => {
                     <Link
                       to={CONTROLS_DOCS_LINK}
                       target="_blank"
-                      className="flex items-center gap-1.5 text-xs text-neutral-600 underline"
+                      className="flex items-center gap-1.5 text-xs text-fg-subtle underline"
                     >
                       <RiBookMarkedLine className="size-4" />
                       View docs
@@ -128,7 +128,7 @@ export const CustomStepControls = (props: CustomStepControlsProps) => {
       <div className="mb-3 mt-2 flex w-full items-center justify-between">
         <div className="flex flex-col justify-center gap-1">
           <span className="block text-sm">Override code defined defaults</span>
-          <span className="text-xs text-neutral-400">
+          <span className="text-xs text-fg-muted">
             Code-defined defaults are read-only by default, you can allow overrides using this toggle.
           </span>
         </div>
@@ -168,7 +168,7 @@ export const CustomStepControls = (props: CustomStepControlsProps) => {
           <AccordionContent>
             <div
               className={cn(
-                'bg-background rounded-md border border-dashed p-3',
+                'bg-base rounded-md border border-dashed p-3',
                 !isOverridden && 'opacity-60 pointer-events-none'
               )}
             >
@@ -206,7 +206,7 @@ const OverrideMessage = ({ isOverridden }: { isOverridden: boolean }) => {
         <Link
           target="_blank"
           to={CONTROLS_DOCS_LINK}
-          className="mt-2 flex items-center gap-1 text-xs text-neutral-600 hover:underline"
+          className="mt-2 flex items-center gap-1 text-xs text-fg-subtle hover:underline"
         >
           <RiQuestionLine className="size-4" /> Learn more about code-defined controls.
         </Link>

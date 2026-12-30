@@ -11,8 +11,7 @@ import { cn } from '@/utils/ui';
 import { ContextActivity } from './context-activity';
 import { ContextOverview } from './context-overview';
 
-const tabTriggerClasses =
-  'hover:data-[state=inactive]:text-foreground-950 h-11 py-3 rounded-none [&>span]:h-5 px-0 relative';
+const tabTriggerClasses = 'hover:data-[state=inactive]:text-fg-base h-11 py-3 rounded-none [&>span]:h-5 px-0 relative';
 
 type ContextTabsProps = {
   type: ContextType;
@@ -41,7 +40,7 @@ function ContextTabs(props: ContextTabsProps) {
         value={tab}
         onValueChange={protectedOnValueChange}
       >
-        <header className="border-bg-soft flex h-12 w-full flex-row items-center gap-3 border-b px-5 py-5">
+        <header className="border-neutral-200 flex h-12 w-full flex-row items-center gap-3 border-b px-5 py-5">
           <div className="flex flex-1 items-center gap-1 overflow-hidden text-sm font-medium">
             <RiBuildingLine className="size-5 p-0.5" />
             <TruncatedText className="flex-1 pr-10">Context - {contextKey}</TruncatedText>
@@ -50,7 +49,7 @@ function ContextTabs(props: ContextTabsProps) {
 
         <TabsList
           variant={'regular'}
-          className="border-bg-soft h-auto w-full items-center gap-6 rounded-none border-b border-t-0 bg-transparent px-5 py-0"
+          className="border-neutral-200 h-auto w-full items-center gap-6 rounded-none border-b border-t-0 bg-transparent px-5 py-0"
         >
           <TabsTrigger value="overview" className={tabTriggerClasses}>
             Overview

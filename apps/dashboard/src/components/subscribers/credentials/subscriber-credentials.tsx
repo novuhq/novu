@@ -308,8 +308,8 @@ export function SubscriberCredentials({
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-1 py-10 text-center">
-            <span className="text-label-sm text-text-strong">No credentials</span>
-            <span className="text-label-xs text-text-soft">
+            <span className="text-label-sm text-fg-base">No credentials</span>
+            <span className="text-label-xs text-fg-muted">
               {`Connect a push, chat, email or SMS${isToolChannelEnabled ? ', or tool' : ''} integration to manage subscriber credentials.`}
             </span>
           </div>
@@ -319,7 +319,7 @@ export function SubscriberCredentials({
       <Separator className="shrink-0" />
       <div className="flex shrink-0 flex-col gap-2.5 px-5 py-3">
         {subscriber?.updatedAt && (
-          <span className="text-2xs text-text-soft">
+          <span className="text-2xs text-fg-muted">
             Last updated {formatDistanceToNow(new Date(subscriber.updatedAt), { addSuffix: true })}
           </span>
         )}

@@ -476,15 +476,15 @@ export function McpsSheet({ agent, isOpen, onOpenChange, enabledServers, console
         onOpenAutoFocus={(e) => e.preventDefault()}
         onEscapeKeyDown={handleCloseAttempt}
       >
-        <SheetHeader className="bg-bg-weak border-stroke-soft space-y-1 border-b p-3 pr-10 text-left sm:text-left">
-          <SheetTitle className="text-text-strong text-label-md font-medium">Configure external Claude MCPs</SheetTitle>
-          <SheetDescription className="text-text-soft text-paragraph-xs leading-4">
+        <SheetHeader className="bg-subtle border-base space-y-1 border-b p-3 pr-10 text-left sm:text-left">
+          <SheetTitle className="text-fg-base text-label-md font-medium">Configure external Claude MCPs</SheetTitle>
+          <SheetDescription className="text-fg-muted text-paragraph-xs leading-4">
             Configure external MCPs to let your agent communicate with the tools you use.{' '}
             <ExternalLink href="https://docs.claude.com/en/docs/agents-and-tools/mcp">Learn more</ExternalLink>
           </SheetDescription>
         </SheetHeader>
 
-        <div className="bg-bg-white p-3">
+        <div className="bg-base p-3">
           <Input
             leadingIcon={RiSearchLine}
             placeholder="Search MCPs..."
@@ -495,9 +495,9 @@ export function McpsSheet({ agent, isOpen, onOpenChange, enabledServers, console
           />
         </div>
 
-        <SheetMain className="bg-bg-white flex-1 p-0">
+        <SheetMain className="bg-base flex-1 p-0">
           {enabledList.length === 0 && availableList.length === 0 ? (
-            <div className="text-text-soft text-label-xs p-6 text-center">No MCP servers match your search.</div>
+            <div className="text-fg-muted text-label-xs p-6 text-center">No MCP servers match your search.</div>
           ) : (
             <div className="flex flex-col pb-3">
               {enabledList.length > 0 ? (
@@ -541,7 +541,7 @@ export function McpsSheet({ agent, isOpen, onOpenChange, enabledServers, console
           )}
         </SheetMain>
 
-        <SheetFooter className="bg-bg-weak border-stroke-soft flex flex-row! items-center justify-between gap-4 border-t p-3 sm:justify-between!">
+        <SheetFooter className="bg-subtle border-base flex flex-row! items-center justify-between gap-4 border-t p-3 sm:justify-between!">
           {consoleUrl ? <ExternalLink href={consoleUrl}>View in Claude</ExternalLink> : <span />}
           {canEdit ? (
             <Button
@@ -581,7 +581,7 @@ function McpSection({
   return (
     <section className="flex flex-col">
       <div className={withTopSpacing ? 'px-4 pt-6 pb-2' : 'px-4 pt-1.5 pb-1.5'}>
-        <span className="text-text-sub text-label-xs font-medium">{title}</span>
+        <span className="text-fg-subtle text-label-xs font-medium">{title}</span>
       </div>
       <div className="flex flex-col px-4 gap-3">{children}</div>
     </section>
@@ -630,8 +630,8 @@ function McpRow({
         <span
           className={
             isActionable
-              ? 'text-text-sub text-label-sm min-w-0 truncate font-medium'
-              : 'text-text-soft text-label-sm min-w-0 truncate font-medium'
+              ? 'text-fg-subtle text-label-sm min-w-0 truncate font-medium'
+              : 'text-fg-muted text-label-sm min-w-0 truncate font-medium'
           }
         >
           {entry.name}
@@ -721,7 +721,7 @@ function ProviderManagedActionButton({
       className="h-5 min-w-[7.75rem] shrink-0 justify-center gap-1 px-2 -mr-2 disabled:bg-transparent"
     >
       {pending ? (
-        <RiLoader4Line className="text-text-sub size-4 shrink-0 animate-spin" aria-hidden />
+        <RiLoader4Line className="text-fg-subtle size-4 shrink-0 animate-spin" aria-hidden />
       ) : (
         <>
           <span>{label}</span>

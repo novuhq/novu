@@ -385,7 +385,7 @@ export function SignIn() {
   if (isAutoLoginPending && !isAutoLoginFailed) {
     return (
       <div className="mx-auto w-full max-w-md pt-12 text-center">
-        <p className="text-sm text-foreground-600">Signing in to the agent environment…</p>
+        <p className="text-sm text-fg-subtle">Signing in to the agent environment…</p>
       </div>
     );
   }

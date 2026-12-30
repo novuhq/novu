@@ -70,7 +70,7 @@ export const WorkflowIssuesPopover = ({ children, steps, className }: WorkflowIs
       >
         <div className="p-3">
           <div className="flex items-center gap-2 mb-2">
-            <RiErrorWarningFill className="text-destructive size-3.5" />
+            <RiErrorWarningFill className="text-fg-error size-3.5" />
             <span className="font-medium text-xs">
               {totalIssues} issue{totalIssues !== 1 ? 's' : ''} in {stepsWithIssues.length} step
               {stepsWithIssues.length !== 1 ? 's' : ''}
@@ -99,15 +99,15 @@ const StepIssueItem = ({ step }: StepIssueItemProps) => {
 
   return (
     <div className="space-y-1.5">
-      <span className="text-xs font-medium capitalize text-foreground-700">{step.type.replace('_', ' ')} Step</span>
+      <span className="text-xs font-medium capitalize text-neutral-700">{step.type.replace('_', ' ')} Step</span>
       <div className="space-y-1">
         {allIssues.slice(0, 3).map((issue, index) => (
           <div key={index} className="flex items-start gap-1.5">
-            <span className="h-1 w-1 rounded-full bg-destructive mt-1.5 shrink-0" />
-            <div className="text-xs text-foreground-600 leading-snug">{issue.message}</div>
+            <span className="h-1 w-1 rounded-full bg-error-base mt-1.5 shrink-0" />
+            <div className="text-xs text-fg-subtle leading-snug">{issue.message}</div>
           </div>
         ))}
-        {allIssues.length > 3 && <div className="text-xs text-foreground-400 pl-2.5">+{allIssues.length - 3} more</div>}
+        {allIssues.length > 3 && <div className="text-xs text-fg-muted pl-2.5">+{allIssues.length - 3} more</div>}
       </div>
     </div>
   );

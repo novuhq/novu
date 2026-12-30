@@ -115,11 +115,11 @@ export function ToolWebhookSettings({ control, setValue, isReadOnly }: ToolWebho
       <div className="flex flex-col gap-2 border-t border-neutral-100 pt-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <Label className="text-text-sub inline-flex items-center gap-1 py-1 text-xs font-medium">
+            <Label className="text-fg-subtle inline-flex items-center gap-1 py-1 text-xs font-medium">
               Request schema
               <LabelSub>(optional)</LabelSub>
             </Label>
-            <p className="text-text-soft text-xs">Define the request payload shape for workflow editor autocomplete.</p>
+            <p className="text-fg-muted text-xs">Define the request payload shape for workflow editor autocomplete.</p>
           </div>
           <Button
             type="button"
@@ -161,7 +161,7 @@ function MethodSelect({ value, onValueChange, disabled }: MethodSelectProps) {
     <Select value={value || DEFAULT_METHOD} onValueChange={onValueChange} disabled={disabled}>
       <SelectTrigger
         size="2xs"
-        className="border-stroke-soft bg-bg-white text-text-strong shadow-xs w-auto min-w-[72px] shrink-0 gap-1 font-mono text-xs font-medium"
+        className="border-base bg-base text-fg-base shadow-xs w-auto min-w-[72px] shrink-0 gap-1 font-mono text-xs font-medium"
       >
         <SelectValue />
       </SelectTrigger>
@@ -190,12 +190,12 @@ function StaticRoutingFields({ control, setValue, isReadOnly }: ToolWebhookSetti
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1">
-        <Label className="text-text-sub py-1 text-xs font-medium">
+        <Label className="text-fg-subtle py-1 text-xs font-medium">
           Request endpoint
-          <HelpTooltipIndicator text="The URL Novu sends webhook requests to." size="3" className="text-text-soft" />
+          <HelpTooltipIndicator text="The URL Novu sends webhook requests to." size="3" className="text-fg-muted" />
         </Label>
         <div className="flex items-center gap-1">
-          <RiCornerDownRightLine className="text-text-sub size-4 shrink-0" />
+          <RiCornerDownRightLine className="text-fg-subtle size-4 shrink-0" />
           <MethodSelect
             value={methodValue}
             onValueChange={(value) => setValue(`credentials.${CredentialsKeyEnum.Method}`, value)}
@@ -266,16 +266,16 @@ function DynamicRoutingFields({ control, setValue, isReadOnly }: ToolWebhookSett
       />
 
       <div className="flex flex-col gap-1">
-        <Label className="text-text-sub py-1 text-xs font-medium">
+        <Label className="text-fg-subtle py-1 text-xs font-medium">
           Default HTTP method
           <HelpTooltipIndicator
             text="Used when a subscriber's endpoint doesn't specify its own method."
             size="3"
-            className="text-text-soft"
+            className="text-fg-muted"
           />
         </Label>
         <div className="flex items-center gap-1">
-          <RiCornerDownRightLine className="text-text-sub size-4 shrink-0" />
+          <RiCornerDownRightLine className="text-fg-subtle size-4 shrink-0" />
           <MethodSelect
             value={methodValue}
             onValueChange={(value) => setValue(`credentials.${CredentialsKeyEnum.Method}`, value)}
@@ -363,13 +363,13 @@ function SigningSecretField({ control, isReadOnly }: Pick<ToolWebhookSettingsPro
       name={`credentials.${CredentialsKeyEnum.SecretKey}`}
       render={({ field, formState }) => (
         <div className="flex flex-col gap-1">
-          <Label className="text-text-sub py-1 text-xs font-medium">
+          <Label className="text-fg-subtle py-1 text-xs font-medium">
             Signing secret
             <LabelSub>(optional)</LabelSub>
             <HelpTooltipIndicator
               text="Used to HMAC-sign outbound webhook requests. When set, Novu sends an X-Novu-Signature header so your endpoint can verify that the payload came from Novu."
               size="3"
-              className="text-text-soft"
+              className="text-fg-muted"
             />
           </Label>
           <SigningSecretInput

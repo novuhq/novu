@@ -96,20 +96,20 @@ export function ToolsSection({ agent }: ToolsSectionProps) {
   const consoleUrl = agent.managedRuntime?.consoleUrl;
 
   return (
-    <div className="bg-bg-weak flex flex-col rounded-[10px] p-1">
+    <div className="bg-subtle flex flex-col rounded-[10px] p-1">
       <div className="flex items-center justify-between px-2 pt-1 pb-1.5 gap-1">
-        <span className="text-text-soft font-code text-[11px] font-medium uppercase leading-4 tracking-wider truncate">
+        <span className="text-fg-muted font-code text-[11px] font-medium uppercase leading-4 tracking-wider truncate">
           Tools &amp; capabilities
         </span>
         <div className="flex items-center gap-2">
-          <span className="text-text-soft text-label-xs font-normal truncate">Managed externally</span>
-          <span className="text-text-soft text-label-xs">·</span>
+          <span className="text-fg-muted text-label-xs font-normal truncate">Managed externally</span>
+          <span className="text-fg-muted text-label-xs">·</span>
           {consoleUrl ? (
             <a
               href={consoleUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-text-sub hover:text-text-strong inline-flex items-center gap-0.5 rounded-lg p-0 text-label-xs font-medium transition-colors truncate"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 rounded-lg p-0 text-label-xs font-medium transition-colors truncate"
             >
               View in Claude
               <RiArrowRightUpLine className="size-4" />
@@ -117,7 +117,7 @@ export function ToolsSection({ agent }: ToolsSectionProps) {
           ) : null}
         </div>
       </div>
-      <div className="bg-bg-white flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
+      <div className="bg-base flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
         {configQuery.isLoading ? (
           <div className="flex flex-col gap-2 p-3">
             {[0, 1, 2, 3, 4].map((key) => (
@@ -128,17 +128,14 @@ export function ToolsSection({ agent }: ToolsSectionProps) {
             ))}
           </div>
         ) : configQuery.isError ? (
-          <div className="text-text-soft text-label-xs p-3">Could not load tools. Try again later.</div>
+          <div className="text-fg-muted text-label-xs p-3">Could not load tools. Try again later.</div>
         ) : (
           <ul className="flex flex-col">
             {CLAUDE_BUILTIN_TOOLS.map((tool) => {
               const isOn = activeByExternalId.has(tool.type);
 
               return (
-                <li
-                  key={tool.type}
-                  className="border-stroke-soft/60 flex items-center gap-3 px-3 py-2 not-last:border-b"
-                >
+                <li key={tool.type} className="border-base/60 flex items-center gap-3 px-3 py-2 not-last:border-b">
                   <Switch
                     checked={isOn}
                     disabled={!canEdit || isMutating}
@@ -146,9 +143,9 @@ export function ToolsSection({ agent }: ToolsSectionProps) {
                     aria-label={`${isOn ? 'Disable' : 'Enable'} ${tool.name}`}
                   />
                   <div className="flex min-w-0 flex-col">
-                    <span className="text-text-sub text-label-sm truncate font-medium">{tool.name}</span>
+                    <span className="text-fg-subtle text-label-sm truncate font-medium">{tool.name}</span>
                     {tool.description ? (
-                      <span className="text-text-soft text-label-xs truncate">{tool.description}</span>
+                      <span className="text-fg-muted text-label-xs truncate">{tool.description}</span>
                     ) : null}
                   </div>
                 </li>
@@ -157,7 +154,7 @@ export function ToolsSection({ agent }: ToolsSectionProps) {
             {customTools.map((tool) => (
               <li
                 key={tool.externalId}
-                className="border-stroke-soft/60 flex items-center gap-3 border-t px-3 py-2 not-last:border-b"
+                className="border-base/60 flex items-center gap-3 border-t px-3 py-2 not-last:border-b"
               >
                 <Switch
                   checked
@@ -166,9 +163,9 @@ export function ToolsSection({ agent }: ToolsSectionProps) {
                   aria-label={`Disable ${tool.name}`}
                 />
                 <div className="flex min-w-0 flex-col">
-                  <span className="text-text-sub text-label-sm truncate font-medium">{tool.name}</span>
+                  <span className="text-fg-subtle text-label-sm truncate font-medium">{tool.name}</span>
                   {tool.description ? (
-                    <span className="text-text-soft text-label-xs truncate">{tool.description}</span>
+                    <span className="text-fg-muted text-label-xs truncate">{tool.description}</span>
                   ) : null}
                 </div>
               </li>

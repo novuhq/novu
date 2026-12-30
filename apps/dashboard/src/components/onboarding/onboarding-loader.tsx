@@ -118,7 +118,7 @@ export function OnboardingLoader({ variant = 'platform', startedAt = null }: Onb
           initial={isResuming ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: isResuming ? 0 : 0.2, duration: 0.4 }}
-          className="text-label-md text-text-strong font-medium"
+          className="text-label-md text-fg-base font-medium"
         >
           {title}
         </motion.span>
@@ -148,9 +148,11 @@ export function OnboardingLoader({ variant = 'platform', startedAt = null }: Onb
                 transition={{ duration: 0.3 }}
               >
                 {step.status === 'success' && <RiCheckboxCircleFill className="size-4 shrink-0 text-success" />}
-                {step.status === 'progress' && <RiLoader4Fill className="size-4 shrink-0 animate-spin text-text-sub" />}
-                {step.status === 'pending' && <RiLoader3Line className="size-4 shrink-0 text-text-sub" />}
-                <span className="text-label-sm text-text-sub">{step.text}</span>
+                {step.status === 'progress' && (
+                  <RiLoader4Fill className="size-4 shrink-0 animate-spin text-fg-subtle" />
+                )}
+                {step.status === 'pending' && <RiLoader3Line className="size-4 shrink-0 text-fg-subtle" />}
+                <span className="text-label-sm text-fg-subtle">{step.text}</span>
               </motion.div>
             ))}
           </motion.div>

@@ -1014,7 +1014,7 @@ export function ConnectAgentStep({
         <div
           className="absolute bottom-0 left-[22px] top-0 w-px"
           style={{
-            background: 'linear-gradient(to bottom, transparent 0%, #E1E4EA 10%, #E1E4EA 90%, transparent 100%)',
+            background: 'linear-gradient(to bottom, transparent 0%, #e4e4e7 10%, #e4e4e7 90%, transparent 100%)',
           }}
         />
         <AgentPreviewSkeleton />
@@ -1027,7 +1027,7 @@ export function ConnectAgentStep({
       <div
         className="absolute bottom-0 left-[22px] top-0 w-px"
         style={{
-          background: 'linear-gradient(to bottom, transparent 0%, #E1E4EA 10%, #E1E4EA 90%, transparent 100%)',
+          background: 'linear-gradient(to bottom, transparent 0%, #e4e4e7 10%, #e4e4e7 90%, transparent 100%)',
         }}
       />
 

@@ -29,47 +29,47 @@ function InboxPreview() {
   return (
     <div className="flex w-[375px] flex-col gap-1">
       <div className="flex items-center justify-between px-1 py-1">
-        <span className="font-mono text-sm uppercase text-[#99a0ae]">{'<Inbox />'}</span>
-        <span className="font-mono text-sm uppercase text-[#cacfd8]">PREVIEW</span>
+        <span className="font-mono text-sm uppercase text-fg-muted">{'<Inbox />'}</span>
+        <span className="font-mono text-sm uppercase text-fg-disabled">PREVIEW</span>
       </div>
-      <div className="h-[480px] overflow-hidden rounded-lg border border-[#e1e4ea] bg-white shadow-[0_2px_6px_rgba(0,0,0,0.08),0_4px_26px_rgba(0,0,0,0.04)]">
+      <div className="h-[480px] overflow-hidden rounded-lg border border-base bg-white shadow-[0_2px_6px_rgba(0,0,0,0.08),0_4px_26px_rgba(0,0,0,0.04)]">
         {/* Header */}
-        <div className="flex items-center justify-between bg-[#fbfbfb] px-4 pb-2 pt-3">
+        <div className="flex items-center justify-between bg-subtle px-4 pb-2 pt-3">
           <div className="flex items-center gap-0.5">
-            <span className="text-base font-medium tracking-tight text-[#0e121b]">Inbox</span>
-            <ChevronDown className="size-5 text-[#0e121b]" />
+            <span className="text-base font-medium tracking-tight text-fg-base">Inbox</span>
+            <ChevronDown className="size-5 text-fg-base" />
           </div>
           <div className="flex items-center gap-3">
-            <MoreHorizontal className="size-5 text-[#99a0ae]" />
-            <Settings className="size-5 text-[#99a0ae]" />
+            <MoreHorizontal className="size-5 text-fg-muted" />
+            <Settings className="size-5 text-fg-muted" />
           </div>
         </div>
         {/* Tabs */}
-        <div className="flex gap-6 border-b border-[#e1e4ea] bg-[#fbfbfb] px-4 py-2">
+        <div className="flex gap-6 border-b border-base bg-subtle px-4 py-2">
           <div className="relative flex items-center gap-1">
-            <span className="text-sm font-medium tracking-tight text-[#0e121b]">All</span>
+            <span className="text-sm font-medium tracking-tight text-fg-base">All</span>
             <span className="flex size-4 items-center justify-center rounded-full bg-[#fb3748] text-[11px] font-medium text-white">
               1
             </span>
-            <div className="absolute -bottom-2 left-0 right-0 h-0.5 rounded-full bg-[#0e121b]" />
+            <div className="absolute -bottom-2 left-0 right-0 h-0.5 rounded-full bg-neutral-950" />
           </div>
-          <span className="text-sm font-medium tracking-tight text-[#646464]">Alerts</span>
-          <span className="text-sm font-medium tracking-tight text-[#646464]">Updates</span>
+          <span className="text-sm font-medium tracking-tight text-neutral-500">Alerts</span>
+          <span className="text-sm font-medium tracking-tight text-neutral-500">Updates</span>
         </div>
         {/* Notification */}
         <div className="flex gap-3 bg-[rgba(120,77,239,0.02)] p-4">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#f2f5f8]">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-neutral-100">
             <span className="text-base">🎉</span>
           </div>
           <div className="flex flex-1 flex-col gap-3">
             <div className="flex flex-col gap-1">
               <div className="flex items-start justify-between">
-                <span className="text-sm font-medium tracking-tight text-[#0e121b]">Looks good, doesn't it?</span>
+                <span className="text-sm font-medium tracking-tight text-fg-base">Looks good, doesn't it?</span>
                 <div className="flex items-center px-1.5">
                   <div className="size-1.5 rounded-full bg-[#7d52f4]" />
                 </div>
               </div>
-              <p className="text-xs font-medium leading-4 text-[#646464] opacity-90">
+              <p className="text-xs font-medium leading-4 text-neutral-500 opacity-90">
                 See how your app's notifications will look and behave. Next: add Inbox to your UI in just a few lines.
               </p>
             </div>
@@ -85,13 +85,13 @@ function InboxPreview() {
                 {'Implement <Inbox />'}
               </span>
               <span
-                className="rounded-md border border-[#e1e4ea] bg-white px-3 py-1 text-xs font-medium text-[#646464]"
-                style={{ boxShadow: '0 0 0 0.5px #e1e4ea' }}
+                className="rounded-md border border-base bg-white px-3 py-1 text-xs font-medium text-neutral-500"
+                style={{ boxShadow: '0 0 0 0.5px #e4e4e7' }}
               >
                 Read docs
               </span>
             </div>
-            <span className="text-xs text-[#646464] opacity-50">Today at 9:42 AM</span>
+            <span className="text-xs text-neutral-500 opacity-50">Today at 9:42 AM</span>
           </div>
         </div>
       </div>
@@ -120,7 +120,7 @@ function ChannelPill({
         transform: rotate ? `rotate(${rotate}deg)` : undefined,
       }}
     >
-      <span className="flex size-4 items-center justify-center drop-shadow-[0_1px_1px_rgba(10,13,20,0.03)]">
+      <span className="flex size-4 items-center justify-center drop-shadow-[0_1px_1px_rgba(24,24,27,0.03)]">
         {icon}
       </span>
       {children}
@@ -130,9 +130,9 @@ function ChannelPill({
 
 function InboxFeatureList() {
   return (
-    <div className="flex flex-col gap-1 px-4 text-xs font-medium text-[#525866]">
+    <div className="flex flex-col gap-1 px-4 text-xs font-medium text-fg-subtle">
       <div className="flex min-h-6 items-center gap-1.5">
-        <RiCheckLine className="size-3 shrink-0 text-[#b0b8c4]" />
+        <RiCheckLine className="size-3 shrink-0 text-fg-muted" />
         <span className="flex flex-wrap items-center gap-1">
           Ship notifications across
           <ChannelPill color="#335cff" icon={<Mail className="size-3" />} rotate={-1}>
@@ -151,18 +151,18 @@ function InboxFeatureList() {
         </span>
       </div>
       <div className="flex min-h-6 items-center gap-1.5">
-        <RiCheckLine className="size-3 shrink-0 text-[#b0b8c4]" />
+        <RiCheckLine className="size-3 shrink-0 text-fg-muted" />
         <span>Orchestrate delivery with workflows (conditions, delays, digests, fallbacks)</span>
       </div>
       <div className="flex min-h-6 items-center gap-1.5">
-        <RiCheckLine className="size-3 shrink-0 text-[#b0b8c4]" />
+        <RiCheckLine className="size-3 shrink-0 text-fg-muted" />
         <span className="flex flex-wrap items-center gap-1">
           Setup agents for conversations across
-          <span className="inline-flex items-center gap-0.5 rounded border border-[#f2f5f8] bg-[#fbfbfb] px-1 py-0.5 align-middle text-xs font-medium text-[#0e121b]">
+          <span className="inline-flex items-center gap-0.5 rounded border border-neutral-100 bg-subtle px-1 py-0.5 align-middle text-xs font-medium text-fg-base">
             <img src="/images/providers/light/square/slack.svg" alt="" className="size-4" />
             <span>Slack</span>
           </span>
-          <span className="inline-flex items-center gap-0.5 rounded border border-[#f2f5f8] bg-[#fbfbfb] px-1 py-0.5 align-middle text-xs font-medium text-[#0e121b]">
+          <span className="inline-flex items-center gap-0.5 rounded border border-neutral-100 bg-subtle px-1 py-0.5 align-middle text-xs font-medium text-fg-base">
             <img src="/images/providers/light/square/whatsapp-business.svg" alt="" className="size-4" />
             <span>Whatsapp</span>
           </span>
@@ -170,10 +170,10 @@ function InboxFeatureList() {
         </span>
       </div>
       <div className="flex min-h-6 items-center gap-1.5">
-        <RiCheckLine className="size-3 shrink-0 text-[#b0b8c4]" />
+        <RiCheckLine className="size-3 shrink-0 text-fg-muted" />
         <span className="flex flex-wrap items-center gap-1">
           Embed the powerful
-          <span className="inline-flex items-center gap-0.5 rounded border border-[#f2f5f8] bg-[#fbfbfb] px-1 py-0.5 align-middle text-xs font-medium text-[#0e121b]">
+          <span className="inline-flex items-center gap-0.5 rounded border border-neutral-100 bg-subtle px-1 py-0.5 align-middle text-xs font-medium text-fg-base">
             <LogoCircle className="size-4 p-0.5" />
             {'<Inbox />'}
           </span>
@@ -266,13 +266,13 @@ function UsecaseSelector({ selected, onSelect }: { selected: UsecaseId; onSelect
               className="cursor-pointer rounded-[9px] p-0.5 text-left"
             >
               <div
-                className="relative overflow-hidden rounded-lg border border-[#e1e4ea] p-3 transition-all duration-200 hover:border-[#cdd1d8]"
+                className="relative overflow-hidden rounded-lg border border-base p-3 transition-all duration-200 hover:border-strong"
                 style={{
                   backgroundImage:
                     'linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.02) 100%), linear-gradient(90deg, #fff 0%, #fff 100%)',
                   boxShadow: isSelected
-                    ? '0 1px 2px 0 rgba(16,24,40,0.05), 0 0 0 4px #f2f4f7, 0 0 2px 0 #e0e0e0, 0 1px 4px -2px rgba(24,39,75,0.02), 0 4px 4px -2px rgba(24,39,75,0.06)'
-                    : '0 1px 2px 0 rgba(16,24,40,0.05)',
+                    ? '0 1px 2px 0 rgba(24,24,27,0.05), 0 0 0 4px #f2f4f7, 0 0 2px 0 #e0e0e0, 0 1px 4px -2px rgba(24,39,75,0.02), 0 4px 4px -2px rgba(24,39,75,0.06)'
+                    : '0 1px 2px 0 rgba(24,24,27,0.05)',
                 }}
               >
                 <div className="absolute right-[11px] top-[11px] size-5">
@@ -283,7 +283,7 @@ function UsecaseSelector({ selected, onSelect }: { selected: UsecaseId; onSelect
                     </>
                   ) : (
                     <>
-                      <div className="absolute inset-[10%] rounded-full bg-[#e1e4ea]" />
+                      <div className="absolute inset-[10%] rounded-full bg-neutral-200" />
                       <div className="absolute inset-[17.5%] rounded-full bg-white shadow-[0px_2px_2px_0px_rgba(27,28,29,0.12)]" />
                     </>
                   )}
@@ -291,8 +291,8 @@ function UsecaseSelector({ selected, onSelect }: { selected: UsecaseId; onSelect
                 <div className="flex flex-col gap-4">
                   <UsecaseTag id={option.id} />
                   <div className="flex flex-col gap-1.5">
-                    <h3 className="text-text-strong text-base font-medium tracking-tight">{option.title}</h3>
-                    <p className="text-text-soft text-xs font-normal leading-4">{option.description}</p>
+                    <h3 className="text-fg-base text-base font-medium tracking-tight">{option.title}</h3>
+                    <p className="text-fg-muted text-xs font-normal leading-4">{option.description}</p>
                   </div>
                 </div>
               </div>
@@ -386,7 +386,7 @@ export function UsecaseSelectPage() {
       <PageMeta title="Get started with Novu" />
       <OnboardingStepHeader current={1} total={selected === 'agents' ? 3 : 2} />
       <h1 className="text-foreground text-xl font-normal text-label-lg">Get started with Novu</h1>
-      <p className="text-text-soft text-label-xs font-normal mt-2">
+      <p className="text-fg-muted text-label-xs font-normal mt-2">
         Pick what you would like to start with, you can always set up the other path anytime.
       </p>
       <UsecaseSelector selected={selected} onSelect={setSelected} />

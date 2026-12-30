@@ -44,7 +44,7 @@ const LocalEnvironmentIcon = ({ status, size = 'sm' }: { status: ConnectionStatu
       {
         'bg-success/10 border-success text-success': status === ConnectionStatus.CONNECTED,
         'bg-warning/10 border-warning text-warning': status === ConnectionStatus.LOADING,
-        'bg-neutral-alpha-100 border-neutral-alpha-400 text-neutral-400': status === ConnectionStatus.DISCONNECTED,
+        'bg-neutral-alpha-100 border-neutral-alpha-400 text-fg-muted': status === ConnectionStatus.DISCONNECTED,
       }
     )}
   >
@@ -117,10 +117,7 @@ export const EnvironmentDropdown = ({
 
           {liveEnvironments.length > 0 && (
             <>
-              <Separator
-                variant="line-text"
-                className="text-text-soft text-[11px] font-medium uppercase tracking-wider"
-              >
+              <Separator variant="line-text" className="text-fg-muted text-[11px] font-medium uppercase tracking-wider">
                 Live Environments
               </Separator>
               {liveEnvironments.map((environment) => (

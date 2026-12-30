@@ -88,7 +88,7 @@ function PushOverridePreview({ isPreviewPending, previewData }: PushPreviewPanel
 
   return (
     <div className="-mx-3 -mt-3 flex h-full min-h-0 w-full flex-col">
-      <div className="border-stroke-soft bg-bg-weak flex h-7 shrink-0 items-center border-b">
+      <div className="border-base bg-subtle flex h-7 shrink-0 items-center border-b">
         <ContentSourceSelector
           selectedSource={previewSource}
           providers={providerOptions}

@@ -31,16 +31,16 @@ export function CopilotBlockedState() {
 export function CopilotBlockedComposer() {
   return (
     <div className="flex flex-col p-3 pt-0">
-      <div className="flex flex-col rounded-md bg-bg-weak">
+      <div className="flex flex-col rounded-md bg-subtle">
         <textarea
           disabled
           rows={2}
           aria-label="Message Copilot"
           placeholder="Available on Novu Cloud"
-          className="w-full cursor-not-allowed resize-none bg-transparent px-3 pt-3 text-label-xs outline-none placeholder:text-text-soft placeholder:opacity-70"
+          className="w-full cursor-not-allowed resize-none bg-transparent px-3 pt-3 text-label-xs outline-none placeholder:text-fg-muted placeholder:opacity-70"
         />
         <div className="flex justify-end p-1.5 opacity-40">
-          <span aria-hidden className="flex size-6 items-center justify-center rounded-md text-text-disabled">
+          <span aria-hidden className="flex size-6 items-center justify-center rounded-md text-fg-disabled">
             <RiCornerDownLeftLine className="size-4" />
           </span>
         </div>

@@ -13,7 +13,7 @@ export default function TextSeparator({ text, className, ...props }: TextSeparat
         <Separator className="w-full" />
       </div>
       <div className="relative flex justify-center text-xs uppercase">
-        <span className="bg-background text-foreground-400 px-2">{text}</span>
+        <span className="bg-base text-fg-muted px-2">{text}</span>
       </div>
     </div>
   );

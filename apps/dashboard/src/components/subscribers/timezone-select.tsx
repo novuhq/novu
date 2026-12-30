@@ -36,14 +36,14 @@ export function TimezoneSelect(props: TimezoneSelectProps) {
         >
           <div className="flex max-w-full flex-1 items-center gap-1 overflow-hidden">
             <div>
-              <RiTimeLine className="size-4 text-neutral-400" />
+              <RiTimeLine className="size-4 text-fg-muted" />
             </div>
             {value ? (
-              <TruncatedText className="text-foreground w-full min-w-0 flex-1 text-xs font-normal text-neutral-950">
+              <TruncatedText className="text-foreground w-full min-w-0 flex-1 text-xs font-normal text-fg-base">
                 {parseTimezone(value)?.label ?? value}
               </TruncatedText>
             ) : (
-              <TruncatedText className="w-full min-w-0 flex-1 text-xs font-normal text-neutral-400">
+              <TruncatedText className="w-full min-w-0 flex-1 text-xs font-normal text-fg-muted">
                 Search timezone...
               </TruncatedText>
             )}
@@ -57,8 +57,8 @@ export function TimezoneSelect(props: TimezoneSelectProps) {
         <Command>
           <CommandInput
             placeholder="Search timezone..."
-            inputRootClassName="rounded-b-none before:ring-0 before:border-b before:border-gray-200 has-[input:focus]:shadow-none focus-within:shadow-none"
-            inlineLeadingNode={<RiSearchLine className="size-4 text-neutral-400" />}
+            inputRootClassName="rounded-b-none before:ring-0 before:border-b before:border-neutral-200 has-[input:focus]:shadow-none focus-within:shadow-none"
+            inlineLeadingNode={<RiSearchLine className="size-4 text-fg-muted" />}
             autoComplete="off"
             /**
              * Scroll to top bug workaround: https://github.com/pacocoursey/cmdk/issues/233#issuecomment-2015998940
@@ -86,7 +86,7 @@ export function TimezoneSelect(props: TimezoneSelectProps) {
               {options.map((item) => (
                 <CommandItem
                   className={cn('cursor-pointer', {
-                    'bg-accent': value === item.value,
+                    'bg-base-hover': value === item.value,
                   })}
                   onSelect={() => {
                     const parsedValue = parseTimezone(item.value);

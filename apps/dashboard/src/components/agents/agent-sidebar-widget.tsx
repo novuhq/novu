@@ -91,7 +91,7 @@ function BridgeUrlSection({ agent, canWrite, isUpdatePending, onUpdate, readOnly
   return (
     <>
       <div className="flex h-8 items-center justify-between gap-2 px-1.5">
-        <span className="text-text-soft text-label-xs font-medium shrink-0 flex items-center gap-0.5">
+        <span className="text-fg-muted text-label-xs font-medium shrink-0 flex items-center gap-0.5">
           Bridge URL
           {!displayUrl && (
             <Tooltip>
@@ -157,13 +157,13 @@ function BridgeUrlSection({ agent, canWrite, isUpdatePending, onUpdate, readOnly
                 whileHover={canWrite ? { x: 2 } : {}}
                 whileTap={canWrite ? { scale: 0.98 } : {}}
                 className={cn(
-                  'text-text-sub flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xs font-medium transition-colors',
-                  canWrite && 'hover:text-text-strong cursor-pointer',
+                  'text-fg-subtle flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xs font-medium transition-colors',
+                  canWrite && 'hover:text-fg-base cursor-pointer',
                   !canWrite && 'cursor-default'
                 )}
               >
                 <span className="block w-full min-w-0 truncate text-right">
-                  {displayUrl || <span className="text-text-disabled">Not configured</span>}
+                  {displayUrl || <span className="text-fg-disabled">Not configured</span>}
                 </span>
               </motion.button>
             )}
@@ -180,7 +180,7 @@ function BridgeUrlSection({ agent, canWrite, isUpdatePending, onUpdate, readOnly
                   <button
                     type="button"
                     aria-label="What is Bridge?"
-                    className="text-foreground-400 inline-flex cursor-help rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="text-fg-muted inline-flex cursor-help rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <RiInformationFill className="size-3.5" />
                   </button>
@@ -357,7 +357,7 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
         </DetailsSidebarRow>
 
         <div className="flex h-8 items-center justify-between gap-2 px-1.5">
-          <span className="text-text-soft text-label-xs font-medium shrink-0">Name</span>
+          <span className="text-fg-muted text-label-xs font-medium shrink-0">Name</span>
           <div className="relative flex h-8 min-w-0 flex-1 items-center justify-end">
             <AnimatePresence mode="wait">
               {isEditingName && canEditFields ? (
@@ -428,8 +428,8 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
                   whileHover={canEditFields ? { x: 2 } : {}}
                   whileTap={canEditFields ? { scale: 0.98 } : {}}
                   className={cn(
-                    'text-text-sub flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xs font-medium transition-colors',
-                    canEditFields && 'hover:text-text-strong cursor-pointer',
+                    'text-fg-subtle flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xs font-medium transition-colors',
+                    canEditFields && 'hover:text-fg-base cursor-pointer',
                     !canEditFields && 'cursor-default'
                   )}
                 >
@@ -443,14 +443,14 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
         </div>
 
         <DetailsSidebarRow label="Agent ID">
-          <TruncatedText className="text-text-sub font-code block max-w-[24ch] text-label-xs font-normal tracking-tight">
+          <TruncatedText className="text-fg-subtle font-code block max-w-[24ch] text-label-xs font-normal tracking-tight">
             {agent.identifier}
           </TruncatedText>
         </DetailsSidebarRow>
 
         <DetailsSidebarRow label="Created on">
           <TimeDisplayHoverCard date={agent.createdAt}>
-            <span className="text-text-sub font-code text-label-xs tracking-tight">
+            <span className="text-fg-subtle font-code text-label-xs tracking-tight">
               {formatLongDate(agent.createdAt)}
             </span>
           </TimeDisplayHoverCard>
@@ -485,14 +485,14 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
         )}
       </DetailsSidebarCard>
 
-      <p className="text-label-xs font-medium border-b border-stroke-weak pb-3">
-        <span className="text-text-soft">Last updated </span>
-        <span className="text-text-sub">{formatDistanceToNow(new Date(agent.updatedAt), { addSuffix: true })}</span>
+      <p className="text-label-xs font-medium border-b border-neutral-100 pb-3">
+        <span className="text-fg-muted">Last updated </span>
+        <span className="text-fg-subtle">{formatDistanceToNow(new Date(agent.updatedAt), { addSuffix: true })}</span>
       </p>
 
       {viewActivityHref && (
         <div className="flex flex-col items-start gap-2 py-3">
-          <span className="text-text-soft text-label-xs font-medium">Quick actions</span>
+          <span className="text-fg-muted text-label-xs font-medium">Quick actions</span>
           <div className="flex flex-wrap items-start gap-2">
             <Link to={viewActivityHref}>
               <Button variant="secondary" mode="outline" size="2xs" leadingIcon={RiBarChartBoxLine}>

@@ -206,12 +206,12 @@ export const CreateTopicForm = (props: CreateTopicFormProps) => {
         <InlineToast
           description={
             <div className="flex flex-col gap-3">
-              <span className="text-xs text-neutral-600">
+              <span className="text-xs text-fg-subtle">
                 <strong>Tip:</strong> You can also create topics via API, or add subscribers to topics programmatically.
               </span>
               <Link
                 to="https://docs.novu.co/platform/concepts/topics"
-                className="text-xs font-medium text-neutral-600 underline"
+                className="text-xs font-medium text-fg-subtle underline"
                 target="_blank"
               >
                 Learn more

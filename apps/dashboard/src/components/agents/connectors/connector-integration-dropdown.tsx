@@ -38,7 +38,7 @@ import {
 } from './connector-options';
 
 const GROUP_HEADING_CLASSNAME =
-  '**:[[cmdk-group-heading]]:text-text-soft **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
+  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
 
 export type ConnectorIntegrationStatus = 'idle' | 'valid' | 'missing';
 
@@ -56,7 +56,7 @@ function ConnectorGroupHeading({ label, description }: ConnectorGroupHeadingProp
           <button
             type="button"
             aria-label={`About ${label}`}
-            className="text-text-soft hover:text-text-sub inline-flex cursor-help items-center transition-colors"
+            className="text-fg-muted hover:text-fg-subtle inline-flex cursor-help items-center transition-colors"
           >
             <RiInformationLine className="size-3.5" aria-hidden />
           </button>
@@ -87,7 +87,7 @@ function StatusBadge({ status }: { status: ConnectorIntegrationStatus }) {
   if (status === 'valid') {
     return (
       <span className="bg-success-base flex size-3.5 items-center justify-center rounded-full">
-        <RiCheckLine className="text-static-white size-2.5" aria-hidden />
+        <RiCheckLine className="text-fg-on-color size-2.5" aria-hidden />
       </span>
     );
   }
@@ -116,7 +116,7 @@ function TriggerGlyph({ status, showBadge }: { status: ConnectorIntegrationStatu
           </motion.span>
         ) : null}
       </AnimatePresence>
-      <RiExpandUpDownLine className="text-text-soft size-3.5" aria-hidden />
+      <RiExpandUpDownLine className="text-fg-muted size-3.5" aria-hidden />
     </span>
   );
 }
@@ -204,13 +204,13 @@ export function ConnectorIntegrationDropdown({
         onSelect={() => handlePickConnector(option)}
         className={cn(
           'flex min-w-0 items-center gap-2 rounded-md p-1 cursor-pointer',
-          isCurrent && 'bg-bg-muted',
+          isCurrent && 'bg-neutral-100',
           isDisabled && 'pointer-events-auto! opacity-60 cursor-not-allowed'
         )}
       >
         <div className="flex w-full min-w-0 items-center gap-1.5 break-normal">
           {option.icon}
-          <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+          <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
             {option.label}
           </span>
           {option.comingSoon ? (
@@ -218,7 +218,7 @@ export function ConnectorIntegrationDropdown({
               coming soon
             </Badge>
           ) : null}
-          {hasSubmenu ? <RiArrowRightSLine className="text-text-soft size-3.5 shrink-0" aria-hidden /> : null}
+          {hasSubmenu ? <RiArrowRightSLine className="text-fg-muted size-3.5 shrink-0" aria-hidden /> : null}
         </div>
       </CommandItem>
     );
@@ -238,7 +238,7 @@ export function ConnectorIntegrationDropdown({
         color="gray"
         variant="lighter"
         size="md"
-        className="min-w-0 max-w-full truncate bg-bg-weak border-stroke-weak border rounded-sm"
+        className="min-w-0 max-w-full truncate bg-subtle border-neutral-100 border rounded-sm"
       >
         <span className="truncate">{selectedIntegration.name}</span>
       </Badge>
@@ -258,12 +258,12 @@ export function ConnectorIntegrationDropdown({
         }}
         className="flex min-w-0 cursor-pointer p-0"
       >
-        <div className={cn('flex w-full min-w-0 items-center gap-1.5 break-normal p-1', isCurrent && 'bg-bg-muted')}>
+        <div className={cn('flex w-full min-w-0 items-center gap-1.5 break-normal p-1', isCurrent && 'bg-neutral-100')}>
           {selectedConnector?.icon}
-          <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+          <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
             {integration.name}
           </span>
-          <span className="text-text-soft text-label-xs shrink-0 truncate font-mono">{integration.identifier}</span>
+          <span className="text-fg-muted text-label-xs shrink-0 truncate font-mono">{integration.identifier}</span>
         </div>
       </CommandItem>
     );
@@ -324,7 +324,7 @@ export function ConnectorIntegrationDropdown({
 
       {rootDemoIntegrations.length > 0 ? (
         <>
-          <CommandSeparator className="bg-stroke-soft my-1" />
+          <CommandSeparator className="bg-border-base my-1" />
           <CommandGroup heading="Don't have an agent yet?" className={GROUP_HEADING_CLASSNAME}>
             {rootDemoIntegrations.map(renderRootDemoIntegrationItem)}
           </CommandGroup>
@@ -339,11 +339,11 @@ export function ConnectorIntegrationDropdown({
         <CommandItem
           value="__back"
           onSelect={() => setView('connectors')}
-          className="text-text-sub hover:bg-bg-weak data-[selected=true]:bg-bg-weak flex items-center gap-1 rounded-md px-1 py-1 text-label-xs cursor-pointer"
+          className="text-fg-subtle hover:bg-subtle data-[selected=true]:bg-subtle flex items-center gap-1 rounded-md px-1 py-1 text-label-xs cursor-pointer"
         >
-          <RiArrowLeftSLine className="text-text-soft size-3.5 shrink-0" aria-hidden />
+          <RiArrowLeftSLine className="text-fg-muted size-3.5 shrink-0" aria-hidden />
           {selectedConnector.icon}
-          <span className="text-text-sub text-label-xs font-medium leading-4 flex-1">{selectedConnector.label}</span>
+          <span className="text-fg-subtle text-label-xs font-medium leading-4 flex-1">{selectedConnector.label}</span>
         </CommandItem>
 
         <CommandItem
@@ -355,10 +355,10 @@ export function ConnectorIntegrationDropdown({
           className="flex items-center gap-1.5 rounded-md p-1 cursor-pointer mt-0.5"
         >
           {selectedConnector.icon}
-          <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+          <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
             Setup {selectedConnector.providerLabel ?? 'provider'} credentials
           </span>
-          <RiAddLine className="text-text-soft size-3.5 shrink-0" aria-hidden />
+          <RiAddLine className="text-fg-muted size-3.5 shrink-0" aria-hidden />
         </CommandItem>
       </CommandGroup>
 
@@ -376,18 +376,18 @@ export function ConnectorIntegrationDropdown({
         <button
           type="button"
           disabled={disabled}
-          className="border-stroke-soft bg-bg-white flex h-8 w-full items-center justify-between overflow-hidden rounded-md border px-2 py-1 shadow-xs disabled:opacity-60"
+          className="border-base bg-base flex h-8 w-full items-center justify-between overflow-hidden rounded-md border px-2 py-1 shadow-xs disabled:opacity-60"
         >
           {selectedConnector ? (
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
               {selectedConnector.icon}
-              <span className="text-text-strong text-label-xs shrink-0 font-medium leading-4">
+              <span className="text-fg-base text-label-xs shrink-0 font-medium leading-4">
                 {selectedConnector.label}
               </span>
               {renderTriggerSecondary()}
             </div>
           ) : (
-            <span className="text-text-soft text-label-xs font-medium leading-4">Select your agent runtime</span>
+            <span className="text-fg-muted text-label-xs font-medium leading-4">Select your agent runtime</span>
           )}
           <TriggerGlyph status={status} showBadge={showStatusBadge} />
         </button>
@@ -400,7 +400,7 @@ export function ConnectorIntegrationDropdown({
       >
         <Command key={view} shouldFilter={false} loop className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <CommandList className="min-h-0 flex-1 overflow-y-auto p-1">
-            <CommandEmpty className="text-text-soft text-label-xs py-4">No options found.</CommandEmpty>
+            <CommandEmpty className="text-fg-muted text-label-xs py-4">No options found.</CommandEmpty>
             {view === 'connectors' ? connectorsView : integrationsView}
           </CommandList>
         </Command>

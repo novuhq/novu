@@ -19,7 +19,7 @@ export function FilterItem({ filter }: FilterItemProps) {
             </TooltipContent>
           </Tooltip>
         </div>
-        <p className="text-text-sub truncate text-[11px]" title={filter.description}>
+        <p className="text-fg-subtle truncate text-[11px]" title={filter.description}>
           {filter.description}
         </p>
       </div>

@@ -15,9 +15,9 @@ export const StepEditorReadOnlyBanner = () => {
   }
 
   return (
-    <div className="border-stroke-soft bg-bg-weak flex shrink-0 items-center gap-2 border-b px-3 py-1.5">
-      <RiLockLine className="text-text-soft size-3.5 shrink-0" />
-      <p className="text-text-sub min-w-0 flex-1 text-xs">
+    <div className="border-base bg-subtle flex shrink-0 items-center gap-2 border-b px-3 py-1.5">
+      <RiLockLine className="text-fg-muted size-3.5 shrink-0" />
+      <p className="text-fg-subtle min-w-0 flex-1 text-xs">
         Viewing {currentEnvironment?.name ?? 'this environment'} content. Editing is only available in development.
       </p>
       {developmentEnvironment && (

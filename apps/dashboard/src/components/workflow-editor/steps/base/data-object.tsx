@@ -99,7 +99,7 @@ const InnerDataObject = ({ field }: { field: FieldValues }) => {
   };
 
   return (
-    <FormItem className="bg-bg-weak flex flex-col gap-1 rounded-lg border border-neutral-100 p-2">
+    <FormItem className="bg-subtle flex flex-col gap-1 rounded-lg border border-neutral-100 p-2">
       <div className="flex items-center gap-2">
         <RiInputField className="text-feature size-4" />
         <span className="text-xs">Data object</span>

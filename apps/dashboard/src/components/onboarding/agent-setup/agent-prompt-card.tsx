@@ -28,7 +28,7 @@ const STROKE_BUTTON_STYLE = {
 // beside it, and the gradient would repeat under it.
 const NEUTRAL_BUTTON_STYLE = {
   backgroundImage:
-    'linear-gradient(180deg, #ffffff29 0%, #ffffff00 100%), linear-gradient(90deg, #0e121b 0%, #0e121b 100%)',
+    'linear-gradient(180deg, #ffffff29 0%, #ffffff00 100%), linear-gradient(90deg, #18181b 0%, #18181b 100%)',
 } as const;
 
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18181b]';
@@ -166,7 +166,7 @@ export function OpenInAgentButton({
 
   return (
     <div
-      className="flex items-stretch overflow-hidden rounded-md shadow-[0_1px_3px_0_#0e121b1f,0_0_0_1px_#e1e4ea]"
+      className="flex items-stretch overflow-hidden rounded-md shadow-[0_1px_3px_0_#18181b1f,0_0_0_1px_#e4e4e7]"
       style={STROKE_BUTTON_STYLE}
     >
       <button
@@ -175,11 +175,11 @@ export function OpenInAgentButton({
         className={cn('flex items-center gap-0.5 py-1 pl-2 pr-1 hover:bg-[#0000000a]', FOCUS_RING)}
       >
         <img src={agent.icon} alt="" className="size-4 shrink-0" />
-        <span className="whitespace-nowrap px-1 text-[13px] font-medium leading-[1.6] text-[#0e121b]">
+        <span className="whitespace-nowrap px-1 text-[13px] font-medium leading-[1.6] text-fg-base">
           Open in {agent.label}
         </span>
       </button>
-      <span aria-hidden className="w-px bg-[#e1e4ea]" />
+      <span aria-hidden className="w-px bg-neutral-200" />
       <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
         <DropdownMenuTrigger asChild>
           <button
@@ -251,7 +251,7 @@ export function CopyPromptButton({
       className={cn(
         'flex items-center justify-center gap-0.5 overflow-hidden rounded-md',
         isStroke
-          ? 'px-1.5 py-1 shadow-[0_1px_3px_0_#0e121b1f,0_0_0_1px_#e1e4ea] hover:bg-[#fafafa]'
+          ? 'px-1.5 py-1 shadow-[0_1px_3px_0_#18181b1f,0_0_0_1px_#e4e4e7] hover:bg-[#fafafa]'
           : 'py-1 pl-1.5 pr-1 shadow-[inset_0_0_0_1px_#ffffff1f,0_1px_2px_0_#1b1c1d7a,0_0_0_1px_#242628] hover:brightness-125',
         FOCUS_RING
       )}
@@ -260,7 +260,7 @@ export function CopyPromptButton({
       {isStroke ? null : <img src={`${ASSETS}/copy.svg`} alt="" className="size-4 shrink-0" />}
       {/* Both labels are laid out, so the button keeps its width when the label changes. */}
       <span
-        className={cn('grid px-1 text-[13px] font-medium leading-[1.6]', isStroke ? 'text-[#525866]' : 'text-white')}
+        className={cn('grid px-1 text-[13px] font-medium leading-[1.6]', isStroke ? 'text-fg-subtle' : 'text-white')}
       >
         <span className={cn('col-start-1 row-start-1 whitespace-nowrap', isCopied && 'invisible')}>Copy prompt</span>
         <span aria-hidden={!isCopied} className={cn('col-start-1 row-start-1', !isCopied && 'invisible')}>
@@ -277,7 +277,7 @@ export function DocsLink() {
       href={DOCS_URL}
       target="_blank"
       rel="noopener noreferrer"
-      className={cn('flex items-center gap-0.5 rounded-lg px-1 py-1.5 text-[#525866] hover:text-[#0e121b]', FOCUS_RING)}
+      className={cn('flex items-center gap-0.5 rounded-lg px-1 py-1.5 text-fg-subtle hover:text-fg-base', FOCUS_RING)}
     >
       <img src={`${ASSETS}/book-mark-line.svg`} alt="" className="size-4 shrink-0" />
       <span className="px-1 text-xs font-medium leading-4 underline">Learn more in docs</span>
@@ -288,8 +288,8 @@ export function DocsLink() {
 /** The setup prompt with its two actions: open it in a coding agent, or copy it. */
 export function AgentPromptCard({ onPromptUse }: { onPromptUse?: (use: SetupPromptUse) => void }) {
   return (
-    <div className="flex w-full flex-col rounded-xl border border-[#f2f5f8] bg-[#fbfbfb] px-1 pt-1">
-      <div className="flex w-full items-start overflow-hidden rounded-lg border border-[#e1e4ea] bg-white p-3">
+    <div className="flex w-full flex-col rounded-xl border border-neutral-100 bg-subtle px-1 pt-1">
+      <div className="flex w-full items-start overflow-hidden rounded-lg border border-base bg-white p-3">
         <PromptText />
       </div>
       <div className="flex min-h-10 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-px py-1">

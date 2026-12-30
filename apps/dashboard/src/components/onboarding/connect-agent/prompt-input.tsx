@@ -67,10 +67,10 @@ export const PromptInput = forwardRef<HTMLTextAreaElement, PromptInputProps>(
       <div className="flex w-full flex-col gap-2">
         <div
           className={cn(
-            'bg-bg-white shadow-regular-xs ring-stroke-soft relative flex min-h-[100px] flex-col rounded-lg p-px ring-1 ring-inset',
-            'focus-within:ring-stroke-soft/50 focus-within:ring-[3px]',
+            'bg-base shadow-regular-xs ring-border-base relative flex min-h-[100px] flex-col rounded-lg p-px ring-1 ring-inset',
+            'focus-within:ring-border-base/50 focus-within:ring-[3px]',
             errorMessage && 'ring-error-base focus-within:ring-error-base/30',
-            isTextareaDisabled && 'bg-bg-weak'
+            isTextareaDisabled && 'bg-subtle'
           )}
         >
           <textarea
@@ -83,8 +83,8 @@ export const PromptInput = forwardRef<HTMLTextAreaElement, PromptInputProps>(
             maxLength={PROMPT_MAX_LENGTH}
             placeholder={placeholder}
             className={cn(
-              'text-paragraph-xs text-text-strong placeholder:text-text-soft min-h-[98px] w-full resize-none rounded-lg bg-transparent p-3 outline-hidden',
-              'disabled:text-text-strong disabled:placeholder:text-text-disabled disabled:cursor-default'
+              'text-paragraph-xs text-fg-base placeholder:text-fg-muted min-h-[98px] w-full resize-none rounded-lg bg-transparent p-3 outline-hidden',
+              'disabled:text-fg-base disabled:placeholder:text-fg-disabled disabled:cursor-default'
             )}
             aria-invalid={Boolean(errorMessage) || undefined}
           />
@@ -98,7 +98,7 @@ export const PromptInput = forwardRef<HTMLTextAreaElement, PromptInputProps>(
         )}
 
         {!isGenerating && helperText && (
-          <p className="text-text-soft text-label-xs font-normal flex items-center gap-1 leading-4">
+          <p className="text-fg-muted text-label-xs font-normal flex items-center gap-1 leading-4">
             <RiInformation2Line className="size-3.5" aria-hidden />
             {helperText}
           </p>

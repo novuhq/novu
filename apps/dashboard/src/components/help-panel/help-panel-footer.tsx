@@ -14,13 +14,13 @@ export function HelpFooterLink({ icon: Icon, children, hasIndicator, onClick }: 
     <button
       type="button"
       onClick={onClick}
-      className="group/footer-link flex shrink-0 items-center gap-1.5 rounded-6 px-1.5 py-[5px] outline-none transition-colors hover:bg-bg-white focus-visible:bg-bg-white focus-visible:ring-1 focus-visible:ring-stroke-soft"
+      className="group/footer-link flex shrink-0 items-center gap-1.5 rounded-6 px-1.5 py-[5px] outline-none transition-colors hover:bg-base focus-visible:bg-base focus-visible:ring-1 focus-visible:ring-border-base"
     >
       <Icon
         aria-hidden
-        className="size-3.5 shrink-0 text-text-soft transition-colors group-hover/footer-link:text-text-sub"
+        className="size-3.5 shrink-0 text-fg-muted transition-colors group-hover/footer-link:text-fg-subtle"
       />
-      <span className="text-label-xs text-text-sub transition-colors group-hover/footer-link:text-text-strong">
+      <span className="text-label-xs text-fg-subtle transition-colors group-hover/footer-link:text-fg-base">
         {children}
       </span>
       {hasIndicator ? (
@@ -42,7 +42,7 @@ export function HelpKeyHint({ keys, children }: HelpKeyHintProps) {
   return (
     <span className="flex shrink-0 items-center gap-[5px]">
       <Kbd variant="raised">{keys}</Kbd>
-      <span className="text-paragraph-xs text-text-soft">{children}</span>
+      <span className="text-paragraph-xs text-fg-muted">{children}</span>
     </span>
   );
 }

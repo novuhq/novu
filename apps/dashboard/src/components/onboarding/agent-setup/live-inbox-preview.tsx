@@ -47,7 +47,7 @@ function SessionGate({ theme, fallback }: { theme?: InboxTheme; fallback: ReactN
   return (
     <div
       ref={setInert}
-      className="nv-no-scrollbar h-[480px] w-[375px] overflow-hidden rounded-lg border border-[#e1e4ea] bg-white"
+      className="nv-no-scrollbar h-[480px] w-[375px] overflow-hidden rounded-lg border border-base bg-white"
       style={{ fontFamily: theme?.fontFamily, backgroundColor: theme?.variables?.colorBackground }}
     >
       <Inbox appearance={appearance} localization={LOCALIZATION}>

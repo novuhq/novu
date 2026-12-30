@@ -24,7 +24,7 @@ export function ReorderFiltersGroup({
 
   return (
     <div
-      className="rounded-8 border-stroke-soft flex max-h-56 flex-col gap-0.5 overflow-y-auto border px-1 py-1.5"
+      className="rounded-8 border-base flex max-h-56 flex-col gap-0.5 overflow-y-auto border px-1 py-1.5"
       data-filters-container
     >
       <Reorder.Group axis="y" values={filters} onReorder={onReorder} className="flex flex-col gap-2">

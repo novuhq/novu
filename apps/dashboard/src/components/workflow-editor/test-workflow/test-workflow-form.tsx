@@ -95,7 +95,7 @@ export const TestWorkflowForm = ({ workflow }: { workflow?: WorkflowResponseDto 
           <Panel className="h-full">
             <PanelHeader>
               <RiSendPlaneFill className="size-4" />
-              <span className="text-neutral-950">Send to</span>
+              <span className="text-fg-base">Send to</span>
             </PanelHeader>
             <PanelContent className="flex flex-col gap-2">
               {Object.keys(to).map((key) => (
@@ -120,7 +120,7 @@ export const TestWorkflowForm = ({ workflow }: { workflow?: WorkflowResponseDto 
           <Panel>
             <PanelHeader>
               <Code2 className="text-feature size-3" />
-              <span className="text-neutral-950">Payload</span>
+              <span className="text-fg-base">Payload</span>
             </PanelHeader>
             <PanelContent className={'flex flex-col overflow-hidden' + (isPayloadSchemaEnabled ? ' p-0' : '')}>
               <FormField

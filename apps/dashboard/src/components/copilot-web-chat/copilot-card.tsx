@@ -31,9 +31,9 @@ const BUTTON_APPEARANCE: Record<CardButtonStyle, Pick<ButtonProps, 'variant' | '
 };
 
 const TEXT_STYLES: Record<CardTextStyle, string> = {
-  plain: 'text-text-strong',
-  bold: 'font-medium text-text-strong',
-  muted: 'text-text-soft',
+  plain: 'text-fg-base',
+  bold: 'font-medium text-fg-base',
+  muted: 'text-fg-muted',
 };
 
 type CardContext = {
@@ -144,14 +144,14 @@ function IssueRow({ row, context, onFix }: { row: CopilotIssueRow; context: Card
   const isAsked = context.sentTexts.has(row.fix);
 
   return (
-    <div className="flex items-start gap-2 border-t border-stroke-soft pt-2 first:border-t-0 first:pt-0">
+    <div className="flex items-start gap-2 border-t border-base pt-2 first:border-t-0 first:pt-0">
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         {row.stepName && (
-          <span className="max-w-full truncate rounded bg-bg-white px-1.5 font-mono text-[10px] leading-4 text-text-sub ring-1 ring-inset ring-stroke-soft">
+          <span className="max-w-full truncate rounded bg-base px-1.5 font-mono text-[10px] leading-4 text-fg-subtle ring-1 ring-inset ring-border-base">
             {row.stepName}
           </span>
         )}
-        <p className="text-xs leading-4 text-text-strong">{row.title}</p>
+        <p className="text-xs leading-4 text-fg-base">{row.title}</p>
       </div>
       <Button
         type="button"
@@ -252,9 +252,9 @@ export function CopilotCardBlock({ card, sourceMessageId }: { card: AgentCardEle
   };
 
   return (
-    <div className={cn('flex flex-col gap-2', hasHeader && 'rounded-lg border border-stroke-soft bg-bg-weak p-3')}>
-      {card.title && <p className="text-xs font-medium leading-4 text-text-strong">{card.title}</p>}
-      {card.subtitle && <p className="text-xs leading-4 text-text-soft">{card.subtitle}</p>}
+    <div className={cn('flex flex-col gap-2', hasHeader && 'rounded-lg border border-base bg-subtle p-3')}>
+      {card.title && <p className="text-xs font-medium leading-4 text-fg-base">{card.title}</p>}
+      {card.subtitle && <p className="text-xs leading-4 text-fg-muted">{card.subtitle}</p>}
       {children.length > 0 && <CardChildren items={children} context={context} />}
       {review && (
         <CopilotReviewBlock

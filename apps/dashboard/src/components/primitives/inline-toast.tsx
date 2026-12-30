@@ -10,7 +10,7 @@ const inlineToastVariants = cva('flex items-center justify-between gap-3 rounded
       warning: 'border-warning/20 bg-warning/10',
       'soft-warning': 'border-neutral-100 bg-neutral-50',
       success: 'border-success/20 bg-success/10',
-      error: 'border-destructive/20 bg-destructive/10',
+      error: 'border-error/20 bg-error-base/10',
       info: 'border-information/20 bg-information/10',
     },
   },
@@ -20,11 +20,11 @@ const inlineToastVariants = cva('flex items-center justify-between gap-3 rounded
 });
 
 const VARIANT_COLORS = {
-  tip: 'bg-[#717784]',
+  tip: 'bg-neutral-500',
   warning: 'bg-warning',
   'soft-warning': 'bg-warning',
   success: 'bg-success',
-  error: 'bg-destructive',
+  error: 'bg-error-base',
   info: 'bg-information',
 } as const;
 
@@ -33,7 +33,7 @@ const BUTTON_COLORS = {
   warning: 'text-warning',
   'soft-warning': 'text-warning',
   success: 'text-success',
-  error: 'text-destructive',
+  error: 'text-fg-error',
   info: 'text-information',
 } as const;
 
@@ -66,8 +66,8 @@ export function InlineToast({
     <div className={cn(inlineToastVariants({ variant }), className)} {...props}>
       <div className="flex min-w-0 flex-1 items-stretch gap-3">
         <div className={cn('w-1 shrink-0 rounded-full', barColorClass)} />
-        <div className="text-foreground-600 min-w-0 flex-1 py-[2px] text-xs">
-          {title && <span className="text-foreground-950 font-medium">{title}</span>}
+        <div className="text-fg-subtle min-w-0 flex-1 py-[2px] text-xs">
+          {title && <span className="text-fg-base font-medium">{title}</span>}
           {title && description && ' '}
           {description}
         </div>

@@ -124,8 +124,8 @@ export function EditorActions({ selectedTranslation, modifiedContent, isReadOnly
           <div className="flex items-center gap-3">
             <FlagCircle locale={selectedLocale} size="md" />
             <div className="flex items-center gap-1">
-              <span className="text-sm font-medium text-neutral-600">{selectedLocale}</span>
-              <span className="text-sm text-neutral-400">({displayName})</span>
+              <span className="text-sm font-medium text-fg-subtle">{selectedLocale}</span>
+              <span className="text-sm text-fg-muted">({displayName})</span>
             </div>
           </div>
 

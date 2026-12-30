@@ -81,10 +81,10 @@ function DomainRow({
       <TableCell>
         <DomainStatusBadge status={domain.status} />
       </TableCell>
-      <TableCell className="text-foreground-500 text-sm">
+      <TableCell className="text-neutral-500 text-sm">
         {formatDistanceToNow(new Date(domain.createdAt), { addSuffix: true })}
       </TableCell>
-      <TableCell className="text-foreground-500 text-sm">
+      <TableCell className="text-neutral-500 text-sm">
         {formatDistanceToNow(new Date(domain.updatedAt), { addSuffix: true })}
       </TableCell>
       <TableCell className="w-12 text-right">
@@ -94,7 +94,7 @@ function DomainRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
             <DropdownMenuItem
-              className="text-destructive cursor-pointer"
+              className="text-fg-error cursor-pointer"
               onClick={() => {
                 setTimeout(() => onRequestDelete(domain), 0);
               }}
@@ -117,14 +117,14 @@ function DomainsEmptyState({ onCreateDomain }: { onCreateDomain: () => void }) {
           <div className="mb-[50px]">
             <DomainsIllustrationSvg />
           </div>
-          <h2 className="text-foreground-900 text-label-md">Create your first domain</h2>
-          <p className="text-text-soft text-label-xs mb-3 max-w-[300px]">
+          <h2 className="text-neutral-900 text-label-md">Create your first domain</h2>
+          <p className="text-fg-muted text-label-xs mb-3 max-w-[300px]">
             Receive emails on your domain and route them to agents or webhooks.
           </p>
         </div>
 
         <div className="flex flex-col items-center gap-1">
-          <p className="text-text-soft text-label-xs mb-3 text-center">
+          <p className="text-fg-muted text-label-xs mb-3 text-center">
             Add a domain to start receiving inbound emails.
           </p>
           <Button
@@ -231,9 +231,7 @@ export function DomainsPage() {
 
   if (!domainsEnabled) {
     return (
-      <DashboardLayout
-        headerStartItems={<h1 className="text-foreground-950 flex items-center gap-1">Inbound Email</h1>}
-      >
+      <DashboardLayout headerStartItems={<h1 className="text-fg-base flex items-center gap-1">Inbound Email</h1>}>
         <PageMeta title="Inbound Email" />
         <DomainsPaywallBanner />
       </DashboardLayout>
@@ -241,7 +239,7 @@ export function DomainsPage() {
   }
 
   return (
-    <DashboardLayout headerStartItems={<h1 className="text-foreground-950 flex items-center gap-1">Inbound Email</h1>}>
+    <DashboardLayout headerStartItems={<h1 className="text-fg-base flex items-center gap-1">Inbound Email</h1>}>
       <PageMeta title="Inbound Email" />
       <div className="flex h-full w-full flex-col">
         {isEmptyDomainsState ? (
@@ -272,7 +270,7 @@ export function DomainsPage() {
               <Table
                 isLoading={isTableLoading}
                 loadingRowsCount={pageSize}
-                containerClassname="flex max-h-full min-h-0 flex-col overflow-auto bg-bg-white"
+                containerClassname="flex max-h-full min-h-0 flex-col overflow-auto bg-base"
               >
                 <TableHeader>
                   <TableRow>
@@ -287,7 +285,7 @@ export function DomainsPage() {
                   <TableBody>
                     {domains.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={5} className="text-foreground-400 py-16 text-center">
+                        <TableCell colSpan={5} className="text-fg-muted py-16 text-center">
                           No domains match your search.
                         </TableCell>
                       </TableRow>

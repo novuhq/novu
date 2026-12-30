@@ -12,7 +12,7 @@ import { cn } from '@/utils/ui';
 type CellProps = React.TdHTMLAttributes<HTMLTableCellElement>;
 
 const SystemVariableCell = ({ children, className, ...rest }: CellProps) => (
-  <TableCell className={cn('group-hover/row:bg-neutral-alpha-50 text-text-sub relative', className)} {...rest}>
+  <TableCell className={cn('group-hover/row:bg-neutral-alpha-50 text-fg-subtle relative', className)} {...rest}>
     {children}
   </TableCell>
 );
@@ -26,14 +26,14 @@ const SystemVariableSubRow = ({ environment, value }: SystemVariableSubRowProps)
   <TableRow className="bg-neutral-alpha-25 hover:bg-neutral-alpha-50">
     <TableCell className="pl-8">
       <div className="flex items-center gap-2">
-        <RiCornerDownRightLine className="text-text-disabled size-4 shrink-0" />
+        <RiCornerDownRightLine className="text-fg-disabled size-4 shrink-0" />
         <EnvironmentBranchIcon environment={environment} size="sm" />
-        <span className="text-text-sub text-xs font-medium">{environment.name}</span>
+        <span className="text-fg-subtle text-xs font-medium">{environment.name}</span>
       </div>
     </TableCell>
     <TableCell>
       <div className="flex items-center gap-1">
-        <span className="font-code text-text-strong max-w-[300px] truncate text-xs">{value}</span>
+        <span className="font-code text-fg-base max-w-[300px] truncate text-xs">{value}</span>
         <CopyButton valueToCopy={value} size="xs" className="p-1" />
       </div>
     </TableCell>
@@ -76,11 +76,11 @@ export const SystemVariableRow = ({ variableKey, description, resolve, environme
         <SystemVariableCell>
           <div className="flex items-center gap-2">
             {isExpanded ? (
-              <RiArrowDownSLine className="text-text-sub size-4 shrink-0" />
+              <RiArrowDownSLine className="text-fg-subtle size-4 shrink-0" />
             ) : (
-              <RiArrowRightSLine className="text-text-sub size-4 shrink-0" />
+              <RiArrowRightSLine className="text-fg-subtle size-4 shrink-0" />
             )}
-            <span className="font-code text-text-strong max-w-[200px] truncate text-sm font-medium">{displayKey}</span>
+            <span className="font-code text-fg-base max-w-[200px] truncate text-sm font-medium">{displayKey}</span>
             <Badge variant="lighter" color="gray" size="sm">
               SYSTEM
             </Badge>
@@ -89,7 +89,7 @@ export const SystemVariableRow = ({ variableKey, description, resolve, environme
               onClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => event.stopPropagation()}
             >
-              <HelpTooltipIndicator text={description} size="3" className="text-text-soft" />
+              <HelpTooltipIndicator text={description} size="3" className="text-fg-muted" />
             </span>
           </div>
         </SystemVariableCell>
@@ -102,12 +102,12 @@ export const SystemVariableRow = ({ variableKey, description, resolve, environme
           )}
         </SystemVariableCell>
         <SystemVariableCell>
-          <span className="text-text-disabled text-xs">-</span>
+          <span className="text-fg-disabled text-xs">-</span>
         </SystemVariableCell>
         <SystemVariableCell className="flex w-1 items-center justify-center">
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="text-text-disabled inline-flex h-8 w-8 items-center justify-center rounded">
+              <span className="text-fg-disabled inline-flex h-8 w-8 items-center justify-center rounded">
                 <RiLockLine className="size-4" />
               </span>
             </TooltipTrigger>

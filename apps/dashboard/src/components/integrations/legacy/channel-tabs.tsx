@@ -35,7 +35,7 @@ export function ChannelTabs({ integrationsByChannel, searchQuery, onIntegrationS
 
   return (
     <Tabs defaultValue={channels[0]} className="flex h-full flex-col">
-      <TabsList variant="regular" className="bg-background sticky top-0 z-10 gap-6 border-t-0 px-3!">
+      <TabsList variant="regular" className="bg-base sticky top-0 z-10 gap-6 border-t-0 px-3!">
         {channels.map((channel) => (
           <TabsTrigger key={channel} value={channel} variant="regular" className="px-0! py-3!" size="lg">
             {CHANNEL_TYPE_TO_STRING[channel]}
@@ -87,7 +87,7 @@ function CrossChannelSearchResults({
     <div className="flex flex-col gap-4 p-3">
       {channelsWithMatches.map((channel) => (
         <div key={channel} className="flex flex-col gap-2">
-          <h3 className="text-text-soft text-[11px] font-semibold uppercase tracking-wider">
+          <h3 className="text-fg-muted text-[11px] font-semibold uppercase tracking-wider">
             {CHANNEL_TYPE_TO_STRING[channel]}
           </h3>
           <div className="flex flex-col gap-2">

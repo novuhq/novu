@@ -50,7 +50,7 @@ type CardRow = { label: string; value: ReactNode; isMuted?: boolean };
 
 /** The design's outlined small button: 28px tall, a 1px ring with a soft shadow, the label padded inside. */
 const CARD_BUTTON =
-  'h-7 gap-0.5 rounded-[6px] border-0 px-1.5 shadow-[0_1px_3px_0_rgba(14,18,27,0.12)] ring-1 ring-stroke-soft';
+  'h-7 gap-0.5 rounded-[6px] border-0 px-1.5 shadow-[0_1px_3px_0_rgba(24,24,27,0.12)] ring-1 ring-border-base';
 
 /**
  * A card that opens over the list while a cell is hovered, as the design draws the event card: 288px wide, under the
@@ -67,7 +67,7 @@ function AuditHoverCard({ trigger, children }: { trigger: ReactNode; children: R
           side="bottom"
           align="start"
           sideOffset={10}
-          className="border-stroke-soft bg-bg-white flex w-72 flex-col overflow-hidden rounded-10 p-0 shadow-[0_16px_32px_-12px_rgba(14,18,27,0.10)]"
+          className="border-base bg-base flex w-72 flex-col overflow-hidden rounded-10 p-0 shadow-[0_16px_32px_-12px_rgba(24,24,27,0.10)]"
           onClick={(clickEvent) => clickEvent.stopPropagation()}
         >
           {children}
@@ -96,7 +96,7 @@ function CardHead({
         <AuditName
           name={title}
           goneLabel={goneLabel}
-          className="text-label-sm text-text-strong truncate tracking-[-0.084px]"
+          className="text-label-sm text-fg-base truncate tracking-[-0.084px]"
         />
         {subtitle}
       </div>
@@ -106,8 +106,8 @@ function CardHead({
 
 function CardGlyph({ icon: Icon }: { icon: IconType }) {
   return (
-    <span className="border-stroke-weak bg-bg-weak flex size-9 shrink-0 items-center justify-center rounded-8 border">
-      <Icon className="text-icon-sub size-4" />
+    <span className="border-neutral-100 bg-subtle flex size-9 shrink-0 items-center justify-center rounded-8 border">
+      <Icon className="text-fg-subtle size-4" />
     </span>
   );
 }
@@ -118,15 +118,12 @@ function CardRows({ rows }: { rows: CardRow[] }) {
   }
 
   return (
-    <dl className="border-stroke-weak flex flex-col border-t py-1">
+    <dl className="border-neutral-100 flex flex-col border-t py-1">
       {rows.map((row) => (
         <div key={row.label} className="flex items-start justify-between gap-3 px-3 py-[5px]">
-          <dt className="text-paragraph-xs text-text-sub shrink-0">{row.label}</dt>
+          <dt className="text-paragraph-xs text-fg-subtle shrink-0">{row.label}</dt>
           <dd
-            className={cn(
-              'text-label-xs min-w-0 truncate text-right',
-              row.isMuted ? 'text-text-soft' : 'text-text-strong'
-            )}
+            className={cn('text-label-xs min-w-0 truncate text-right', row.isMuted ? 'text-fg-muted' : 'text-fg-base')}
           >
             {row.value}
           </dd>
@@ -137,7 +134,7 @@ function CardRows({ rows }: { rows: CardRow[] }) {
 }
 
 function CardActions({ children }: { children: ReactNode }) {
-  return <div className="border-stroke-weak bg-bg-weak flex items-start gap-2.5 border-t px-3 py-2">{children}</div>;
+  return <div className="border-neutral-100 bg-subtle flex items-start gap-2.5 border-t px-3 py-2">{children}</div>;
 }
 
 function CardButton({ icon = RiFilter3Line, label, onClick }: { icon?: IconType; label: string; onClick: () => void }) {
@@ -220,7 +217,7 @@ export function AuditEventHoverCard({
         media={<CardGlyph icon={resourceIconFor(event.resource.type)} />}
         title={formatAuditAction(event.action)}
         subtitle={
-          <span className="text-text-sub font-code truncate text-[11px] font-medium leading-4">{event.action}</span>
+          <span className="text-fg-subtle font-code truncate text-[11px] font-medium leading-4">{event.action}</span>
         }
       />
       <CardRows rows={rows} />
@@ -345,7 +342,7 @@ export function AuditActorHoverCard({
         media={card.media}
         title={card.title}
         goneLabel={card.goneLabel}
-        subtitle={card.subtitle && <span className="text-paragraph-xs text-text-sub truncate">{card.subtitle}</span>}
+        subtitle={card.subtitle && <span className="text-paragraph-xs text-fg-subtle truncate">{card.subtitle}</span>}
       />
       <CardRows rows={card.rows} />
       <CardActions>
@@ -434,7 +431,7 @@ function ResourceCardBody({
         title={auditResourceName(resource)}
         goneLabel={auditResourceGoneLabelOf(resource)}
         subtitle={
-          <span className="text-paragraph-xs text-text-sub truncate">{formatAuditResourceType(resource.type)}</span>
+          <span className="text-paragraph-xs text-fg-subtle truncate">{formatAuditResourceType(resource.type)}</span>
         }
       />
       <CardRows rows={rows} />
@@ -450,7 +447,7 @@ function ResourceCardBody({
 function SummaryLoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className="text-text-soft font-normal">Couldn’t load</span>
+      <span className="text-fg-muted font-normal">Couldn’t load</span>
       <LinkButtonRoot variant="gray" size="sm" underline className="text-label-xs" onClick={onRetry}>
         Try again
       </LinkButtonRoot>
@@ -508,8 +505,8 @@ export function AuditTimeHoverCard({ date, children }: { date: Date; children: R
 
   return (
     <AuditHoverCard trigger={children}>
-      <div className="bg-bg-weak flex items-start px-3 pb-2 pt-2.5">
-        <span className="text-label-xs text-text-strong">{day}</span>
+      <div className="bg-subtle flex items-start px-3 pb-2 pt-2.5">
+        <span className="text-label-xs text-fg-base">{day}</span>
       </div>
       <CardRows
         rows={[

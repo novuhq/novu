@@ -45,11 +45,11 @@ const NO_MOTION = { duration: 0 } as const;
 
 /** Word chips and the new-word input share this shape. */
 const WORD_CHIP_CLASS = cn(
-  'bg-bg-weak font-code text-code-xs text-text-strong h-5.5 rounded-[5px] font-normal tracking-normal',
+  'bg-subtle font-code text-code-xs text-fg-base h-5.5 rounded-[5px] font-normal tracking-normal',
   CARD_SHADOW
 );
 
-const ADD_BUTTON_CLASS = 'text-text-strong rounded-6 h-7 gap-1 px-2 [&>svg]:size-[15px]';
+const ADD_BUTTON_CLASS = 'text-fg-base rounded-6 h-7 gap-1 px-2 [&>svg]:size-[15px]';
 
 const MATCHING_EXAMPLES = [
   { fieldName: 'otpCode', matches: true },
@@ -63,16 +63,16 @@ function HowMatchingWorks() {
       title="How matching works"
       description="A field matches when one of the words is a whole word in its name. Case is ignored. Values are never checked."
     >
-      <div className="bg-bg-weak rounded-6 flex flex-col gap-1.5 whitespace-nowrap p-2 leading-4">
-        <span className="text-text-soft flex gap-1">
+      <div className="bg-subtle rounded-6 flex flex-col gap-1.5 whitespace-nowrap p-2 leading-4">
+        <span className="text-fg-muted flex gap-1">
           <span>With</span>
-          <Code className="text-text-strong">otp</Code>
+          <Code className="text-fg-base">otp</Code>
           <span>in the list</span>
         </span>
         {MATCHING_EXAMPLES.map(({ fieldName, matches }) => (
           <span key={fieldName} className="flex items-center justify-between gap-4">
-            <Code className="text-text-strong">{fieldName}</Code>
-            <span className={matches ? 'text-text-sub' : 'text-text-soft'}>{matches ? 'Matches' : 'No match'}</span>
+            <Code className="text-fg-base">{fieldName}</Code>
+            <span className={matches ? 'text-fg-subtle' : 'text-fg-muted'}>{matches ? 'Matches' : 'No match'}</span>
           </span>
         ))}
       </div>
@@ -83,7 +83,7 @@ function HowMatchingWorks() {
 function UsedBySection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-label-xs text-text-strong">{title}</span>
+      <span className="text-label-xs text-fg-base">{title}</span>
       {children}
     </div>
   );
@@ -96,7 +96,7 @@ function WhatUsesTheList() {
         <span>Authors and Viewers see ••••••</span>
         <span>Payloads set to Sensitive fields only</span>
       </UsedBySection>
-      <div className="border-stroke-soft border-t pt-2">
+      <div className="border-base border-t pt-2">
         <UsedBySection title="Filter">
           <span>
             <Code>[filtered]</Code> once each workflow run finishes
@@ -121,17 +121,17 @@ function SensitiveFieldTag({
   // The root passes `disabled` to the remove button, which only styles it, so the click checks it too.
   return (
     <TagRoot variant="stroke" disabled={disabled} className={cn(WORD_CHIP_CLASS, 'gap-0.5 pl-1.5 pr-0.5 ring-0')}>
-      <span className="text-text-strong whitespace-nowrap">{word}</span>
+      <span className="text-fg-base whitespace-nowrap">{word}</span>
       {onRemove && (
         <TagDismissButton
           aria-label={`Remove ${word}`}
           data-remove-word={word}
-          className="rounded-4 focus-visible:ring-stroke-strong mx-0 flex items-center justify-center focus-visible:ring-1"
+          className="rounded-4 focus-visible:ring-neutral-950 mx-0 flex items-center justify-center focus-visible:ring-1"
           onClick={disabled ? undefined : onRemove}
         >
           <TagDismissIcon
             as={RiCloseFill}
-            className="text-icon-soft group-hover/dismiss-button:text-icon-sub group-focus/dismiss-button:text-icon-sub size-3"
+            className="text-fg-muted group-hover/dismiss-button:text-fg-subtle group-focus/dismiss-button:text-fg-subtle size-3"
           />
         </TagDismissButton>
       )}
@@ -260,7 +260,7 @@ function AddSensitiveField({
           <TooltipTrigger asChild>
             <span
               aria-hidden
-              className="rounded-4 bg-bg-white text-text-sub ml-1.5 flex size-4 shrink-0 items-center justify-center border border-black/2 opacity-75"
+              className="rounded-4 bg-base text-fg-subtle ml-1.5 flex size-4 shrink-0 items-center justify-center border border-black/2 opacity-75"
             >
               <RiCornerDownLeftLine className="size-3" />
             </span>
@@ -381,15 +381,15 @@ export function DataPrivacySensitiveFields({
 
   return (
     <>
-      <span className="font-code text-code-xs text-text-sub px-1 pb-1 pt-3 uppercase">Sensitive fields</span>
+      <span className="font-code text-code-xs text-fg-subtle px-1 pb-1 pt-3 uppercase">Sensitive fields</span>
       <div
         ref={cardRef}
-        className={cn('bg-bg-white flex flex-col gap-3 rounded-md px-4 py-3.5', COPILOT_RAISED_SURFACE_SHADOW)}
+        className={cn('bg-base flex flex-col gap-3 rounded-md px-4 py-3.5', COPILOT_RAISED_SURFACE_SHADOW)}
       >
         <div className="flex flex-col">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-0.5">
-              <span className="text-label-xs text-text-strong">Matched by name</span>
+              <span className="text-label-xs text-fg-base">Matched by name</span>
               <HowMatchingWorks />
             </span>
             <span className="ml-auto flex items-center gap-1">
@@ -400,7 +400,7 @@ export function DataPrivacySensitiveFields({
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: shouldReduceMotion ? 0 : 0.15 }}
-                  className="text-paragraph-xs text-text-sub leading-[1.4]"
+                  className="text-paragraph-xs text-fg-subtle leading-[1.4]"
                 >
                   {usage}
                 </motion.span>
@@ -408,7 +408,7 @@ export function DataPrivacySensitiveFields({
               <WhatUsesTheList />
             </span>
           </div>
-          <p className="text-paragraph-xs text-text-sub leading-[1.4]">Matches whole words in field names.</p>
+          <p className="text-paragraph-xs text-fg-subtle leading-[1.4]">Matches whole words in field names.</p>
         </div>
         {/*
           Words slide relative to the list, not the page: when the list loses a row at the bottom of the page, the page's

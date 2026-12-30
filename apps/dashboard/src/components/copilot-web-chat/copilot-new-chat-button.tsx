@@ -10,7 +10,7 @@ export function CopilotNewChatButton() {
       variant="secondary"
       size="2xs"
       mode="ghost"
-      className="p-1.5 text-icon-soft"
+      className="p-1.5 text-fg-muted"
       leadingIcon={RiAddLine}
       disabled={!isAvailable || !!chat?.isRunning}
       onClick={startNewConversation}

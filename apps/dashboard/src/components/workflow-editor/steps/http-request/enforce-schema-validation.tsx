@@ -71,11 +71,11 @@ export function EnforceSchemaValidation({ onSchemaGenerated }: EnforceSchemaVali
               />
             </FormControl>
             <div className="flex items-center gap-1">
-              <span className="text-text-sub text-xs font-medium">Enforce schema validation</span>
+              <span className="text-fg-subtle text-xs font-medium">Enforce schema validation</span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button type="button" className="flex items-center">
-                    <RiInformation2Line className="text-text-soft size-3" />
+                    <RiInformation2Line className="text-fg-muted size-3" />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -91,7 +91,7 @@ export function EnforceSchemaValidation({ onSchemaGenerated }: EnforceSchemaVali
         variant="secondary"
         mode="outline"
         size="2xs"
-        className="shrink-0 self-center gap-1 text-xs text-text-sub rounded-md"
+        className="shrink-0 self-center gap-1 text-xs text-fg-subtle rounded-md"
         onClick={handleGenerateFromLastTest}
         disabled={!testResult?.body || isReadOnly}
       >

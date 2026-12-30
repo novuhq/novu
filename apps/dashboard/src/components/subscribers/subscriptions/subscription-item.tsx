@@ -52,21 +52,21 @@ export function SubscriptionItem({
         ease: [0.4, 0, 0.2, 1],
       }}
       className={cn(
-        'border-bg-soft flex flex-row items-center justify-between gap-2 border-b px-4 py-3 transition-colors hover:bg-slate-50'
+        'border-neutral-200 flex flex-row items-center justify-between gap-2 border-b px-4 py-3 transition-colors hover:bg-slate-50'
       )}
     >
       <div className="flex flex-1 flex-row items-center gap-2 overflow-hidden">
         <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="text-foreground-900 text-label-xs font-medium">
+          <div className="text-neutral-900 text-label-xs font-medium">
             <TruncatedText>{subscription.topic.name || subscription.topic.key}</TruncatedText>
           </div>
-          <div className="text-text-soft text-label-2xs font-code">
+          <div className="text-fg-muted text-label-2xs font-code">
             <TruncatedText>{subscription.topic.key}</TruncatedText>
           </div>
         </div>
       </div>
       {subscription.createdAt && (
-        <TimeDisplayHoverCard date={subscription.createdAt} className="text-label-xs text-text-soft">
+        <TimeDisplayHoverCard date={subscription.createdAt} className="text-label-xs text-fg-muted">
           {format(new Date(subscription.createdAt), 'MMM d, yyyy')}
         </TimeDisplayHoverCard>
       )}
@@ -111,7 +111,7 @@ export function SubscriptionItem({
               </Protect>
               <Protect permission={PermissionsEnum.SUBSCRIBER_WRITE}>
                 <DropdownMenuItem
-                  className="text-destructive cursor-pointer"
+                  className="text-fg-error cursor-pointer"
                   onClick={() => onDeleteSubscription(subscription)}
                 >
                   <RiDeleteBin2Line />

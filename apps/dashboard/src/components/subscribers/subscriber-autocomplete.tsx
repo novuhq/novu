@@ -144,7 +144,7 @@ export function SubscriberAutocomplete({
     const selectTrigger = (
       <SelectTrigger
         className={cn(
-          'border-stroke-soft bg-bg-weak min-w-[110px] rounded-r-none border-r-0',
+          'border-base bg-subtle min-w-[110px] rounded-r-none border-r-0',
           size === 'xs' && 'h-8 px-2 text-xs',
           size === 'sm' && 'h-9 px-3 text-sm',
           size === 'md' && 'h-10 px-3 text-base',
@@ -262,7 +262,7 @@ export function SubscriberAutocomplete({
                   {subscriber.firstName || ''} {subscriber.lastName || ''}
                 </span>
               )}
-              <span className="text-foreground-400 text-xs">
+              <span className="text-fg-muted text-xs">
                 {(!isHiddenValue(subscriber.email) && subscriber.email) || subscriber.subscriberId}
               </span>
             </div>

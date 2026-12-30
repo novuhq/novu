@@ -41,12 +41,12 @@ function IssueList({ issues, tone }: { issues: RuntimeIssue[]; tone: 'error' | '
           {isError ? 'Action required' : 'Delivery warnings'}
         </span>
       </div>
-      <div className="bg-bg-white max-h-60 overflow-y-auto rounded-[6px] border border-neutral-100 p-2">
+      <div className="bg-base max-h-60 overflow-y-auto rounded-[6px] border border-neutral-100 p-2">
         <ul className="space-y-2">
           {issues.map((issue, index) => (
             <li key={index} className="flex items-start gap-2 text-sm text-neutral-700">
               <span className={cn('mt-1.5 size-1 shrink-0 rounded-full', isError ? 'bg-red-600' : 'bg-warning')} />
-              <span className="text-label-xs text-text-sub font-medium leading-4">{issue.message}</span>
+              <span className="text-label-xs text-fg-subtle font-medium leading-4">{issue.message}</span>
             </li>
           ))}
         </ul>
@@ -109,7 +109,7 @@ export function IssuesPanel({
               </div>
             </HoverCardTrigger>
             <HoverCardContent
-              className="bg-bg-weak flex w-80 flex-col gap-2 border border-neutral-200 p-1"
+              className="bg-subtle flex w-80 flex-col gap-2 border border-neutral-200 p-1"
               side="top"
               align="start"
               sideOffset={8}
@@ -129,7 +129,7 @@ export function IssuesPanel({
         ) : (
           <div className="flex items-center gap-2">
             <RiInformation2Line className="size-4 text-neutral-500" />
-            <span className="text-paragraph-xs text-neutral-600">{displayHintMessage}</span>
+            <span className="text-paragraph-xs text-fg-subtle">{displayHintMessage}</span>
           </div>
         )}
         {children}

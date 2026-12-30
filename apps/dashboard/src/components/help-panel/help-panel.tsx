@@ -24,22 +24,22 @@ export function HelpPanel({ inputRef, onClose }: HelpPanelProps) {
 
   return (
     <CommandPrimitive label="Help" shouldFilter={false} loop className="flex flex-col">
-      <div className="flex flex-col border-b border-stroke-soft bg-bg-weak">
+      <div className="flex flex-col border-b border-base bg-subtle">
         <div className="flex items-center gap-2 pb-2 pl-3.5 pr-3 pt-3">
-          <RiBookMarkedLine aria-hidden className="size-4 shrink-0 text-icon-sub" />
+          <RiBookMarkedLine aria-hidden className="size-4 shrink-0 text-fg-subtle" />
           <CommandPrimitive.Input
             ref={inputRef}
             value={query}
             onValueChange={setQuery}
             placeholder={IS_AI_FEATURES_ENABLED ? 'Ask the docs anything…' : 'Search the docs…'}
-            className="h-5 min-w-0 flex-1 bg-transparent text-label-sm tracking-[-0.084px] text-text-strong caret-icon-disabled outline-none placeholder:text-text-soft"
+            className="h-5 min-w-0 flex-1 bg-transparent text-label-sm tracking-[-0.084px] text-fg-base caret-fg-disabled outline-none placeholder:text-fg-muted"
           />
           <button
             type="button"
             onClick={onClose}
             onKeyDown={stopCommandKeyHandling}
             aria-label="Close help"
-            className="shrink-0 rounded-6 outline-none focus-visible:ring-1 focus-visible:ring-stroke-sub"
+            className="shrink-0 rounded-6 outline-none focus-visible:ring-1 focus-visible:ring-border-strong"
           >
             <Kbd variant="flat">esc</Kbd>
           </button>

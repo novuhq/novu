@@ -50,7 +50,7 @@ function RecapToggleRow({ count, isExpanded, onToggle }: { count: number; isExpa
       <button
         type="button"
         onClick={onToggle}
-        className="text-text-sub hover:text-text-strong flex items-center gap-0.5 self-start transition-colors"
+        className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 self-start transition-colors"
       >
         <span className="text-label-xs font-medium">
           {isExpanded ? 'Hide instructions' : `Show all ${count} instructions`}
@@ -80,7 +80,7 @@ function StepRow({ step, index }: { step: GuideStep; index: number }) {
 function ProductionReadyFooter({ ready }: { ready: boolean }) {
   return (
     <div className="py-4 pl-8">
-      <p className="text-text-soft text-label-xs font-medium leading-4">
+      <p className="text-fg-muted text-label-xs font-medium leading-4">
         {ready
           ? 'Your agent is production-ready. Your users can email it on your own domain with full deliverability.'
           : 'Complete the steps above to graduate off the demo sender and make your agent production-ready.'}
@@ -201,7 +201,7 @@ export function EmailWhatsNextGuide({ agent, integrationLink, justConnected = fa
             href={DELIVERABILITY_DOCS_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-text-sub underline"
+            className="text-fg-subtle underline"
           >
             Learn about deliverability
           </a>
@@ -217,13 +217,13 @@ export function EmailWhatsNextGuide({ agent, integrationLink, justConnected = fa
                 return (
                   <div
                     key={`${addr.address}-${addr.domainId}`}
-                    className="border-stroke-soft bg-bg-white flex items-center gap-2 rounded-lg border px-2 py-1.5 shadow-xs"
+                    className="border-base bg-base flex items-center gap-2 rounded-lg border px-2 py-1.5 shadow-xs"
                   >
-                    <span className="text-text-sub text-label-xs flex-1 font-medium leading-4">{full}</span>
+                    <span className="text-fg-subtle text-label-xs flex-1 font-medium leading-4">{full}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${full}`}
-                      className="text-text-soft hover:text-destructive"
+                      className="text-fg-muted hover:text-fg-error"
                       onClick={() => removeAddress(addr.address, addr.domainId)}
                     >
                       <RiCloseLine className="size-3.5" />
@@ -247,7 +247,7 @@ export function EmailWhatsNextGuide({ agent, integrationLink, justConnected = fa
           <button
             type="button"
             onClick={() => navigate(domainsPath)}
-            className="text-text-sub hover:text-text-strong inline-flex items-center gap-0.5 self-start text-label-xs font-medium leading-4 transition-colors"
+            className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 self-start text-label-xs font-medium leading-4 transition-colors"
           >
             <span>Configure custom domains</span>
             <RiArrowRightSLine className="size-4" />
@@ -299,7 +299,7 @@ export function EmailWhatsNextGuide({ agent, integrationLink, justConnected = fa
           <div
             className="absolute bottom-0 left-[22px] top-0 w-px"
             style={{
-              background: 'linear-gradient(to bottom, transparent 0%, #E1E4EA 10%, #E1E4EA 90%, transparent 100%)',
+              background: 'linear-gradient(to bottom, transparent 0%, #e4e4e7 10%, #e4e4e7 90%, transparent 100%)',
             }}
           />
           <RecapToggleRow

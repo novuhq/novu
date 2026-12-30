@@ -32,7 +32,7 @@ export function PreviewPayloadSection({
                 variant="secondary"
                 mode="ghost"
                 size="2xs"
-                className="text-foreground-600 gap-1"
+                className="text-fg-subtle gap-1"
               >
                 <RiRefreshLine className="h-3 w-3" />
                 Reset defaults
@@ -47,7 +47,7 @@ export function PreviewPayloadSection({
               Payload
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="text-foreground-400 inline-block hover:cursor-help">
+                  <span className="text-fg-muted inline-block hover:cursor-help">
                     <RiInformation2Line className="size-3" />
                   </span>
                 </TooltipTrigger>
@@ -68,10 +68,10 @@ export function PreviewPayloadSection({
             schema={schema}
             className={ACCORDION_STYLES.jsonViewer}
           />
-          {errors.payload && <p className="text-destructive text-xs">{errors.payload}</p>}
+          {errors.payload && <p className="text-fg-error text-xs">{errors.payload}</p>}
         </div>
         {onManageSchema && workflow?.origin === ResourceOriginEnum.NOVU_CLOUD && (
-          <div className="text-text-soft flex items-center gap-1.5 text-[10px] font-normal leading-[13px]">
+          <div className="text-fg-muted flex items-center gap-1.5 text-[10px] font-normal leading-[13px]">
             <RiInformation2Line className="h-3 w-3 shrink-0" />
             <span>
               Manage required fields and validations with{' '}
@@ -81,7 +81,7 @@ export function PreviewPayloadSection({
                   e.stopPropagation();
                   onManageSchema();
                 }}
-                className="text-foreground-600 cursor-pointer bg-transparent p-0 font-medium"
+                className="text-fg-subtle cursor-pointer bg-transparent p-0 font-medium"
               >
                 Payload schema ↗
               </button>

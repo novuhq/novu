@@ -14,7 +14,7 @@ export function SlackBlockKitBuilderHint({ override }: SlackBlockKitBuilderHintP
       <HintIcon as={RiInformation2Line} aria-hidden />
       <span className="min-w-0 flex-1">
         Design and preview your message using Slack&apos;s native block editor.{' '}
-        <a href={href} target="_blank" rel="noopener noreferrer" className="text-text-strong whitespace-nowrap">
+        <a href={href} target="_blank" rel="noopener noreferrer" className="text-fg-base whitespace-nowrap">
           Open builder ↗
         </a>
       </span>

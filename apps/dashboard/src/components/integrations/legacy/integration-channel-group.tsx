@@ -40,8 +40,8 @@ export function IntegrationChannelGroup({
         className={cn(
           'font-medium',
           variant === 'connectSheet'
-            ? 'text-text-soft text-[11px] font-semibold uppercase tracking-wider'
-            : 'text-md text-foreground-950'
+            ? 'text-fg-muted text-[11px] font-semibold uppercase tracking-wider'
+            : 'text-md text-fg-base'
         )}
       >
         {CHANNEL_TYPE_TO_STRING[channel]}

@@ -24,8 +24,7 @@ import { TopicOverviewForm, TopicOverviewSkeleton } from './topic-overview-form'
 import { TopicSubscriberFilter } from './topic-subscriber-filter';
 import { TopicSubscriberItem } from './topic-subscriber-item';
 
-const tabTriggerClasses =
-  'hover:data-[state=inactive]:text-foreground-950 h-11 py-3 rounded-none [&>span]:h-5 px-0 relative';
+const tabTriggerClasses = 'hover:data-[state=inactive]:text-fg-base h-11 py-3 rounded-none [&>span]:h-5 px-0 relative';
 
 type TopicOverviewProps = {
   topicKey: string;
@@ -38,7 +37,7 @@ const TopicNotFound = () => {
       <EmptyTopicsIllustration />
       <div className="flex flex-col items-center gap-2 text-center">
         <h3 className="text-lg font-semibold">Topic Not Found</h3>
-        <p className="text-text-soft text-paragraph-sm max-w-[60ch]">
+        <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
           The topic you are looking for does not exist or has been deleted.
         </p>
       </div>
@@ -144,7 +143,7 @@ const TopicSubscribers = (props: TopicSubscribersProps) => {
           className="flex flex-1 flex-col"
         >
           {Array.from({ length: 5 }).map((_, index) => (
-            <motion.div key={index} variants={itemVariants} className="border-b-stroke-soft flex w-full border-b">
+            <motion.div key={index} variants={itemVariants} className="border-b-base flex w-full border-b">
               <div className="flex w-full items-center px-3 py-2">
                 <Skeleton className="mr-3 size-8 rounded-full" />
                 <div className="flex flex-col gap-1">
@@ -240,7 +239,7 @@ function TopicTabs(props: TopicTabsProps) {
         value={tab}
         onValueChange={protectedOnValueChange}
       >
-        <header className="border-bg-soft flex h-12 w-full flex-row items-center gap-3 border-b px-3 py-4">
+        <header className="border-neutral-200 flex h-12 w-full flex-row items-center gap-3 border-b px-3 py-4">
           <div className="flex flex-1 items-center gap-1 overflow-hidden text-sm font-medium">
             <RiDiscussLine className="size-5 p-0.5" />
             <TruncatedText className="flex-1 pr-10">Topic - {topicKey}</TruncatedText>
@@ -249,7 +248,7 @@ function TopicTabs(props: TopicTabsProps) {
 
         <TabsList
           variant={'regular'}
-          className="border-bg-soft h-auto w-full items-center gap-6 rounded-none border-b border-t-0 bg-transparent px-3 py-0"
+          className="border-neutral-200 h-auto w-full items-center gap-6 rounded-none border-b border-t-0 bg-transparent px-3 py-0"
         >
           <TabsTrigger value="overview" className={tabTriggerClasses}>
             Overview
@@ -300,7 +299,7 @@ const TopicListBlank = () => {
     <div className="mt-[100px] flex h-full w-full flex-col items-center justify-center gap-6">
       <EmptyTopicsIllustration />
       <div className="flex flex-col items-center gap-2 text-center">
-        <p className="text-text-soft text-paragraph-sm max-w-[60ch]">
+        <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
           No subscribers added yet, Add subscribers via the API or manually to start sending notifications.
         </p>
       </div>

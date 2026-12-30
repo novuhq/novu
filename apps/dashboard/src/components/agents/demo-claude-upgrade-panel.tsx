@@ -268,22 +268,22 @@ export function DemoClaudeUpgradePanel({ agent, open, onOpenChange }: DemoClaude
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="border-stroke-soft w-[600px] max-w-[600px] gap-0 overflow-hidden rounded-12 border p-0 shadow-xl sm:rounded-12"
+        className="border-base w-[600px] max-w-[600px] gap-0 overflow-hidden rounded-12 border p-0 shadow-xl sm:rounded-12"
         hideCloseButton
       >
-        <div className="bg-bg-weak flex flex-col gap-3 p-4">
+        <div className="bg-subtle flex flex-col gap-3 p-4">
           <div className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <DialogTitle className="text-text-strong text-[16px] font-medium leading-6 tracking-[-0.176px]">
+              <DialogTitle className="text-fg-base text-[16px] font-medium leading-6 tracking-[-0.176px]">
                 Migrate agent to your Anthropic account
               </DialogTitle>
-              <DialogDescription className="text-text-soft text-label-xs leading-4">
+              <DialogDescription className="text-fg-muted text-label-xs leading-4">
                 Novu will replace this agent and create a new agent in your account and route future messages to it.{' '}
                 <a
                   href={AGENTS_DOCS_OVERVIEW_URL}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="text-text-soft hover:text-text-sub inline-flex items-center gap-0.5 underline-offset-2 hover:underline"
+                  className="text-fg-muted hover:text-fg-subtle inline-flex items-center gap-0.5 underline-offset-2 hover:underline"
                 >
                   Learn more
                   <RiArrowRightUpLine className="size-3.5 shrink-0" aria-hidden />
@@ -298,11 +298,11 @@ export function DemoClaudeUpgradePanel({ agent, open, onOpenChange }: DemoClaude
           </div>
         </div>
 
-        <div className="border-stroke-soft border-y" />
+        <div className="border-base border-y" />
 
-        <div className="bg-background flex max-h-[70vh] flex-col gap-5 overflow-y-auto p-4 min-h-[200px]">
+        <div className="bg-base flex max-h-[70vh] flex-col gap-5 overflow-y-auto p-4 min-h-[200px]">
           <div className="flex flex-col gap-2">
-            <span className="text-text-strong text-label-xs font-medium">Anthropic integration</span>
+            <span className="text-fg-base text-label-xs font-medium">Anthropic integration</span>
             {isLoadingIntegrations ? <Skeleton className="h-8 w-full rounded-md" /> : null}
 
             {!isLoadingIntegrations && ANTHROPIC_CONNECTOR ? (
@@ -352,7 +352,7 @@ export function DemoClaudeUpgradePanel({ agent, open, onOpenChange }: DemoClaude
           </div>
         </div>
 
-        <div className="bg-bg-weak border-stroke-soft flex items-center gap-3 border-t px-4 py-3">
+        <div className="bg-subtle border-base flex items-center gap-3 border-t px-4 py-3">
           <Button
             variant="secondary"
             mode="gradient"

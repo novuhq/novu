@@ -19,8 +19,8 @@ export function RegionSelector() {
   }
 
   const triggerClassName = isInOrgCreation
-    ? 'h-8 w-auto min-w-[120px] border border-neutral-200 bg-background text-sm shadow-sm focus:ring-2 focus:ring-ring/20'
-    : 'h-[26px] w-auto min-w-[100px] border border-neutral-200/50 bg-background text-xs shadow-sm focus:ring-1 focus:ring-ring/20 px-2';
+    ? 'h-8 w-auto min-w-[120px] border border-neutral-200 bg-base text-sm shadow-sm focus:ring-2 focus:ring-ring/20'
+    : 'h-[26px] w-auto min-w-[100px] border border-neutral-200/50 bg-base text-xs shadow-sm focus:ring-1 focus:ring-ring/20 px-2';
 
   return (
     <Select value={selectedRegion} onValueChange={setSelectedRegion}>

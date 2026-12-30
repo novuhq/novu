@@ -21,8 +21,8 @@ function MergesOverRow({ inheritance, onSelectSource }: MergesOverRowProps) {
 
   return (
     <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-      <RiStackLine className="text-text-soft size-[13px] shrink-0" />
-      <span className="text-label-xs text-text-soft shrink-0">Merges over</span>
+      <RiStackLine className="text-fg-muted size-[13px] shrink-0" />
+      <span className="text-label-xs text-fg-muted shrink-0">Merges over</span>
       <AnimatePresence initial={false} mode="popLayout">
         {segments.map(({ label, source, isOwner }, index) => (
           <motion.div
@@ -34,14 +34,14 @@ function MergesOverRow({ inheritance, onSelectSource }: MergesOverRowProps) {
             transition={MERGES_OVER_TRANSITION}
             className={cn('flex items-center gap-1.5', isOwner ? 'min-w-0' : 'shrink-0')}
           >
-            {index > 0 && <RiArrowRightSLine className="text-text-soft size-[11px] shrink-0" />}
+            {index > 0 && <RiArrowRightSLine className="text-fg-muted size-[11px] shrink-0" />}
             <button
               type="button"
               className={cn(
                 'text-label-2xs min-w-0 truncate rounded border px-1.5 py-0.5 transition-colors disabled:pointer-events-none',
                 isOwner
-                  ? 'border-stroke-soft bg-bg-white text-text-strong'
-                  : 'bg-bg-muted text-text-sub hover:bg-bg-soft hover:text-text-strong border-transparent'
+                  ? 'border-base bg-base text-fg-base'
+                  : 'bg-neutral-100 text-fg-subtle hover:bg-neutral-200 hover:text-fg-base border-transparent'
               )}
               disabled={isOwner || !onSelectSource}
               aria-current={isOwner ? 'page' : undefined}
@@ -61,7 +61,7 @@ function MergesOverRow({ inheritance, onSelectSource }: MergesOverRowProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={MERGES_OVER_TRANSITION}
-            className="text-code-2xs text-text-soft min-w-0 shrink truncate"
+            className="text-code-2xs text-fg-muted min-w-0 shrink truncate"
           >
             {inheritance.ownerIdentifier}
           </motion.span>

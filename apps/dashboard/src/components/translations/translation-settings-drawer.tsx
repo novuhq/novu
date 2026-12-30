@@ -91,10 +91,10 @@ export const TranslationSettingsDrawer = forwardRef<HTMLDivElement, TranslationS
         <Sheet open={isOpen} onOpenChange={protectedOnValueChange}>
           <SheetContent ref={combinedRef} side="right" className="w-[500px] max-w-none!">
             <div className="flex h-full flex-col">
-              <header className="border-bg-soft flex h-12 w-full flex-row items-center gap-3 border-b px-3 py-4">
+              <header className="border-neutral-200 flex h-12 w-full flex-row items-center gap-3 border-b px-3 py-4">
                 <div className="flex flex-1 items-center gap-2 overflow-hidden text-sm font-medium">
-                  <RiSettings4Line className="h-4 w-4 text-neutral-600" />
-                  <SheetTitle className="flex-1 truncate pr-10 text-sm font-medium text-neutral-950">
+                  <RiSettings4Line className="h-4 w-4 text-fg-subtle" />
+                  <SheetTitle className="flex-1 truncate pr-10 text-sm font-medium text-fg-base">
                     Configure translation settings
                   </SheetTitle>
                 </div>
@@ -127,7 +127,7 @@ export const TranslationSettingsDrawer = forwardRef<HTMLDivElement, TranslationS
                             render={({ field }) => (
                               <FormItem className="space-y-1">
                                 <FormLabel
-                                  className="text-text-sub gap-1"
+                                  className="text-fg-subtle gap-1"
                                   tooltip="The primary language for your translations - serves as fallback when language specific translations are not available"
                                 >
                                   Default language
@@ -149,7 +149,7 @@ export const TranslationSettingsDrawer = forwardRef<HTMLDivElement, TranslationS
                             render={({ field }) => (
                               <FormItem className="space-y-1">
                                 <FormLabel
-                                  className="text-text-sub gap-1"
+                                  className="text-fg-subtle gap-1"
                                   tooltip="Languages you want to translate into. We'll check if they're in sync with your default language."
                                 >
                                   Target languages
@@ -163,7 +163,7 @@ export const TranslationSettingsDrawer = forwardRef<HTMLDivElement, TranslationS
                                     disabled={isReadOnly}
                                   />
                                 </FormControl>
-                                <span className="text-text-soft text-2xs">
+                                <span className="text-fg-muted text-2xs">
                                   Select all languages you want to translate into
                                 </span>
                               </FormItem>

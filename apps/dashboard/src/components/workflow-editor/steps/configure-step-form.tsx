@@ -346,8 +346,8 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                         <FormItem>
                           <div className="group flex items-center justify-between gap-6">
                             <div className="flex items-center gap-1.5">
-                              <StepIcon className="text-text-soft h-3.5 w-3.5 shrink-0" />
-                              <span className="text-text-soft font-code text-xs font-medium">STEP</span>
+                              <StepIcon className="text-fg-muted h-3.5 w-3.5 shrink-0" />
+                              <span className="text-fg-muted font-code text-xs font-medium">STEP</span>
                             </div>
                             <div className="relative flex items-center min-w-0 flex-1 justify-end h-8">
                               <AnimatePresence mode="wait">
@@ -420,8 +420,8 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                                     whileHover={!isReadOnly ? { x: 2 } : {}}
                                     whileTap={!isReadOnly ? { scale: 0.98 } : {}}
                                     className={cn(
-                                      'text-foreground-600 text-right text-label-xs transition-colors h-8 flex items-center justify-end w-full min-w-0',
-                                      !isReadOnly && 'hover:text-foreground-800 cursor-pointer',
+                                      'text-fg-subtle text-right text-label-xs transition-colors h-8 flex items-center justify-end w-full min-w-0',
+                                      !isReadOnly && 'hover:text-neutral-800 cursor-pointer',
                                       isReadOnly && 'cursor-default'
                                     )}
                                   >
@@ -448,8 +448,8 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                       <FormItem>
                         <div className="group flex items-center justify-between">
                           <div className="flex items-center gap-1.5">
-                            <Hash className="text-text-soft h-3.5 w-3.5 shrink-0" />
-                            <span className="text-text-soft font-code text-xs font-medium">ID</span>
+                            <Hash className="text-fg-muted h-3.5 w-3.5 shrink-0" />
+                            <span className="text-fg-muted font-code text-xs font-medium">ID</span>
                           </div>
                           <div className="relative flex items-center gap-2">
                             <div className="opacity-0 transition-opacity duration-200 group-hover:opacity-100">
@@ -458,7 +458,7 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                             <motion.span
                               whileHover={{ x: -2 }}
                               transition={{ duration: 0.15 }}
-                              className="text-foreground-600 text-right text-label-xs"
+                              className="text-fg-subtle text-right text-label-xs"
                             >
                               {field.value}
                             </motion.span>
@@ -513,9 +513,9 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                             <div className="pointer-events-none relative z-10">
                               <Preview />
                             </div>
-                            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-20 rounded-b-lg bg-linear-to-b from-transparent via-bg-white/75 to-bg-white opacity-0 transition-opacity duration-200 peer-hover:opacity-100 peer-focus:opacity-100" />
+                            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-20 rounded-b-lg bg-linear-to-b from-transparent via-bg-base/75 to-bg-base opacity-0 transition-opacity duration-200 peer-hover:opacity-100 peer-focus:opacity-100" />
                             <div className="pointer-events-none absolute inset-x-2 bottom-2 z-30 flex justify-center opacity-0 transition-opacity duration-200 peer-hover:opacity-100 peer-focus:opacity-100">
-                              <span className="border-neutral-alpha-200 bg-bg-white text-foreground-600 inline-flex h-8 items-center gap-1 rounded-md border border-solid px-3 text-xs font-medium shadow-xs">
+                              <span className="border-neutral-alpha-200 bg-base text-fg-subtle inline-flex h-8 items-center gap-1 rounded-md border border-solid px-3 text-xs font-medium shadow-xs">
                                 View full preview <RiArrowRightSLine className="size-3.5 shrink-0" />
                               </span>
                             </div>
@@ -543,7 +543,7 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                   <Button
                     variant="secondary"
                     mode="ghost"
-                    className={cn(SIDEPANEL_ACTION_ROW_BASE_CLASS, 'border-b border-stroke-weak')}
+                    className={cn(SIDEPANEL_ACTION_ROW_BASE_CLASS, 'border-b border-neutral-100')}
                     leadingIcon={RiEdit2Line}
                     trailingIcon={RiArrowRightSLine}
                   >
@@ -576,7 +576,7 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                       mode="ghost"
                       className={cn(
                         SIDEPANEL_ACTION_ROW_BASE_CLASS,
-                        'cursor-not-allowed border-b border-stroke-soft opacity-60'
+                        'cursor-not-allowed border-b border-base opacity-60'
                       )}
                       type="button"
                       disabled
@@ -592,7 +592,7 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                 <Button
                   variant="secondary"
                   mode="ghost"
-                  className={cn(SIDEPANEL_ACTION_ROW_BASE_CLASS, 'border-b border-stroke-soft')}
+                  className={cn(SIDEPANEL_ACTION_ROW_BASE_CLASS, 'border-b border-base')}
                   type="button"
                   onClick={() =>
                     navigate('./editor', { relative: 'path', state: { isPendingResolverActivation: true } })

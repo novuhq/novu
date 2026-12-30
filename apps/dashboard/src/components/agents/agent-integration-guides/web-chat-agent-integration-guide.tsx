@@ -146,14 +146,14 @@ function WebChatConnectedRecap({
 
       <div
         className={cn(
-          'border-stroke-soft bg-bg-weak/30 flex items-center justify-between gap-3 rounded-lg border px-3 py-2',
+          'border-base bg-subtle/30 flex items-center justify-between gap-3 rounded-lg border px-3 py-2',
           isConnected ? 'border-l-success-base border-l-2' : 'border-l-warning-base border-l-2'
         )}
       >
-        <div className="text-text-sub text-label-xs flex min-w-0 items-center gap-1.5 leading-4">
+        <div className="text-fg-subtle text-label-xs flex min-w-0 items-center gap-1.5 leading-4">
           <RiCheckLine className={cn('size-4 shrink-0', isConnected ? 'text-success-base' : 'text-warning-base')} />
-          <span className="text-text-strong font-medium">{isConnected ? 'Connected' : 'Action needed'}</span>
-          {isConnected ? <span className="text-text-soft hidden sm:inline">— Your app reached this agent.</span> : null}
+          <span className="text-fg-base font-medium">{isConnected ? 'Connected' : 'Action needed'}</span>
+          {isConnected ? <span className="text-fg-muted hidden sm:inline">— Your app reached this agent.</span> : null}
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <SectionLinkButton icon={RiArrowRightSLine} onClick={handleOpenChat}>
@@ -225,7 +225,7 @@ export function WebChatAgentIntegrationGuide({
 
   return (
     <div className="flex w-full max-w-[1100px] flex-col gap-4">
-      <p className="text-text-soft text-label-sm leading-5">Connect Web Chat to see the setup guide.</p>
+      <p className="text-fg-muted text-label-sm leading-5">Connect Web Chat to see the setup guide.</p>
     </div>
   );
 }

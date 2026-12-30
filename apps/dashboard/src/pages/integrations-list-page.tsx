@@ -40,7 +40,7 @@ export function IntegrationsListPage() {
       <PageMeta title="Integration Store" />
       <DashboardLayout
         headerStartItems={
-          <h1 className="text-foreground-950 flex items-center gap-1">
+          <h1 className="text-fg-base flex items-center gap-1">
             <span>Integration Store</span>
           </h1>
         }
@@ -50,7 +50,7 @@ export function IntegrationsListPage() {
           onValueChange={(value) => setActiveTab(value as IntegrationStoreTab)}
           className="-mx-2 -mt-2"
         >
-          <div className="border-stroke-soft flex items-center gap-3 border-b px-2.5">
+          <div className="border-base flex items-center gap-3 border-b px-2.5">
             <TabsList variant="regular" className="w-auto gap-6 border-0! px-0!">
               {INTEGRATION_STORE_TABS.map((tab) => (
                 <TabsTrigger key={tab.value} value={tab.value} variant="regular" size="lg" className="px-0! py-3!">

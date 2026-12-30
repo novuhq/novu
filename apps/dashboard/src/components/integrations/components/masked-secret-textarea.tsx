@@ -60,7 +60,7 @@ export function MaskedSecretTextarea({
             // Keeps focus in the textarea, so its blur doesn't hide it first and the click show it again.
             onMouseDown={(event) => event.preventDefault()}
             onClick={isMasked ? reveal : () => setIsRevealed(false)}
-            className="text-text-soft hover:text-text-sub absolute right-2 top-2"
+            className="text-fg-muted hover:text-fg-subtle absolute right-2 top-2"
           >
             {isMasked ? <RiEyeLine className="size-3.5" /> : <RiEyeOffLine className="size-3.5" />}
           </button>
@@ -68,7 +68,7 @@ export function MaskedSecretTextarea({
 
         return (
           <FormItem className="flex flex-col gap-1">
-            <label htmlFor={inputId} className="text-label-xs text-text-sub">
+            <label htmlFor={inputId} className="text-label-xs text-fg-subtle">
               {label} <span className="text-primary-base">*</span>
             </label>
             <div className="relative">
@@ -80,7 +80,7 @@ export function MaskedSecretTextarea({
                   disabled={isReadOnly}
                   aria-label={`${label}, hidden. Show it to edit.`}
                   className={cn(
-                    'bg-bg-white border-stroke-soft font-code text-text-strong w-full overflow-hidden whitespace-pre-wrap break-all rounded-md border p-2 pr-7 text-left text-[12px] font-medium leading-5 shadow-xs',
+                    'bg-base border-base font-code text-fg-base w-full overflow-hidden whitespace-pre-wrap break-all rounded-md border p-2 pr-7 text-left text-[12px] font-medium leading-5 shadow-xs',
                     fieldState.error && 'border-error-base'
                   )}
                 >

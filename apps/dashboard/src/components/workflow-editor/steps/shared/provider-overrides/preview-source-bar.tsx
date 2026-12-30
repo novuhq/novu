@@ -33,7 +33,7 @@ export function PreviewSourceBar({
           transition={{ duration: 0.2, ease: 'easeInOut' }}
           className="shrink-0 overflow-hidden"
         >
-          <div className="border-stroke-soft bg-bg-weak flex h-7 items-center border-b">
+          <div className="border-base bg-subtle flex h-7 items-center border-b">
             <ContentSourceSelector
               selectedSource={selectedSource}
               providers={providers}

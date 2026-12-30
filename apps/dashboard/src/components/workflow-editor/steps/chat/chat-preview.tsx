@@ -28,7 +28,7 @@ export const ChatPreview = ({
   const body = chatPreview?.body ?? '';
 
   return (
-    <div className="relative w-full min-w-0 rounded-xl border border-dashed border-[#E1E4EA] p-3">
+    <div className="relative w-full min-w-0 rounded-xl border border-dashed border-base p-3">
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex w-full min-w-0 items-start gap-2">
           <div className="flex size-6 min-w-6 items-center rounded-[5px] bg-neutral-800 p-0.5 text-sm font-medium">
@@ -36,18 +36,18 @@ export const ChatPreview = ({
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex items-center gap-1">
-              <span className="text-foreground-950 text-xs font-bold">Novu</span>
-              <span className="text-2xs text-foreground-600 bg-neutral-alpha-100 flex h-4 items-center rounded-sm px-1 opacity-70">
+              <span className="text-fg-base text-xs font-bold">Novu</span>
+              <span className="text-2xs text-fg-subtle bg-neutral-alpha-100 flex h-4 items-center rounded-sm px-1 opacity-70">
                 APP
               </span>
-              <span className="text-foreground-600 text-2xs opacity-70">12:45</span>
+              <span className="text-fg-subtle text-2xs opacity-70">12:45</span>
             </div>
             {isPreviewPending ? (
               <Skeleton className="h-4 w-1/2" />
             ) : (
               <span
                 className={cn(
-                  'text-foreground-950 min-h-4 w-full min-w-0 whitespace-pre-wrap wrap-anywhere text-xs font-normal',
+                  'text-fg-base min-h-4 w-full min-w-0 whitespace-pre-wrap wrap-anywhere text-xs font-normal',
                   {
                     'line-clamp-3': variant === 'mini',
                   }
@@ -65,12 +65,12 @@ export const ChatPreview = ({
           })}
         >
           <div className="flex w-full items-center justify-between">
-            <span className="text-foreground-300 text-xs font-normal">Jot something down</span>
-            <RiSendPlane2Fill className="text-foreground-300 size-3" />
+            <span className="text-fg-disabled text-xs font-normal">Jot something down</span>
+            <RiSendPlane2Fill className="text-fg-disabled size-3" />
           </div>
         </div>
       </div>
-      <div className="to-background absolute -bottom-1 -left-1 -right-1 z-0 h-16 bg-linear-to-b from-transparent to-80%" />
+      <div className="to-bg-base absolute -bottom-1 -left-1 -right-1 z-0 h-16 bg-linear-to-b from-transparent to-80%" />
     </div>
   );
 };

@@ -7,7 +7,7 @@ export const VariablesPage = () => {
   return (
     <>
       <PageMeta title="Variables" />
-      <DashboardLayout headerStartItems={<h1 className="text-foreground-950">Variables</h1>}>
+      <DashboardLayout headerStartItems={<h1 className="text-fg-base">Variables</h1>}>
         <VariableList />
         <AnimatedOutlet />
       </DashboardLayout>

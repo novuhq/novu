@@ -28,7 +28,7 @@ type TemplateDropdownProps = {
 };
 
 const GROUP_HEADING_CLASSNAME =
-  '**:[[cmdk-group-heading]]:text-text-soft **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
+  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
 
 function getTriggerLabel(selection: TemplateSelection): string {
   if (selection.kind === 'template') return selection.template.name;
@@ -58,19 +58,19 @@ export function TemplateDropdown({
         <button
           type="button"
           disabled={disabled}
-          className="border-stroke-soft bg-bg-white flex h-7 w-full items-center justify-between overflow-hidden rounded-md border px-1.5 py-1 shadow-xs disabled:opacity-60"
+          className="border-base bg-base flex h-7 w-full items-center justify-between overflow-hidden rounded-md border px-1.5 py-1 shadow-xs disabled:opacity-60"
         >
           <div className="flex min-w-0 items-center gap-1">
             <BotIcon className="text-feature size-4 shrink-0" />
-            <span className="text-text-strong text-label-xs truncate font-medium leading-4">{triggerLabel}</span>
+            <span className="text-fg-base text-label-xs truncate font-medium leading-4">{triggerLabel}</span>
           </div>
-          <RiExpandUpDownLine className="text-text-soft size-3 shrink-0" />
+          <RiExpandUpDownLine className="text-fg-muted size-3 shrink-0" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[320px] p-0">
         <Command>
           <CommandList className="max-h-[320px] p-1">
-            <CommandEmpty className="text-text-soft text-label-xs py-4">No templates found.</CommandEmpty>
+            <CommandEmpty className="text-fg-muted text-label-xs py-4">No templates found.</CommandEmpty>
 
             <CommandGroup className={GROUP_HEADING_CLASSNAME}>
               {AGENT_TEMPLATES.map((template) => {
@@ -81,11 +81,11 @@ export function TemplateDropdown({
                     key={template.label}
                     value={`${template.label} ${template.name}`}
                     onSelect={() => handleSelect({ kind: 'template', template })}
-                    className={cn('flex items-center gap-2 rounded-md p-1', isSelected && 'bg-bg-muted')}
+                    className={cn('flex items-center gap-2 rounded-md p-1', isSelected && 'bg-neutral-100')}
                   >
                     <div className="flex w-full min-w-0 items-center gap-1">
                       <BotIcon className="text-feature size-4 shrink-0" />
-                      <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                      <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
                         {template.name}
                       </span>
                     </div>
@@ -94,16 +94,19 @@ export function TemplateDropdown({
               })}
             </CommandGroup>
 
-            <CommandSeparator className="bg-stroke-soft my-1" />
+            <CommandSeparator className="bg-border-base my-1" />
 
             <CommandGroup className={GROUP_HEADING_CLASSNAME}>
               <CommandItem
                 value="start-from-scratch"
                 onSelect={() => handleSelect({ kind: 'scratch' })}
-                className={cn('flex items-center gap-1 rounded-md p-1', selection.kind === 'scratch' && 'bg-bg-muted')}
+                className={cn(
+                  'flex items-center gap-1 rounded-md p-1',
+                  selection.kind === 'scratch' && 'bg-neutral-100'
+                )}
               >
-                <RiFileCodeLine className="size-4 text-icon-sub" />
-                <span className="text-text-sub text-label-xs font-medium leading-4">Start from scratch</span>
+                <RiFileCodeLine className="size-4 text-fg-subtle" />
+                <span className="text-fg-subtle text-label-xs font-medium leading-4">Start from scratch</span>
               </CommandItem>
 
               {showExistingOption && (
@@ -112,11 +115,11 @@ export function TemplateDropdown({
                   onSelect={() => handleSelect({ kind: 'existing' })}
                   className={cn(
                     'flex items-center gap-1 rounded-md p-1',
-                    selection.kind === 'existing' && 'bg-bg-muted'
+                    selection.kind === 'existing' && 'bg-neutral-100'
                   )}
                 >
                   {existingOptionIcon}
-                  <span className="text-text-sub text-label-xs font-medium leading-4">Use an existing agent</span>
+                  <span className="text-fg-subtle text-label-xs font-medium leading-4">Use an existing agent</span>
                 </CommandItem>
               )}
             </CommandGroup>

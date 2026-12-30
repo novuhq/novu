@@ -62,7 +62,7 @@ export function TranslationToggleSection({
         tooltipContent="When enabled, allows you to create and manage translations for your workflow content across different languages."
         description="Set up your target locales first to enable translations"
         className={cn(
-          'w-full min-w-0 rounded-none px-3 py-4 transition-colors hover:bg-bg-weak focus-within:outline-hidden focus-within:ring-2 focus-within:ring-stroke-strong focus-within:ring-offset-2 focus-within:ring-offset-background',
+          'w-full min-w-0 rounded-none px-3 py-4 transition-colors hover:bg-subtle focus-within:outline-hidden focus-within:ring-2 focus-within:ring-neutral-950 focus-within:ring-offset-2 focus-within:ring-offset-bg-base',
           className
         )}
       />
@@ -73,11 +73,11 @@ export function TranslationToggleSection({
     <div className={cn('flex w-full min-w-0 flex-col gap-1.5', className)}>
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="text-label-xs text-text-strong">Enable Translations</span>
+          <span className="text-label-xs text-fg-base">Enable Translations</span>
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="inline-flex cursor-help shrink-0">
-                <RiInformation2Line className="size-4 text-text-soft" />
+                <RiInformation2Line className="size-4 text-fg-muted" />
               </span>
             </TooltipTrigger>
             <TooltipPortal>
@@ -100,7 +100,7 @@ export function TranslationToggleSection({
           <button
             type="button"
             onClick={handleManageTranslationsClick}
-            className="text-text-soft hover:text-text-sub text-xs cursor-pointer text-left transition-colors"
+            className="text-fg-muted hover:text-fg-subtle text-xs cursor-pointer text-left transition-colors"
           >
             View & manage translations ↗
           </button>

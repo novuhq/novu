@@ -47,7 +47,7 @@ const VARIANT_TO_TEXT_CLASS: Record<string, string> = {
   highlighted: 'text-highlighted',
   stable: 'text-stable',
   verified: 'text-verified',
-  destructive: 'text-destructive',
+  destructive: 'text-fg-error',
   success: 'text-success',
   warning: 'text-warning',
   alert: 'text-alert',
@@ -120,7 +120,7 @@ const CopilotIssueBadge = ({ count }: { count: number }) => {
   return (
     <span
       title={`The Copilot found ${label} on this step`}
-      className="absolute right-6 top-1 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full bg-bg-white px-1.5 text-[10px] font-medium leading-4 text-feature-base ring-1 ring-inset ring-feature-base/30"
+      className="absolute right-6 top-1 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full bg-base px-1.5 text-[10px] font-medium leading-4 text-feature-base ring-1 ring-inset ring-feature-base/30"
     >
       <BroomSparkle className="size-3" />
       {label}
@@ -203,7 +203,7 @@ const StepNode = (props: StepNodeProps) => {
             'group transition-all duration-500 ease-in-out',
             {
               'pointer-events-none opacity-40': isAnyNodeDragging && id === draggedNodeId,
-              'pointer-events-none scale-95 border border-dashed border-bg-soft bg-transparent aria-selected:bg-none':
+              'pointer-events-none scale-95 border border-dashed border-neutral-200 bg-transparent aria-selected:bg-none':
                 isAnyNodeDragging && id === intersectingNodeId,
               'scale-[0.97]': isAnimating && !isAnyNodeDragging,
             },
@@ -628,7 +628,7 @@ export const AddNode = (props: NodeProps<NodeType>) => {
       {/* biome-ignore lint/correctness/useUniqueElementIds: used internally by react-flow */}
       <Handle isConnectable={false} className={handleClassName} type="target" position={Position.Top} id="a" />
       <div
-        className="bg-background rounded-lg border border-dashed border-bg-soft flex items-center justify-center gap-1"
+        className="bg-base rounded-lg border border-dashed border-neutral-200 flex items-center justify-center gap-1"
         style={{
           position: 'absolute',
           transition: 'opacity 0.2s ease-in-out',
@@ -639,8 +639,8 @@ export const AddNode = (props: NodeProps<NodeType>) => {
           opacity: isIntersecting ? 1 : 0,
         }}
       >
-        <RiInsertRowTop className="size-3.5 text-text-soft" />
-        <span className="text-label-xs text-text-soft">Drop here</span>
+        <RiInsertRowTop className="size-3.5 text-fg-muted" />
+        <span className="text-label-xs text-fg-muted">Drop here</span>
       </div>
       {!isIntersecting && !isReadOnly && (
         <AddStepMenu visible className="-mt-1" onMenuItemClick={(selection) => addNode(data.index, selection)} />

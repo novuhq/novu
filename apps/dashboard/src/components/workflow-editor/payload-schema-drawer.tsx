@@ -207,7 +207,7 @@ export function PayloadSchemaDrawer({
   return (
     <>
       <Sheet open={isOpen} onOpenChange={handleSheetOpenChange}>
-        <SheetContent ref={protectionRef} className="bg-bg-weak flex w-[600px] flex-col p-0 sm:max-w-3xl">
+        <SheetContent ref={protectionRef} className="bg-subtle flex w-[600px] flex-col p-0 sm:max-w-3xl">
           <FormProvider {...payloadSchemaForm}>
             <FormRoot className="flex h-full flex-col">
               <SheetHeader className="space-y-1 px-3 py-4">
@@ -228,12 +228,12 @@ export function PayloadSchemaDrawer({
                         <h3 className="text-label-xs w-full">Payload schema</h3>
                       </div>
                       <div className="rounded-4 border mb-2 flex items-center justify-between border-neutral-100 bg-white p-1.5">
-                        <div className="text-text-strong text-label-xs flex items-center gap-1">
-                          <RiShieldCheckLine className="text-text-strong size-3" />
+                        <div className="text-fg-base text-label-xs flex items-center gap-1">
+                          <RiShieldCheckLine className="text-fg-base size-3" />
                           Enforce schema validation
                           <Tooltip>
                             <TooltipTrigger className="flex cursor-default flex-row items-center gap-1">
-                              <RiInformation2Line className="size-3 text-neutral-400" />
+                              <RiInformation2Line className="size-3 text-fg-muted" />
                             </TooltipTrigger>
                             <TooltipContent>
                               <p>
@@ -294,7 +294,7 @@ export function PayloadSchemaDrawer({
                 {hasPayloadSchema && (
                   <>
                     <Separator />
-                    <Hint className="text-text-soft p-2 px-3">
+                    <Hint className="text-fg-muted p-2 px-3">
                       <HintIcon as={RiInformation2Line} />
                       Modifying a variable&apos;s type can break step behavior if the variable is used in logic or
                       expressions.

@@ -49,10 +49,10 @@ export const MessageChronology: FC<{ children: ReactNode }> = ({ children }) => 
   return (
     <div data-slot="message-chronology" className="group/chrono">
       {showDay && date ? (
-        <div data-slot="day-separator" className="text-text-soft flex items-center gap-3 py-1 text-xs font-medium">
-          <span className="bg-stroke-soft h-px min-w-4 flex-1" />
+        <div data-slot="day-separator" className="text-fg-muted flex items-center gap-3 py-1 text-xs font-medium">
+          <span className="bg-border-base h-px min-w-4 flex-1" />
           <span className="font-code tracking-tight">{dayLabel(date)}</span>
-          <span className="bg-stroke-soft h-px min-w-4 flex-1" />
+          <span className="bg-border-base h-px min-w-4 flex-1" />
         </div>
       ) : null}
       {children}
@@ -60,7 +60,7 @@ export const MessageChronology: FC<{ children: ReactNode }> = ({ children }) => 
         <time
           dateTime={date.toISOString()}
           className={cn(
-            'text-text-soft mt-1 block px-2 font-mono text-[11px] tabular-nums opacity-0 transition-opacity group-hover/chrono:opacity-100',
+            'text-fg-muted mt-1 block px-2 font-mono text-[11px] tabular-nums opacity-0 transition-opacity group-hover/chrono:opacity-100',
             role === 'user' && 'text-right'
           )}
         >

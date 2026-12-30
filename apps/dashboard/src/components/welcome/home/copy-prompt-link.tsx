@@ -47,7 +47,7 @@ export function CopyPromptLink({ prompt, onCopied, className }: CopyPromptProps)
       type="button"
       onClick={() => void copy()}
       className={cn(
-        'text-text-sub hover:text-text-strong text-label-xs flex cursor-pointer items-center gap-1 transition-colors',
+        'text-fg-subtle hover:text-fg-base text-label-xs flex cursor-pointer items-center gap-1 transition-colors',
         className
       )}
     >

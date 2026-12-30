@@ -60,16 +60,16 @@ type SkipBannerProps = {
 
 function SkipBanner({ onSkip }: SkipBannerProps) {
   return (
-    <div className="border-stroke-soft bg-bg-weak my-4 flex items-center gap-3 rounded-lg border px-2 py-1.5">
-      <div className="bg-text-soft h-[22px] w-1 shrink-0 rounded-full" />
-      <p className="text-text-sub flex-1 text-xs font-medium leading-4">
-        <span className="text-text-strong">Not the right time?</span> Skip for now and finish setup later.
+    <div className="border-base bg-subtle my-4 flex items-center gap-3 rounded-lg border px-2 py-1.5">
+      <div className="bg-fg-muted h-[22px] w-1 shrink-0 rounded-full" />
+      <p className="text-fg-subtle flex-1 text-xs font-medium leading-4">
+        <span className="text-fg-base">Not the right time?</span> Skip for now and finish setup later.
       </p>
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onSkip}
-          className="border-stroke-soft text-text-sub inline-flex cursor-pointer items-center gap-0.5 rounded px-2 py-1 text-xs font-medium shadow-[0px_1px_3px_0px_rgba(14,18,27,0.12),0px_0px_0px_1px_#e1e4ea]"
+          className="border-base text-fg-subtle inline-flex cursor-pointer items-center gap-0.5 rounded px-2 py-1 text-xs font-medium shadow-[0px_1px_3px_0px_rgba(24,24,27,0.12),0px_0px_0px_1px_#e4e4e7]"
           style={{
             backgroundImage:
               'linear-gradient(180deg, transparent 30%, rgba(0,0,0,0.02) 100%), linear-gradient(90deg, #fff 0%, #fff 100%)',
@@ -97,7 +97,7 @@ function ShowAllInstructionsToggle({ expanded, onToggle }: { expanded: boolean; 
         <button
           type="button"
           onClick={onToggle}
-          className="text-text-sub hover:text-text-strong flex cursor-pointer items-center gap-1 transition-colors"
+          className="text-fg-subtle hover:text-fg-base flex cursor-pointer items-center gap-1 transition-colors"
         >
           <span className="text-label-xs font-medium">
             {expanded ? 'Hide all instructions' : 'Show all instructions'}
@@ -355,8 +355,8 @@ export function AgentsSetupPage() {
       {isAgentSetupOnboardingEnabled ? (
         <>
           <OnboardingStepHeader current={3} total={3} onBack={handleBackStep} className="mb-1 font-medium" />
-          <h1 className="text-lg font-medium leading-6 tracking-[-0.27px] text-[#232529]">{pageTitle}</h1>
-          <p className="text-text-soft mt-1 max-w-[352px] text-xs font-medium leading-4">
+          <h1 className="text-lg font-medium leading-6 tracking-[-0.27px] text-fg-base">{pageTitle}</h1>
+          <p className="text-fg-muted mt-1 max-w-[352px] text-xs font-medium leading-4">
             Connect the agent your users will talk to. Novu runs the channels.
           </p>
         </>
@@ -365,7 +365,7 @@ export function AgentsSetupPage() {
           <OnboardingStepHeader current={3} total={3} onBack={handleBackStep} />
 
           <h1 className="text-foreground text-lg font-medium tracking-[-0.27px]">{pageTitle}</h1>
-          <p className="text-text-soft mt-1 text-xs font-normal leading-4 w-1/2">
+          <p className="text-fg-muted mt-1 text-xs font-normal leading-4 w-1/2">
             Novu connects your customer facing agent to multiple communication channels.
           </p>
         </>
@@ -377,7 +377,7 @@ export function AgentsSetupPage() {
             className="absolute bottom-0 left-[22px] top-0 w-px"
             style={{
               background:
-                'linear-gradient(to bottom, transparent 0, #E1E4EA 24px, #E1E4EA calc(100% - 24px), transparent 100%)',
+                'linear-gradient(to bottom, transparent 0, #e4e4e7 24px, #e4e4e7 calc(100% - 24px), transparent 100%)',
             }}
           />
           {cliAgent && cliConnection ? (
@@ -387,7 +387,7 @@ export function AgentsSetupPage() {
               <div
                 className="absolute bottom-0 left-[22px] top-0 w-px"
                 style={{
-                  background: 'linear-gradient(to bottom, transparent 0%, #E1E4EA 10%, #E1E4EA 90%, transparent 100%)',
+                  background: 'linear-gradient(to bottom, transparent 0%, #e4e4e7 10%, #e4e4e7 90%, transparent 100%)',
                 }}
               />
               <AgentPreviewSkeleton />
@@ -416,7 +416,7 @@ export function AgentsSetupPage() {
               className="absolute bottom-0 left-[22px] top-0 w-px"
               style={{
                 background:
-                  'linear-gradient(to bottom, transparent 0, #E1E4EA 24px, #E1E4EA calc(100% - 24px), transparent 100%)',
+                  'linear-gradient(to bottom, transparent 0, #e4e4e7 24px, #e4e4e7 calc(100% - 24px), transparent 100%)',
               }}
             />
 
@@ -470,7 +470,7 @@ export function AgentsSetupPage() {
                       className="absolute bottom-0 left-[22px] top-0 w-px"
                       style={{
                         background:
-                          'linear-gradient(to bottom, transparent 0%, #E1E4EA 10%, #E1E4EA 90%, transparent 100%)',
+                          'linear-gradient(to bottom, transparent 0%, #e4e4e7 10%, #e4e4e7 90%, transparent 100%)',
                       }}
                     />
                     <ManagedAgentRecap agent={createdAgent} summary={connectSummary} hideHeader />
@@ -523,7 +523,7 @@ export function AgentsSetupPage() {
           <button
             type="button"
             onClick={handleSetupAnotherChannel}
-            className="text-text-sub hover:text-text-strong text-label-xs cursor-pointer font-medium"
+            className="text-fg-subtle hover:text-fg-base text-label-xs cursor-pointer font-medium"
           >
             Setup another channel
           </button>

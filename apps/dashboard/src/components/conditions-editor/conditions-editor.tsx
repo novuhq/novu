@@ -47,7 +47,7 @@ const controlClassnames = {
   ruleGroup: ruleGroupClassName,
   rule: ruleClassName,
   queryBuilder:
-    'queryBuilder-branches [&_.rule]:before:border-stroke-soft! [&_.rule]:after:border-stroke-soft! [&_.ruleGroup_.ruleGroup]:before:border-stroke-soft! [&_.ruleGroup_.ruleGroup]:after:border-stroke-soft!',
+    'queryBuilder-branches [&_.rule]:before:border-base! [&_.rule]:after:border-base! [&_.ruleGroup_.ruleGroup]:before:border-base! [&_.ruleGroup_.ruleGroup]:after:border-base!',
 };
 
 const translations: Partial<Translations> = {

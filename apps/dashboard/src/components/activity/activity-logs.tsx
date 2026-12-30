@@ -64,7 +64,7 @@ export function ActivityLogs({
         <div className="flex w-full flex-col items-start gap-0.5 text-left font-['Inter'] font-medium">
           <div className="flex flex-col justify-center">
             <p className="leading-[20px]">
-              <span className="text-label-sm text-text-sub"> Execution details</span>
+              <span className="text-label-sm text-fg-subtle"> Execution details</span>
             </p>
           </div>
         </div>
@@ -73,14 +73,14 @@ export function ActivityLogs({
       <Popover modal={true} open={isPopoverOpen} onOpenChange={(open) => setIsPopoverOpen(open)}>
         <PopoverContent className="w-[400px] p-0" align="center" side="left">
           <div className="flex items-center justify-between border-b border-neutral-100 p-3">
-            <h3 className="text-foreground-950 text-sm font-medium">Request payload</h3>
+            <h3 className="text-fg-base text-sm font-medium">Request payload</h3>
           </div>
         </PopoverContent>
       </Popover>
       {isMerged && (
         <motion.div {...fadeIn} className="px-3 py-3">
           <InlineToast
-            ctaClassName="text-foreground-950"
+            ctaClassName="text-fg-base"
             variant={'tip'}
             ctaLabel="View Execution"
             onCtaClick={(e) => {
@@ -106,7 +106,7 @@ export function ActivityLogs({
         <DialogContent className="flex max-h-[90vh] w-[90%] flex-col overflow-hidden p-0 [&>button.absolute.right-4.top-4]:hidden">
           <DialogHeader className="flex-none border-b border-neutral-100 p-3">
             <div className="flex items-center justify-between">
-              <DialogTitle className="text-foreground-950 text-sm font-medium">Request payload</DialogTitle>
+              <DialogTitle className="text-fg-base text-sm font-medium">Request payload</DialogTitle>
               <DialogClose asChild>
                 <CompactButton size="md" variant="ghost" icon={RiCloseFill} type="button">
                   <span className="sr-only">Close</span>

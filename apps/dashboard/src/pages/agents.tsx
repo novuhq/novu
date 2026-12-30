@@ -83,10 +83,10 @@ const PROVIDER_DEFINITIONS: ProviderDefinition[] = [
     icon: <SiWhatsapp className="size-4 shrink-0 text-[#25D366]" aria-hidden />,
   },
   { id: 'telegram', label: 'Telegram', icon: <SiTelegram className="size-4 shrink-0 text-[#229ED9]" aria-hidden /> },
-  { id: 'email', label: 'Email', icon: <RiMailLine className="size-4 shrink-0 text-text-sub" aria-hidden /> },
+  { id: 'email', label: 'Email', icon: <RiMailLine className="size-4 shrink-0 text-fg-subtle" aria-hidden /> },
   { id: 'zoom', label: 'Zoom', icon: <SiZoom className="size-4 shrink-0 text-[#0B5CFF]" aria-hidden /> },
-  { id: 'linear', label: 'Linear', icon: <SiLinear className="text-text-strong size-4 shrink-0" aria-hidden /> },
-  { id: 'github', label: 'GitHub', icon: <SiGithub className="text-text-strong size-4 shrink-0" aria-hidden /> },
+  { id: 'linear', label: 'Linear', icon: <SiLinear className="text-fg-base size-4 shrink-0" aria-hidden /> },
+  { id: 'github', label: 'GitHub', icon: <SiGithub className="text-fg-base size-4 shrink-0" aria-hidden /> },
   {
     id: 'imessages',
     label: 'iMessages',
@@ -113,7 +113,7 @@ const PROVIDER_DEFINITIONS: ProviderDefinition[] = [
     label: 'FB Messenger',
     icon: <SiMessenger className="size-4 shrink-0 text-[#006AFF]" aria-hidden />,
   },
-  { id: 'other', label: 'Other', icon: <RiMoreLine className="size-4 shrink-0 text-text-sub" aria-hidden /> },
+  { id: 'other', label: 'Other', icon: <RiMoreLine className="size-4 shrink-0 text-fg-subtle" aria-hidden /> },
 ];
 
 type AgentsEarlyAccessDialogProps = {
@@ -234,16 +234,16 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="border-stroke-soft max-w-[440px] gap-0 overflow-visible rounded-xl border p-0 shadow-xl"
+        className="border-base max-w-[440px] gap-0 overflow-visible rounded-xl border p-0 shadow-xl"
         hideCloseButton
       >
-        <div className="bg-bg-weak flex flex-col gap-3 p-4">
+        <div className="bg-subtle flex flex-col gap-3 p-4">
           <div className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <DialogTitle className="text-text-strong text-[16px] font-medium leading-6 tracking-tight">
+              <DialogTitle className="text-fg-base text-[16px] font-medium leading-6 tracking-tight">
                 Request early access
               </DialogTitle>
-              <DialogDescription className="text-text-soft text-label-xs leading-4">
+              <DialogDescription className="text-fg-muted text-label-xs leading-4">
                 Tell us about your use case and we&apos;ll reach out when your account is enabled.
               </DialogDescription>
             </div>
@@ -256,10 +256,10 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div className="border-stroke-soft bg-background border-y">
+          <div className="border-base bg-base border-y">
             <div className="flex flex-col gap-5 p-4">
               <div className="flex flex-col gap-1">
-                <label htmlFor={agentRunFieldId} className="text-text-strong text-label-xs font-medium">
+                <label htmlFor={agentRunFieldId} className="text-fg-base text-label-xs font-medium">
                   How does your agent run today?
                 </label>
                 <Select value={agentRun} onValueChange={(v) => setAgentRun(v as AgentRunValue)}>
@@ -277,7 +277,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
               </div>
 
               <div className="flex flex-col gap-1">
-                <span className="text-text-strong text-label-xs font-medium" id={providersLabelId}>
+                <span className="text-fg-base text-label-xs font-medium" id={providersLabelId}>
                   What providers do you plan to use?
                 </span>
                 <Popover open={providerMenuOpen} onOpenChange={setProviderMenuOpen} modal={false}>
@@ -285,22 +285,22 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
                     <button
                       type="button"
                       className={cn(
-                        'border-stroke-soft bg-bg-white shadow-xs flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border px-1 py-1 text-left ring-inset',
-                        formErrors.providers && 'border-destructive ring-error-base ring-1'
+                        'border-base bg-base shadow-xs flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border px-1 py-1 text-left ring-inset',
+                        formErrors.providers && 'border-error ring-error-base ring-1'
                       )}
                       aria-invalid={formErrors.providers ? true : undefined}
                       aria-labelledby={providersLabelId}
                     >
                       {selectedProvidersOrdered.length === 0 && (
-                        <span className="text-text-soft px-1 py-0.5 text-label-xs">Select providers</span>
+                        <span className="text-fg-muted px-1 py-0.5 text-label-xs">Select providers</span>
                       )}
                       {selectedProvidersOrdered.map((p) => (
                         <TagRoot
                           key={p.id}
                           variant="gray"
                           className={cn(
-                            'text-text-strong border-stroke-soft h-auto min-h-5 gap-1 rounded border bg-bg-weak-50 px-1 py-0.5',
-                            'ring-0 hover:bg-bg-white-0 hover:ring-1 hover:ring-inset hover:ring-stroke-soft'
+                            'text-fg-base border-base h-auto min-h-5 gap-1 rounded border bg-bg-weak-50 px-1 py-0.5',
+                            'ring-0 hover:bg-bg-white-0 hover:ring-1 hover:ring-inset hover:ring-border-base'
                           )}
                         >
                           <TagIcon
@@ -319,12 +319,12 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
                           />
                         </TagRoot>
                       ))}
-                      <CaretSortIcon className="text-text-soft ml-auto size-3 shrink-0 opacity-50" aria-hidden />
+                      <CaretSortIcon className="text-fg-muted ml-auto size-3 shrink-0 opacity-50" aria-hidden />
                     </button>
                   </PopoverTrigger>
                   <PopoverContent
                     portal={false}
-                    className="border-stroke-soft z-60 w-(--radix-popover-trigger-width) p-1"
+                    className="border-base z-60 w-(--radix-popover-trigger-width) p-1"
                     align="start"
                     sideOffset={4}
                     collisionPadding={8}
@@ -338,13 +338,13 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
                             key={p.id}
                             type="button"
                             className={cn(
-                              'hover:bg-bg-weak flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-label-xs',
-                              isSelected && 'bg-bg-weak'
+                              'hover:bg-subtle flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-label-xs',
+                              isSelected && 'bg-subtle'
                             )}
                             onClick={() => toggleProvider(p.id)}
                           >
                             <span className="flex size-4 shrink-0 items-center justify-center">{p.icon}</span>
-                            <span className="text-text-strong flex-1">{p.label}</span>
+                            <span className="text-fg-base flex-1">{p.label}</span>
                             {isSelected ? (
                               <RiCheckLine className="text-primary-base size-4 shrink-0" aria-hidden />
                             ) : (
@@ -366,7 +366,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
               <Separator variant="line" />
 
               <div className="flex flex-col gap-1">
-                <label htmlFor={descriptionFieldId} className="text-text-strong text-label-xs font-medium">
+                <label htmlFor={descriptionFieldId} className="text-fg-base text-label-xs font-medium">
                   What does your agent do?
                 </label>
                 <Textarea
@@ -428,7 +428,7 @@ export function AgentsPage() {
       ) : null}
       <DashboardLayout
         headerStartItems={
-          <h1 className="text-foreground-950 flex items-center gap-1">
+          <h1 className="text-fg-base flex items-center gap-1">
             Agents{' '}
             <Badge color="gray" size="sm" variant="lighter">
               BETA

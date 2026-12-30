@@ -12,10 +12,10 @@ const LabelRoot = React.forwardRef<
     <LabelPrimitives.Root
       ref={forwardedRef}
       className={cn(
-        'text-label-xs text-text-strong group cursor-pointer',
+        'text-label-xs text-fg-base group cursor-pointer',
         'flex items-center gap-[2px]',
         // disabled
-        'aria-disabled:text-text-disabled',
+        'aria-disabled:text-fg-disabled',
         className
       )}
       aria-disabled={disabled}
@@ -45,9 +45,9 @@ function LabelSub({ children, className, ...rest }: React.HTMLAttributes<HTMLSpa
   return (
     <span
       className={cn(
-        'text-paragraph-xs text-text-sub',
+        'text-paragraph-xs text-fg-subtle',
         // disabled
-        'group-aria-disabled:text-text-disabled',
+        'group-aria-disabled:text-fg-disabled',
         className
       )}
       {...rest}

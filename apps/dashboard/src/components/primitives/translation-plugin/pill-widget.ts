@@ -34,9 +34,9 @@ export class TranslationPillWidget extends WidgetType {
 
   private createPillStyles(): CSSProperties {
     return {
-      backgroundColor: 'hsl(var(--bg-white))',
+      backgroundColor: 'hsl(var(--bg-base))',
       color: 'inherit',
-      border: '1px solid hsl(var(--stroke-soft))',
+      border: '1px solid hsl(var(--border-base))',
       borderRadius: 'var(--radius)',
       gap: '0.25rem',
       padding: '1px 6px',
@@ -69,7 +69,7 @@ export class TranslationPillWidget extends WidgetType {
   private createContentStyles(): CSSProperties {
     return {
       lineHeight: '1.2',
-      color: 'hsl(var(--text-sub))',
+      color: 'hsl(var(--fg-subtle))',
       maxWidth: '24ch',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
@@ -154,7 +154,7 @@ export class TranslationPillWidget extends WidgetType {
         }, 150);
       }
 
-      span.style.backgroundColor = 'hsl(var(--bg-white))';
+      span.style.backgroundColor = 'hsl(var(--bg-base))';
     });
 
     return span;
@@ -174,11 +174,11 @@ export class TranslationPillWidget extends WidgetType {
   private renderTooltip({ parent, content, type }: { parent: HTMLElement; content: string; type: 'error' }) {
     const tooltip = document.createElement('div');
     tooltip.className =
-      'border-bg-soft bg-bg-weak border p-0.5 shadow-sm rounded-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2';
+      'border-neutral-200 bg-subtle border p-0.5 shadow-sm rounded-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2';
     tooltip.setAttribute('data-state', 'closed');
 
     const innerContainer = document.createElement('div');
-    innerContainer.className = 'border-stroke-soft/70 text-label-2xs rounded-sm border bg-white p-1';
+    innerContainer.className = 'border-base/70 text-label-2xs rounded-sm border bg-white p-1';
     tooltip.appendChild(innerContainer);
 
     tooltip.style.position = 'fixed';

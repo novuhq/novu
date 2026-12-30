@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { hasOwn, type OverrideContentSource, type OverrideValues } from './override-source';
 
 export const PREVIEW_PANEL_CLASS =
-  'bg-neutral-alpha-50 text-foreground-950 min-h-16 overflow-auto rounded-md border border-neutral-100 p-2 font-mono text-[11px] leading-4 [scrollbar-gutter:stable]';
+  'bg-neutral-alpha-50 text-fg-base min-h-16 overflow-auto rounded-md border border-neutral-100 p-2 font-mono text-[11px] leading-4 [scrollbar-gutter:stable]';
 
 export const PROVIDER_OVERRIDES_DOCS_URL =
   'https://docs.novu.co/platform/integrations/trigger-overrides#provider-overrides';

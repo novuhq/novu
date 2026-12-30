@@ -30,7 +30,7 @@ const TONE_STYLES: Record<CopilotResultTone, string> = {
   success: 'bg-success-base/10 text-success-base',
   warning: 'bg-warning-base/10 text-warning-base',
   error: 'bg-error-base/10 text-error-base',
-  neutral: 'bg-bg-weak text-text-sub',
+  neutral: 'bg-subtle text-fg-subtle',
 };
 
 const CHECK_STATUS: Record<
@@ -50,7 +50,7 @@ const COMPACT_NUMBER = new Intl.NumberFormat('en', { notation: 'compact' });
 const LINK_BUTTON = buttonVariants({ variant: 'secondary', mode: 'outline', size: '2xs' }).root;
 
 const ROW_FOCUS =
-  'outline-none focus-visible:bg-bg-weak focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-stroke-strong';
+  'outline-none focus-visible:bg-subtle focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-neutral-950';
 
 type ResultActions = {
   canAsk: boolean;
@@ -89,13 +89,13 @@ function ResultCardShell({ title, meta, children }: { title: string; meta?: stri
     <section
       aria-label={title}
       // `overflow-hidden` would otherwise let the thread's scrolling column shrink the card.
-      className="flex shrink-0 flex-col overflow-hidden rounded-lg border border-stroke-soft bg-bg-white shadow-xs"
+      className="flex shrink-0 flex-col overflow-hidden rounded-lg border border-base bg-base shadow-xs"
     >
-      <header className="flex items-center gap-2 border-b border-stroke-weak bg-bg-weak px-3 py-2">
-        <p title={title} className="min-w-0 flex-1 truncate text-xs font-medium leading-4 text-text-strong">
+      <header className="flex items-center gap-2 border-b border-neutral-100 bg-subtle px-3 py-2">
+        <p title={title} className="min-w-0 flex-1 truncate text-xs font-medium leading-4 text-fg-base">
           {title}
         </p>
-        {meta && <span className="shrink-0 text-xs leading-4 text-text-soft">{meta}</span>}
+        {meta && <span className="shrink-0 text-xs leading-4 text-fg-muted">{meta}</span>}
       </header>
       {children}
     </section>
@@ -115,8 +115,8 @@ function ListRow({ item, actions }: { item: CopilotResultListItem; actions: Resu
   const content = (
     <>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-xs font-medium leading-4 text-text-strong">{item.title}</span>
-        {item.description && <span className="truncate text-xs leading-4 text-text-soft">{item.description}</span>}
+        <span className="truncate text-xs font-medium leading-4 text-fg-base">{item.title}</span>
+        {item.description && <span className="truncate text-xs leading-4 text-fg-muted">{item.description}</span>}
       </span>
       {item.status && <StatusBadge status={item.status} />}
     </>
@@ -132,13 +132,13 @@ function ListRow({ item, actions }: { item: CopilotResultListItem; actions: Resu
           disabled={!actions.canAsk}
           onClick={() => actions.ask(ask)}
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-left hover:bg-bg-weak disabled:cursor-not-allowed disabled:opacity-60',
+            'flex min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-left hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60',
             href ? 'pr-1' : 'pr-2.5',
             ROW_FOCUS
           )}
         >
           {content}
-          <RiArrowRightSLine className="size-3.5 shrink-0 text-text-soft" aria-hidden />
+          <RiArrowRightSLine className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
         </button>
         {href && (
           <a
@@ -147,7 +147,7 @@ function ListRow({ item, actions }: { item: CopilotResultListItem; actions: Resu
             title={`Open ${item.title}`}
             onClick={(event) => actions.open(event, href)}
             className={cn(
-              'flex self-stretch items-center px-2.5 text-text-soft hover:bg-bg-weak hover:text-text-sub',
+              'flex self-stretch items-center px-2.5 text-fg-muted hover:bg-subtle hover:text-fg-subtle',
               ROW_FOCUS
             )}
           >
@@ -164,10 +164,10 @@ function ListRow({ item, actions }: { item: CopilotResultListItem; actions: Resu
         <a
           href={href}
           onClick={(event) => actions.open(event, href)}
-          className={cn('flex items-center gap-2 py-2 pl-3 pr-2.5 hover:bg-bg-weak', ROW_FOCUS)}
+          className={cn('flex items-center gap-2 py-2 pl-3 pr-2.5 hover:bg-subtle', ROW_FOCUS)}
         >
           {content}
-          <RiArrowRightUpLine className="size-3.5 shrink-0 text-text-soft" aria-hidden />
+          <RiArrowRightUpLine className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
         </a>
       </li>
     );
@@ -181,7 +181,7 @@ function ListCard({ card }: { card: CopilotResultListCard }) {
 
   return (
     <ResultCardShell title={card.title}>
-      <ul className="flex flex-col divide-y divide-stroke-weak">
+      <ul className="flex flex-col divide-y divide-neutral-100">
         {card.items.map((item, index) => (
           <ListRow key={`${item.title}:${index}`} item={item} actions={actions} />
         ))}
@@ -229,7 +229,7 @@ function ChecklistCard({ card }: { card: CopilotResultChecklistCard }) {
 
   return (
     <ResultCardShell title={card.title} meta={`${passing} of ${card.items.length} pass`}>
-      <ul className="flex flex-col divide-y divide-stroke-weak">
+      <ul className="flex flex-col divide-y divide-neutral-100">
         {card.items.map((item, index) => {
           const status = CHECK_STATUS[item.status];
           const Icon = status.icon;
@@ -238,8 +238,8 @@ function ChecklistCard({ card }: { card: CopilotResultChecklistCard }) {
             <li key={`${item.label}:${index}`} className="flex items-start gap-2 py-2 pl-3 pr-2.5">
               <Icon className={cn('mt-px size-3.5 shrink-0', status.className)} aria-label={status.label} />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-xs font-medium leading-4 text-text-strong">{item.label}</span>
-                {item.description && <span className="text-xs leading-4 text-text-soft">{item.description}</span>}
+                <span className="text-xs font-medium leading-4 text-fg-base">{item.label}</span>
+                {item.description && <span className="text-xs leading-4 text-fg-muted">{item.description}</span>}
               </span>
               {item.fix && <FixButton fix={item.fix} actions={actions} />}
             </li>
@@ -258,7 +258,7 @@ function ChartCard({ card }: { card: CopilotResultChartCard }) {
     category,
     ...Object.fromEntries(card.series.map((series, index) => [`s${index}`, series.values[categoryIndex]])),
   }));
-  const tick = { fill: 'hsl(var(--text-soft))', fontSize: 10 };
+  const tick = { fill: 'hsl(var(--fg-muted))', fontSize: 10 };
   const isBar = card.chart === 'bar';
   // A bar names every category, cut to fit; a line over time skips labels that would overlap.
   const maxLabelLength = Math.max(4, Math.floor(48 / card.categories.length));
@@ -266,7 +266,7 @@ function ChartCard({ card }: { card: CopilotResultChartCard }) {
     isBar && value.length > maxLabelLength ? `${value.slice(0, maxLabelLength - 1)}…` : value;
   // An array, not a fragment: Recharts finds its axes among the chart's direct children.
   const axes = [
-    <CartesianGrid key="grid" vertical={false} strokeDasharray="3 3" stroke="hsl(var(--stroke-soft))" />,
+    <CartesianGrid key="grid" vertical={false} strokeDasharray="3 3" stroke="hsl(var(--border-base))" />,
     <XAxis
       key="x"
       dataKey="category"
@@ -329,7 +329,7 @@ function ChartCard({ card }: { card: CopilotResultChartCard }) {
         {card.series.length > 1 && (
           <div className="flex flex-wrap gap-x-3 gap-y-1 pl-2">
             {card.series.map((series, index) => (
-              <span key={`s${index}`} className="flex items-center gap-1 text-[10px] leading-4 text-text-sub">
+              <span key={`s${index}`} className="flex items-center gap-1 text-[10px] leading-4 text-fg-subtle">
                 <span aria-hidden className="size-2 rounded-sm" style={{ backgroundColor: SERIES_COLORS[index] }} />
                 {series.name}
               </span>

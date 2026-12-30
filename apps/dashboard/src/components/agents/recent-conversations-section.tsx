@@ -34,15 +34,15 @@ export function RecentConversationsSection({ agent }: RecentConversationsSection
     : undefined;
 
   return (
-    <div className="bg-bg-weak flex flex-col rounded-[10px] p-1">
+    <div className="bg-subtle flex flex-col rounded-[10px] p-1">
       <div className="flex items-center justify-between px-2 pt-1 pb-1.5">
-        <span className="text-text-soft font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
+        <span className="text-fg-muted font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
           Recent conversations
         </span>
         {IS_CLOUD && conversationsPath ? (
           <Link
             to={conversationsPath}
-            className="text-text-sub hover:text-text-strong text-label-xs flex items-center gap-0.5 rounded-lg p-0 font-medium transition-colors"
+            className="text-fg-subtle hover:text-fg-base text-label-xs flex items-center gap-0.5 rounded-lg p-0 font-medium transition-colors"
           >
             View all
             <RiArrowRightLine className="size-4" />
@@ -50,7 +50,7 @@ export function RecentConversationsSection({ agent }: RecentConversationsSection
         ) : null}
       </div>
 
-      <div className="bg-bg-white flex h-[300px] flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
+      <div className="bg-base flex h-[300px] flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
         {!IS_SELF_HOSTED_CE ? (
           <RecentConversationsContent agent={agent} onSelectConversation={setActiveConversationId} />
         ) : (
@@ -89,7 +89,7 @@ function RecentConversationsContent({ agent, onSelectConversation }: RecentConve
   if (isError) {
     return (
       <div className="flex flex-1 items-center justify-center px-4 text-center">
-        <p className="text-text-soft text-label-xs max-w-[320px] font-medium leading-4">
+        <p className="text-fg-muted text-label-xs max-w-[320px] font-medium leading-4">
           We couldn't load recent conversations. Please try again in a moment.
         </p>
       </div>
@@ -99,7 +99,7 @@ function RecentConversationsContent({ agent, onSelectConversation }: RecentConve
   if (conversations.length === 0) {
     return (
       <div className="flex flex-1 items-center justify-center px-4 text-center">
-        <p className="text-text-soft text-label-xs max-w-[320px] font-medium leading-4">
+        <p className="text-fg-muted text-label-xs max-w-[320px] font-medium leading-4">
           No conversations yet. Once this agent starts replying to messages, they'll show up here.
         </p>
       </div>
@@ -107,7 +107,7 @@ function RecentConversationsContent({ agent, onSelectConversation }: RecentConve
   }
 
   return (
-    <ul className="flex flex-1 flex-col divide-y divide-stroke-soft overflow-auto">
+    <ul className="flex flex-1 flex-col divide-y divide-base overflow-auto">
       {conversations.map((conversation) => (
         <li key={conversation._id}>
           <RecentConversationItem conversation={conversation} onSelect={onSelectConversation} />
@@ -146,14 +146,14 @@ function RecentConversationItem({ conversation, onSelect }: RecentConversationIt
         </div>
         <ConversationLastActivity
           conversation={conversation}
-          className="text-text-soft font-code shrink-0 text-[11px] leading-normal"
+          className="text-fg-muted font-code shrink-0 text-[11px] leading-normal"
         />
       </div>
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1">
-          <RiRobot2Line className="text-text-soft size-4 shrink-0" />
-          <span className="text-text-soft font-code truncate text-xs font-medium tracking-tight">
+          <RiRobot2Line className="text-fg-muted size-4 shrink-0" />
+          <span className="text-fg-muted font-code truncate text-xs font-medium tracking-tight">
             {getAgentName(conversation)}
           </span>
         </div>
@@ -161,7 +161,7 @@ function RecentConversationItem({ conversation, onSelect }: RecentConversationIt
           {subscriberChip && (
             <>
               <SubscriberChip chip={subscriberChip} />
-              <span className="text-text-soft font-code text-[11px] leading-normal">•</span>
+              <span className="text-fg-muted font-code text-[11px] leading-normal">•</span>
             </>
           )}
           <ConversationStatusBadge status={conversation.status} />
@@ -173,7 +173,7 @@ function RecentConversationItem({ conversation, onSelect }: RecentConversationIt
 
 function RecentConversationsSkeleton() {
   return (
-    <ul className="flex flex-1 flex-col divide-y divide-stroke-soft">
+    <ul className="flex flex-1 flex-col divide-y divide-base">
       {Array.from({ length: RECENT_CONVERSATIONS_DISPLAY_LIMIT }, (_, index) => (
         <li key={`skeleton-${index}`} className="flex flex-col gap-1.5 px-3 py-2">
           <div className="flex items-center justify-between">

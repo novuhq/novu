@@ -6,7 +6,7 @@ const TONE_STYLE: Record<StatusTone, { halo: string; dot: string }> = {
   success: { halo: 'bg-success/15', dot: 'bg-success' },
   error: { halo: 'bg-error-base/15', dot: 'bg-error-base' },
   warning: { halo: 'bg-warning/15', dot: 'bg-warning' },
-  neutral: { halo: 'bg-neutral-alpha-100', dot: 'bg-text-soft' },
+  neutral: { halo: 'bg-neutral-alpha-100', dot: 'bg-fg-muted' },
 };
 
 /** A small dot in a soft halo of the same colour, for an integration's status. */

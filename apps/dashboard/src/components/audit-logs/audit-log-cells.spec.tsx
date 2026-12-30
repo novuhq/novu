@@ -115,7 +115,7 @@ describe('audit log cells', () => {
 
     expect(html).toMatch(/<s [^>]*>Arthur Taylor<\/s>/);
     expect(html).not.toContain('>AT<');
-    expect(html).toContain('bg-bg-weak');
+    expect(html).toContain('bg-subtle');
     expect(html).not.toContain('Former member');
     expect(html).toContain('via CLI');
   });

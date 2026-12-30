@@ -59,20 +59,20 @@ export function ConversationTableRow({ conversation, isSelected, onClick }: Conv
             </div>
             <ConversationLastActivity
               conversation={conversation}
-              className="text-text-soft font-code shrink-0 text-[11px] leading-normal"
+              className="text-fg-muted font-code shrink-0 text-[11px] leading-normal"
             />
           </div>
 
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1">
-              <RiRobot2Line className="text-text-soft size-4 shrink-0" />
-              <span className="text-text-soft font-code text-xs font-medium tracking-tight">{agentName}</span>
+              <RiRobot2Line className="text-fg-muted size-4 shrink-0" />
+              <span className="text-fg-muted font-code text-xs font-medium tracking-tight">{agentName}</span>
             </div>
             <div className="flex items-center gap-1">
               {subscriberChip && (
                 <>
                   <SubscriberChip chip={subscriberChip} />
-                  <span className="text-text-soft font-code text-[11px] leading-normal">•</span>
+                  <span className="text-fg-muted font-code text-[11px] leading-normal">•</span>
                 </>
               )}
               <ConversationStatusBadge status={conversation.status} />

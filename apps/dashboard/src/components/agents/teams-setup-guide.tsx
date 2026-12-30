@@ -71,16 +71,16 @@ function buildOAuthCallbackUrl(): string {
 function RedirectUriSection({ redirectUri }: { redirectUri: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-text-sub text-label-xs font-medium leading-5">OAuth callback URL</p>
-      <div className="border-stroke-soft bg-bg-white flex h-7 items-center overflow-hidden rounded-md border shadow-xs">
+      <p className="text-fg-subtle text-label-xs font-medium leading-5">OAuth callback URL</p>
+      <div className="border-base bg-base flex h-7 items-center overflow-hidden rounded-md border shadow-xs">
         <input
           type="text"
           readOnly
           value={redirectUri}
           aria-label="OAuth callback URL"
-          className="text-text-soft min-w-0 flex-1 truncate bg-transparent px-2 font-mono text-[12px] leading-4 outline-none"
+          className="text-fg-muted min-w-0 flex-1 truncate bg-transparent px-2 font-mono text-[12px] leading-4 outline-none"
         />
-        <CopyButton valueToCopy={redirectUri} size="xs" className="shrink-0 border-l border-stroke-soft" />
+        <CopyButton valueToCopy={redirectUri} size="xs" className="shrink-0 border-l border-base" />
       </div>
     </div>
   );
@@ -89,16 +89,16 @@ function RedirectUriSection({ redirectUri }: { redirectUri: string }) {
 function WebhookEndpointSection({ webhookUrl }: { webhookUrl: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-text-sub text-label-xs font-medium leading-5">Messaging endpoint (webhook URL)</p>
-      <div className="border-stroke-soft bg-bg-white flex h-7 items-center overflow-hidden rounded-md border shadow-xs">
+      <p className="text-fg-subtle text-label-xs font-medium leading-5">Messaging endpoint (webhook URL)</p>
+      <div className="border-base bg-base flex h-7 items-center overflow-hidden rounded-md border shadow-xs">
         <input
           type="text"
           readOnly
           value={webhookUrl}
           aria-label="Messaging endpoint URL"
-          className="text-text-soft min-w-0 flex-1 truncate bg-transparent px-2 font-mono text-[12px] leading-4 outline-none"
+          className="text-fg-muted min-w-0 flex-1 truncate bg-transparent px-2 font-mono text-[12px] leading-4 outline-none"
         />
-        <CopyButton valueToCopy={webhookUrl} size="xs" className="shrink-0 border-l border-stroke-soft" />
+        <CopyButton valueToCopy={webhookUrl} size="xs" className="shrink-0 border-l border-base" />
       </div>
     </div>
   );
@@ -112,7 +112,7 @@ function ManifestPreview({ manifestJson }: { manifestJson: string }) {
       <button
         type="button"
         aria-expanded={open}
-        className="text-text-sub hover:text-text-strong flex items-center gap-1 self-start transition-colors"
+        className="text-fg-subtle hover:text-fg-base flex items-center gap-1 self-start transition-colors"
         onClick={() => setOpen((v) => !v)}
       >
         <RiArrowDownSLine className={cn('size-3.5 transition-transform duration-200', open && 'rotate-180')} />
@@ -144,7 +144,7 @@ function ManualBotDeployFallback({ webhookUrl }: { webhookUrl: string }) {
       <button
         type="button"
         aria-expanded={open}
-        className="text-text-sub hover:text-text-strong flex items-center gap-1 self-start transition-colors"
+        className="text-fg-subtle hover:text-fg-base flex items-center gap-1 self-start transition-colors"
         onClick={() => setOpen((v) => !v)}
       >
         <RiArrowDownSLine className={cn('size-3.5 transition-transform duration-200', open && 'rotate-180')} />
@@ -162,9 +162,9 @@ function ManualBotDeployFallback({ webhookUrl }: { webhookUrl: string }) {
             transition={{ duration: 0.2, ease: 'easeInOut' }}
             className="min-w-0 overflow-hidden"
           >
-            <div className="border-stroke-soft bg-bg-weak flex flex-col gap-3 rounded-lg border p-4">
-              <p className="text-text-sub text-label-xs font-medium">Manual Azure Bot deployment</p>
-              <ol className="text-text-sub flex flex-col gap-1.5 pl-4 text-[12px] leading-5 [list-style:decimal]">
+            <div className="border-base bg-subtle flex flex-col gap-3 rounded-lg border p-4">
+              <p className="text-fg-subtle text-label-xs font-medium">Manual Azure Bot deployment</p>
+              <ol className="text-fg-subtle flex flex-col gap-1.5 pl-4 text-[12px] leading-5 [list-style:decimal]">
                 <li>
                   Go to the{' '}
                   <a
@@ -224,7 +224,7 @@ function ManualBotDeployFallback({ webhookUrl }: { webhookUrl: string }) {
               </ol>
               <WebhookEndpointSection webhookUrl={webhookUrl} />
               <ol
-                className="text-text-sub flex flex-col gap-1.5 pl-4 text-[12px] leading-5 [list-style:decimal]"
+                className="text-fg-subtle flex flex-col gap-1.5 pl-4 text-[12px] leading-5 [list-style:decimal]"
                 start={7}
               >
                 <li>
@@ -261,16 +261,16 @@ const CHECKPOINT_LABELS: Record<keyof Omit<MsTeamsHealthCheckResult, 'allReady'>
 function CheckpointRow({ label, status }: { label: string; status: HealthCheckStatus }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="flex size-5 shrink-0 items-center justify-center rounded-full border border-stroke-soft bg-bg-weak">
+      <div className="flex size-5 shrink-0 items-center justify-center rounded-full border border-base bg-subtle">
         {status === 'ready' && <RiCheckLine className="size-3 text-success-base" />}
-        {status === 'pending' && <RiLoader4Line className="size-3 animate-spin text-text-sub" />}
+        {status === 'pending' && <RiLoader4Line className="size-3 animate-spin text-fg-subtle" />}
         {status === 'failed' && <RiCloseLine className="size-3 text-error-base" />}
       </div>
       <span
         className={cn(
           'text-label-xs',
-          status === 'ready' && 'text-text-strong',
-          status === 'pending' && 'text-text-sub',
+          status === 'ready' && 'text-fg-base',
+          status === 'pending' && 'text-fg-subtle',
           status === 'failed' && 'text-error-base'
         )}
       >
@@ -339,14 +339,14 @@ function HealthCheckView({ integrationId, waitingForSetup, onReady, compact = fa
   return (
     <div className={cn('flex flex-col', compact ? 'w-[260px] gap-2.5' : 'gap-4')}>
       {!compact && (
-        <p className="text-text-sub text-paragraph-sm">
+        <p className="text-fg-subtle text-paragraph-sm">
           {waitingForSetup
             ? 'Complete authorization in the popup window. Teams readiness will be verified once setup finishes.'
             : 'Verifying that the Teams app, bot credentials, and permissions are ready. This usually takes 1–3 minutes; permissions can take up to 60 minutes to propagate.'}
         </p>
       )}
 
-      <div className="flex flex-col gap-2.5 rounded-lg border border-stroke-soft bg-bg-weak p-4">
+      <div className="flex flex-col gap-2.5 rounded-lg border border-base bg-subtle p-4">
         {checkpoints.map(({ key, label, status: s }) => (
           <CheckpointRow key={key} label={label} status={s} />
         ))}
@@ -500,7 +500,7 @@ function ConnectAndLinkSection({
       />
 
       {isPollingEndpoint && (
-        <p className="text-text-soft flex items-center gap-1.5 text-label-xs">
+        <p className="text-fg-muted flex items-center gap-1.5 text-label-xs">
           <RiLoader4Line className="size-3 shrink-0 animate-spin" aria-hidden />
           Verifying user link…
         </p>
@@ -928,7 +928,7 @@ export function TeamsSetupGuide({
           isExistingManualSetup ? (
             <SetupButton onClick={() => setSetupMode('manual')}>Continue manual setup</SetupButton>
           ) : initialCheckLoading ? (
-            <p className="text-text-soft flex items-center gap-1.5 text-label-xs">
+            <p className="text-fg-muted flex items-center gap-1.5 text-label-xs">
               <RiLoader4Line className="size-3 shrink-0 animate-spin" aria-hidden />
               Checking Teams readiness…
             </p>
@@ -955,11 +955,11 @@ export function TeamsSetupGuide({
         title="Add the bot to Microsoft Teams"
         description={
           <ol className="flex flex-col gap-1.5 pl-4 [list-style:decimal]">
-            <li className="text-paragraph-xs text-text-sub">
+            <li className="text-paragraph-xs text-fg-subtle">
               Click <strong>Download app package</strong> on the right to save the{' '}
               <code className="font-code text-[11px]">.zip</code> file.
             </li>
-            <li className="text-paragraph-xs text-text-sub">
+            <li className="text-paragraph-xs text-fg-subtle">
               Open{' '}
               <a
                 href="https://teams.microsoft.com"
@@ -971,16 +971,16 @@ export function TeamsSetupGuide({
               </a>
               .
             </li>
-            <li className="text-paragraph-xs text-text-sub">
+            <li className="text-paragraph-xs text-fg-subtle">
               Click <strong>Apps</strong> in the left sidebar.
             </li>
-            <li className="text-paragraph-xs text-text-sub">
+            <li className="text-paragraph-xs text-fg-subtle">
               Click <strong>Manage your apps</strong> at the bottom of the panel.
             </li>
-            <li className="text-paragraph-xs text-text-sub">
+            <li className="text-paragraph-xs text-fg-subtle">
               Click <strong>Upload an app</strong>, then select <strong>Upload a custom app</strong>.
             </li>
-            <li className="text-paragraph-xs text-text-sub">
+            <li className="text-paragraph-xs text-fg-subtle">
               Choose the downloaded <code className="font-code text-[11px]">.zip</code> file, then click{' '}
               <strong>Add</strong> in the app modal.
             </li>
@@ -1046,8 +1046,8 @@ export function TeamsSetupGuide({
             ) : (
               <>
                 <SetupButton disabled>{`Connect ${agent.name} ↗`}</SetupButton>
-                {!hasCredentials && <p className="text-text-soft text-label-xs">Complete step {base} first.</p>}
-                {healthGateActive && <p className="text-text-soft text-label-xs">Waiting for Teams readiness.</p>}
+                {!hasCredentials && <p className="text-fg-muted text-label-xs">Complete step {base} first.</p>}
+                {healthGateActive && <p className="text-fg-muted text-label-xs">Waiting for Teams readiness.</p>}
               </>
             )}
           </div>
@@ -1166,7 +1166,7 @@ export function TeamsSetupGuide({
               <ul className="mt-1.5 flex flex-col gap-1 pl-4 [list-style:disc]">
                 <li>
                   <code className="font-code text-[11px]">TeamsAppInstallation.ReadWriteSelfForTeam.All</code>
-                  <span className="text-text-soft">
+                  <span className="text-fg-muted">
                     {' '}
                     Lets the bot install itself into Teams channels automatically. Without it, users must add the bot to
                     each channel manually.
@@ -1174,7 +1174,7 @@ export function TeamsSetupGuide({
                 </li>
                 <li>
                   <code className="font-code text-[11px]">TeamsAppInstallation.ReadWriteSelfForUser.All</code>
-                  <span className="text-text-soft">
+                  <span className="text-fg-muted">
                     {' '}
                     Lets the bot install itself for individual users automatically. Without it, users must manually
                     install the bot before they can receive direct messages.
@@ -1182,7 +1182,7 @@ export function TeamsSetupGuide({
                 </li>
                 <li>
                   <code className="font-code text-[11px]">Files.ReadWrite.All</code>
-                  <span className="text-text-soft">
+                  <span className="text-fg-muted">
                     {' '}
                     Lets workflow chat steps send files. Novu stores each file in the channel's SharePoint folder or the
                     recipient's OneDrive. Without it, messages still arrive, but without their files.
@@ -1193,7 +1193,7 @@ export function TeamsSetupGuide({
             <li>
               Back on the API permissions page, click <strong>Grant admin consent for [your organization]</strong> and
               confirm when prompted.{' '}
-              <span className="text-text-soft">
+              <span className="text-fg-muted">
                 (Requires Global Admin or Privileged Role Administrator rights. Ask your IT admin if you don't see this
                 button.)
               </span>
@@ -1292,7 +1292,7 @@ export function TeamsSetupGuide({
               {isDeploying ? 'Opening Azure Portal…' : 'Deploy to Azure'}
             </SetupButton>
             {!hasCredentials && (
-              <p className="text-text-soft text-label-xs">Configure credentials in step {base + 2} first.</p>
+              <p className="text-fg-muted text-label-xs">Configure credentials in step {base + 2} first.</p>
             )}
             {hasDeployedBot && <CheckpointRow label="Azure Bot deployment initiated" status="ready" />}
           </div>
@@ -1320,7 +1320,7 @@ export function TeamsSetupGuide({
               <code className="font-code text-[11px]">.zip</code> file to your computer.
             </li>
             <li>
-              <span className="text-text-soft">
+              <span className="text-fg-muted">
                 (For production) Unzip the file and replace <code className="font-code text-[11px]">color.png</code>{' '}
                 (192×192 px) and <code className="font-code text-[11px]">outline.png</code> (32×32 px) with your company
                 icons, and update the <code className="font-code text-[11px]">developer</code> fields in{' '}
@@ -1363,7 +1363,7 @@ export function TeamsSetupGuide({
         description={
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <p className="text-text-strong text-label-xs font-medium">
+              <p className="text-fg-base text-label-xs font-medium">
                 Option A: Organization-wide (recommended for production)
               </p>
               <ol className="flex flex-col gap-1.5 pl-4 [list-style:decimal]">
@@ -1400,9 +1400,7 @@ export function TeamsSetupGuide({
               </ol>
             </div>
             <div className="flex flex-col gap-2">
-              <p className="text-text-strong text-label-xs font-medium">
-                Option B: Personal sideload (for testing only)
-              </p>
+              <p className="text-fg-base text-label-xs font-medium">Option B: Personal sideload (for testing only)</p>
               <ol className="flex flex-col gap-1.5 pl-4 [list-style:decimal]">
                 <li>Open Microsoft Teams.</li>
                 <li>
@@ -1456,9 +1454,9 @@ export function TeamsSetupGuide({
             ) : (
               <>
                 <SetupButton disabled>{`Connect ${agent.name} ↗`}</SetupButton>
-                {!hasCredentials && <p className="text-text-soft text-label-xs">Complete step {base + 2} first.</p>}
+                {!hasCredentials && <p className="text-fg-muted text-label-xs">Complete step {base + 2} first.</p>}
                 {manualHealth?.teamsAppCatalog !== 'ready' && (
-                  <p className="text-text-soft text-label-xs">Complete step {base + 5} first.</p>
+                  <p className="text-fg-muted text-label-xs">Complete step {base + 5} first.</p>
                 )}
               </>
             )}

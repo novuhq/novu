@@ -22,10 +22,10 @@ export const TranslationListUpgradeCta = () => {
       <EmptyTranslationsIllustration />
 
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="text-text-sub text-label-md block font-medium">
+        <span className="text-fg-subtle text-label-md block font-medium">
           One language is good. Speaking your users’ language? Better.
         </span>
-        <p className="text-text-soft text-paragraph-sm max-w-[60ch]">
+        <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
           Unlock multi-language support and deliver personalized experiences in your users' preferred language.
         </p>
       </div>

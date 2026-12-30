@@ -49,9 +49,9 @@ export function VerifyEmail() {
         </div>
 
         <h2 className="mb-2 text-xl font-semibold">Check your email</h2>
-        <p className="mb-6 text-sm text-foreground-600">
+        <p className="mb-6 text-sm text-fg-subtle">
           We&apos;ve sent a verification link to{' '}
-          <span className="font-medium text-foreground-900">{email || 'your email'}</span>
+          <span className="font-medium text-neutral-900">{email || 'your email'}</span>
         </p>
 
         <div className="space-y-4">
@@ -59,7 +59,7 @@ export function VerifyEmail() {
           {error && <p className="text-sm text-red-600">{error}</p>}
 
           <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4">
-            <p className="mb-3 text-sm text-foreground-700">Didn't receive the email?</p>
+            <p className="mb-3 text-sm text-neutral-700">Didn't receive the email?</p>
             <Button
               type="button"
               variant="secondary"
@@ -72,7 +72,7 @@ export function VerifyEmail() {
             </Button>
           </div>
 
-          <p className="mt-6 text-center text-sm text-foreground-600">
+          <p className="mt-6 text-center text-sm text-fg-subtle">
             <span
               role="button"
               tabIndex={0}

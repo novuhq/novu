@@ -9,7 +9,7 @@ const KeyboardItem = ({ children, className }: { children: React.ReactNode; clas
   return (
     <span
       className={cn(
-        'text-foreground-400 shadow-xs text-paragraph-2xs flex h-5 w-5 items-center justify-center rounded-[6px] border border-neutral-200 px-2 py-1 font-light',
+        'text-fg-muted shadow-xs text-paragraph-2xs flex h-5 w-5 items-center justify-center rounded-[6px] border border-neutral-200 px-2 py-1 font-light',
         className
       )}
     >
@@ -107,9 +107,9 @@ export const VariableList = React.forwardRef<VariableListRef, VariablesListProps
     }));
 
     return (
-      <div className={cn('bg-background flex flex-col', className)}>
+      <div className={cn('bg-base flex flex-col', className)}>
         <header className="flex items-center justify-between gap-1 rounded-t-md border-b border-neutral-100 bg-neutral-50 p-1">
-          <span className="text-foreground-400 text-paragraph-2xs uppercase">{title}</span>
+          <span className="text-fg-muted text-paragraph-2xs uppercase">{title}</span>
           <KeyboardItem>{`{`}</KeyboardItem>
         </header>
         <ul
@@ -134,7 +134,7 @@ export const VariableList = React.forwardRef<VariableListRef, VariablesListProps
           <div className="flex w-full items-center gap-0.5">
             <KeyboardItem>↑</KeyboardItem>
             <KeyboardItem>↓</KeyboardItem>
-            <span className="text-foreground-600 text-paragraph-xs ml-0.5">Navigate</span>
+            <span className="text-fg-subtle text-paragraph-xs ml-0.5">Navigate</span>
             <KeyboardItem className="ml-auto">↵</KeyboardItem>
           </div>
         </footer>
@@ -185,7 +185,7 @@ const VariableListItem = ({
       <TooltipTrigger asChild>
         <li
           className={cn(
-            'text-paragraph-xs font-code text-foreground-950 flex cursor-pointer items-center gap-1 rounded-sm p-1 hover:bg-neutral-100',
+            'text-paragraph-xs font-code text-fg-base flex cursor-pointer items-center gap-1 rounded-sm p-1 hover:bg-neutral-100',
             isHovered ? 'bg-neutral-100' : ''
           )}
           value={option.value}
@@ -213,7 +213,7 @@ const VariableListItem = ({
       <TooltipPortal>
         <TooltipContent
           side="right"
-          className="bg-bg-weak border-0 p-0.5"
+          className="bg-subtle border-0 p-0.5"
           sideOffset={5}
           hideWhenDetached
           onMouseEnter={() => {

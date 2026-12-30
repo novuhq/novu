@@ -55,7 +55,7 @@ export const PropertyNameInput = memo(function PropertyNameInput({
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <span className="inline-flex cursor-default items-center justify-center pl-1 pr-1">
-                          <RiErrorWarningLine className={cn('text-destructive h-4 w-4 shrink-0')} />
+                          <RiErrorWarningLine className={cn('text-fg-error h-4 w-4 shrink-0')} />
                         </span>
                       </TooltipTrigger>
                       <TooltipContent side="top" sideOffset={5}>

@@ -61,7 +61,7 @@ export const TestWorkflowTabs = ({ testData }: { testData?: WorkflowTestDataResp
               <ToastIcon variant="error" />
               <div className="flex flex-col gap-2">
                 <span className="font-medium">Test workflow failed</span>
-                <span className="text-foreground-600 inline">
+                <span className="text-fg-subtle inline">
                   Workflow <span className="font-bold">{workflow?.name}</span> cannot be triggered. Ensure that it is
                   active and requires not further actions.
                 </span>

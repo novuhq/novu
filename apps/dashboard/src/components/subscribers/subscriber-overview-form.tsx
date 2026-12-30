@@ -71,7 +71,7 @@ const HiddenProfileInput = forwardRef<
     {...props}
     value={HIDDEN_VALUE}
     size="xs"
-    className={cn('font-code disabled:text-text-soft', className)}
+    className={cn('font-code disabled:text-fg-muted', className)}
     readOnly
     disabled
   />
@@ -342,7 +342,7 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                     <span className="ml-auto">
                       <Link
                         to="https://docs.novu.co/platform/concepts/subscribers"
-                        className="text-xs font-medium text-neutral-600 hover:underline"
+                        className="text-xs font-medium text-fg-subtle hover:underline"
                         target="_blank"
                       >
                         How it works?
@@ -356,7 +356,7 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                     trailingNode={
                       <CopyButton
                         valueToCopy={subscriber.subscriberId}
-                        className="group-has-[input:focus]:border-l-stroke-strong"
+                        className="group-has-[input:focus]:border-l-neutral-950"
                       />
                     }
                     readOnly
@@ -506,7 +506,7 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
             </div>
             <Separator />
             {subscriber.updatedAt && (
-              <span className="text-2xs px-5 py-2 text-right text-neutral-400" key={subscriber.updatedAt}>
+              <span className="text-2xs px-5 py-2 text-right text-fg-muted" key={subscriber.updatedAt}>
                 Updated at{' '}
                 {formatDateSimple(subscriber.updatedAt, {
                   month: 'short',

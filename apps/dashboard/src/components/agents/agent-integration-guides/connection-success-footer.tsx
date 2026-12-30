@@ -30,15 +30,15 @@ export function ConnectionSuccessFooter({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-      className="border-stroke-soft mt-2 flex flex-col gap-3 border-t pl-8 pt-4 md:flex-row md:items-center md:justify-between md:gap-6"
+      className="border-base mt-2 flex flex-col gap-3 border-t pl-8 pt-4 md:flex-row md:items-center md:justify-between md:gap-6"
     >
       <div className="flex items-start gap-2.5">
         <span className="mt-px shrink-0">
           <CompletedStepIndicator />
         </span>
         <div className="flex flex-col gap-0.5">
-          <p className="text-text-strong text-label-sm font-medium leading-5">{title}</p>
-          <p className="text-text-soft text-label-xs leading-4">{description}</p>
+          <p className="text-fg-base text-label-sm font-medium leading-5">{title}</p>
+          <p className="text-fg-muted text-label-xs leading-4">{description}</p>
         </div>
       </div>
       <Button

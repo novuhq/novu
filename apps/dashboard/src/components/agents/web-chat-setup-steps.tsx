@@ -53,7 +53,7 @@ export function WebChatSetupSteps({
             <button
               type="button"
               onClick={onOpenChat}
-              className="text-text-sub hover:text-text-strong inline-flex items-center gap-1 self-start text-label-xs font-medium"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 self-start text-label-xs font-medium"
             >
               <img
                 src="/images/providers/light/square/novu-web-chat.svg"

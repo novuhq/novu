@@ -16,10 +16,10 @@ export function DataSourcesEmptyState() {
       <DataSourcesHero />
 
       <div className="flex flex-col items-center gap-1.5 pt-5 text-center">
-        <h2 className="text-text-strong text-[18px] font-medium leading-6 tracking-[-0.27px]">
+        <h2 className="text-fg-base text-[18px] font-medium leading-6 tracking-[-0.27px]">
           Bring customer data into your workflows
         </h2>
-        <p className="text-text-soft text-[14px] leading-5 tracking-[-0.084px]">
+        <p className="text-fg-muted text-[14px] leading-5 tracking-[-0.084px]">
           Sync subscriber traits and trigger workflows from the tools your team already uses.
         </p>
         <div className="flex items-start gap-2 pt-3.5">
@@ -49,15 +49,15 @@ export function DataSourcesEmptyState() {
 function DataSourcesHero() {
   return (
     <div
-      className="bg-bg-weak relative h-32 w-full max-w-[520px] shrink-0 overflow-hidden rounded-2xl"
+      className="bg-subtle relative h-32 w-full max-w-[520px] shrink-0 overflow-hidden rounded-2xl"
       aria-hidden="true"
     >
       <div className="absolute inset-0 bg-[radial-gradient(#d4d4d8_1px,transparent_1px)] bg-[size:12px_12px]" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,hsl(var(--bg-weak))_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,hsl(var(--bg-subtle))_100%)]" />
 
       <div className="absolute left-1/2 top-1/2 h-12 w-60 -translate-x-1/2 -translate-y-1/2">
         <span className="absolute left-[60px] top-[23px] h-0 w-[120px] border-t-[1.5px] border-dashed border-[#a1a1aa]" />
-        <span className="bg-bg-white text-text-sub absolute left-[108px] top-3 flex size-6 items-center justify-center rounded-xl shadow-[0_0_0_1px_rgba(0,0,0,0.08)]">
+        <span className="bg-base text-fg-subtle absolute left-[108px] top-3 flex size-6 items-center justify-center rounded-xl shadow-[0_0_0_1px_rgba(0,0,0,0.08)]">
           <RiRefreshLine className="size-3.5" />
         </span>
         <span

@@ -70,7 +70,7 @@ export function OrganizationSettings() {
   if (!isLoaded) {
     return (
       <div className="flex items-center justify-center py-12">
-        <RiLoader4Line className="size-6 animate-spin text-foreground-600" />
+        <RiLoader4Line className="size-6 animate-spin text-fg-subtle" />
       </div>
     );
   }
@@ -78,7 +78,7 @@ export function OrganizationSettings() {
   if (!currentOrgData) {
     return (
       <div className="py-12 text-center">
-        <p className="text-sm text-foreground-600">No organization data available</p>
+        <p className="text-sm text-fg-subtle">No organization data available</p>
       </div>
     );
   }
@@ -87,8 +87,8 @@ export function OrganizationSettings() {
     <div className="space-y-6">
       <div className="rounded-lg border border-neutral-200 bg-white p-4">
         <div className="mb-3 flex items-center gap-2">
-          <RiOrganizationChart className="size-5 text-foreground-600" />
-          <h3 className="text-sm font-medium text-foreground-950">Organization Name</h3>
+          <RiOrganizationChart className="size-5 text-fg-subtle" />
+          <h3 className="text-sm font-medium text-fg-base">Organization Name</h3>
         </div>
 
         {isEditingName ? (
@@ -133,8 +133,8 @@ export function OrganizationSettings() {
         ) : (
           <div className="flex items-center justify-between">
             <div className="flex flex-col">
-              <span className="text-sm font-medium text-foreground-950">{currentOrgData.name}</span>
-              <span className="text-xs text-foreground-600">Slug: {currentOrgData.slug}</span>
+              <span className="text-sm font-medium text-fg-base">{currentOrgData.name}</span>
+              <span className="text-xs text-fg-subtle">Slug: {currentOrgData.slug}</span>
             </div>
             {canEditSettings && (
               <Button

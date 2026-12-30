@@ -48,10 +48,10 @@ export function UsageLimitsDrawer({ view }: UsageLimitsDrawerProps) {
       hideCloseButton
       onOpenAutoFocus={(event) => event.preventDefault()}
     >
-      <SheetHeader className="flex-row items-start justify-between space-y-0 border-b border-stroke-soft bg-bg-weak px-3 pt-3.5 pb-[13px]">
+      <SheetHeader className="flex-row items-start justify-between space-y-0 border-b border-base bg-subtle px-3 pt-3.5 pb-[13px]">
         <div className="flex flex-col gap-0.5">
-          <SheetTitle className="text-label-md font-medium text-text-strong">Usage limits</SheetTitle>
-          <SheetDescription className="text-label-xs text-text-soft">
+          <SheetTitle className="text-label-md font-medium text-fg-base">Usage limits</SheetTitle>
+          <SheetDescription className="text-label-xs text-fg-muted">
             Set monthly limits for on-demand usage. Resets based on your billing cycle.
           </SheetDescription>
         </div>

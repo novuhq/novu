@@ -71,9 +71,9 @@ export function WebChatDrawer({
           defaultSize={DEFAULT_SIZE_PX}
           maxSize={MAX_SIZE}
           groupResizeBehavior="preserve-pixel-size"
-          className="bg-bg-white pointer-events-auto flex h-full flex-col overflow-hidden shadow-lg"
+          className="bg-base pointer-events-auto flex h-full flex-col overflow-hidden shadow-lg"
         >
-          <div className="border-stroke-soft bg-bg-weak flex h-[76px] shrink-0 items-start gap-2 border-b px-4 py-4">
+          <div className="border-base bg-subtle flex h-[76px] shrink-0 items-start gap-2 border-b px-4 py-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex items-center gap-1.5">
                 <img
@@ -82,17 +82,15 @@ export function WebChatDrawer({
                   className="size-5 shrink-0"
                   aria-hidden
                 />
-                <SheetTitle className="text-label-md text-text-strong font-medium leading-6">
-                  Web chat preview
-                </SheetTitle>
+                <SheetTitle className="text-label-md text-fg-base font-medium leading-6">Web chat preview</SheetTitle>
               </div>
-              <p className="text-paragraph-xs text-text-soft leading-4">
+              <p className="text-paragraph-xs text-fg-muted leading-4">
                 Send a message to see how it replies.{' '}
                 <a
                   href={WEB_CHAT_DOCS_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-text-sub inline-flex items-baseline gap-0.5 underline decoration-from-font underline-offset-[3px]"
+                  className="hover:text-fg-subtle inline-flex items-baseline gap-0.5 underline decoration-from-font underline-offset-[3px]"
                 >
                   Read docs
                   <RiArrowRightUpLine className="size-3 translate-y-px" aria-hidden />
@@ -109,9 +107,9 @@ export function WebChatDrawer({
 
           <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-4 pb-4">
             {showAddToAppCallouts ? (
-              <div className="bg-bg-weak flex min-h-9 shrink-0 flex-wrap items-center gap-2 rounded-lg py-1.5 pr-1.5 pl-2">
-                <span className="bg-text-sub h-[22px] w-1 shrink-0 rounded-full" aria-hidden />
-                <p className="text-label-xs text-text-strong min-w-0 flex-1 font-medium leading-4">
+              <div className="bg-subtle flex min-h-9 shrink-0 flex-wrap items-center gap-2 rounded-lg py-1.5 pr-1.5 pl-2">
+                <span className="bg-fg-subtle h-[22px] w-1 shrink-0 rounded-full" aria-hidden />
+                <p className="text-label-xs text-fg-base min-w-0 flex-1 font-medium leading-4">
                   Add Web Chat to your app
                 </p>
                 <CursorPromptActions prompt={prompt} source="web-chat-preview-drawer" compact />

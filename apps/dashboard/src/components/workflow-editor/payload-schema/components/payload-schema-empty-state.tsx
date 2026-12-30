@@ -24,11 +24,11 @@ export function PayloadSchemaEmptyState({
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-neutral-200 bg-neutral-50 bg-white p-4 text-center">
       <div className="mb-6 space-y-2">
-        <h3 className="text-text-sub text-label-xs">
+        <h3 className="text-fg-subtle text-label-xs">
           {isNewSchemaScenario ? 'Schema not added yet' : 'Your schema starts here'}
         </h3>
 
-        <p className="text-text-soft text-paragraph-xs max-w-md">
+        <p className="text-fg-muted text-paragraph-xs max-w-md">
           {isNewSchemaScenario ? (
             "A payload schema hasn't been defined for this workflow yet. You can create one manually or import from recent payloads."
           ) : (

@@ -44,7 +44,7 @@ function CodeView(props: { isHidden: boolean }) {
 
   return (
     <div className={cn('-mx-2 rounded-md border p-[2px]', isHidden && 'hidden')}>
-      <pre className="text-black font-code my-0 rounded-md border border-dashed border-gray-300 bg-white p-2 text-xs leading-[18px]">
+      <pre className="text-black font-code my-0 rounded-md border border-dashed border-neutral-300 bg-white p-2 text-xs leading-[18px]">
         <NodeViewContent as="code" className={'is-editable language-html'} />
       </pre>
     </div>

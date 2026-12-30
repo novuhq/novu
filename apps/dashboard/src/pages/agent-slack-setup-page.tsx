@@ -47,11 +47,8 @@ function LoadingCard() {
   return (
     <Card>
       <div className="flex flex-col items-center gap-3 py-6">
-        <div
-          className="border-stroke-soft border-t-text-strong size-7 animate-spin rounded-full border-2"
-          aria-label="Loading"
-        />
-        <p className="text-text-soft text-paragraph-xs">Checking your setup link…</p>
+        <div className="border-base border-t-fg-base size-7 animate-spin rounded-full border-2" aria-label="Loading" />
+        <p className="text-fg-muted text-paragraph-xs">Checking your setup link…</p>
       </div>
     </Card>
   );
@@ -91,28 +88,28 @@ function SetupForm({ token, agentName }: SetupFormProps) {
   return (
     <Card>
       <div className="flex flex-col gap-1">
-        <p className="text-text-soft text-label-xs uppercase tracking-wide">Connect Slack</p>
-        <h1 className="text-text-strong text-paragraph-md font-medium leading-snug">
-          Finish setup for <span className="text-text-strong font-semibold">{agentName}</span>
+        <p className="text-fg-muted text-label-xs uppercase tracking-wide">Connect Slack</p>
+        <h1 className="text-fg-base text-paragraph-md font-medium leading-snug">
+          Finish setup for <span className="text-fg-base font-semibold">{agentName}</span>
         </h1>
-        <p className="text-text-soft text-paragraph-xs leading-5">
+        <p className="text-fg-muted text-paragraph-xs leading-5">
           Paste your Slack App Configuration Token here. Novu uses it once to create the Slack app from a manifest, then
           discards it: your terminal will continue automatically.
         </p>
       </div>
 
       <div className="mt-5 flex flex-col gap-2">
-        <label htmlFor="slack-config-token" className="text-label-xs text-text-strong font-medium">
+        <label htmlFor="slack-config-token" className="text-label-xs text-fg-base font-medium">
           Slack App Configuration Token
         </label>
-        <ol className="text-text-soft text-label-xs ml-4 list-decimal space-y-1 leading-4">
+        <ol className="text-fg-muted text-label-xs ml-4 list-decimal space-y-1 leading-4">
           <li>
             Open{' '}
             <a
               href="https://api.slack.com/apps"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-text-strong underline"
+              className="text-fg-base underline"
             >
               api.slack.com/apps
             </a>
@@ -164,16 +161,16 @@ function SuccessCard({ agentName, authorizeUrl }: { agentName: string; authorize
         <div className="bg-success-base/10 text-success-base flex size-12 items-center justify-center rounded-full">
           <RiCheckLine className="size-6" />
         </div>
-        <h1 className="text-text-strong text-paragraph-md font-semibold">Slack app created</h1>
+        <h1 className="text-fg-base text-paragraph-md font-semibold">Slack app created</h1>
         {authorizeUrl ? (
-          <p className="text-text-soft text-paragraph-xs leading-5">
-            Install it in the workspace for <span className="text-text-strong font-medium">{agentName}</span>. The
-            install link is valid for 5 minutes. Your terminal confirms as soon as Slack accepts it.
+          <p className="text-fg-muted text-paragraph-xs leading-5">
+            Install it in the workspace for <span className="text-fg-base font-medium">{agentName}</span>. The install
+            link is valid for 5 minutes. Your terminal confirms as soon as Slack accepts it.
           </p>
         ) : (
-          <p className="text-text-soft text-paragraph-xs leading-5">
-            Your Slack app is ready for <span className="text-text-strong font-medium">{agentName}</span>. Return to
-            your terminal to finish.
+          <p className="text-fg-muted text-paragraph-xs leading-5">
+            Your Slack app is ready for <span className="text-fg-base font-medium">{agentName}</span>. Return to your
+            terminal to finish.
           </p>
         )}
       </div>
@@ -184,7 +181,7 @@ function SuccessCard({ agentName, authorizeUrl }: { agentName: string; authorize
           </a>
         </Button>
       ) : null}
-      <p className="text-text-soft text-label-xs mt-5 text-center">You can close this tab after Slack is connected.</p>
+      <p className="text-fg-muted text-label-xs mt-5 text-center">You can close this tab after Slack is connected.</p>
     </Card>
   );
 }
@@ -200,8 +197,8 @@ function InactiveLinkCard({ reason }: { reason: InactiveReason }) {
         <div className="bg-warning-base/10 text-warning-base flex size-12 items-center justify-center rounded-full">
           <RiTimeLine className="size-6" />
         </div>
-        <h1 className="text-text-strong text-paragraph-md font-semibold">{copy.title}</h1>
-        <p className="text-text-soft text-paragraph-xs leading-5">{copy.description}</p>
+        <h1 className="text-fg-base text-paragraph-md font-semibold">{copy.title}</h1>
+        <p className="text-fg-muted text-paragraph-xs leading-5">{copy.description}</p>
       </div>
     </Card>
   );

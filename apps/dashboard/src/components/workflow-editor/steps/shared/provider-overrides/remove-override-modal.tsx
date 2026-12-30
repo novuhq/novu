@@ -114,10 +114,8 @@ export function RemoveOverrideModal({
       }}
     >
       <DialogContent className="w-[320px] min-w-0 gap-1.5 overflow-hidden rounded-xl! p-4" hideCloseButton>
-        <DialogTitle className="text-label-sm text-text-strong font-medium tracking-[-0.084px]">
-          {copy?.title}
-        </DialogTitle>
-        <DialogDescription className="text-paragraph-xs text-text-sub">{copy?.description}</DialogDescription>
+        <DialogTitle className="text-label-sm text-fg-base font-medium tracking-[-0.084px]">{copy?.title}</DialogTitle>
+        <DialogDescription className="text-paragraph-xs text-fg-subtle">{copy?.description}</DialogDescription>
         <DialogFooter className="mt-2.5 gap-2 px-4 py-3 sm:space-x-0">
           <Button
             type="button"

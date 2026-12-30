@@ -60,7 +60,7 @@ const SubscriberTableCell = (props: SubscriberLinkTableCellProps) => {
   const { children, className, to, ...rest } = props;
 
   return (
-    <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-text-sub relative', className)} {...rest}>
+    <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-fg-subtle relative', className)} {...rest}>
       {to && (
         <Link to={to} className="absolute inset-0" tabIndex={-1}>
           <span className="sr-only">Edit subscriber</span>
@@ -180,7 +180,7 @@ export const SubscriberRow = ({ subscriber, subscribersCount, firstTwoSubscriber
                 {isProfileHidden ? (
                   <HiddenValue className="relative z-10" />
                 ) : (
-                  <TruncatedText className="text-text-strong max-w-[36ch] font-medium">{subscriberTitle}</TruncatedText>
+                  <TruncatedText className="text-fg-base max-w-[36ch] font-medium">{subscriberTitle}</TruncatedText>
                 )}
                 {isAutoCreated ? (
                   <Tooltip>
@@ -197,7 +197,7 @@ export const SubscriberRow = ({ subscriber, subscribersCount, firstTwoSubscriber
                 ) : null}
               </div>
               <div className="flex items-center gap-1 transition-opacity duration-200">
-                <TruncatedText className="text-text-soft font-code block max-w-[40ch] text-xs">
+                <TruncatedText className="text-fg-muted font-code block max-w-[40ch] text-xs">
                   {subscriber.subscriberId}
                 </TruncatedText>
                 <CopyButton
@@ -274,7 +274,7 @@ export const SubscriberRow = ({ subscriber, subscribersCount, firstTwoSubscriber
                 </Protect>
                 <Protect permission={PermissionsEnum.SUBSCRIBER_WRITE}>
                   <DropdownMenuItem
-                    className="text-destructive cursor-pointer"
+                    className="text-fg-error cursor-pointer"
                     onClick={() => {
                       setTimeout(() => setIsDeleteModalOpen(true), 0);
                     }}

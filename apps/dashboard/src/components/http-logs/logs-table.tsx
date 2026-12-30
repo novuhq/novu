@@ -156,7 +156,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
                 >
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="text-text-strong h-8 px-2 py-0">Requests</TableHead>
+                      <TableHead className="text-fg-base h-8 px-2 py-0">Requests</TableHead>
                       <TableHead className="h-8 w-[200px] px-2 py-0"></TableHead>
                     </TableRow>
                   </TableHeader>
@@ -199,10 +199,10 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
               {!isPending && logsData.length === 0 && hasActiveFilters && (
                 <div className="flex flex-1 items-center justify-center">
                   <div className="text-center">
-                    <p className="text-foreground-600 mb-2">No requests found matching your filters</p>
+                    <p className="text-fg-subtle mb-2">No requests found matching your filters</p>
                     <button
                       onClick={handleClearFilters}
-                      className="text-foreground-950 hover:text-foreground-600 text-sm font-medium underline"
+                      className="text-fg-base hover:text-fg-subtle text-sm font-medium underline"
                     >
                       Clear filters
                     </button>
@@ -218,7 +218,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.2 }}
-              className="border-stroke-soft h-full overflow-auto rounded-lg border bg-white"
+              className="border-base h-full overflow-auto rounded-lg border bg-white"
             >
               <LogsDetailPanel log={selectedLog} />
             </motion.div>

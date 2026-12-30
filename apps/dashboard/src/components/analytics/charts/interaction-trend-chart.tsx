@@ -52,9 +52,9 @@ function InteractionTrendTooltip({ active, payload, label }: InteractionTooltipP
   });
 
   return (
-    <div className="min-w-[248px] overflow-hidden rounded-xl border border-border/40 bg-bg-white text-[12px] shadow-popover">
-      <div className="bg-bg-weak px-3 py-2">
-        <p className="truncate font-medium tracking-tight text-text-soft">{label}</p>
+    <div className="min-w-[248px] overflow-hidden rounded-xl border border-border/40 bg-base text-[12px] shadow-popover">
+      <div className="bg-subtle px-3 py-2">
+        <p className="truncate font-medium tracking-tight text-fg-muted">{label}</p>
       </div>
       <div className="border-t border-border/30" />
       <div className="grid gap-x-1 gap-y-1 px-3 py-2" style={{ gridTemplateColumns: '1fr 96px 46px' }}>
@@ -62,17 +62,17 @@ function InteractionTrendTooltip({ active, payload, label }: InteractionTooltipP
           <Fragment key={row.key}>
             <div className="flex min-w-0 items-center gap-2">
               <div className="h-2 w-1 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
-              <p className="min-w-0 truncate font-medium capitalize text-text-sub">{row.label}</p>
+              <p className="min-w-0 truncate font-medium capitalize text-fg-subtle">{row.label}</p>
             </div>
             <div className="flex min-w-0 items-center justify-end overflow-hidden">
               {row.pctOfSeen !== null ? (
-                <span className="truncate text-[10px] tabular-nums text-text-soft whitespace-nowrap">
+                <span className="truncate text-[10px] tabular-nums text-fg-muted whitespace-nowrap">
                   ({row.pctOfSeen}% of seen)
                 </span>
               ) : null}
             </div>
             <div className="flex items-center justify-end">
-              <span className="font-mono text-[11px] tabular-nums font-medium text-text-strong">
+              <span className="font-mono text-[11px] tabular-nums font-medium text-fg-base">
                 {row.value.toLocaleString()}
               </span>
             </div>
@@ -81,13 +81,13 @@ function InteractionTrendTooltip({ active, payload, label }: InteractionTooltipP
       </div>
       <div className="border-t border-border/30" />
       <div
-        className="grid items-center gap-x-4 gap-y-1 bg-bg-weak px-3 py-2"
+        className="grid items-center gap-x-4 gap-y-1 bg-subtle px-3 py-2"
         style={{ gridTemplateColumns: '1fr 96px 56px' }}
       >
-        <p className="font-semibold text-text-sub">Total</p>
+        <p className="font-semibold text-fg-subtle">Total</p>
         <div />
         <div className="flex justify-end">
-          <span className="font-mono text-[11px] tabular-nums font-semibold text-text-strong">
+          <span className="font-mono text-[11px] tabular-nums font-semibold text-fg-base">
             {total.toLocaleString()}
           </span>
         </div>
@@ -113,7 +113,7 @@ function CustomTick({ x, y, payload, index }: CustomTickProps) {
         y={0}
         dy={12}
         textAnchor={anchor}
-        className="fill-text-soft text-[10px] font-mono opacity-60 transition-opacity duration-200 group-hover/chart:opacity-100"
+        className="fill-fg-muted text-[10px] font-mono opacity-60 transition-opacity duration-200 group-hover/chart:opacity-100"
         style={{ fontFamily: 'JetBrains Mono, monospace' }}
       >
         {payload?.value}

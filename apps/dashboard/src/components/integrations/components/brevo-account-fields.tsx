@@ -108,7 +108,7 @@ function AccountStatus({ lookup }: { lookup: Lookup }) {
 
 function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="hover:text-text-strong underline">
+    <a href={href} target="_blank" rel="noopener noreferrer" className="hover:text-fg-base underline">
       {children}
     </a>
   );

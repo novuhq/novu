@@ -12,8 +12,8 @@ import { getParentSource, type OverrideContentSource } from './override-source';
 import { describeOverrideSource } from './override-source-description';
 
 const ORIGIN_CHIP_CLASS: Record<OverridePreviewLineOrigin, string> = {
-  default: 'bg-bg-white text-text-soft',
-  provider: 'bg-bg-muted text-text-sub',
+  default: 'bg-base text-fg-muted',
+  provider: 'bg-neutral-100 text-fg-subtle',
   integration: 'bg-feature-lighter text-feature',
 };
 
@@ -78,12 +78,12 @@ export function ResolvedPayloadPreview({
 
   return (
     <div className="flex min-h-0 flex-col gap-1.5">
-      <div className="border-stroke-soft flex min-h-0 flex-col overflow-hidden rounded-lg border">
-        <div className="bg-bg-weak border-stroke-soft flex h-8 shrink-0 items-center justify-between gap-2 border-b pl-3 pr-2">
-          <span className="text-label-xs text-text-sub">{title}</span>
-          <span className="text-label-xs text-text-sub truncate">{sourceName}</span>
+      <div className="border-base flex min-h-0 flex-col overflow-hidden rounded-lg border">
+        <div className="bg-subtle border-base flex h-8 shrink-0 items-center justify-between gap-2 border-b pl-3 pr-2">
+          <span className="text-label-xs text-fg-subtle">{title}</span>
+          <span className="text-label-xs text-fg-subtle truncate">{sourceName}</span>
         </div>
-        <div className="bg-bg-white min-h-0 overflow-auto p-3">
+        <div className="bg-base min-h-0 overflow-auto p-3">
           <div className="flex min-w-max flex-col gap-1">
             {lines.map((line, index) => {
               const label = line.origin ? getOriginLabel(line.origin, source, providerOptions) : undefined;
@@ -93,7 +93,7 @@ export function ResolvedPayloadPreview({
                   <span
                     className={cn(
                       'text-code-xs whitespace-pre font-normal tracking-[-0.24px]',
-                      STRUCTURAL_LINE_PATTERN.test(line.json) ? 'text-text-soft' : 'text-text-sub'
+                      STRUCTURAL_LINE_PATTERN.test(line.json) ? 'text-fg-muted' : 'text-fg-subtle'
                     )}
                   >
                     {line.json}
@@ -120,12 +120,12 @@ export function ResolvedPayloadPreview({
           </div>
         </div>
       </div>
-      {hint && <div className="text-paragraph-xs text-text-soft">{hint}</div>}
+      {hint && <div className="text-paragraph-xs text-fg-muted">{hint}</div>}
       <a
         href={PROVIDER_OVERRIDES_DOCS_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-paragraph-xs text-text-soft hover:text-text-sub flex w-fit items-center gap-1.5 transition-colors"
+        className="text-paragraph-xs text-fg-muted hover:text-fg-subtle flex w-fit items-center gap-1.5 transition-colors"
       >
         Learn more about provider integration overrides. Read docs
         <RiExternalLinkLine className="size-3 shrink-0" />

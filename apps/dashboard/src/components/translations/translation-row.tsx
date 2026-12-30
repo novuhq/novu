@@ -30,7 +30,7 @@ type TranslationTableCellProps = ComponentProps<typeof TableCell>;
 
 function TranslationTableCell({ className, children, ...props }: TranslationTableCellProps) {
   return (
-    <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-text-sub relative', className)} {...props}>
+    <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-fg-subtle relative', className)} {...props}>
       {children}
       <span className="sr-only">Edit translation</span>
     </TableCell>
@@ -67,9 +67,7 @@ function ResourceInfo({ resourceId, resourceType, resourceName }: ResourceInfoPr
           <TruncatedText className="max-w-[32ch]">{resourceName}</TruncatedText>
         </div>
         <div className="flex items-center gap-1 transition-opacity duration-200">
-          <TruncatedText className="text-foreground-400 font-code block max-w-[40ch] text-xs">
-            {resourceId}
-          </TruncatedText>
+          <TruncatedText className="text-fg-muted font-code block max-w-[40ch] text-xs">{resourceId}</TruncatedText>
           <CopyButton
             className="z-10 flex size-2 p-0 px-1 opacity-0 group-hover:opacity-100"
             valueToCopy={resourceId}
@@ -115,7 +113,7 @@ function TranslationActionsMenu({
                 onClick={canDelete ? onDeleteClick : undefined}
                 className={cn(
                   'flex cursor-pointer items-center gap-2',
-                  canDelete ? 'text-destructive' : 'cursor-not-allowed text-neutral-400'
+                  canDelete ? 'text-fg-error' : 'cursor-not-allowed text-fg-muted'
                 )}
                 disabled={!canDelete}
               >

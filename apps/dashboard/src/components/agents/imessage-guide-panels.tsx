@@ -56,7 +56,7 @@ export function ManualWebhookFallback({
         <RiErrorWarningLine className="size-4" />
         <span className="text-label-xs font-medium">{message}</span>
       </div>
-      <p className="text-text-soft text-label-xs leading-4">{instructions}</p>
+      <p className="text-fg-muted text-label-xs leading-4">{instructions}</p>
       <div className="flex items-center gap-3">
         <Button
           type="button"
@@ -71,7 +71,7 @@ export function ManualWebhookFallback({
         <button
           type="button"
           onClick={onMarkConnected}
-          className="text-text-sub hover:text-text-strong text-label-xs font-medium underline"
+          className="text-fg-subtle hover:text-fg-base text-label-xs font-medium underline"
         >
           Mark as configured
         </button>
@@ -364,9 +364,9 @@ export function SendTestMessagePanel({
   }
 
   return (
-    <div className="border-stroke-weak bg-bg-weak flex w-full max-w-[400px] flex-col gap-4 rounded-lg border p-3">
+    <div className="border-neutral-100 bg-subtle flex w-full max-w-[400px] flex-col gap-4 rounded-lg border p-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={phoneFieldId} className="text-text-sub">
+        <Label htmlFor={phoneFieldId} className="text-fg-subtle">
           Your phone number
         </Label>
         <div className="flex items-stretch gap-2">
@@ -414,20 +414,20 @@ export function SendTestMessagePanel({
       {deepLink ? (
         <>
           <div className="flex w-full items-center gap-2.5">
-            <div className="h-px flex-1 bg-gradient-to-r from-transparent to-stroke-soft" />
-            <span className="text-subheading-2xs text-text-soft shrink-0">OR</span>
-            <div className="h-px flex-1 bg-gradient-to-l from-transparent to-stroke-soft" />
+            <div className="h-px flex-1 bg-gradient-to-r from-transparent to-border-base" />
+            <span className="text-subheading-2xs text-fg-muted shrink-0">OR</span>
+            <div className="h-px flex-1 bg-gradient-to-l from-transparent to-border-base" />
           </div>
 
           <div className="flex items-start gap-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 pb-0.5">
-              <div className="text-text-strong text-label-xs flex items-center gap-1 font-medium">
+              <div className="text-fg-base text-label-xs flex items-center gap-1 font-medium">
                 <RiSmartphoneLine className="size-4 shrink-0" />
                 Text it from your phone
               </div>
-              <div className="text-text-soft text-label-2xs flex flex-col gap-2 leading-[14px]">
+              <div className="text-fg-muted text-label-2xs flex flex-col gap-2 leading-[14px]">
                 <p>
-                  Message <span className="text-text-sub font-medium">{deepLink.phoneNumber}</span> (or) scan to open
+                  Message <span className="text-fg-subtle font-medium">{deepLink.phoneNumber}</span> (or) scan to open
                   the chat in Messages.
                 </p>
                 <p>Novu confirms as soon as it arrives.</p>
@@ -436,8 +436,8 @@ export function SendTestMessagePanel({
                 Open Messages
               </SetupButton>
             </div>
-            <div className="bg-bg-weak flex shrink-0 items-center self-stretch rounded-lg p-1">
-              <div className="bg-bg-white flex items-center justify-center rounded-md p-1.5">
+            <div className="bg-subtle flex shrink-0 items-center self-stretch rounded-lg p-1">
+              <div className="bg-base flex items-center justify-center rounded-md p-1.5">
                 <QRCode value={deepLink.url} size={96} />
               </div>
             </div>

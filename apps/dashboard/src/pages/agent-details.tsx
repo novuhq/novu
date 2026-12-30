@@ -77,7 +77,7 @@ function getBreadcrumbCurrentLabel(isNotFound: boolean, error: unknown, agent: A
 function AgentDetailsTabsSkeleton() {
   return (
     <div className="flex w-full flex-col">
-      <div className="border-stroke-soft -mx-2 border-b px-4 py-3 md:px-6">
+      <div className="border-base -mx-2 border-b px-4 py-3 md:px-6">
         <Skeleton className="h-5 w-56" />
       </div>
       <div className="mx-auto max-w-3xl px-3 py-4 md:px-6">
@@ -310,7 +310,7 @@ export function AgentDetailsPage() {
               </div>
             ) : (
               <BreadcrumbPage className="flex min-w-0 items-center gap-1.5">
-                <RiRobot2Line className="text-text-sub size-4 shrink-0" aria-hidden />
+                <RiRobot2Line className="text-fg-subtle size-4 shrink-0" aria-hidden />
                 <TruncatedText className="min-w-0 max-w-[40ch]">{breadcrumbCurrentLabel}</TruncatedText>
                 <Badge color="gray" size="sm" variant="lighter" className="shrink-0">
                   BETA
@@ -333,7 +333,7 @@ export function AgentDetailsPage() {
       />
       <DashboardLayout headerStartItems={headerStartItems}>
         {isNotFound ? (
-          <div className="text-text-soft text-label-sm max-w-3xl px-4 py-6 md:px-6">
+          <div className="text-fg-muted text-label-sm max-w-3xl px-4 py-6 md:px-6">
             <p>This agent does not exist or was removed.</p>
             <Link to={agentsListPath} className="text-primary-base mt-3 inline-block text-label-sm font-medium">
               Back to agents

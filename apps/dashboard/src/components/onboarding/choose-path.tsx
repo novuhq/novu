@@ -219,7 +219,7 @@ function Avatar({ src, className }: { src: string; className?: string }) {
 
 function NovuAvatar() {
   return (
-    <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#f4f5f6]">
+    <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-neutral-100">
       <img src={`${ASSETS}/novu-mark.svg`} alt="" className="size-6" />
     </div>
   );

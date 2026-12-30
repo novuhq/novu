@@ -64,19 +64,19 @@ export function DrawerConfirmDialog({
         <div className={cn('flex flex-col gap-3.5 px-5 pt-5', note ? 'pb-4' : 'pb-[18px]')}>
           <span className={cn('flex size-9 items-center justify-center rounded-lg', iconTileClassName)}>{icon}</span>
           <div className="flex flex-col gap-1">
-            <DialogTitle className="text-label-md text-text-strong">{title}</DialogTitle>
-            <DialogDescription className="text-paragraph-xs text-text-sub">{description}</DialogDescription>
+            <DialogTitle className="text-label-md text-fg-base">{title}</DialogTitle>
+            <DialogDescription className="text-paragraph-xs text-fg-subtle">{description}</DialogDescription>
           </div>
-          {note && <p className="text-paragraph-xs text-text-soft">{note}</p>}
+          {note && <p className="text-paragraph-xs text-fg-muted">{note}</p>}
         </div>
 
-        <div className="border-stroke-soft bg-bg-weak flex items-center justify-end gap-2 border-t px-4 py-3">
+        <div className="border-base bg-subtle flex items-center justify-end gap-2 border-t px-4 py-3">
           <Button
             type="button"
             variant="secondary"
             mode="outline"
             size="2xs"
-            className={cn(COMPACT_BUTTON, 'text-text-strong')}
+            className={cn(COMPACT_BUTTON, 'text-fg-base')}
             disabled={isLoading}
             onClick={onCancel}
           >

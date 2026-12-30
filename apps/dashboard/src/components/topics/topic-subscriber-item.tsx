@@ -61,7 +61,7 @@ export function TopicSubscriberItem({ topicKey, subscription, readOnly = false }
       <SubscriberDrawerButton subscriberId={subscription.subscriber.subscriberId} readOnly>
         <motion.div
           variants={itemVariants}
-          className="border-b-stroke-soft group flex w-full cursor-pointer border-b last:border-b-0 hover:bg-neutral-50"
+          className="border-b-base group flex w-full cursor-pointer border-b last:border-b-0 hover:bg-neutral-50"
         >
           <div className="grid w-full grid-cols-[150px_1fr_120px_auto] items-center px-3 py-2">
             <div className="flex max-w-[150px] items-center gap-3 overflow-hidden">
@@ -70,7 +70,7 @@ export function TopicSubscriberItem({ topicKey, subscription, readOnly = false }
                 <HiddenValue />
               ) : (
                 <div className="flex flex-col items-start overflow-hidden">
-                  <span className="text-label-xs text-foreground-950 truncate font-medium">{subscriberTitle}</span>
+                  <span className="text-label-xs text-fg-base truncate font-medium">{subscriberTitle}</span>
                   {subscription.subscriber.email && (
                     <div className="flex">
                       <span className="text-label-2xs truncate text-neutral-500">{subscription.subscriber.email}</span>
@@ -80,11 +80,11 @@ export function TopicSubscriberItem({ topicKey, subscription, readOnly = false }
               )}
             </div>
 
-            <TruncatedText className="text-text-soft font-code flex-1 px-4 text-left text-[10px]">
+            <TruncatedText className="text-fg-muted font-code flex-1 px-4 text-left text-[10px]">
               {subscription.subscriber.subscriberId}
             </TruncatedText>
 
-            <div className="text-label-xs text-foreground-600 justify-self-end px-2">
+            <div className="text-label-xs text-fg-subtle justify-self-end px-2">
               {subscription.createdAt && (
                 <TimeDisplayHoverCard date={subscription.createdAt} className="text-[10px]">
                   {format(new Date(subscription.createdAt), 'MMM d, yyyy')}

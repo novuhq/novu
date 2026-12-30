@@ -137,7 +137,7 @@ export function WebhooksPage() {
 
   if (IS_CLOUD && !isTierEligibleForWebhooks && !isLoadingEligibility) {
     return (
-      <DashboardLayout headerStartItems={<h1 className="text-foreground-950">Webhooks</h1>}>
+      <DashboardLayout headerStartItems={<h1 className="text-fg-base">Webhooks</h1>}>
         <WebhooksPaywallState />
       </DashboardLayout>
     );
@@ -148,7 +148,7 @@ export function WebhooksPage() {
 
   if (currentEnvironment && !currentEnvironment?.webhookAppId) {
     return (
-      <DashboardLayout headerStartItems={<h1 className="text-foreground-950">Webhooks</h1>}>
+      <DashboardLayout headerStartItems={<h1 className="text-fg-base">Webhooks</h1>}>
         <div className="flex h-full w-full flex-col items-center justify-center gap-6 px-4">
           <div className="flex w-full max-w-[480px] flex-col items-center gap-6 text-center">
             <div className="flex w-full flex-col gap-3">
@@ -156,8 +156,8 @@ export function WebhooksPage() {
                 <div className="mb-[50px]">
                   <EmptyStateSvg />
                 </div>
-                <h2 className="text-foreground-900 text-label-md">Enable Webhooks for This Environment</h2>
-                <p className="text-text-soft text-label-xs mb-3 max-w-[300px]">
+                <h2 className="text-neutral-900 text-label-md">Enable Webhooks for This Environment</h2>
+                <p className="text-fg-muted text-label-xs mb-3 max-w-[300px]">
                   Once enabled, you'll be able to configure webhook endpoints, monitor events, and view delivery logs
                   for this environment.
                 </p>
@@ -204,7 +204,7 @@ export function WebhooksPage() {
   };
 
   return (
-    <DashboardLayout headerStartItems={<h1 className="text-foreground-950">Webhooks</h1>}>
+    <DashboardLayout headerStartItems={<h1 className="text-fg-base">Webhooks</h1>}>
       <Tabs
         value={activeTabDefinition.value}
         onValueChange={(value) => {

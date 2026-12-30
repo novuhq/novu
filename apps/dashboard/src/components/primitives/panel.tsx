@@ -33,7 +33,7 @@ const PanelContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
     return (
       <div
         ref={ref}
-        className={cn('bg-background border-neutral-alpha-200 h-full rounded-lg border border-dashed p-3', className)}
+        className={cn('bg-base border-neutral-alpha-200 h-full rounded-lg border border-dashed p-3', className)}
         {...restDivProps}
       >
         {children}

@@ -52,7 +52,7 @@ export function FileDropZone({
 
   return (
     <>
-      <span id={labelId} className="text-label-xs text-text-sub">
+      <span id={labelId} className="text-label-xs text-fg-subtle">
         {label} <span className="text-primary-base">*</span>
       </span>
       <input
@@ -85,28 +85,28 @@ export function FileDropZone({
           handleFile(event.dataTransfer.files[0]);
         }}
         className={cn(
-          'bg-bg-weak border-stroke-soft flex w-full items-center gap-2 rounded-md border border-dashed p-2 text-left shadow-xs transition-colors disabled:cursor-not-allowed',
-          isDragging && 'border-stroke-strong bg-bg-white',
+          'bg-subtle border-base flex w-full items-center gap-2 rounded-md border border-dashed p-2 text-left shadow-xs transition-colors disabled:cursor-not-allowed',
+          isDragging && 'border-neutral-950 bg-base',
           error && 'border-error-base'
         )}
       >
         {fileLabel !== undefined ? (
           <>
-            <RiLinkM className="text-text-sub size-5 shrink-0" />
-            <span className="text-text-strong font-code min-w-0 flex-1 truncate text-[12px] font-medium leading-4">
+            <RiLinkM className="text-fg-subtle size-5 shrink-0" />
+            <span className="text-fg-base font-code min-w-0 flex-1 truncate text-[12px] font-medium leading-4">
               {fileLabel}
             </span>
           </>
         ) : (
           <>
-            <RiUploadCloud2Line className="text-text-soft size-5 shrink-0" />
-            <span className="text-label-xs text-text-soft min-w-0 flex-1">{emptyText}</span>
+            <RiUploadCloud2Line className="text-fg-muted size-5 shrink-0" />
+            <span className="text-label-xs text-fg-muted min-w-0 flex-1">{emptyText}</span>
           </>
         )}
       </button>
       {detectedText && !error && (
-        <p className="text-paragraph-xs text-text-sub flex items-center gap-1" aria-live="polite">
-          <RiInformationFill className="text-text-soft size-4 shrink-0" />
+        <p className="text-paragraph-xs text-fg-subtle flex items-center gap-1" aria-live="polite">
+          <RiInformationFill className="text-fg-muted size-4 shrink-0" />
           {detectedText}
         </p>
       )}

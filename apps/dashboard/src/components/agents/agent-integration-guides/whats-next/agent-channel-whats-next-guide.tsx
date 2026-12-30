@@ -64,7 +64,7 @@ function RecapToggleRow({ count, isExpanded, onToggle }: { count: number; isExpa
       <button
         type="button"
         onClick={onToggle}
-        className="text-text-sub hover:text-text-strong flex items-center gap-0.5 self-start transition-colors"
+        className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 self-start transition-colors"
       >
         <span className="text-label-xs font-medium">
           {isExpanded ? 'Hide instructions' : `Show all ${count} instructions`}
@@ -144,7 +144,7 @@ export function AgentChannelWhatsNextGuide({
           <div
             className="absolute bottom-0 left-[22px] top-0 w-px"
             style={{
-              background: 'linear-gradient(to bottom, transparent 0%, #E1E4EA 10%, #E1E4EA 90%, transparent 100%)',
+              background: 'linear-gradient(to bottom, transparent 0%, #e4e4e7 10%, #e4e4e7 90%, transparent 100%)',
             }}
           />
           <RecapToggleRow

@@ -69,13 +69,13 @@ export function MultiFilterContent({
       <div ref={listRef} className={cn('flex flex-col gap-1 p-1')}>
         {isLoading ? (
           <div className="flex items-center justify-center p-4">
-            <span className="text-xs text-neutral-400">Loading...</span>
+            <span className="text-xs text-fg-muted">Loading...</span>
           </div>
         ) : loadError ? (
           <FilterLoadError {...loadError} />
         ) : options.length === 0 && searchQuery ? (
           <div className="flex items-center justify-center p-4">
-            <span className="text-xs text-neutral-400">No results found</span>
+            <span className="text-xs text-fg-muted">No results found</span>
           </div>
         ) : (
           options.map((option, index) => {
@@ -94,7 +94,7 @@ export function MultiFilterContent({
                       onToggle={groupSelection.onToggle}
                     />
                   ) : (
-                    <div className="px-1 pb-0.5 pt-1.5 text-[11px] font-medium uppercase leading-4 text-neutral-400">
+                    <div className="px-1 pb-0.5 pt-1.5 text-[11px] font-medium uppercase leading-4 text-fg-muted">
                       {option.group}
                     </div>
                   ))}
@@ -102,16 +102,18 @@ export function MultiFilterContent({
                   onClick={() => onSelect(option.value)}
                   onMouseEnter={() => setFocusedIndex(index)}
                   className={cn(
-                    'flex cursor-pointer items-center rounded-[6px] p-1 hover:bg-[#F8F8F8]',
-                    isSelected && 'bg-[#F8F8F8]',
+                    'flex cursor-pointer items-center rounded-[6px] p-1 hover:bg-subtle',
+                    isSelected && 'bg-subtle',
                     isFocused && 'ring-1 ring-neutral-200'
                   )}
                 >
-                  {option.icon && <option.icon className="mr-2 h-4 w-4 text-[#737373]" />}
-                  <span className={cn('text-xs font-normal text-[#404040]', optionLabelClassName)}>{option.label}</span>
+                  {option.icon && <option.icon className="mr-2 h-4 w-4 text-neutral-500" />}
+                  <span className={cn('text-xs font-normal text-neutral-700', optionLabelClassName)}>
+                    {option.label}
+                  </span>
                   {isSelected && (
                     <div className={'ml-auto'}>
-                      <Check className="h-2.5 w-2.5 text-neutral-600" />
+                      <Check className="h-2.5 w-2.5 text-fg-subtle" />
                     </div>
                   )}
                 </div>
@@ -144,8 +146,8 @@ function GroupHeading({
       onClick={() => onToggle(group)}
       className={cn(
         'flex items-center rounded-[6px] px-1 pb-0.5 pt-1.5 text-left text-[11px] font-medium uppercase leading-4',
-        'text-neutral-400 outline-none transition-colors duration-150 ease-out',
-        'hover:bg-[#F8F8F8] hover:text-neutral-600 focus-visible:ring-1 focus-visible:ring-neutral-200'
+        'text-fg-muted outline-none transition-colors duration-150 ease-out',
+        'hover:bg-subtle hover:text-fg-subtle focus-visible:ring-1 focus-visible:ring-neutral-200'
       )}
     >
       <span className="flex-1">{group}</span>
@@ -154,8 +156,8 @@ function GroupHeading({
         key={String(state)}
         className="ml-auto flex animate-in fade-in-0 zoom-in-50 duration-150 ease-out motion-reduce:animate-none"
       >
-        {state === true && <Check className="h-2.5 w-2.5 text-neutral-600" />}
-        {state === 'indeterminate' && <Minus className="h-2.5 w-2.5 text-neutral-600" />}
+        {state === true && <Check className="h-2.5 w-2.5 text-fg-subtle" />}
+        {state === 'indeterminate' && <Minus className="h-2.5 w-2.5 text-fg-subtle" />}
       </span>
     </button>
   );

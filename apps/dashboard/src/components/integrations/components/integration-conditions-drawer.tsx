@@ -122,16 +122,16 @@ export function IntegrationConditionsDrawer({
       {trigger === 'row' ? (
         <button
           type="button"
-          className="focus-visible:ring-stroke-strong group/conditions flex w-full items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2"
+          className="focus-visible:ring-neutral-950 group/conditions flex w-full items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2"
           onClick={() => handleOpenChange(true)}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-label-sm text-text-strong">Integration conditions</span>
-            <span className="text-paragraph-xs text-text-sub">
+            <span className="text-label-sm text-fg-base">Integration conditions</span>
+            <span className="text-paragraph-xs text-fg-subtle">
               Use {providerName || 'this integration'} only when the conditions match.
             </span>
           </span>
-          <span className="text-label-xs text-text-sub group-hover/conditions:text-text-strong flex shrink-0 items-center gap-1">
+          <span className="text-label-xs text-fg-subtle group-hover/conditions:text-fg-base flex shrink-0 items-center gap-1">
             {formatConditionsCount(conditionsCount)}
             <RiArrowRightSLine className="size-5" />
           </span>
@@ -141,13 +141,13 @@ export function IntegrationConditionsDrawer({
           type="button"
           variant="secondary"
           mode="ghost"
-          className={cn(SIDEPANEL_ACTION_ROW_CLASS, 'border-t border-stroke-soft')}
+          className={cn(SIDEPANEL_ACTION_ROW_CLASS, 'border-t border-base')}
           leadingIcon={RiGuideFill}
           trailingIcon={RiArrowRightSLine}
           onClick={() => handleOpenChange(true)}
         >
           Integration conditions
-          <span className="text-text-soft ml-auto">{conditionsCount > 0 ? conditionsCount : ''}</span>
+          <span className="text-fg-muted ml-auto">{conditionsCount > 0 ? conditionsCount : ''}</span>
         </Button>
       )}
 
@@ -170,7 +170,7 @@ export function IntegrationConditionsDrawer({
               <Panel className="overflow-initial">
                 <PanelHeader>
                   <RiInputField className="text-feature size-4" />
-                  <span className="text-neutral-950">Conditions for {integrationName || 'this integration'}</span>
+                  <span className="text-fg-base">Conditions for {integrationName || 'this integration'}</span>
                 </PanelHeader>
                 <PanelContent className="flex flex-col gap-2 border-solid">
                   <FormField
@@ -194,7 +194,7 @@ export function IntegrationConditionsDrawer({
                 </PanelContent>
               </Panel>
             )}
-            <p className="text-foreground-400 text-xs">
+            <p className="text-fg-muted text-xs">
               When a notification is sent, the first active integration whose conditions match is used. If none match,
               the primary integration is used.
             </p>
@@ -207,7 +207,7 @@ export function IntegrationConditionsDrawer({
           </div>
         </Form>
 
-        <div className="bg-background flex shrink-0 justify-end border-t p-3">
+        <div className="bg-base flex shrink-0 justify-end border-t p-3">
           <Button type="button" onClick={() => setIsOpen(false)}>
             Done
           </Button>

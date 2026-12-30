@@ -78,7 +78,7 @@ const ChatBodyNoHistory = ({
             Novu Copilot
           </span>
         </div>
-        <span className="text-label-xs text-text-soft">
+        <span className="text-label-xs text-fg-muted">
           Suggests improvements, fills gaps, and applies best practices as you build.{' '}
         </span>
       </div>
@@ -89,7 +89,7 @@ const ChatBodyNoHistory = ({
             variant="stroke"
             color="gray"
             size="md"
-            className="cursor-pointer px-2.5 py-1.5 text-label-xs h-auto ring-stroke-soft"
+            className="cursor-pointer px-2.5 py-1.5 text-label-xs h-auto ring-border-base"
             disabled={isGenerating}
             onClick={() => onSuggestionClick(suggestion.label)}
           >

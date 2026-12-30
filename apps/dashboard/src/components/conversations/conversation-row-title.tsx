@@ -11,7 +11,7 @@ export function ConversationRowTitle({ title }: { title: string }) {
   const preview = toPlainTextPreview(title) || 'Untitled conversation';
 
   return (
-    <span dir="auto" title={preview} className="text-text-sub text-label-xs min-w-0 truncate text-left font-medium">
+    <span dir="auto" title={preview} className="text-fg-subtle text-label-xs min-w-0 truncate text-left font-medium">
       {preview}
     </span>
   );

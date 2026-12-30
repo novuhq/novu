@@ -13,10 +13,7 @@ const Command = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <CommandPrimitive
     ref={ref}
-    className={cn(
-      'bg-background text-foreground-950 flex h-full w-full flex-col overflow-hidden rounded-md',
-      className
-    )}
+    className={cn('bg-base text-fg-base flex h-full w-full flex-col overflow-hidden rounded-md', className)}
     {...props}
   />
 ));
@@ -31,7 +28,7 @@ const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
         <VisuallyHidden>
           <DialogTitle>Command</DialogTitle>
         </VisuallyHidden>
-        <Command className="**:[[cmdk-group-heading]]:text-foreground-400 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:font-medium [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 **:[[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 **:[[cmdk-input]]:h-12 **:[[cmdk-item]]:px-2 **:[[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
+        <Command className="**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:font-medium [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 **:[[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 **:[[cmdk-input]]:h-12 **:[[cmdk-item]]:px-2 **:[[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
           {children}
         </Command>
       </DialogContent>
@@ -65,10 +62,10 @@ const CommandInput = React.forwardRef<React.ElementRef<typeof CommandPrimitive.I
         <CommandPrimitive.Input
           ref={ref}
           className={cn(
-            'w-full bg-transparent outline-none text-text-strong',
-            'placeholder:select-none placeholder:text-text-soft placeholder:transition placeholder:duration-200 placeholder:ease-out',
-            'group-hover/input-wrapper:placeholder:text-text-sub',
-            'focus:placeholder:text-text-sub',
+            'w-full bg-transparent outline-none text-fg-base',
+            'placeholder:select-none placeholder:text-fg-muted placeholder:transition placeholder:duration-200 placeholder:ease-out',
+            'group-hover/input-wrapper:placeholder:text-fg-subtle',
+            'focus:placeholder:text-fg-subtle',
             size === 'md' && 'h-10 text-paragraph-sm',
             size === 'sm' && 'h-[2.35rem] text-paragraph-xs',
             size === 'xs' && 'h-8 text-paragraph-xs',
@@ -110,7 +107,7 @@ const CommandGroup = React.forwardRef<
   <CommandPrimitive.Group
     ref={ref}
     className={cn(
-      'text-foreground **:[[cmdk-group-heading]]:text-foreground-400 overflow-hidden p-1 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium',
+      'text-foreground **:[[cmdk-group-heading]]:text-fg-muted overflow-hidden p-1 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium',
       className
     )}
     {...props}
@@ -135,7 +132,7 @@ const CommandItem = React.forwardRef<
     ref={ref}
     style={{ wordBreak: 'break-all' }}
     className={cn(
-      'data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-xs outline-hidden data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50',
+      'data-[selected=true]:bg-base-hover data-[selected=true]:text-accent-foreground relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-xs outline-hidden data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50',
       className
     )}
     {...props}
@@ -145,7 +142,7 @@ const CommandItem = React.forwardRef<
 CommandItem.displayName = CommandPrimitive.Item.displayName;
 
 const CommandShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
-  return <span className={cn('text-foreground-400 ml-auto text-xs tracking-widest', className)} {...props} />;
+  return <span className={cn('text-fg-muted ml-auto text-xs tracking-widest', className)} {...props} />;
 };
 
 CommandShortcut.displayName = 'CommandShortcut';

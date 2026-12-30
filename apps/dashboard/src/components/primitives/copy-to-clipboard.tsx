@@ -34,8 +34,8 @@ export function CopyToClipboard({
       className={cn(
         'rounded-md p-2 transition-all duration-200 active:scale-95',
         theme === 'light'
-          ? 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'
-          : 'text-foreground-400 hover:text-foreground-50 hover:bg-[#32424a]',
+          ? 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900'
+          : 'text-fg-muted hover:text-neutral-100 hover:bg-[#32424a]',
         className
       )}
       title={title}

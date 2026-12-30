@@ -16,10 +16,10 @@ export type AlwaysAllowOption = {
 };
 
 const ghostPill =
-  'text-text-soft hover:bg-bg-weak hover:text-text-strong focus-visible:ring-stroke-soft h-8 shrink-0 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-[background-color,color,scale] duration-150 outline-none focus-visible:ring-2 active:scale-[0.96]';
+  'text-fg-muted hover:bg-subtle hover:text-fg-base focus-visible:ring-border-base h-8 shrink-0 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-[background-color,color,scale] duration-150 outline-none focus-visible:ring-2 active:scale-[0.96]';
 
 const primaryPill =
-  'bg-primary-base text-static-white hover:bg-primary-darker focus-visible:ring-primary-base h-8 shrink-0 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-[background-color,scale] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.96]';
+  'bg-primary-base text-fg-on-color hover:bg-primary-darker focus-visible:ring-primary-base h-8 shrink-0 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-[background-color,scale] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.96]';
 
 export function ApprovalCard({
   state,
@@ -43,23 +43,20 @@ export function ApprovalCard({
   return (
     <div
       data-slot="approval-card"
-      className={cn(
-        'border-stroke-soft bg-bg-white flex w-full max-w-sm flex-col gap-3.5 rounded-[20px] border p-4',
-        className
-      )}
+      className={cn('border-base bg-base flex w-full max-w-sm flex-col gap-3.5 rounded-[20px] border p-4', className)}
       {...props}
     >
       <div className="flex items-center gap-3">
-        <span className="bg-bg-weak text-text-soft flex size-9 shrink-0 items-center justify-center rounded-xl">
+        <span className="bg-subtle text-fg-muted flex size-9 shrink-0 items-center justify-center rounded-xl">
           <RiTerminalBoxLine className="size-4" />
         </span>
         <div className="flex min-w-0 flex-col">
-          <p className="text-text-strong truncate text-[13.5px] font-medium">{title}</p>
-          <p className="text-text-soft text-xs">{subtitle}</p>
+          <p className="text-fg-base truncate text-[13.5px] font-medium">{title}</p>
+          <p className="text-fg-muted text-xs">{subtitle}</p>
         </div>
       </div>
 
-      <pre className="bg-bg-weak text-text-sub rounded-xl px-3.5 py-2.5 font-mono text-xs whitespace-pre-wrap">
+      <pre className="bg-subtle text-fg-subtle rounded-xl px-3.5 py-2.5 font-mono text-xs whitespace-pre-wrap">
         {command}
       </pre>
 
@@ -96,7 +93,7 @@ export function ApprovalCard({
             </div>
           </>
         ) : (
-          <div className="text-text-soft ml-auto flex items-center gap-2 text-xs">
+          <div className="text-fg-muted ml-auto flex items-center gap-2 text-xs">
             {state === 'running' ? (
               <>
                 <RiLoader4Line className="size-3.5 animate-spin" />

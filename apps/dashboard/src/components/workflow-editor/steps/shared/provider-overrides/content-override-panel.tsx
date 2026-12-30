@@ -168,7 +168,7 @@ export function ContentOverridePanel({
 
   return (
     <div className="-mx-3 -mt-3 flex h-full min-h-0 flex-col">
-      <div className="border-stroke-soft bg-bg-weak flex h-7 shrink-0 items-center border-b">
+      <div className="border-base bg-subtle flex h-7 shrink-0 items-center border-b">
         <ContentSourceSelector
           selectedSource={overrideSource ?? DEFAULT_CONTENT_SOURCE}
           providers={providerOptions}
@@ -184,7 +184,7 @@ export function ContentOverridePanel({
               <button
                 type="button"
                 aria-label={`${totalErrorCount} ${totalErrorCount === 1 ? 'issue' : 'issues'} in provider overrides`}
-                className="border-stroke-soft bg-bg-white hover:bg-bg-weak flex h-7 items-center gap-px border-r pl-1.5 pr-[5px] transition-colors"
+                className="border-base bg-base hover:bg-subtle flex h-7 items-center gap-px border-r pl-1.5 pr-[5px] transition-colors"
                 onClick={handleJumpToFirstError}
               >
                 <span className="text-code-xs text-error-base tabular-nums">{totalErrorCount}</span>
@@ -199,7 +199,7 @@ export function ContentOverridePanel({
         {overrideSource && (
           <button
             type="button"
-            className="border-stroke-soft bg-bg-white text-label-xs text-text-strong hover:bg-bg-weak flex h-7 items-center gap-1 border-r pl-1.5 pr-2 transition-colors disabled:opacity-50"
+            className="border-base bg-base text-label-xs text-fg-base hover:bg-subtle flex h-7 items-center gap-1 border-r pl-1.5 pr-2 transition-colors disabled:opacity-50"
             onClick={() => setPendingResetSource(overrideSource)}
             disabled={isReadOnly}
           >
@@ -230,7 +230,7 @@ export function ContentOverridePanel({
               {defaultContentActions && (
                 <div className="flex shrink-0 items-center justify-end">{defaultContentActions}</div>
               )}
-              <div className="rounded-12 bg-bg-weak flex min-h-0 flex-1 flex-col gap-2 border border-neutral-100 p-2">
+              <div className="rounded-12 bg-subtle flex min-h-0 flex-1 flex-col gap-2 border border-neutral-100 p-2">
                 {defaultContent}
               </div>
             </div>

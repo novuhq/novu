@@ -29,7 +29,7 @@ function ToolFallbackDuration() {
   const elapsedMs = useToolCallElapsed();
   if (elapsedMs === undefined) return null;
 
-  return <span className="text-text-soft text-xs tabular-nums">{formatToolDuration(elapsedMs)}</span>;
+  return <span className="text-fg-muted text-xs tabular-nums">{formatToolDuration(elapsedMs)}</span>;
 }
 
 function ToolFallbackTrigger({
@@ -47,10 +47,10 @@ function ToolFallbackTrigger({
   const label = isError ? 'Tool error' : isRunning ? 'Running tool' : 'Used tool';
 
   return (
-    <CollapsibleTrigger className="text-text-soft hover:text-text-strong group flex w-fit items-center gap-2 py-1.5 text-sm">
+    <CollapsibleTrigger className="text-fg-muted hover:text-fg-base group flex w-fit items-center gap-2 py-1.5 text-sm">
       <Icon className={cn('size-3.5 shrink-0', isRunning && 'animate-spin')} />
       <span className="leading-none">
-        {label}: <b className="text-text-sub">{toolName}</b>
+        {label}: <b className="text-fg-subtle">{toolName}</b>
       </span>
       <ToolFallbackDuration />
       <RiArrowDownSLine className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-180" />
@@ -68,15 +68,15 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({ toolName, argsText, re
       <CollapsibleContent className="overflow-hidden">
         <div className="flex flex-col gap-2 ps-6 pt-1 pb-2">
           {argsText ? (
-            <pre className="bg-bg-weak text-text-sub rounded-md p-2.5 text-xs whitespace-pre-wrap">{argsText}</pre>
+            <pre className="bg-subtle text-fg-subtle rounded-md p-2.5 text-xs whitespace-pre-wrap">{argsText}</pre>
           ) : null}
           {approval && (approval.approved !== undefined || approval.resolution !== undefined) ? (
-            <p className="text-text-soft text-xs">
+            <p className="text-fg-muted text-xs">
               {approval.approved ? 'You approved this tool call' : 'You denied this tool call'}
             </p>
           ) : null}
           {result !== undefined ? (
-            <pre className="bg-bg-weak text-text-sub rounded-md p-2.5 text-xs whitespace-pre-wrap">
+            <pre className="bg-subtle text-fg-subtle rounded-md p-2.5 text-xs whitespace-pre-wrap">
               {typeof result === 'string' ? result : JSON.stringify(result, null, 2)}
             </pre>
           ) : null}

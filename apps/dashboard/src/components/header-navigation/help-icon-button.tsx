@@ -9,7 +9,7 @@ export function HelpIconButton({ className, ...rest }: HelpIconButtonProps) {
   return (
     <button type="button" tabIndex={-1} className={cn('flex items-center justify-center', className)} {...rest}>
       <HeaderButton label="Help">
-        <RiQuestionFill className="text-foreground-600 size-4" />
+        <RiQuestionFill className="text-fg-subtle size-4" />
       </HeaderButton>
     </button>
   );

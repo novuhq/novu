@@ -58,9 +58,9 @@ export function MsTeamsQuickSetup({
         description="Sign in with an Azure admin account. Novu creates everything in your tenant and saves the credentials."
         extraContent={
           <>
-            <div className="bg-bg-weak border-stroke-weak flex items-stretch gap-3 rounded-lg border px-3 py-2.5">
-              <span className="w-1 shrink-0 rounded-full bg-[#717784]" aria-hidden="true" />
-              <p className="text-label-xs text-text-strong">
+            <div className="bg-subtle border-neutral-100 flex items-stretch gap-3 rounded-lg border px-3 py-2.5">
+              <span className="w-1 shrink-0 rounded-full bg-neutral-500" aria-hidden="true" />
+              <p className="text-label-xs text-fg-base">
                 What Novu does automatically: creates the App Registration and the Bot Service resource, enables the
                 Teams channel, and grants the required Graph permissions.
               </p>
@@ -78,12 +78,12 @@ export function MsTeamsQuickSetup({
 
                   return (
                     <li key={check.key} className="text-label-xs flex items-center justify-between gap-3">
-                      <span className="text-text-sub">{check.label}</span>
+                      <span className="text-fg-subtle">{check.label}</span>
                       <span
                         className={cn(
                           'shrink-0',
                           status === 'ready' && 'text-success-base',
-                          status === 'pending' && 'text-text-soft',
+                          status === 'pending' && 'text-fg-muted',
                           status === 'failed' && 'text-error-base'
                         )}
                       >

@@ -35,7 +35,7 @@ export function connectButtonSteps(
       title: (
         <span className="flex flex-wrap items-center gap-1.5">
           <span>Install</span>
-          <code className="bg-bg-weak text-text-strong rounded px-1.5 py-0.5 font-code text-[12px]">
+          <code className="bg-subtle text-fg-base rounded px-1.5 py-0.5 font-code text-[12px]">
             {NOVU_REACT_PACKAGE}
           </code>
         </span>

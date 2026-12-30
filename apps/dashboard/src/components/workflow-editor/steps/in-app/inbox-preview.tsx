@@ -29,12 +29,12 @@ const InboxPreviewContainer = ({
     <div className={cn('relative my-2', className)}>
       <div className="relative mx-auto max-w-sm">
         {showBell && <InAppPreviewBell />}
-        <InAppPreview className="min-h-64 bg-bg-white">
+        <InAppPreview className="min-h-64 bg-base">
           <InAppPreviewHeader />
           {children}
         </InAppPreview>
       </div>
-      <div className="absolute -bottom-3 h-16 w-full bg-linear-to-b from-transparent to-80% to-bg-weak" />
+      <div className="absolute -bottom-3 h-16 w-full bg-linear-to-b from-transparent to-80% to-bg-subtle" />
     </div>
   );
 };

@@ -10,7 +10,7 @@ import { buildRoute, ROUTES } from '@/utils/routes';
 const CREATE_SUBSCRIBER_DOCS_URL = 'https://docs.novu.co/api-reference/subscribers/create-a-subscriber';
 
 const quietLinkClassName =
-  'text-text-sub hover:text-text-strong inline-flex items-center gap-0.5 text-label-xs font-medium leading-4 transition-colors';
+  'text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xs font-medium leading-4 transition-colors';
 
 const AGENT_WIDE_SETTING_HINT = 'This setting is agent-wide and managed under Agent behavior on the agent overview.';
 
@@ -34,7 +34,7 @@ const CHANNEL_COPY: Record<GuidanceChannel, ChannelCopy> = {
         description: (
           <>
             Anonymous senders can email this agent (managed: auto-create subscriber; custom code: null subscriber on the
-            bridge). Store <code className="text-text-sub">subscriber.email</code> so conversations merge into the
+            bridge). Store <code className="text-fg-subtle">subscriber.email</code> so conversations merge into the
             existing subscriber.
           </>
         ),
@@ -43,7 +43,7 @@ const CHANNEL_COPY: Record<GuidanceChannel, ChannelCopy> = {
         tooltip: AGENT_WIDE_SETTING_HINT,
         description: (
           <>
-            Only replies when <code className="text-text-sub">subscriber.email</code> matches the sender. Store that
+            Only replies when <code className="text-fg-subtle">subscriber.email</code> matches the sender. Store that
             address on the subscriber.
           </>
         ),
@@ -52,7 +52,7 @@ const CHANNEL_COPY: Record<GuidanceChannel, ChannelCopy> = {
         tooltip: RULE_TOOLTIP,
         description: (
           <>
-            Only replies when <code className="text-text-sub">subscriber.email</code> matches the sender and that
+            Only replies when <code className="text-fg-subtle">subscriber.email</code> matches the sender and that
             subscriber matches the access rule.
           </>
         ),
@@ -67,7 +67,7 @@ const CHANNEL_COPY: Record<GuidanceChannel, ChannelCopy> = {
         description: (
           <>
             Anonymous senders can message this agent (managed: auto-create subscriber; custom code: null subscriber on
-            the bridge). Store <code className="text-text-sub">subscriber.phone</code> so conversations merge into the
+            the bridge). Store <code className="text-fg-subtle">subscriber.phone</code> so conversations merge into the
             existing subscriber.
           </>
         ),
@@ -76,7 +76,7 @@ const CHANNEL_COPY: Record<GuidanceChannel, ChannelCopy> = {
         tooltip: AGENT_WIDE_SETTING_HINT,
         description: (
           <>
-            Only replies to subscribers with an E.164 phone on <code className="text-text-sub">subscriber.phone</code>.
+            Only replies to subscribers with an E.164 phone on <code className="text-fg-subtle">subscriber.phone</code>.
             Store that number on the subscriber.
           </>
         ),
@@ -85,7 +85,7 @@ const CHANNEL_COPY: Record<GuidanceChannel, ChannelCopy> = {
         tooltip: RULE_TOOLTIP,
         description: (
           <>
-            Only replies to subscribers with an E.164 phone on <code className="text-text-sub">subscriber.phone</code>{' '}
+            Only replies to subscribers with an E.164 phone on <code className="text-fg-subtle">subscriber.phone</code>{' '}
             who match the access rule.
           </>
         ),

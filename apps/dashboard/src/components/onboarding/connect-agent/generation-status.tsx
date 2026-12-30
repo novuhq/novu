@@ -70,9 +70,9 @@ export function GenerationStatus({
                 transition={{ duration: 0.2 }}
               >
                 {status === 'success' && <RiCheckboxCircleFill className="text-success size-3 shrink-0" />}
-                {status === 'progress' && <RiLoader4Fill className="text-text-sub size-3 shrink-0 animate-spin" />}
-                {status === 'pending' && <RiLoader3Line className="text-text-sub size-3 shrink-0" />}
-                <span className="text-label-xs text-text-sub leading-4">{step.text}</span>
+                {status === 'progress' && <RiLoader4Fill className="text-fg-subtle size-3 shrink-0 animate-spin" />}
+                {status === 'pending' && <RiLoader3Line className="text-fg-subtle size-3 shrink-0" />}
+                <span className="text-label-xs text-fg-subtle leading-4">{step.text}</span>
               </motion.div>
             );
           })}

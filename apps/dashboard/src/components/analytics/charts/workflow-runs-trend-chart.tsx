@@ -79,7 +79,7 @@ function CustomTick({ x, y, payload, index }: CustomTickProps) {
         y={0}
         dy={12}
         textAnchor={anchor}
-        className="fill-text-soft text-[10px] font-mono opacity-60 transition-opacity duration-200 group-hover/chart:opacity-100"
+        className="fill-fg-muted text-[10px] font-mono opacity-60 transition-opacity duration-200 group-hover/chart:opacity-100"
         style={{ fontFamily: 'JetBrains Mono, monospace' }}
       >
         {payload?.value}
@@ -92,10 +92,10 @@ function BillingNudge() {
   return (
     <Link
       to={ROUTES.SETTINGS_BILLING}
-      className="flex items-center gap-1.5 py-2 px-3 -mx-3 -mb-3 mt-2 rounded-b-lg bg-linear-to-r from-neutral-alpha-50 via-neutral-alpha-25 to-transparent text-[12px] text-text-sub hover:text-text-strong transition-colors cursor-pointer"
+      className="flex items-center gap-1.5 py-2 px-3 -mx-3 -mb-3 mt-2 rounded-b-lg bg-linear-to-r from-neutral-alpha-50 via-neutral-alpha-25 to-transparent text-[12px] text-fg-subtle hover:text-fg-base transition-colors cursor-pointer"
     >
-      <span className="text-text-sub font-medium">Track usage against your plan limits</span>
-      <span className="font-medium text-text-sub inline-flex items-center gap-1">
+      <span className="text-fg-subtle font-medium">Track usage against your plan limits</span>
+      <span className="font-medium text-fg-subtle inline-flex items-center gap-1">
         View billing
         <ArrowRight className="size-3.5 shrink-0" />
       </span>

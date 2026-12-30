@@ -126,8 +126,8 @@ export function ActivityTable({
             containerClassname="bg-transparent w-full flex flex-col overflow-y-auto overflow-x-hidden max-h-full rounded-lg border border-neutral-200 bg-white"
           >
             <TableHeader>
-              <TableRow className="bg-bg-weak [&>th]:bg-bg-weak [&>th:last-child]:relative [&>th:last-child]:after:absolute [&>th:last-child]:after:left-full [&>th:last-child]:after:top-0 [&>th:last-child]:after:bottom-0 [&>th:last-child]:after:w-[100vw] [&>th:last-child]:after:bg-bg-weak [&>th:last-child]:after:content-[''] [&>th:last-child]:after:-z-10">
-                <TableHead className="text-text-strong h-8 px-2 py-0">Workflow runs</TableHead>
+              <TableRow className="bg-subtle [&>th]:bg-subtle [&>th:last-child]:relative [&>th:last-child]:after:absolute [&>th:last-child]:after:left-full [&>th:last-child]:after:top-0 [&>th:last-child]:after:bottom-0 [&>th:last-child]:after:w-[100vw] [&>th:last-child]:after:bg-subtle [&>th:last-child]:after:content-[''] [&>th:last-child]:after:-z-10">
+                <TableHead className="text-fg-base h-8 px-2 py-0">Workflow runs</TableHead>
                 <TableHead className="h-8 w-[175px] px-2 py-0"></TableHead>
               </TableRow>
             </TableHeader>

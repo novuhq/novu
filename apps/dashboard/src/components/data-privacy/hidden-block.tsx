@@ -15,13 +15,13 @@ type HiddenBlockProps = {
  */
 export function HiddenBlock({ title = HIDDEN_BLOCK_TITLE, body = HIDDEN_BLOCK_BODY, className }: HiddenBlockProps) {
   return (
-    <div className={cn('bg-bg-weak rounded-8 flex w-full items-center gap-3 py-3 pl-3 pr-3.5', className)}>
-      <span className="bg-bg-white border-stroke-soft rounded-6 flex size-9 shrink-0 items-center justify-center border">
-        <Lock className="text-icon-soft size-3.5" aria-hidden />
+    <div className={cn('bg-subtle rounded-8 flex w-full items-center gap-3 py-3 pl-3 pr-3.5', className)}>
+      <span className="bg-base border-base rounded-6 flex size-9 shrink-0 items-center justify-center border">
+        <Lock className="text-fg-muted size-3.5" aria-hidden />
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-label-xs text-text-strong">{title}</span>
-        <span className="text-paragraph-xs text-text-soft">{body}</span>
+        <span className="text-label-xs text-fg-base">{title}</span>
+        <span className="text-paragraph-xs text-fg-muted">{body}</span>
       </div>
     </div>
   );

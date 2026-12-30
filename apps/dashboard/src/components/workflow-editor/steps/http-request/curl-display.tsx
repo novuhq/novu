@@ -34,28 +34,28 @@ export function CurlDisplay({ url, method, headers, body, className, novuSignatu
   return (
     <div className={cn('font-mono text-xs', className)}>
       <p className="my-0 leading-normal">
-        <span className="text-[#99a0ae]">{'novu $ '}</span>
-        <span className="text-[#0e121b]">{'curl --location --request '}</span>
+        <span className="text-fg-muted">{'novu $ '}</span>
+        <span className="text-fg-base">{'curl --location --request '}</span>
         <span className="text-[#fb4ba3]">{`'${escapeShellSingleQuoted(method.toUpperCase())}' `}</span>
         <span className="text-[#7d52f4]">{`'${escapeShellSingleQuoted(url || 'https://api.example.com/endpoint')}' `}</span>
       </p>
       {novuSignature && !hasNovuSignature && (
         <p className="my-0 leading-normal opacity-60">
-          <span className="text-[#0e121b]">{'--header '}</span>
+          <span className="text-fg-base">{'--header '}</span>
           <span className="text-[#fb4ba3]">{`'${escapeShellSingleQuoted(NOVU_SIGNATURE_HEADER_KEY)}`}</span>
           <span className="text-[#7d52f4]">{`: ${escapeShellSingleQuoted(novuSignature)}' `}</span>
         </p>
       )}
       {headerEntries.map(([key, val]) => (
         <p key={key} className="my-0 leading-normal">
-          <span className="text-[#0e121b]">{'--header '}</span>
+          <span className="text-fg-base">{'--header '}</span>
           <span className="text-[#fb4ba3]">{`'${escapeShellSingleQuoted(key)}`}</span>
           <span className="text-[#7d52f4]">{`: ${escapeShellSingleQuoted(val)}' `}</span>
         </p>
       ))}
       {bodyStr && (
         <p className="my-0 leading-normal">
-          <span className="text-[#0e121b]">{'--data '}</span>
+          <span className="text-fg-base">{'--data '}</span>
           <span className="text-[#7d52f4]">{`'${escapeShellSingleQuoted(bodyStr)}' `}</span>
         </p>
       )}

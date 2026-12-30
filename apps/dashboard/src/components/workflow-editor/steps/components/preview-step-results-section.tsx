@@ -65,7 +65,7 @@ export function PreviewStepResultsSection({
           Step results
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="text-foreground-400 inline-block hover:cursor-help">
+              <span className="text-fg-muted inline-block hover:cursor-help">
                 <RiInformation2Line className="size-3" />
               </span>
             </TooltipTrigger>
@@ -95,16 +95,16 @@ export function PreviewStepResultsSection({
                       className="flex w-full items-center gap-2 py-1.5 transition-colors hover:bg-neutral-50"
                     >
                       <div className="flex flex-1 items-center gap-2">
-                        <StepIcon className="h-3 w-3 shrink-0 text-neutral-300" />
+                        <StepIcon className="h-3 w-3 shrink-0 text-fg-disabled" />
                         <span className="text-label-2xs text-left font-medium">{stepName}</span>
                         {isCurrentStep && <span className="text-label-2xs text-neutral-500">(current step)</span>}
                         <div className="border-soft mx-2 flex-1 border-t" />
                       </div>
                       <div className="flex h-4 w-4 shrink-0 items-center justify-center">
                         {isOpen ? (
-                          <RiContractUpDownLine className="h-3 w-3 text-neutral-400" />
+                          <RiContractUpDownLine className="h-3 w-3 text-fg-muted" />
                         ) : (
-                          <RiExpandUpDownLine className="h-3 w-3 text-neutral-400" />
+                          <RiExpandUpDownLine className="h-3 w-3 text-fg-muted" />
                         )}
                       </div>
                     </button>
@@ -119,7 +119,7 @@ export function PreviewStepResultsSection({
                           />
                           {stepType === 'digest' && (
                             <div className="pt-2">
-                              <div className="text-text-soft flex items-center gap-1.5 text-[10px] font-normal leading-[13px]">
+                              <div className="text-fg-muted flex items-center gap-1.5 text-[10px] font-normal leading-[13px]">
                                 <RiInformation2Line className="h-3 w-3 shrink-0" />
                                 <span>
                                   Event count and events array are synchronized automatically. The event payload is

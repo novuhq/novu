@@ -278,7 +278,7 @@ function StepEditorContent() {
   );
 
   const previewContent = (
-    <div className="bg-bg-weak flex-1 overflow-hidden">
+    <div className="bg-subtle flex-1 overflow-hidden">
       <div className="h-full overflow-y-auto">
         <PreviewContextContainer />
       </div>
@@ -333,7 +333,7 @@ function StepEditorContent() {
             </PanelHeader>
             <div className="flex-1 overflow-hidden">
               <div
-                className="bg-bg-weak relative h-full overflow-y-auto p-3"
+                className="bg-subtle relative h-full overflow-y-auto p-3"
                 style={{
                   backgroundImage: 'radial-gradient(circle, hsl(var(--neutral-alpha-100)) 1px, transparent 1px)',
                   backgroundSize: '20px 20px',

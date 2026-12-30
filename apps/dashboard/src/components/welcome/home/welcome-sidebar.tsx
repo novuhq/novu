@@ -58,12 +58,12 @@ function SidebarSection({
   return (
     <div className="flex flex-col rounded-[10px] p-1">
       <div className="flex items-center gap-1 px-2 py-1.5">
-        <TitleIcon className="text-text-soft size-4" aria-hidden />
-        <span className="text-text-soft text-code-xs font-code font-medium uppercase leading-4 tracking-wider">
+        <TitleIcon className="text-fg-muted size-4" aria-hidden />
+        <span className="text-fg-muted text-code-xs font-code font-medium uppercase leading-4 tracking-wider">
           {title}
         </span>
       </div>
-      <ul className="bg-bg-white divide-stroke-soft flex flex-col divide-y rounded-md shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
+      <ul className="bg-base divide-base flex flex-col divide-y rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
         {links.map((link) => {
           const Icon = link.icon;
 
@@ -76,12 +76,12 @@ function SidebarSection({
                 onClick={() =>
                   telemetry(TelemetryEvent.RESOURCE_CLICKED, { title: link.label, url: link.href, section: title })
                 }
-                className="hover:bg-bg-weak focus-visible:bg-bg-weak focus-visible:ring-stroke-strong group flex w-full items-center gap-2 rounded-md px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2"
+                className="hover:bg-subtle focus-visible:bg-subtle focus-visible:ring-neutral-950 group flex w-full items-center gap-2 rounded-md px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2"
               >
-                <Icon className="text-text-sub size-4 shrink-0" aria-hidden />
-                <span className="text-text-sub text-label-sm flex-1 truncate font-medium">{link.label}</span>
+                <Icon className="text-fg-subtle size-4 shrink-0" aria-hidden />
+                <span className="text-fg-subtle text-label-sm flex-1 truncate font-medium">{link.label}</span>
                 <RiArrowRightUpLine
-                  className="text-text-soft size-4 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                  className="text-fg-muted size-4 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                   aria-hidden
                 />
               </a>

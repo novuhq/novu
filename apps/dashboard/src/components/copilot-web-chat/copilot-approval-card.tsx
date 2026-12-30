@@ -41,7 +41,7 @@ function CopilotChangeApproval({ part }: { part: AgentApprovalPart }) {
   if (part.state !== 'pending') {
     // "Not approved", not "Rejected": a request the user left unanswered by sending a new message expires as denied.
     return (
-      <p className="text-xs leading-4 text-text-soft">
+      <p className="text-xs leading-4 text-fg-muted">
         {part.state === 'approved' ? 'Approved' : 'Not approved'}: {change}.
       </p>
     );
@@ -50,9 +50,9 @@ function CopilotChangeApproval({ part }: { part: AgentApprovalPart }) {
   const isResponding = pendingApprovalId === part.approvalId;
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-stroke-soft bg-bg-weak p-3">
-      <p className="text-xs font-medium leading-4 text-text-strong">Approve this change?</p>
-      <p className="text-xs leading-4 text-text-soft">{change}</p>
+    <div className="flex flex-col gap-2 rounded-lg border border-base bg-subtle p-3">
+      <p className="text-xs font-medium leading-4 text-fg-base">Approve this change?</p>
+      <p className="text-xs leading-4 text-fg-muted">{change}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"

@@ -67,13 +67,13 @@ export function SingleFilterContent({
     >
       {isLoading ? (
         <div className="flex items-center justify-center p-4">
-          <span className="text-xs text-neutral-400">Loading...</span>
+          <span className="text-xs text-fg-muted">Loading...</span>
         </div>
       ) : loadError ? (
         <FilterLoadError {...loadError} />
       ) : options.length === 0 && searchQuery ? (
         <div className="flex items-center justify-center p-4">
-          <span className="text-xs text-neutral-400">No results found</span>
+          <span className="text-xs text-fg-muted">No results found</span>
         </div>
       ) : (
         <RadioGroup

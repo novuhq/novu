@@ -62,9 +62,9 @@ export function ToolWebhookKeyValueField({
 }: ToolWebhookKeyValueFieldProps) {
   return (
     <div className="flex flex-col gap-1">
-      <Label className="text-text-sub py-1 text-xs font-medium">
+      <Label className="text-fg-subtle py-1 text-xs font-medium">
         {label}
-        {tooltip && <HelpTooltipIndicator text={tooltip} size="3" className="text-text-soft" />}
+        {tooltip && <HelpTooltipIndicator text={tooltip} size="3" className="text-fg-muted" />}
       </Label>
       <Controller
         control={control}
@@ -161,7 +161,7 @@ function ToolWebhookKeyValueRows({ value, onChange, label, addLabel, isReadOnly 
           variant="secondary"
           mode="ghost"
           size="2xs"
-          className="text-text-sub w-fit gap-1 px-1 text-xs"
+          className="text-fg-subtle w-fit gap-1 px-1 text-xs"
           onClick={handleAdd}
         >
           <RiAddLine className="size-3.5" />

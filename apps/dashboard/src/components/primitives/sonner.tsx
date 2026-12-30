@@ -17,7 +17,7 @@ import { CompactButton } from './button-compact';
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const toastVariants = cva(
-  'text-foreground-950 text-sm border-neutral-alpha-200 flex items-start gap-1 border shadow-md bg-background',
+  'text-fg-base text-sm border-neutral-alpha-200 flex items-start gap-1 border shadow-md bg-base',
   {
     variants: {
       variant: {
@@ -45,9 +45,9 @@ const Toast = React.forwardRef<HTMLDivElement, ToastProps>(({ children, classNam
 const toastIconVariants = cva('min-w-5 size-5 p-[2px]', {
   variants: {
     variant: {
-      default: 'fill-foreground-950',
+      default: 'fill-neutral-950',
       success: 'fill-success',
-      error: 'fill-destructive',
+      error: 'fill-fg-error',
       warning: 'fill-warning',
       info: 'fill-information',
     },
@@ -96,8 +96,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast:
-            'group toast group-[.toaster]:bg-transparent group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg text-foreground-950',
-          description: 'group-[.toast]:text-foreground-600',
+            'group toast group-[.toaster]:bg-transparent group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg text-fg-base',
+          description: 'group-[.toast]:text-fg-subtle',
           actionButton: 'group-[.toast]:bg-primary group-[.toast]:text-primary-foreground',
           cancelButton: 'group-[.toast]:bg-muted group-[.toast]:text-muted-foreground',
         },

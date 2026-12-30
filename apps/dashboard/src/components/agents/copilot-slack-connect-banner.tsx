@@ -89,23 +89,23 @@ function CopilotSlackConnectBannerInner({ organizationId, onDismiss }: CopilotSl
   return (
     <div
       className={cn(
-        'bg-bg-weak border-stroke-soft shadow-xs -mb-px flex max-h-[150px] flex-col items-start gap-2',
+        'bg-subtle border-base shadow-xs -mb-px flex max-h-[150px] flex-col items-start gap-2',
         'overflow-y-auto rounded-t-lg border-l border-r border-t px-2 py-2 mx-2'
       )}
     >
       <div className="flex w-full items-center gap-1">
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          <span className="text-text-sub text-label-xs font-medium leading-4">Ask Copilot from</span>
+          <span className="text-fg-subtle text-label-xs font-medium leading-4">Ask Copilot from</span>
           <span className="flex items-center gap-1">
             <img src={slackIcon} alt="" className="size-3.5 shrink-0" />
-            <span className="text-text-sub text-label-xs font-medium leading-4">Slack</span>
+            <span className="text-fg-subtle text-label-xs font-medium leading-4">Slack</span>
           </span>
         </div>
         <button
           type="button"
           onClick={connectWorkspace}
           disabled={isConnecting}
-          className="cursor-pointer text-text-strong text-label-xs font-medium leading-4 transition-opacity hover:opacity-80 disabled:opacity-50"
+          className="cursor-pointer text-fg-base text-label-xs font-medium leading-4 transition-opacity hover:opacity-80 disabled:opacity-50"
         >
           {isConnecting ? 'Connecting…' : 'Connect Slack'}
         </button>
@@ -113,7 +113,7 @@ function CopilotSlackConnectBannerInner({ organizationId, onDismiss }: CopilotSl
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss"
-          className="text-text-soft hover:text-text-sub flex size-4 shrink-0 items-center justify-center transition-colors"
+          className="text-fg-muted hover:text-fg-subtle flex size-4 shrink-0 items-center justify-center transition-colors"
         >
           <RiCloseLine className="size-4" aria-hidden />
         </button>

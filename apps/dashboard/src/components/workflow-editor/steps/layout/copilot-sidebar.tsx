@@ -49,8 +49,8 @@ function RailIconButton({
           type="button"
           onClick={onClick}
           className={cn(
-            'mt-px text-text-soft hover:bg-bg-weak flex size-11 items-center justify-center transition-colors border-b border-neutral-200',
-            isActive && 'bg-bg-white text-text-strong'
+            'mt-px text-fg-muted hover:bg-subtle flex size-11 items-center justify-center transition-colors border-b border-neutral-200',
+            isActive && 'bg-base text-fg-base'
           )}
           aria-label={tooltip}
           aria-pressed={isActive}
@@ -69,7 +69,7 @@ function CollapseButton({ onClick }: { onClick: () => void }) {
       variant="secondary"
       size="2xs"
       mode="ghost"
-      className="p-1.5 text-icon-soft"
+      className="p-1.5 text-fg-muted"
       leadingIcon={RiSidebarFoldLine}
       onClick={onClick}
       aria-label="Collapse sidebar"
@@ -113,9 +113,9 @@ function CollapsedRail({
               type="button"
               onClick={() => onExpand()}
               aria-label="Expand sidebar"
-              className="text-text-soft hover:bg-bg-weak flex size-7 items-center justify-center rounded transition-colors"
+              className="text-fg-muted hover:bg-subtle flex size-7 items-center justify-center rounded transition-colors"
             >
-              <RiSidebarUnfoldLine className="size-4 text-icon-soft" />
+              <RiSidebarUnfoldLine className="size-4 text-fg-muted" />
             </button>
           </TooltipTrigger>
           <TooltipContent side="right">Expand sidebar</TooltipContent>

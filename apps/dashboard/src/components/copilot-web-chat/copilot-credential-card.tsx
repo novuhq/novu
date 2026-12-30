@@ -43,7 +43,7 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
 
   if (part.state !== 'pending') {
     return (
-      <p className="text-xs leading-4 text-text-soft">
+      <p className="text-xs leading-4 text-fg-muted">
         {describeCredentialDecision(part.state, saveState)}: {change}.
       </p>
     );
@@ -58,7 +58,7 @@ export function CopilotCredentialCard({ part }: { part: AgentApprovalPart }) {
         canSkip={false}
         action={<ContinueButton approvalId={part.approvalId} />}
       >
-        <p className="text-xs leading-4 text-text-soft">Saved. Continue so the Copilot can check it.</p>
+        <p className="text-xs leading-4 text-fg-muted">Saved. Continue so the Copilot can check it.</p>
       </CredentialCardFrame>
     );
   }
@@ -123,7 +123,7 @@ function PendingCredentialCard({
   if (!request) {
     return (
       <CredentialCardFrame title={change} approvalId={part.approvalId}>
-        <p className="text-xs leading-4 text-text-soft">This request doesn't name a subscriber and a channel.</p>
+        <p className="text-xs leading-4 text-fg-muted">This request doesn't name a subscriber and a channel.</p>
       </CredentialCardFrame>
     );
   }
@@ -139,7 +139,7 @@ function PendingCredentialCard({
   if (blocker && saveState !== 'saving') {
     return (
       <CredentialCardFrame title={change} approvalId={part.approvalId}>
-        <p className="text-xs leading-4 text-text-soft">{blocker}</p>
+        <p className="text-xs leading-4 text-fg-muted">{blocker}</p>
       </CredentialCardFrame>
     );
   }
@@ -267,7 +267,7 @@ function CredentialForm({
           ))}
         </div>
       )}
-      <label htmlFor={inputId} className="text-xs leading-4 text-text-sub">
+      <label htmlFor={inputId} className="text-xs leading-4 text-fg-subtle">
         {copy.label}
       </label>
       <Input
@@ -292,7 +292,7 @@ function CredentialForm({
           />
         }
       />
-      <p className="text-xs leading-4 text-text-soft">
+      <p className="text-xs leading-4 text-fg-muted">
         {describeFormHint({ error, isSaving, hasIntegration: !!integration, providerId: request.providerId })}
       </p>
     </CredentialCardFrame>
@@ -341,10 +341,10 @@ function CredentialCardFrame({
   const isResponding = busy || pendingApprovalId === approvalId;
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-stroke-soft bg-bg-weak p-3">
+    <div className="flex flex-col gap-2 rounded-lg border border-base bg-subtle p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium leading-4 text-text-strong">{title}</p>
-        {providerName && <span className="shrink-0 text-xs leading-4 text-text-soft">{providerName}</span>}
+        <p className="text-xs font-medium leading-4 text-fg-base">{title}</p>
+        {providerName && <span className="shrink-0 text-xs leading-4 text-fg-muted">{providerName}</span>}
       </div>
       {children}
       <div className="flex flex-wrap items-center justify-end gap-2">

@@ -42,14 +42,14 @@ export function WorkflowPreferences(props: WorkflowPreferencesProps) {
         })}
         onClick={() => setIsExpanded(!isExpanded)}
       >
-        <span className="text-foreground-600 text-xs">{workflow.name}</span>
+        <span className="text-fg-subtle text-xs">{workflow.name}</span>
         <div className="mt-0! flex items-center gap-1.5">
           <StepIcons steps={visibleChannels.map(([channel]) => channel)} />
 
           {isExpanded ? (
-            <RiContractUpDownLine className="text-foreground-400 h-3 w-3" />
+            <RiContractUpDownLine className="text-fg-muted h-3 w-3" />
           ) : (
-            <RiExpandUpDownLine className="text-foreground-400 h-3 w-3" />
+            <RiExpandUpDownLine className="text-fg-muted h-3 w-3" />
           )}
         </div>
       </CardHeader>
@@ -81,7 +81,7 @@ export function WorkflowPreferences(props: WorkflowPreferencesProps) {
         </CardContent>
         <CardFooter className="p-1 pb-0">
           {updatedAt && (
-            <span className="text-2xs py-1 text-neutral-400">
+            <span className="text-2xs py-1 text-fg-muted">
               Updated at{' '}
               {formatDateSimple(updatedAt, {
                 month: 'short',

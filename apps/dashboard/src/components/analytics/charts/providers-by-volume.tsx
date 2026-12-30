@@ -69,7 +69,7 @@ function CustomTick({ x, y, payload }: { x: number; y: number; payload: { value:
       <foreignObject x={-16} y={-8} width={16} height={16}>
         <ProviderIcon providerId={payload.value} providerDisplayName={text} className="h-4 w-4" />
       </foreignObject>
-      <text x={6} y={0} dy={4} textAnchor="start" fill="#525866" fontSize={12}>
+      <text x={6} y={0} dy={4} textAnchor="start" fill="#52525b" fontSize={12}>
         {text}
       </text>
     </g>

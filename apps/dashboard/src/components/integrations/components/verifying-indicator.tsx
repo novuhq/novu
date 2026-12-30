@@ -24,7 +24,7 @@ export function VerifyingIndicator({ className }: { className?: string }) {
         {DOTS.map(([column, row, opacity], index) => (
           <span
             key={`${column}-${row}`}
-            className="bg-text-strong size-[2px] animate-pulse rounded-[1px] motion-reduce:animate-none"
+            className="bg-fg-base size-[2px] animate-pulse rounded-[1px] motion-reduce:animate-none"
             style={{ gridColumn: column, gridRow: row, opacity, animationDelay: `${index * 110}ms` }}
           />
         ))}

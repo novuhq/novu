@@ -32,7 +32,7 @@ export const InAppEditor = ({ uiSchema }: { uiSchema: UiSchema }) => {
   return (
     <div className="flex flex-col">
       <InAppTabsSection className="flex flex-col gap-3 p-0 pb-3">
-        <div className="flex flex-col gap-2 rounded-xl border border-neutral-100 p-2 bg-bg-weak">
+        <div className="flex flex-col gap-2 rounded-xl border border-neutral-100 p-2 bg-subtle">
           {(avatar || subject) && (
             <div className="flex gap-2">
               {avatar && getComponentByType({ component: avatar.component })}

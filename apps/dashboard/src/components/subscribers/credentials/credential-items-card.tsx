@@ -43,10 +43,10 @@ export function CredentialItemsCard<Item>({
   const isEmpty = items.length === 0 && !addEditor;
 
   return (
-    <div className="bg-bg-weak flex w-full flex-col gap-1.5 rounded-lg p-1.5">
+    <div className="bg-subtle flex w-full flex-col gap-1.5 rounded-lg p-1.5">
       <div className="flex min-h-7 items-center gap-1.5 px-0.5">
         <ProviderIcon providerId={providerId} providerDisplayName={displayName} className="size-5 shrink-0" />
-        <span className="text-label-xs truncate font-medium text-text-strong">{displayName}</span>
+        <span className="text-label-xs truncate font-medium text-fg-base">{displayName}</span>
         {(canRevealValues || addControl) && (
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {canRevealValues && (
@@ -86,8 +86,8 @@ export function CredentialItemsCard<Item>({
             transition={{ duration: 0.2, ease: 'easeOut' }}
             className="overflow-hidden"
           >
-            <div className="border-stroke-soft bg-bg-white flex items-center rounded border border-dashed px-2 py-2">
-              <span className="text-[10px] leading-4 text-text-soft">{emptyLabel}</span>
+            <div className="border-base bg-base flex items-center rounded border border-dashed px-2 py-2">
+              <span className="text-[10px] leading-4 text-fg-muted">{emptyLabel}</span>
             </div>
           </motion.div>
         )}

@@ -34,7 +34,7 @@ export function PreviewActorSection({
                 variant="secondary"
                 mode="ghost"
                 size="2xs"
-                className="text-foreground-600 gap-1"
+                className="text-fg-subtle gap-1"
               >
                 <RiRefreshLine className="h-3 w-3" />
                 Reset defaults
@@ -49,7 +49,7 @@ export function PreviewActorSection({
               Actor
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="text-foreground-400 inline-block hover:cursor-help">
+                  <span className="text-fg-muted inline-block hover:cursor-help">
                     <RiInformation2Line className="size-3" />
                   </span>
                 </TooltipTrigger>
@@ -80,7 +80,7 @@ export function PreviewActorSection({
             schema={schema}
             className={ACCORDION_STYLES.jsonViewer}
           />
-          {error && <p className="text-destructive text-xs">{error}</p>}
+          {error && <p className="text-fg-error text-xs">{error}</p>}
         </div>
       </AccordionContent>
     </AccordionItem>
