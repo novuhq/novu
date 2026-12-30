@@ -18,6 +18,7 @@ import {
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
 import { AnalyticsEventsEnum } from '../../utils';
+import { buildInboxJobs } from '../../utils/inbox-jobs';
 import { validateDataStructure } from '../../utils/validate-data';
 import { DeleteAllNotificationsCommand } from './delete-all-notifications.command';
 
@@ -95,17 +96,7 @@ export class DeleteAllNotifications {
       contextKeys: command.contextKeys,
     });
 
-    void this.webSocketsQueueService.add({
-      name: 'sendMessage',
-      data: {
-        event: WebSocketEventEnum.UNREAD,
-        userId: subscriber._id,
-        _environmentId: command.environmentId,
-        _organizationId: subscriber._organizationId,
-        contextKeys: command.contextKeys ?? [],
-      },
-      groupId: subscriber._organizationId,
-    });
+    void this.webSocketsQueueService.addBulk(buildInboxJobs(WebSocketEventEnum.DELETED, deletedMessages));
   }
 
   private async sendWebhookEvents(command: DeleteAllNotificationsCommand, deletedMessages: MessageEntity[]) {

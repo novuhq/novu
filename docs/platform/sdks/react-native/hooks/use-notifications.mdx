@@ -21,7 +21,7 @@ All parameters are optional.
 | `createdGte` | `number` | Only notifications created at or after this time, in milliseconds |
 | `createdLte` | `number` | Only notifications created at or before this time, in milliseconds |
 | `limit` | `number` | Number of notifications per page (default: `10`) |
-| `realtime` | `boolean` | When `false`, new notifications are not added to the list over the WebSocket. When omitted, the `<NovuProvider />` value (default `true`) is used. |
+| `realtime` | `boolean` | When `false`, the list does not follow the WebSocket: new notifications are not added, and changes that the Novu API or another client made, such as seen, read, snoozed, archived or deleted notifications, are not applied. When omitted, the `<NovuProvider />` value (default `true`) is used. |
 | `onSuccess` | `(data: Notification[]) => void` | Callback function called when notifications are successfully fetched |
 | `onError` | `(error: NovuError) => void` | Callback function called when an error occurs |
 

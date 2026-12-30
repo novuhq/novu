@@ -2,7 +2,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { v4 as uuidv4 } from 'uuid';
 import { DevCommandOptions, devCommand } from './commands';
 import { connectCommand } from './commands/connect';
@@ -145,6 +145,19 @@ function withSavedConnectSession(options: ConnectCommandInput, command: Command)
   };
 }
 
+const SAVED_SIGN_IN = 'the sign-in `novu init --onboarding` saved';
+
+/**
+ * The `--secret-key` option of a command that falls back to `NOVU_SECRET_KEY`. Commander prints default values in
+ * `--help`, so the default always carries a description: help output ends up in agent transcripts and CI logs.
+ */
+function secretKeyOption(
+  description: string,
+  { flags = '-s, --secret-key <secret-key>', fallback = `NOVU_SECRET_KEY, else ${SAVED_SIGN_IN}` } = {}
+): Option {
+  return new Option(flags, description).default(NOVU_SECRET_KEY || '', fallback);
+}
+
 const program = new Command();
 
 program
@@ -169,10 +182,8 @@ program
     '-b, --bridge-url <url>',
     'The Novu endpoint URL hosted in the Bridge application, by convention ends in /api/novu'
   )
-  .requiredOption(
-    '-s, --secret-key <secret-key>',
-    'The Novu Secret Key. Obtainable at https://dashboard.novu.co/api-keys',
-    NOVU_SECRET_KEY || ''
+  .addOption(
+    secretKeyOption('The Novu Secret Key. Obtainable at https://dashboard.novu.co/api-keys').makeOptionMandatory()
   )
   .action(async (rawOptions, command: Command) => {
     const options = withSavedSession(rawOptions, command);
@@ -486,19 +497,19 @@ program
 const setupGroup = program
   .command('setup')
   .description(
-    'Commands a coding agent runs after `novu init --onboarding`: read the setup state, create workflows, send a test'
+    'Commands a coding agent runs after `novu init --onboarding`: read the setup state, create workflows, report steps'
   );
 
 /** The setup commands share how they get credentials: a flag, `NOVU_SECRET_KEY`, or the saved sign-in. */
-function setupSubcommandOf(name: string, description: string): Command {
+function setupSubcommandOf(
+  name: string,
+  description: string,
+  secretKey = secretKeyOption('The Novu Secret Key')
+): Command {
   return setupGroup
     .command(name)
     .description(description)
-    .option(
-      '-s, --secret-key <secret-key>',
-      'The Novu Secret Key. Default: the sign-in `novu init --onboarding` saved',
-      NOVU_SECRET_KEY || ''
-    )
+    .addOption(secretKey)
     .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co');
 }
 
@@ -540,7 +551,10 @@ setupSubcommandOf('workflow <event>', 'Create one In-app + Email workflow for an
     }
   );
 
-setupSubcommandOf('test <workflow>', 'Send one test notification of a workflow to one subscriber')
+setupSubcommandOf(
+  'test <workflow>',
+  'Send one test notification of a workflow to one subscriber. Only when the user asks for it: in the setup, the user sends the first notification from the Novu dashboard'
+)
   .option('--subscriber-id <id>', 'The subscriber to notify: the id your app gives <Inbox />')
   .option('--email <email>', 'The email address of the subscriber, for the Email step')
   .option('--payload <json>', 'The payload as a JSON object')
@@ -556,7 +570,9 @@ setupSubcommandOf('test <workflow>', 'Send one test notification of a workflow t
 
 setupSubcommandOf(
   'env',
-  "Write NOVU_SECRET_KEY to the app's env file, so its server code can trigger workflows. Prints the file, never the key"
+  "Write NOVU_SECRET_KEY to the app's env file, so its server code can trigger workflows. Prints the file, never the key",
+  // This command ignores `NOVU_SECRET_KEY`, see the action below.
+  secretKeyOption('The Novu Secret Key', { fallback: SAVED_SIGN_IN })
 )
   .option('--file <path>', 'The env file to write. Default: the .env.local or .env the project has')
   .option('--force', 'Replace a different NOVU_SECRET_KEY the file already has', false)
@@ -580,11 +596,7 @@ program
     '-e, --event <name>',
     'For a new workflow: the app event it is for, in lowercase letters, digits and hyphens. Asks the Copilot to use it as the trigger identifier'
   )
-  .option(
-    '-s, --secret-key <secret-key>',
-    'The Novu Secret Key of the Development environment. Default: the sign-in `novu init --onboarding` saved',
-    NOVU_SECRET_KEY || ''
-  )
+  .addOption(secretKeyOption('The Novu Secret Key of the Development environment'))
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co')
   .addHelpText(
     'after',
@@ -595,10 +607,7 @@ Examples:
   )
   .action(
     async (request: string, options: CopilotOptions & { secretKey?: string; apiUrl?: string }, command: Command) => {
-      await copilotCommand(withSavedSession(options, command), (deps) => runCopilot(request, options, deps), {
-        apiUrl: command.getOptionValueSource('apiUrl') === 'cli',
-        secretKey: command.getOptionValueSource('secretKey') === 'cli',
-      });
+      await copilotCommand(withSavedSession(options, command), (deps) => runCopilot(request, options, deps));
     }
   );
 
@@ -607,7 +616,7 @@ const translationsCommand = program.command('translations').description('Manage 
 translationsCommand
   .command('pull')
   .description('Pull all translation files from Novu Cloud')
-  .option('-s, --secret-key <secret-key>', 'The Novu Secret Key', NOVU_SECRET_KEY || '')
+  .addOption(secretKeyOption('The Novu Secret Key'))
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co')
   .option('-d, --directory <path>', 'Directory to save translation files', './translations')
   .action(async (options, command: Command) => {
@@ -624,7 +633,7 @@ translationsCommand
 translationsCommand
   .command('push')
   .description('Push translation files to Novu Cloud')
-  .option('-s, --secret-key <secret-key>', 'The Novu Secret Key', NOVU_SECRET_KEY || '')
+  .addOption(secretKeyOption('The Novu Secret Key'))
   .option('-a, --api-url <url>', 'The Novu Cloud API URL', NOVU_API_URL || 'https://api.novu.co')
   .option('-d, --directory <path>', 'Directory containing translation files', './translations')
   .action(async (options, command: Command) => {
@@ -643,7 +652,7 @@ const stepCommand = program.command('step').description('Manage Novu step resolv
 stepCommand
   .command('publish')
   .description('Bundle and deploy step handlers to Novu')
-  .option('-s, --secret-key <key>', 'Novu API secret key', NOVU_SECRET_KEY || '')
+  .addOption(secretKeyOption('Novu API secret key', { flags: '-s, --secret-key <key>' }))
   .option('-a, --api-url <url>', 'Novu API URL')
   .option('-c, --config <path>', 'Path to config file')
   .option('--out <path>', 'Directory containing step handlers')

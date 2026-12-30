@@ -102,7 +102,7 @@ describe('UpdateAllNotifications', () => {
     };
 
     getSubscriberMock.execute.resolves(mockSubscriber);
-    messageRepositoryMock.updateMessagesFromToStatus.resolves(mockMessage);
+    messageRepositoryMock.updateMessagesFromToStatus.resolves({ messages: mockMessage, refs: mockMessage });
     environmentRepositoryMock.findOne.resolves(mockEnvironment);
     invalidateCacheMock.invalidateQuery.resolves();
     analyticsServiceMock.track.resolves();

@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
-import { ReactElement, useEffect } from 'react';
+import { ReactElement, useEffect, useState } from 'react';
 import { RiChat3Line, RiNotification3Line } from 'react-icons/ri';
+import { ConnectMcpDialog } from '../components/connect-mcp/connect-mcp-dialog';
 import { DashboardLayout } from '../components/dashboard-layout';
 import { PageMeta } from '../components/page-meta';
 import { ConnectMcpCard } from '../components/welcome/home/connect-mcp-card';
@@ -45,11 +46,17 @@ export function WelcomePage(): ReactElement {
   const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
   const isGetStarted = isAgentSetupOnboardingEnabled && variant === 'standard';
   const getStarted = useGetStartedSetup({ enabled: isGetStarted });
+  const [isConnectMcpOpen, setIsConnectMcpOpen] = useState(false);
   const pageVariant = isGetStarted ? 'get-started' : variant;
 
   useEffect(() => {
     telemetry(TelemetryEvent.WELCOME_PAGE_VIEWED, { variant: pageVariant });
   }, [telemetry, pageVariant]);
+
+  const openConnectMcp = () => {
+    getStarted.trackConnectMcpOpened();
+    setIsConnectMcpOpen(true);
+  };
 
   if (isGetStarted) {
     return (
@@ -87,7 +94,7 @@ export function WelcomePage(): ReactElement {
                 <GetStartedSidebar>
                   <ConnectMcpCard
                     prompt={buildConnectMcpPrompt(apiHostnameManager.getHostname())}
-                    onOpenDocs={getStarted.openMcpDocs}
+                    onConnect={openConnectMcp}
                     onPromptCopied={() => getStarted.trackPromptCopied('connect-mcp')}
                   />
                 </GetStartedSidebar>
@@ -95,6 +102,7 @@ export function WelcomePage(): ReactElement {
             </div>
           </motion.div>
         </DashboardLayout>
+        <ConnectMcpDialog open={isConnectMcpOpen} onOpenChange={setIsConnectMcpOpen} source="get-started" />
       </>
     );
   }

@@ -27,6 +27,26 @@ const DANGEROUS_KEYS = ['__proto__', 'constructor', 'prototype'];
 
 export const SUBSCRIBER_FEED_STATUS_FIELDS = ['seen', 'read', 'archived'] as const;
 
+const MESSAGE_REF_FIELDS = [
+  '_id',
+  '_environmentId',
+  '_organizationId',
+  '_subscriberId',
+  'channel',
+  'contextKeys',
+  'seen',
+] as const satisfies ReadonlyArray<keyof MessageEntity>;
+
+/** Identifies a message and the Inbox that shows it, with whether it was seen when it was read from the database. */
+export type MessageRef = Pick<MessageEntity, (typeof MESSAGE_REF_FIELDS)[number]>;
+
+export type UpdatedMessages = {
+  /** The updated messages, at most the first 100. */
+  messages: MessageEntity[];
+  /** Every updated message, as it was before the update. */
+  refs: MessageRef[];
+};
+
 const isValidKey = (key: string): boolean => {
   // Reject keys starting with '$' or '.' to prevent MongoDB operator injection.
   if (key.startsWith('$') || key.startsWith('.')) {
@@ -812,7 +832,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     archived?: boolean;
     snoozedUntil?: Date | null;
     contextKeys?: string[];
-  }): Promise<MessageEntity[]> {
+  }): Promise<UpdatedMessages> {
     const query: MessageQuery & EnforceEnvId = {
       _environmentId: environmentId,
       _subscriberId: subscriberId,
@@ -858,7 +878,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
       read?: boolean;
       archived?: boolean;
     };
-  }): Promise<MessageEntity[]> {
+  }): Promise<UpdatedMessages> {
     const isFromSeen = from.seen !== undefined;
     const isFromRead = from.read !== undefined;
     const isFromArchived = from.archived !== undefined;
@@ -888,6 +908,13 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
       query.read = from.read;
     } else if (isFromSeen) {
       query.seen = from.seen;
+    }
+
+    // Changing a message again would reset its `archivedAt` or `lastReadDate` and report it as changed just now.
+    if (to.archived && !isFromArchived) {
+      query.archived = { $ne: true };
+    } else if (to.read && !to.archived && !isFromRead) {
+      query.read = { $ne: true };
     }
 
     return await this.updateMessagesStatus({
@@ -923,7 +950,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     read?: boolean;
     archived?: boolean;
     snoozedUntil?: Date | null;
-  }): Promise<MessageEntity[]> {
+  }): Promise<UpdatedMessages> {
     const isUpdatingSeen = seen !== undefined;
     const isUpdatingRead = read !== undefined;
     const isUpdatingArchived = archived !== undefined;
@@ -973,15 +1000,15 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
       };
     }
 
-    // Find documents that will be updated (only fetch IDs for performance)
-    const documentsToUpdate = await this.find(query, '_id');
+    // Find documents that will be updated (only fetch what identifies them for performance)
+    const refs: MessageRef[] = await this.find(query, MESSAGE_REF_FIELDS.join(' '));
 
-    if (documentsToUpdate.length === 0) {
-      return [];
+    if (refs.length === 0) {
+      return { messages: [], refs };
     }
 
     // Extract IDs for targeted update
-    const documentIds = documentsToUpdate.map((doc) => doc._id);
+    const documentIds = refs.map((ref) => ref._id);
     const idQuery = { _id: { $in: documentIds }, _environmentId: query._environmentId };
 
     // Handle firstSeenDate logic separately for operations that mark as seen
@@ -1005,7 +1032,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
       }
     }
 
-    return this.find(idQuery, undefined, { limit: 100 });
+    return { messages: await this.find(idQuery, undefined, { limit: 100 }), refs };
   }
 
   async updateActionStatus({

@@ -9,11 +9,12 @@ import { useSwitchContext } from './internal/useSwitchContext';
 
 export type NovuProviderProps = NovuOptions & {
   /**
-   * When `false`, disables the WebSocket subscription that auto-injects
-   * newly received notifications into the list and subscription that auto-resync
+   * When `false`, disables the WebSocket subscriptions that add newly
+   * received notifications to the list, apply what the API or another
+   * client changed, such as read, snoozed, archived or deleted notifications, and auto-resync
    * notification counts. Built-in mutations like
    * `readAll`, `seenAll`, `archiveAll`, and `archiveAllRead` continue to
-   * update local state. Use this when you want to drive new-notification updates yourself (e.g.
+   * update local state. Use this when you want to drive these updates yourself (e.g.
    * via your own `novu.on('notifications.notification_received', ...)`
    * handler combined with `refetch()`). Defaults to `true`.
    */

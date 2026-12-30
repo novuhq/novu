@@ -1,8 +1,10 @@
 import { Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup } from 'solid-js';
+import type { RemoteChange } from '../../../cache/notifications-cache';
 import { NOTIFICATION_COUNT_SYNC_EVENTS } from '../../../notifications/count-sync-events';
 import type { Novu } from '../../../novu';
 import { Notification, NotificationFilter, SeverityLevelEnum } from '../../../types';
 import { checkNotificationMatchesFilter } from '../../../utils/notification-utils';
+import { ARCHIVED_CHANGES, endedSnooze, syncList } from '../../internal/syncList';
 import type { Tab } from '../../types';
 import {
   createIdentitySwitchEffect,
@@ -54,15 +56,17 @@ type CountItem = { count: number; filter: NotificationFilter };
 const bellFilters = () =>
   BELL_SEVERITIES.map((severity) => ({ read: false, archived: false, snoozed: false, severity }));
 
-/** The unread filter a tab shows; a new notification belongs to the tab when it matches this. */
-const tabUnreadFilter = (tab: Tab): NotificationFilter => ({
+/** The filter of the list that a tab shows, for the status that the whole Inbox shows. */
+const tabFilter = (tab: Tab, status: NotificationFilter): NotificationFilter => ({
+  ...status,
   tags: getTagsFromTab(tab),
-  read: false,
-  archived: false,
-  snoozed: false,
   data: tab.filter?.data,
   severity: tab.filter?.severity,
 });
+
+/** The unread filter a tab shows; a new notification belongs to the tab when it matches this. */
+const tabUnreadFilter = (tab: Tab): NotificationFilter =>
+  tabFilter(tab, { read: false, archived: false, snoozed: false });
 
 /** Sums the per-severity results into the bell's unread count. */
 const toUnreadCount = (counts: Array<CountItem>): UnreadCount => {
@@ -121,7 +125,7 @@ const matchingTabs = (tabs: Array<Tab>, notification: Notification) => {
 export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox: InboxStore }): CountsStore => {
   const [unreadCount, setUnreadCount] = createSignal<UnreadCount>({ total: 0, severity: emptySeverityCounts() });
   const [unreadCounts, setUnreadCounts] = createSignal(new Map<string, number>());
-  const [newNotificationCounts, setNewNotificationCounts] = createSignal(new Map<string, number>());
+  const [newNotificationIds, setNewNotificationIds] = createSignal(new Map<string, string[]>());
   let refreshGeneration = 0;
   let subscribers = 0;
   let dispose: (() => void) | undefined;
@@ -158,7 +162,7 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
     refreshGeneration += 1;
     setUnreadCount({ total: 0, severity: emptySeverityCounts() });
     setUnreadCounts(new Map());
-    setNewNotificationCounts(new Map());
+    setNewNotificationIds(new Map());
   };
 
   const updateNewNotificationCountsOrCache = (
@@ -198,14 +202,32 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
     }
 
     // Only show banner when inbox is already open and new notification is received
-    setNewNotificationCounts((oldMap) => {
+    setNewNotificationIds((oldMap) => {
       const key = createCountsKey({ tags, data, severity }); // Use specific tab's tags and data for the key
 
       const newMap = new Map(oldMap);
-      newMap.set(key, (oldMap.get(key) || 0) + 1);
+      newMap.set(key, [...(oldMap.get(key) ?? []), notification.id]);
 
       return newMap;
     });
+  };
+
+  /** Keeps the lists of the Inbox and the banner in step with what the API or another client changed. */
+  const applyRemoteChange = (change: RemoteChange) => {
+    const { notificationIds, changes } = change;
+    if (!changes || changes.isArchived || changes.isSnoozed) {
+      setNewNotificationIds(
+        (oldMap) =>
+          new Map(Array.from(oldMap, ([key, ids]) => [key, ids.filter((id) => !notificationIds.includes(id))]))
+      );
+    }
+
+    const status = inbox.filter();
+    const currentTabs = inbox.tabs();
+    const filters = currentTabs.length > 0 ? currentTabs.map((tab) => tabFilter(tab, status)) : [status];
+    for (const filter of filters) {
+      void syncList(novu(), change, filter);
+    }
   };
 
   const start = () =>
@@ -241,7 +263,7 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
       });
 
       const resetCounts = () => {
-        setNewNotificationCounts(new Map());
+        setNewNotificationIds(new Map());
         void refreshCounts();
       };
       createIdentitySwitchEffect(novu, { reset: clearCounts, refetch: resetCounts });
@@ -257,6 +279,8 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
 
       createWebSocketEventEffect(novu, 'notifications.notification_received', async ({ result: notification }) => {
         if (inbox.filter().archived || inbox.filter().snoozed) {
+          applyRemoteChange(endedSnooze(notification));
+
           return;
         }
 
@@ -271,6 +295,12 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
 
         await refreshCounts();
       });
+
+      createWebSocketEventEffect(novu, 'notifications.notification_archived', ({ result }) =>
+        applyRemoteChange({ ...result, changes: ARCHIVED_CHANGES })
+      );
+      createWebSocketEventEffect(novu, 'notifications.notification_deleted', ({ result }) => applyRemoteChange(result));
+      createWebSocketEventEffect(novu, 'notifications.notification_updated', ({ result }) => applyRemoteChange(result));
 
       return disposeRoot;
     });
@@ -297,13 +327,16 @@ export const createCountsStore = ({ novu, inbox }: { novu: Accessor<Novu>; inbox
   };
 
   const resetNewNotificationCounts = (key: string) => {
-    setNewNotificationCounts((oldMap) => {
+    setNewNotificationIds((oldMap) => {
       const newMap = new Map(oldMap);
-      newMap.set(key, 0);
+      newMap.delete(key);
 
       return newMap;
     });
   };
+
+  const newNotificationCounts = () =>
+    new Map(Array.from(newNotificationIds(), ([key, ids]) => [key, ids.length] as const));
 
   return { unreadCount, unreadCounts, newNotificationCounts, resetNewNotificationCounts, activate };
 };

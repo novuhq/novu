@@ -1,7 +1,10 @@
 import { Accessor, batch, createEffect, createResource, createSignal, on, onCleanup, onMount, Setter } from 'solid-js';
 
+type Page<T> = { data: T[]; hasMore: boolean };
+
 export function createInfiniteScroll<T>(
-  fetcher: (after: string | undefined) => Promise<{ data: T[]; hasMore: boolean }>,
+  /** Resolves to `undefined` when the page could not be loaded. */
+  fetcher: (after: string | undefined) => Promise<Page<T> | undefined>,
   options: {
     paginationField: string;
     dependency?: Accessor<unknown>;
@@ -15,22 +18,25 @@ export function createInfiniteScroll<T>(
     end: Accessor<boolean>;
     reset: () => Promise<void>;
     clear: () => void;
-    mutate: Setter<
-      | {
-          data: T[];
-          hasMore: boolean;
-        }
-      | undefined
-    >;
+    mutate: Setter<Page<T> | undefined>;
   },
 ] {
   const [data, setData] = createSignal<T[]>([]);
   const [initialLoading, setInitialLoading] = createSignal(true);
   const [after, setAfter] = createSignal<string | undefined>(undefined);
   const [end, setEnd] = createSignal(false);
+  const loadPage = async ({ after }: { after: string | undefined }): Promise<Page<T>> => {
+    const page = await fetcher(after);
+    if (page) {
+      return page;
+    }
+
+    // The next page can't be loaded when the item that it starts after was just deleted. What is loaded stays.
+    return (after && contents.latest) || { data: [], hasMore: false };
+  };
   const [contents, { mutate, refetch }] = createResource(
     () => ({ trigger: true, after: after(), dependency: options.dependency?.() }),
-    (params) => fetcher(params.after)
+    loadPage
   );
 
   if (options.dependency) {
@@ -59,7 +65,7 @@ export function createInfiniteScroll<T>(
         const entry = entries[0];
         if (entry && entry.isIntersecting && !end() && !contents.loading) {
           const data = contents.latest?.data;
-          if (data) {
+          if (data?.length) {
             // @ts-expect-error
             setAfter(data[data.length - 1][options.paginationField]);
           }
@@ -88,7 +94,8 @@ export function createInfiniteScroll<T>(
 
     setInitialLoading(false);
     batch(() => {
-      if (!content.hasMore) setEnd(true);
+      // A list that was at its end can get more than it shows, when a change made elsewhere brings many in.
+      setEnd(!content.hasMore);
       setData(content.data);
 
       /*
@@ -109,7 +116,7 @@ export function createInfiniteScroll<T>(
 
           if (entry.isIntersecting) {
             const data = contents.latest?.data;
-            if (data) {
+            if (data?.length) {
               // @ts-expect-error
               setAfter(data[data.length - 1][options.paginationField]);
             }

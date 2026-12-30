@@ -133,7 +133,7 @@ export function findAgentStalledAt(progress: AgentSetupProgress | undefined): st
   return Number.isFinite(lastActivityAt) ? new Date(lastActivityAt + AGENT_STALL_AFTER_MS).toISOString() : undefined;
 }
 
-/** The four rows of the progress card. They are always all there, so the card does not change height as steps end. */
+/** The four rows of the progress card. They are always all there; a completed row can also show details under it. */
 export function buildAgentProgressRows(progress: AgentSetupProgress, context: RowContext = {}): AgentProgressRow[] {
   const steps = AGENT_INSTALL_STEPS.flatMap((id) => progress.steps.find((step) => step.id === id) ?? []);
   const start = findSetupStart(steps, context.startedAt);

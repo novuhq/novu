@@ -115,7 +115,11 @@ overrides:
   # API, so the old consumers were moved off tar (nx-cloud was dropped for the
   # client built into nx, bcrypt 6 drops node-pre-gyp) and our own call sites
   # migrated.
-  tar: ^8.0.5
+  # GHSA-q6pp-gp3x-fc7h (high): ReadEntry.arrayBuffer() can disclose other process
+  # memory. GHSA-qxp6-2fh7-hvwj (high): a gzip stream that fails partway exits the
+  # process. These and the related moderate and low advisories are patched by 8.2.1.
+  # 8.2.2 also fixes GHSA-h4px-73qx-fmc4 and GHSA-9524-3r95-jqrp.
+  tar: ^8.2.2
   tar-fs: '>=3.1.1'
   # apps/api hosts @novu/framework, so it declares the framework's peers `ai`, `langchain` and `@langchain/core`, at the
   # versions of @novu/ee-ai. Without that, `pnpm deploy` makes two copies of @novu/application-generic and the
@@ -653,7 +657,9 @@ overrides:
   # fixed in the same release. Patched in 8.24.10 (patch bump within the 8.24.x
   # line). Widen the previous `<8.24.8` floor so libs/dal, the enterprise
   # auth/billing packages and @nestjs/terminus consumers pick up the fix.
-  mongoose@>=8.0.0 <8.24.10: ^8.24.10
+  # GHSA-5cx5-32j5-vrmm (moderate): patched in 8.24.14 (patch bump within the 8.24.x
+  # line, same mongodb driver range). Widen the previous `<8.24.10` floor.
+  mongoose@>=8.0.0 <8.24.14: ^8.24.14
   newrelic: 14.13.0
   # GHSA-5jgf-p345-68v8 / GHSA-f65p-4m7j-42xc / GHSA-fph4-wmhf-6fwf /
   # GHSA-jqff-g426-hqxp: fast-uri vulnerable to host confusion and SSRF via
