@@ -815,6 +815,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
   async updateMessagesStatusByIds({
     environmentId,
     subscriberId,
+    channel,
     ids,
     seen,
     read,
@@ -824,6 +825,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
   }: {
     environmentId: string;
     subscriberId: string;
+    channel?: ChannelTypeEnum;
     ids: string[];
     seen?: boolean;
     read?: boolean;
@@ -834,6 +836,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     const query: MessageQuery & EnforceEnvId = {
       _environmentId: environmentId,
       _subscriberId: subscriberId,
+      ...(channel && { channel }),
       ...(contextKeys && contextKeys?.length > 0 && { contextKeys: { $in: contextKeys } }),
       _id: {
         $in: ids.map((id) => {
@@ -854,12 +857,14 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
   async updateMessagesFromToStatus({
     environmentId,
     subscriberId,
+    channel,
     contextKeys,
     from,
     to,
   }: {
     environmentId: string;
     subscriberId: string;
+    channel: ChannelTypeEnum;
     contextKeys?: string[];
     from: {
       tagGroups?: string[][];
@@ -881,6 +886,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     let query: MessageQuery & EnforceEnvId = {
       _environmentId: environmentId,
       _subscriberId: subscriberId,
+      channel,
       ...(contextKeys && contextKeys?.length > 0 && { contextKeys: { $in: contextKeys } }),
     };
 
@@ -1246,11 +1252,13 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
   async deleteMessagesWithFilters({
     environmentId,
     subscriberId,
+    channel,
     filters,
     contextKeys,
   }: {
     environmentId: string;
     subscriberId: string;
+    channel: ChannelTypeEnum;
     filters: {
       tagGroups?: string[][];
       data?: Record<string, unknown>;
@@ -1262,6 +1270,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     let query: MessageQuery & EnforceEnvId = {
       _environmentId: environmentId,
       _subscriberId: subscriberId,
+      channel,
       ...(contextKeys && contextKeys?.length > 0 && { contextKeys: { $in: contextKeys } }),
     };
 

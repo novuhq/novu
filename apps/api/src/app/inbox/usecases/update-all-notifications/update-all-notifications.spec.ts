@@ -115,6 +115,7 @@ describe('UpdateAllNotifications', () => {
       {
         environmentId: command.environmentId,
         subscriberId: mockSubscriber._id,
+        channel: ChannelTypeEnum.IN_APP,
         from: command.from,
         to: command.to,
         contextKeys: undefined,

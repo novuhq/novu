@@ -8,7 +8,13 @@ import {
   WebSocketsQueueService,
 } from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageRepository } from '@novu/dal';
-import { normalizeTagGroups, WebhookEventEnum, WebhookObjectTypeEnum, WebSocketEventEnum } from '@novu/shared';
+import {
+  ChannelTypeEnum,
+  normalizeTagGroups,
+  WebhookEventEnum,
+  WebhookObjectTypeEnum,
+  WebSocketEventEnum,
+} from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
 import { AnalyticsEventsEnum } from '../../utils';
@@ -69,6 +75,7 @@ export class DeleteAllNotifications {
     const deletedMessages = await this.messageRepository.deleteMessagesWithFilters({
       environmentId: command.environmentId,
       subscriberId: subscriber._id,
+      channel: ChannelTypeEnum.IN_APP,
       contextKeys: command.contextKeys,
       filters,
     });

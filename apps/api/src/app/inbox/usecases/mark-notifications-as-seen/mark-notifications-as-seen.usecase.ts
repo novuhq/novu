@@ -138,6 +138,7 @@ export class MarkNotificationsAsSeen {
       const { messages, refs } = await this.messageRepository.updateMessagesStatusByIds({
         environmentId: command.environmentId,
         subscriberId: _subscriberId,
+        channel: ChannelTypeEnum.IN_APP,
         contextKeys: command.contextKeys,
         ids: idChunk,
         seen: true,
@@ -188,6 +189,7 @@ export class MarkNotificationsAsSeen {
     const { messages, refs } = await this.messageRepository.updateMessagesFromToStatus({
       environmentId: command.environmentId,
       subscriberId: _subscriberId,
+      channel: ChannelTypeEnum.IN_APP,
       contextKeys: command.contextKeys,
       from: fromFilters,
       to: {

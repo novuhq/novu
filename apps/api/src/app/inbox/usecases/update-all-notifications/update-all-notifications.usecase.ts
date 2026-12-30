@@ -9,6 +9,7 @@ import {
 } from '@novu/application-generic';
 import { EnvironmentEntity, EnvironmentRepository, MessageEntity, MessageRepository } from '@novu/dal';
 import {
+  ChannelTypeEnum,
   MessagesStatusEnum,
   normalizeTagGroups,
   WebhookEventEnum,
@@ -75,6 +76,7 @@ export class UpdateAllNotifications {
     const { messages, refs } = await this.messageRepository.updateMessagesFromToStatus({
       environmentId: command.environmentId,
       subscriberId: subscriber._id,
+      channel: ChannelTypeEnum.IN_APP,
       from: fromField,
       to: command.to,
       contextKeys: command.contextKeys,
