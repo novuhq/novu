@@ -5,6 +5,7 @@ import {
   buildSubscriberKey,
   CachedResponse,
   InvalidateCacheService,
+  isMissingEntity,
   messageWebhookMapper,
   SendWebhookMessage,
   WebSocketsQueueService,
@@ -120,6 +121,7 @@ export class MarkMessageAsByMark {
         _environmentId: command._environmentId,
         subscriberId: command.subscriberId,
       }),
+    options: { skipSaveToCache: isMissingEntity },
   })
   private async fetchSubscriber({
     subscriberId,

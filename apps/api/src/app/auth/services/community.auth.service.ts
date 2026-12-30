@@ -14,6 +14,7 @@ import {
   CachedResponse,
   IAuthService,
   Instrument,
+  isMissingEntity,
 } from '@novu/application-generic';
 
 import {
@@ -318,6 +319,7 @@ export class CommunityAuthService implements IAuthService {
         _environmentId: command._environmentId,
         subscriberId: command.subscriberId,
       }),
+    options: { skipSaveToCache: isMissingEntity },
   })
   private async getSubscriber({
     subscriberId,

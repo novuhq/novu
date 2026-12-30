@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import type { Mock } from 'vitest';
 import { CacheService } from '../cache.service';
 import { CachedResponse } from './cached-response.decorator';
+import { isMissingEntity } from './is-missing-entity';
 
 // Mock class to demonstrate the decorator
 class TestClass {
@@ -9,7 +10,7 @@ class TestClass {
     builder: (...args) => `test-key-${args[0]}`,
     options: {
       skipCache: (arg) => arg === 'skip',
-      skipSaveToCache: (response) => response === null,
+      skipSaveToCache: isMissingEntity,
     },
   })
   async testMethod(input: string): Promise<string | null> {
