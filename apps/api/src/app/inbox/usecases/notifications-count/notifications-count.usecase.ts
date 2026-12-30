@@ -47,7 +47,7 @@ export class NotificationsCount {
     }
 
     const getCountPromises = command.filters.map((filter) => {
-      const { tags: tagsFilter, ...filterRest } = filter;
+      const { tags: tagsFilter, contextKeys: filterContextKeys, ...filterRest } = filter;
       const severity = filter.severity
         ? Array.isArray(filter.severity)
           ? filter.severity
@@ -68,7 +68,8 @@ export class NotificationsCount {
         {
           limit: MAX_NOTIFICATIONS_COUNT,
         },
-        command.contextKeys
+        // The session's context wins: an Inbox filter keeps keys its DTO doesn't declare, so it could name another context.
+        command.contextKeys ?? filterContextKeys
       );
     });
 

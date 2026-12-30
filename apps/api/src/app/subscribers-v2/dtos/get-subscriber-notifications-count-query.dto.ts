@@ -35,6 +35,8 @@ export class SubscriberNotificationsFilter implements NotificationFilter {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
+  // As in the list, null is the same as leaving it out.
+  @Transform(({ value }) => value ?? undefined)
   contextKeys?: string[];
 }
 
@@ -57,10 +59,11 @@ export class GetSubscriberNotificationsCountQueryDto {
   @ValidateNested({ each: true })
   @Type(() => SubscriberNotificationsFilter)
   @ApiProperty({
-    description: 'Array of filter objects (max 30) to count notifications by different criteria',
+    description:
+      'Array of filter objects (max 30) to count notifications by different criteria. A filter with `contextKeys` counts only the notifications with exactly these context keys, and an empty list only those without a context. Without `contextKeys`, it counts the notifications of every context.',
     type: 'string',
     example:
-      '[{"read":false,"archived":false},{"tags":["important"]},{"tags":{"and":[{"or":["a","b"]},{"or":["c"]}]}}]',
+      '[{"read":false,"archived":false},{"tags":["important"]},{"tags":{"and":[{"or":["a","b"]},{"or":["c"]}]}},{"read":false,"contextKeys":["tenant:acme"]}]',
   })
   filters: SubscriberNotificationsFilter[];
 }

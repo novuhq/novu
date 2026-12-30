@@ -1,6 +1,6 @@
 import { SubscriberEntity } from '@novu/dal';
 import { SeverityLevelEnum, type TagsFilter } from '@novu/shared';
-import { IsArray, IsBoolean, IsDefined, IsOptional } from 'class-validator';
+import { IsArray, IsBoolean, IsDefined, IsOptional, IsString } from 'class-validator';
 import { EnvironmentWithSubscriber } from '../../../shared/commands/project.command';
 import { IsEnumOrArray } from '../../../shared/validators/is-enum-or-array';
 import { NotificationFilter } from '../../utils/types';
@@ -30,6 +30,11 @@ class NotificationsFilter implements NotificationFilter {
   @IsOptional()
   @IsEnumOrArray(SeverityLevelEnum)
   severity?: SeverityLevelEnum | SeverityLevelEnum[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  contextKeys?: string[];
 }
 
 export class NotificationsCountCommand extends EnvironmentWithSubscriber {
