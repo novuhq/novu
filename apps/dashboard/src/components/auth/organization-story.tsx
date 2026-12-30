@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
+import { cn } from '@/utils/ui';
 import { TrustedCompanies } from './trusted-companies';
 
 const TESTIMONIAL_ASSETS = '/images/auth/testimonials';
@@ -60,7 +61,7 @@ const TESTIMONIALS: Testimonial[] = [
 ];
 
 const INITIAL_INDEX = 1;
-const ROTATE_EVERY_MS = 6000;
+const ROTATE_EVERY_MS = 8000;
 // The side quotes are the featured card at the design's 0.729 scale, centred 382.5px either side of it.
 const PEEK_SCALE = 0.729;
 const PEEK_OFFSET = 382.5;
@@ -68,14 +69,17 @@ const FEATURED_SHADOW = '0px 0px 3.645px 0px rgba(0, 0, 0, 0.02), 0px 11.664px 2
 const PEEK_SHADOW = '0px 0px 0px 0px rgba(0, 0, 0, 0), 0px 1.458px 2.916px 0px rgba(0, 0, 0, 0.02)';
 const SLIDE_TRANSITION = { duration: 0.6, ease: [0.32, 0.72, 0, 1] } as const;
 
-// Where a quote sits relative to the featured one: 0 is featured, -1 and 1 peek in at the sides, and 2 or -2 are
-// off the row, where quotes enter from and leave to.
-function getSlot(index: number, activeIndex: number, count: number) {
-  const offset = (index - activeIndex + count) % count;
+type Direction = 1 | -1;
 
-  return offset > count / 2 ? offset - count : offset;
+// Positions run on past either end of the list, so the row keeps moving the same way when it loops.
+function getTestimonialIndex(position: number) {
+  const count = TESTIMONIALS.length;
+
+  return ((position % count) + count) % count;
 }
 
+// The slot is where a quote sits relative to the featured one: 0 is featured, -1 and 1 peek in at the sides, and 2 or
+// -2 are off the row, where quotes enter from and leave to.
 function getSlotStyle(slot: number) {
   const isFeatured = slot === 0;
 
@@ -87,14 +91,25 @@ function getSlotStyle(slot: number) {
   };
 }
 
+const CARD_VARIANTS = {
+  enter: ({ direction }: { direction: Direction }) => getSlotStyle(2 * direction),
+  rest: ({ slot }: { slot: number }) => getSlotStyle(slot),
+  exit: ({ direction }: { direction: Direction }) => getSlotStyle(-2 * direction),
+};
+
 function TestimonialCard({
   testimonial,
   slot,
+  direction,
   reduceMotion,
+  onSelect,
 }: {
   testimonial: Testimonial;
   slot: number;
+  direction: Direction;
   reduceMotion: boolean;
+  /** Set on the side quotes: a click brings them to the middle. */
+  onSelect?: () => void;
 }) {
   const isFeatured = slot === 0;
   const transition = reduceMotion ? { duration: 0 } : SLIDE_TRANSITION;
@@ -102,12 +117,18 @@ function TestimonialCard({
   return (
     <motion.figure
       aria-hidden={!isFeatured}
-      initial={getSlotStyle(2)}
-      animate={getSlotStyle(slot)}
-      exit={getSlotStyle(-2)}
+      custom={{ slot, direction }}
+      variants={CARD_VARIANTS}
+      initial="enter"
+      animate="rest"
+      exit="exit"
       transition={transition}
       style={{ zIndex: isFeatured ? 1 : 0 }}
-      className="border-stroke-soft bg-bg-white absolute -left-[200px] -top-[101px] h-[202px] w-[400px] overflow-hidden rounded-xl border"
+      onClick={onSelect}
+      className={cn(
+        'border-stroke-soft bg-bg-white absolute -left-[200px] -top-[101px] h-[202px] w-[400px] overflow-hidden rounded-xl border',
+        onSelect && 'cursor-pointer'
+      )}
     >
       <img
         src={`${TESTIMONIAL_ASSETS}/quote-mark.svg`}
@@ -134,15 +155,22 @@ function TestimonialCard({
 }
 
 function TestimonialCarousel() {
-  const [activeIndex, setActiveIndex] = useState(INITIAL_INDEX);
+  const [{ position, direction }, setSlide] = useState<{ position: number; direction: Direction }>({
+    position: INITIAL_INDEX,
+    direction: 1,
+  });
   const [isPaused, setIsPaused] = useState(false);
   const reduceMotion = useReducedMotion() ?? false;
+
+  const move = (step: Direction) => {
+    setSlide((current) => ({ position: current.position + step, direction: step }));
+  };
 
   useEffect(() => {
     if (isPaused || reduceMotion) return;
 
     const interval = window.setInterval(() => {
-      setActiveIndex((current) => (current + 1) % TESTIMONIALS.length);
+      setSlide((current) => ({ position: current.position + 1, direction: 1 }));
     }, ROTATE_EVERY_MS);
 
     return () => window.clearInterval(interval);
@@ -158,21 +186,17 @@ function TestimonialCarousel() {
       {/* Clipped at the panel's notch (41px past its edge) and drawn over it, so the right quote stops at the line. */}
       <div className="absolute -inset-y-10 -right-[41px] left-0 z-10 overflow-hidden">
         <div className="absolute left-[calc(50%-20.5px)] top-1/2">
-          <AnimatePresence initial={false}>
-            {TESTIMONIALS.map((testimonial, index) => {
-              const slot = getSlot(index, activeIndex, TESTIMONIALS.length);
-
-              if (Math.abs(slot) > 1) return null;
-
-              return (
-                <TestimonialCard
-                  key={testimonial.id}
-                  testimonial={testimonial}
-                  slot={slot}
-                  reduceMotion={reduceMotion}
-                />
-              );
-            })}
+          <AnimatePresence initial={false} custom={{ direction }}>
+            {([-1, 0, 1] as const).map((slot) => (
+              <TestimonialCard
+                key={position + slot}
+                testimonial={TESTIMONIALS[getTestimonialIndex(position + slot)]}
+                slot={slot}
+                direction={direction}
+                reduceMotion={reduceMotion}
+                onSelect={slot === 0 ? undefined : () => move(slot)}
+              />
+            ))}
           </AnimatePresence>
         </div>
       </div>
