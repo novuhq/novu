@@ -1,5 +1,5 @@
 import { InboxService } from '../api';
-import { NotificationEvents, NovuEventEmitter } from '../event-emitter';
+import { NovuEventEmitter } from '../event-emitter';
 import type {
   ArchivedArgs,
   CompleteArgs,
@@ -91,35 +91,29 @@ const getFilter = (key: string): NotificationFilter => {
   return JSON.parse(key);
 };
 
-// these events should update the notification in the cache
-const updateEvents: NotificationEvents[] = [
-  'notification.read.pending',
-  'notification.read.resolved',
-  'notification.unread.pending',
-  'notification.unread.resolved',
-  'notification.seen.pending',
-  'notification.seen.resolved',
-  'notification.complete_action.pending',
-  'notification.complete_action.resolved',
-  'notification.revert_action.pending',
-  'notification.revert_action.resolved',
-  'notifications.read_all.pending',
-  'notifications.read_all.resolved',
-  'notifications.seen_all.pending',
-  'notifications.seen_all.resolved',
-];
+// Each action has a `pending` event, when the user does it, and a `resolved` event, when the server has answered.
+// these actions should update the notification in the cache
+const updateActions = [
+  'notification.read',
+  'notification.unread',
+  'notification.seen',
+  'notification.complete_action',
+  'notification.revert_action',
+  'notifications.read_all',
+  'notifications.seen_all',
+] as const;
 
-// these events should remove the notification from the cache
-const removeEvents: NotificationEvents[] = [
-  'notification.archive.pending',
-  'notification.unarchive.pending',
-  'notification.snooze.pending',
-  'notification.unsnooze.pending',
-  'notification.delete.pending',
-  'notifications.archive_all.pending',
-  'notifications.archive_all_read.pending',
-  'notifications.delete_all.pending',
-];
+// these actions should remove the notification from the cache
+const removeActions = [
+  'notification.archive',
+  'notification.unarchive',
+  'notification.snooze',
+  'notification.unsnooze',
+  'notification.delete',
+  'notifications.archive_all',
+  'notifications.archive_all_read',
+  'notifications.delete_all',
+] as const;
 
 // Union type for all possible args in notification events
 type NotificationEventArgs =
@@ -186,15 +180,32 @@ export class NotificationsCache {
   #reloads = new Map<string, { notificationIds: string[]; pages: Array<ListNotificationsResponse | undefined> }>();
   /** For each list request that is running, the ids that `applyChange` got in the meantime. */
   #changedWhileLoading = new Set<Set<string>>();
+  /** How many of the user's own actions the server has not answered yet. */
+  private runningActions = 0;
+  /** Who waits for these answers. */
+  private readonly waiting: Array<() => void> = [];
+  /** The next pages that `refill` is loading, by filter. */
+  private readonly refills = new Map<string, Promise<ListNotificationsResponse | undefined>>();
 
   constructor({ emitter, inboxService }: { emitter: NovuEventEmitter; inboxService: InboxService }) {
     this.#emitter = emitter;
     this.#inboxService = inboxService;
-    updateEvents.forEach((event) => {
-      this.#emitter.on(event, this.handleNotificationEvent());
+    // Before the handlers below, so that a list that they update already waits for the action.
+    [...updateActions, ...removeActions].forEach((action) => {
+      this.#emitter.on(`${action}.pending`, () => {
+        this.runningActions += 1;
+      });
+      this.#emitter.on(`${action}.resolved`, () => {
+        this.runningActions = Math.max(0, this.runningActions - 1);
+        this.waiting.splice(0).forEach((resolve) => resolve());
+      });
     });
-    removeEvents.forEach((event) => {
-      this.#emitter.on(event, this.handleNotificationEvent({ remove: true }));
+    updateActions.forEach((action) => {
+      this.#emitter.on(`${action}.pending`, this.handleNotificationEvent());
+      this.#emitter.on(`${action}.resolved`, this.handleNotificationEvent());
+    });
+    removeActions.forEach((action) => {
+      this.#emitter.on(`${action}.pending`, this.handleNotificationEvent({ remove: true }));
     });
     this.#cache = new InMemoryCache();
   }
@@ -434,14 +445,73 @@ export class NotificationsCache {
       return undefined;
     }
 
-    const emptiedPage = this.dropEmptiedLastPages(keys);
+    const nextPage = this.takeEmptiedPage(filter);
     const list = this.getAggregated(filter);
-    const [last] = list.notifications.slice(-1);
-    if (last || !emptiedPage) {
+    if (list.notifications.length > 0 || !nextPage) {
       this.#emitter.emit('notifications.list.updated', { data: list });
     }
 
+    return nextPage;
+  }
+
+  /**
+   * When the last loaded page of the list of `filter` is empty although the server has more, forgets that page and
+   * returns the next page to load.
+   */
+  private takeEmptiedPage(filter: NotificationFilter): ListNotificationsArgs | undefined {
+    const keys = this.#cache.keys().filter((key) => isSameFilter(getFilter(key), filter));
+    let emptiedPage: ListNotificationsArgs | undefined;
+    for (const key of keys.reverse()) {
+      const page = this.#cache.get(key);
+      if (!page?.hasMore || page.notifications.length > 0) {
+        break;
+      }
+
+      this.#cache.remove(key);
+      emptiedPage = JSON.parse(key);
+    }
+    const [last] = this.getAggregated(filter).notifications.slice(-1);
+
     return emptiedPage && { ...emptiedPage, offset: undefined, after: last?.id };
+  }
+
+  /**
+   * Loads the next page when the user's own actions emptied the last loaded page of the list of `filter` and the server
+   * has more, and returns the list. The actions change the list before the server has them, and until it does, the next
+   * page brings back what they took off. So this waits for the server first.
+   *
+   * @internal
+   */
+  async refill(filter: NotificationFilter): Promise<ListNotificationsResponse | undefined> {
+    // Not at once: `syncList` empties a list that it could not load, and then takes it out of the cache.
+    await Promise.resolve();
+    while (this.runningActions > 0) {
+      await new Promise<void>((resolve) => this.waiting.push(resolve));
+    }
+
+    const key = getFilterKey(filter);
+    const nextPage = this.takeEmptiedPage(filter);
+    if (nextPage) {
+      this.refills.set(
+        key,
+        this.loadNextPage(nextPage).finally(() => this.refills.delete(key))
+      );
+    }
+
+    // Lists with the same filter share the page that the first of them loads.
+    return this.refills.get(key);
+  }
+
+  private async loadNextPage(nextPage: ListNotificationsArgs): Promise<ListNotificationsResponse | undefined> {
+    const { data, filter, hasMore } = await this.load(() => this.#inboxService.fetchNotifications(nextPage));
+    this.update(nextPage, {
+      filter,
+      notifications: this.#normalizeNotifications(data),
+      // An empty page is the last one, whatever the server says. Without this the list would ask for it forever.
+      hasMore: hasMore && data.length > 0,
+    });
+
+    return this.getAll(nextPage);
   }
 
   private changeNotification(key: string, id: string, changes?: NotificationChanges): boolean {
@@ -561,22 +631,6 @@ export class NotificationsCache {
     }
 
     return false;
-  }
-
-  /** Drops the empty pages at the end of a list that the server has more of, and returns the first one of them. */
-  private dropEmptiedLastPages(keys: string[]): ListNotificationsArgs | undefined {
-    let emptiedPage: ListNotificationsArgs | undefined;
-    for (const key of [...keys].reverse()) {
-      const page = this.#cache.get(key);
-      if (!page?.hasMore || page.notifications.length > 0) {
-        break;
-      }
-
-      this.#cache.remove(key);
-      emptiedPage = JSON.parse(key);
-    }
-
-    return emptiedPage;
   }
 
   getAll(args: ListNotificationsArgs): ListNotificationsResponse | undefined {

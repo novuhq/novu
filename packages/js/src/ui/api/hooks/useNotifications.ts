@@ -1,4 +1,4 @@
-import { Accessor, createEffect, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
 import { ListNotificationsArgs, ListNotificationsResponse } from '../../../notifications';
 import type { NotificationFilter } from '../../../types';
 import { isSameFilter } from '../../../utils/notification-utils';
@@ -13,6 +13,8 @@ type UseNotificationsInfiniteScrollProps = {
 export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteScrollProps) => {
   const novuAccessor = useNovu();
   let filter = { ...props.options() };
+  /** How many `refill` calls are running. */
+  const [refills, setRefills] = createSignal(0);
 
   const [data, { initialLoading, setEl, end, mutate, reset, clear }] = createInfiniteScroll(
     async (after) => {
@@ -33,6 +35,11 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
       }
 
       mutate({ data: data.notifications, hasMore: data.hasMore });
+      if (data.hasMore) {
+        setRefills((running) => running + 1);
+        const finish = () => setRefills((running) => running - 1);
+        void novuAccessor().notifications.cache.refill(filter).then(finish, finish);
+      }
     };
 
     const cleanup = novuAccessor().on('notifications.list.updated', listener);
@@ -60,5 +67,5 @@ export const useNotificationsInfiniteScroll = (props: UseNotificationsInfiniteSc
     await reset();
   };
 
-  return { data, initialLoading, setEl, end, refetch };
+  return { data, initialLoading, isRefilling: () => refills() > 0, setEl, end, refetch };
 };

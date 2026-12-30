@@ -271,21 +271,6 @@ export type Events = SessionInitializeEvents &
 
 export type EventNames = keyof Events;
 export type SocketEventNames = keyof SocketEvents;
-export type NotificationEvents = keyof (NotificationReadEvents &
-  NotificationUnreadEvents &
-  NotificationSeenEvents &
-  NotificationArchiveEvents &
-  NotificationUnarchiveEvents &
-  NotificationDeleteEvents &
-  NotificationSnoozeEvents &
-  NotificationUnsnoozeEvents &
-  NotificationCompleteActionEvents &
-  NotificationRevertActionEvents &
-  NotificationsReadAllEvents &
-  NotificationsSeenAllEvents &
-  NotificationsArchivedAllEvents &
-  NotificationsReadArchivedAllEvents &
-  NotificationsDeletedAllEvents);
 export type PreferenceEvents = keyof (PreferenceUpdateEvents & PreferencesBulkUpdateEvents);
 export type PreferenceScheduleEvents = keyof (PreferenceScheduleGetEvents & PreferenceScheduleUpdateEvents);
 export type SubscriptionEvents = keyof (SubscriptionsFetchEvents &
