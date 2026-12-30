@@ -32,15 +32,10 @@ export function WorkflowActivity() {
       <ActivityFeedContent
         initialFilters={initialFilters}
         hideFilters={['workflows']}
-        className="h-full max-w-full"
-        contentHeight="h-[calc(100%-50px)]"
+        className="max-w-full"
         onTriggerWorkflow={() => setIsTriggerDrawerOpen(true)}
       />
-      <TestWorkflowDrawer
-        isOpen={isTriggerDrawerOpen}
-        onOpenChange={setIsTriggerDrawerOpen}
-        testData={testData}
-      />
+      <TestWorkflowDrawer isOpen={isTriggerDrawerOpen} onOpenChange={setIsTriggerDrawerOpen} testData={testData} />
     </>
   );
 }

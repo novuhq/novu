@@ -19,23 +19,16 @@ import { ConversationDetail } from './conversation-detail';
 
 type ConversationsContentProps = {
   className?: string;
-  contentHeight?: string;
   /** When set, row clicks navigate here with `conversationItemId` instead of opening the inline detail panel. */
   redirectConversationSelectionTo?: string;
 };
 
-export function ConversationsContent({
-  className,
-  contentHeight = 'h-[calc(100vh-140px)]',
-  redirectConversationSelectionTo,
-}: ConversationsContentProps) {
+export function ConversationsContent({ className, redirectConversationSelectionTo }: ConversationsContentProps) {
   if (IS_SELF_HOSTED_CE) {
     return (
-      <div className={cn('p-2.5', className)}>
-        <div className={cn('flex', contentHeight)}>
-          <div className="border-stroke-soft flex flex-1 items-center justify-center rounded-lg border bg-white">
-            <ConversationsUpgradeCta source="activity-feed-conversations" />
-          </div>
+      <div className={cn('flex h-full p-2.5', className)}>
+        <div className="border-stroke-soft flex flex-1 items-center justify-center rounded-lg border bg-white">
+          <ConversationsUpgradeCta source="activity-feed-conversations" />
         </div>
       </div>
     );
@@ -44,17 +37,12 @@ export function ConversationsContent({
   return (
     <EnterpriseConversationsContent
       className={className}
-      contentHeight={contentHeight}
       redirectConversationSelectionTo={redirectConversationSelectionTo}
     />
   );
 }
 
-function EnterpriseConversationsContent({
-  className,
-  contentHeight = 'h-[calc(100vh-140px)]',
-  redirectConversationSelectionTo,
-}: ConversationsContentProps) {
+function EnterpriseConversationsContent({ className, redirectConversationSelectionTo }: ConversationsContentProps) {
   const navigate = useNavigate();
   const { conversationItemId, filters, filterValues, handleConversationSelect, handleFiltersChange } =
     useConversationUrlState();
@@ -127,7 +115,7 @@ function EnterpriseConversationsContent({
   };
 
   return (
-    <div className={cn('p-2.5', className)}>
+    <div className={cn('flex h-full flex-col p-2.5', className)}>
       <div className="flex items-center justify-between gap-2 pb-2.5">
         <ConversationFilters
           filters={mergedFilterValues}
@@ -138,7 +126,8 @@ function EnterpriseConversationsContent({
         />
         <UpdatedAgo lastUpdated={lastUpdated} onRefresh={handleRefresh} />
       </div>
-      <div className={`relative flex ${contentHeight}`}>
+      {/* The minimum keeps a row in view on a very short window, such as a phone on its side. */}
+      <div className="relative flex min-h-36 flex-1">
         <ResizablePanelGroup orientation="horizontal" className="gap-2" autoSaveId="conversations-panel-group">
           <ResizablePanel
             defaultSize="50%"

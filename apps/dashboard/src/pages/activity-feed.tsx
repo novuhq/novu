@@ -133,11 +133,11 @@ export function ActivityFeed() {
           </h1>
         }
       >
-        <Tabs value={currentTab} onValueChange={handleTabChange} className="-mx-2">
+        <Tabs value={currentTab} onValueChange={handleTabChange} className="-mx-2 flex min-h-0 flex-1 flex-col">
           <TabsList
             ref={tabsListRef}
             variant="regular"
-            className="nv-no-scrollbar scroll-px-3.5 border-t-0 max-md:overflow-x-auto"
+            className="nv-no-scrollbar shrink-0 scroll-px-3.5 border-t-0 max-md:overflow-x-auto"
           >
             <TabsTrigger value="workflow-runs" variant="regular" size="lg">
               Workflow Runs
@@ -158,19 +158,19 @@ export function ActivityFeed() {
               </TabsTrigger>
             )}
           </TabsList>
-          <TabsContent value="workflow-runs">
-            <ActivityFeedContent contentHeight="h-[calc(100vh-170px)]" />
+          <TabsContent value="workflow-runs" className="min-h-0 flex-1">
+            <ActivityFeedContent />
           </TabsContent>
           {areAgentsAvailable && (
-            <TabsContent value="conversations">
-              <ConversationsContent contentHeight="h-[calc(100vh-170px)]" />
+            <TabsContent value="conversations" className="min-h-0 flex-1">
+              <ConversationsContent />
             </TabsContent>
           )}
-          <TabsContent value="requests" className="h-[calc(100vh-140px)]">
+          <TabsContent value="requests" className="min-h-0 flex-1">
             <RequestsTable />
           </TabsContent>
           {isAuditLogsEnabled && (
-            <TabsContent value="audit-logs">
+            <TabsContent value="audit-logs" className="min-h-0 flex-1">
               {isAuditWebhooksView ? <AuditWebhooks /> : <AuditLogsContent />}
             </TabsContent>
           )}

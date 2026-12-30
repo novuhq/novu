@@ -63,13 +63,11 @@ import { AuditLogsUpgrade } from './audit-logs-upgrade';
  */
 const VIEW_FADE_IN = 'animate-in fade-in-0 duration-150 ease-out motion-reduce:animate-none';
 
-type AuditLogsContentProps = { contentHeight?: string };
-
 /**
  * The Audit logs tab of the Activity page: the organization's audit log from every environment. Community installs
  * and Cloud plans below Enterprise see what it offers; only owners and admins can read it.
  */
-export function AuditLogsContent({ contentHeight = 'h-[calc(100dvh-112px)]' }: AuditLogsContentProps) {
+export function AuditLogsContent() {
   const { currentOrganization } = useAuth();
   const planRefusal = useAuditLogsPlanRefusal();
   const gate = useAuditLogsGate({ isRefusedByPlan: planRefusal.isRefused });
@@ -93,13 +91,13 @@ export function AuditLogsContent({ contentHeight = 'h-[calc(100dvh-112px)]' }: A
 
   if (gate.state === 'no-access') {
     return (
-      <div className={cn('flex flex-col p-2.5', contentHeight)}>
+      <div className="flex h-full flex-col p-2.5">
         <AuditLogsNoAccessState organizationName={currentOrganization?.name} />
       </div>
     );
   }
 
-  return <AuditLogList contentHeight={contentHeight} onRefusedByPlan={planRefusal.refuse} />;
+  return <AuditLogList onRefusedByPlan={planRefusal.refuse} />;
 }
 
 /** What the API is asked for: the URL's filters, with the typed ones settled and the time range fixed. */
@@ -259,7 +257,7 @@ function useSelectedAuditEvent(events: IAuditEventSummary[], selectedEventId: st
   };
 }
 
-function AuditLogList({ contentHeight, onRefusedByPlan }: { contentHeight: string; onRefusedByPlan: () => void }) {
+function AuditLogList({ onRefusedByPlan }: { onRefusedByPlan: () => void }) {
   const { currentOrganization } = useAuth();
   const { environments = [] } = useEnvironment();
   const urlState = useAuditLogsUrlState();
@@ -321,14 +319,14 @@ function AuditLogList({ contentHeight, onRefusedByPlan }: { contentHeight: strin
   // Access ended while the tab was open, such as the role changing: shown as the tab shows it on a reload.
   if (state === 'no-access') {
     return (
-      <div className={cn('flex flex-col p-2.5', contentHeight)}>
+      <div className="flex h-full flex-col p-2.5">
         <AuditLogsNoAccessState organizationName={currentOrganization?.name} />
       </div>
     );
   }
 
   return (
-    <div className={cn('@container flex flex-col gap-2 px-2.5 pb-2.5 pt-1.5', contentHeight)}>
+    <div className="@container flex h-full flex-col gap-2 px-2.5 pb-2.5 pt-1.5">
       <div className="flex items-start justify-between gap-2">
         <AuditLogsFilters
           filters={filters}

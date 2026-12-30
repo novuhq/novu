@@ -142,7 +142,8 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
         <UpdatedAgo lastUpdated={lastUpdated} onRefresh={handleRefresh} />
       </div>
 
-      <div className="relative flex h-full min-h-full flex-1 pt-2.5">
+      {/* The minimum keeps a row in view on a very short window, such as a phone on its side. */}
+      <div className="relative flex min-h-36 flex-1 pt-2.5">
         <ResizablePanelGroup orientation="horizontal" className="gap-2" autoSaveId="logs-table-panel-group">
           <ResizablePanel defaultSize="50%" minSize="50%" id="logs-table-panel">
             <div className="flex h-full flex-col overflow-hidden">

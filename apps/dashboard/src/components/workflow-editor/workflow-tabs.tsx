@@ -594,7 +594,7 @@ export const WorkflowTabs = () => {
         <TabsContent value="workflow" className="flex mt-0 h-full max-w-full overflow-hidden">
           <WorkflowCanvasPane copilotMode={copilotMode} isReadOnly={isReadOnly} steps={workflow?.steps} />
         </TabsContent>
-        <TabsContent value="activity" className="mt-0 h-full max-w-full">
+        <TabsContent value="activity" className="mt-0 min-h-0 max-w-full flex-1">
           <WorkflowActivity />
         </TabsContent>
       </Tabs>
