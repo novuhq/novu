@@ -115,7 +115,11 @@ overrides:
   # API, so the old consumers were moved off tar (nx-cloud was dropped for the
   # client built into nx, bcrypt 6 drops node-pre-gyp) and our own call sites
   # migrated.
-  tar: ^8.0.5
+  # GHSA-q6pp-gp3x-fc7h (high): ReadEntry.arrayBuffer() can disclose other process
+  # memory. GHSA-qxp6-2fh7-hvwj (high): a gzip stream that fails partway exits the
+  # process. These and the related moderate and low advisories are patched by 8.2.1.
+  # 8.2.2 also fixes GHSA-h4px-73qx-fmc4 and GHSA-9524-3r95-jqrp.
+  tar: ^8.2.2
   tar-fs: '>=3.1.1'
   # apps/api hosts @novu/framework, so it declares the framework's peers `ai`, `langchain` and `@langchain/core`, at the
   # versions of @novu/ee-ai. Without that, `pnpm deploy` makes two copies of @novu/application-generic and the
@@ -234,7 +238,15 @@ overrides:
   # GHSA-w73w-hhm4-q25p (low): forge reads RSA multi-prime private keys as
   # two-prime keys and signatures leak a factor of the modulus. Patched in
   # 1.4.4 (patch bump within the 1.4.x line). Widen the previous `<1.4.3` floor.
-  node-forge@<1.4.4: ^1.4.4
+  # GHSA-hvfg-x766-5wj9, GHSA-6pgf-8pq2-6hv6, GHSA-fmgx-xj44-xhxr (high, denial of
+  # service through crafted keys, PKCS#12 files and ASN.1), GHSA-4f2g-8g52-xpr2,
+  # GHSA-m29p-c7xq-xwj3, GHSA-3749-gxg9-4qm7, GHSA-g43v-85q5-vxpx,
+  # GHSA-v534-89xw-5wvm (high, certificate chain checks that can be bypassed) and
+  # related moderate and low advisories are patched in 1.4.5. GHSA-q5xr-2c22-5qfr,
+  # GHSA-wh4r-fjr5-fj52, GHSA-7v6x-962f-pq9p (high) and four more are patched in
+  # 1.4.6. The advisories patched in 1.5.0 (GHSA-9qhm-wq3j-j774,
+  # GHSA-6jp5-wpxx-g65c and others) stay open until 1.5.0 is past minimumReleaseAge.
+  node-forge@<1.4.6: ^1.4.6
   # GHSA-37g9-w4hg-h9qr (high): ws denial of service. Patched in 8.23.0 and
   # 7.5.14 (minor/patch bumps within the existing 8.x and 7.x lines).
   ws@>=8.0.0 <8.23.0: ^8.23.0
@@ -653,7 +665,9 @@ overrides:
   # fixed in the same release. Patched in 8.24.10 (patch bump within the 8.24.x
   # line). Widen the previous `<8.24.8` floor so libs/dal, the enterprise
   # auth/billing packages and @nestjs/terminus consumers pick up the fix.
-  mongoose@>=8.0.0 <8.24.10: ^8.24.10
+  # GHSA-5cx5-32j5-vrmm (moderate): patched in 8.24.14 (patch bump within the 8.24.x
+  # line, same mongodb driver range). Widen the previous `<8.24.10` floor.
+  mongoose@>=8.0.0 <8.24.14: ^8.24.14
   newrelic: 14.13.0
   # GHSA-5jgf-p345-68v8 / GHSA-f65p-4m7j-42xc / GHSA-fph4-wmhf-6fwf /
   # GHSA-jqff-g426-hqxp: fast-uri vulnerable to host confusion and SSRF via
