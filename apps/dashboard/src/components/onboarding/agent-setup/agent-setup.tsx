@@ -109,11 +109,13 @@ function figureWorkflow(
 }
 
 function figureInbox(
+  isInboxConnected: boolean,
   liveProgress?: AgentSetupLiveProgress,
   firstNotification?: FirstNotificationState,
   live?: LiveInbox
 ): AgentSetupFigureInbox {
-  if (!firstNotification) return { status: 'not-connected' };
+  // The Inbox can be connected before there is a workflow to send. The preview then shows it connected, as the steps do.
+  if (!firstNotification) return isInboxConnected ? { status: 'connected', live } : { status: 'not-connected' };
 
   const { delivered } = firstNotification;
 
@@ -154,7 +156,7 @@ export function AgentSetupView({
       figure={
         <AgentSetupFigure
           workflow={figureWorkflow(liveProgress, firstNotification)}
-          inbox={figureInbox(liveProgress, firstNotification, liveInbox)}
+          inbox={figureInbox(isInboxConnected, liveProgress, firstNotification, liveInbox)}
         />
       }
     >
