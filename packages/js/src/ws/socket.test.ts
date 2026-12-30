@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxService } from '../api';
 import { NovuEventEmitter } from '../event-emitter';
+import { Notification } from '../notifications';
 import type { Session } from '../types';
 import { isJwtExpired } from '../utils/jwt';
 import { Socket } from './socket';
@@ -252,6 +253,39 @@ describe('Socket (socket.io)', () => {
 
     expect(refreshSession).toHaveBeenCalledTimes(1);
     expect(socket.connect).not.toHaveBeenCalled();
+  });
+
+  it.each(['notification_archived', 'notification_deleted'] as const)(
+    'connects for %s and emits the ids of the notifications',
+    async (event) => {
+      const { client, emitter } = createClient();
+      const listener = vi.fn();
+      emitter.on(`notifications.${event}`, listener);
+      expect(client.isSocketEvent(`notifications.${event}`)).toBe(true);
+
+      await client.connect();
+      fakeSocketIo.current!.handlers.get(event)?.({ notificationIds: ['1', '2'] });
+
+      expect(listener.mock.calls).toEqual([[{ result: { notificationIds: ['1', '2'] } }]]);
+    }
+  );
+
+  it('connects for notification_updated and emits the change with the notification', async () => {
+    const { client, emitter } = createClient();
+    const listener = vi.fn();
+    emitter.on('notifications.notification_updated', listener);
+    expect(client.isSocketEvent('notifications.notification_updated')).toBe(true);
+
+    await client.connect();
+    const change = { notificationIds: ['1'], changes: { isSnoozed: false } };
+    const send = fakeSocketIo.current!.handlers.get('notification_updated');
+    send?.(change);
+    send?.({ ...change, notification: { id: '1', isSnoozed: false } });
+
+    const [bulk, single] = listener.mock.calls.map(([{ result }]) => result);
+    expect(bulk).toEqual(change);
+    expect(single).toMatchObject({ ...change, notification: { id: '1' } });
+    expect(single.notification).toBeInstanceOf(Notification);
   });
 
   it('emits a received notification whose message has no populated subscriber', async () => {

@@ -1,8 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { MessageEntity, MessageRepository } from '@novu/dal';
+import { WebSocketsQueueService } from '@novu/application-generic';
+import { MessageRepository } from '@novu/dal';
+import { WebSocketEventEnum } from '@novu/shared';
 
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
 import { InboxNotificationDto } from '../../dtos/inbox-notification.dto';
+import { buildInboxJobs, getStatusChanges } from '../../utils/inbox-jobs';
 import { mapToDto } from '../../utils/notification-mapper';
 import { MarkManyNotificationsAsCommand } from '../mark-many-notifications-as/mark-many-notifications-as.command';
 import { MarkManyNotificationsAs } from '../mark-many-notifications-as/mark-many-notifications-as.usecase';
@@ -13,7 +16,8 @@ export class MarkNotificationAs {
   constructor(
     private markManyNotificationsAs: MarkManyNotificationsAs,
     private getSubscriber: GetSubscriber,
-    private messageRepository: MessageRepository
+    private messageRepository: MessageRepository,
+    private webSocketsQueueService: WebSocketsQueueService
   ) {}
 
   async execute(command: MarkNotificationAsCommand): Promise<InboxNotificationDto> {
@@ -45,7 +49,6 @@ export class MarkNotificationAs {
         read: command.read,
         archived: command.archived,
         snoozedUntil: command.snoozedUntil,
-        contextKeys: command.contextKeys,
       })
     );
 
@@ -59,6 +62,14 @@ export class MarkNotificationAs {
       throw new NotFoundException(`Notification with id: ${command.notificationId} could not be found after update.`);
     }
 
-    return mapToDto(updatedMessage);
+    const notification = mapToDto(updatedMessage);
+    const changes = getStatusChanges(mapToDto(message), notification);
+    void this.webSocketsQueueService.addBulk(
+      command.archived
+        ? buildInboxJobs(WebSocketEventEnum.ARCHIVED, [updatedMessage])
+        : buildInboxJobs(WebSocketEventEnum.UPDATED, [updatedMessage], { changes, notification })
+    );
+
+    return notification;
   }
 }

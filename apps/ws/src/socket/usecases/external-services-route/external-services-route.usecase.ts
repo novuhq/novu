@@ -7,6 +7,14 @@ import { IUnreadCountPaginationIndication, IUnseenCountPaginationIndication } fr
 
 const LOG_CONTEXT = 'ExternalServicesRoute';
 
+/** Events whose payload is already what the client needs. */
+const PASSTHROUGH_EVENTS: string[] = [
+  WebSocketEventEnum.ARCHIVED,
+  WebSocketEventEnum.DELETED,
+  WebSocketEventEnum.UPDATED,
+  WebSocketEventEnum.AGENT_EVENT,
+];
+
 @Injectable()
 export class ExternalServicesRoute {
   constructor(
@@ -35,7 +43,7 @@ export class ExternalServicesRoute {
       await this.sendUnreadCountChange(command);
     }
 
-    if (command.event === WebSocketEventEnum.AGENT_EVENT) {
+    if (PASSTHROUGH_EVENTS.includes(command.event)) {
       await this.wsGateway.sendMessage(command.userId, command.event, command.payload, command.contextKeys);
     }
   }

@@ -19,7 +19,7 @@ The `useNotifications` hook provides a way to fetch and manage notifications in 
 | `createdGte` | `number` |  |
 | `createdLte` | `number` |  |
 | `limit` | `number` |  |
-| `realtime` | `boolean` | When `false`, disables the WebSocket subscription that auto-injects newly received notifications into the list. Built-in mutations like `readAll`, `seenAll`, `archiveAll`, and `archiveAllRead` continue to update local state. Use this when you want to drive new-notification updates yourself (e.g. via your own `novu.on('notifications.notification_received', ...)` handler combined with `refetch()`). When set, this prop takes precedence over the `realtime` config on `<NovuProvider />`. When omitted, the provider value (default `true`) is used. |
+| `realtime` | `boolean` | When `false`, disables the WebSocket subscriptions that add newly received notifications to the list and apply what the Novu API or another client changed, such as seen, read, snoozed, archived or deleted notifications. Built-in mutations like `readAll`, `seenAll`, `archiveAll`, and `archiveAllRead` continue to update local state. Use this when you want to drive these updates yourself (e.g. via your own `novu.on('notifications.notification_received', ...)` handler combined with `refetch()`). When set, this prop takes precedence over the `realtime` config on `<NovuProvider />`. When omitted, the provider value (default `true`) is used. |
 | `onSuccess` | `(data: Notification[]) => void` |  |
 | `onError` | `(error: NovuError) => void` |  |
 

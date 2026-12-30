@@ -55,9 +55,9 @@ describe('runCopilot', () => {
       '- in_app "In-App Step": Your order shipped',
       '- digest "Digest Step"',
       'Payload: orderNumber (required), note',
+      'Example payload: {"orderNumber":1001,"note":"it\'s here"}',
       'Trigger identifier: order-shipped',
-      `Next: send a test with \`npx novu setup test order-shipped --subscriber-id <id> --payload '{"orderNumber":1001,"note":"it'\\''s here"}'\`.`,
-      "Replace <id> and the example values with the app's own through single-quoted variables, as the setup guide shows.",
+      "Next: trigger it in the app's server code, where its event happens. Do not send a test yourself: the user sends the first notification from the Novu dashboard.",
     ]);
   });
 
@@ -79,7 +79,7 @@ describe('runCopilot', () => {
     await runCopilot('Tell the customer their payment failed', { event: 'payment-failed' }, deps);
 
     expect(lines[lines.length - 1]).toBe(
-      "The Copilot named this workflow order-shipped, not payment-failed. Use order-shipped in the app's code and in the test command, and tell the user."
+      "The Copilot named this workflow order-shipped, not payment-failed. Use order-shipped in the app's code, and tell the user."
     );
   });
 
@@ -209,34 +209,13 @@ describe('runCopilot', () => {
     expect(failure.message).toContain('https://api.example.test did not accept the secret key');
   });
 
-  it('repeats the API address and asks for the same key in the next command when they were given as flags', async () => {
-    const { lines, deps } = setup({
-      findWorkflow: vi.fn(async () => ({ ...WORKFLOW, payload: [], payloadExample: undefined })),
-    });
-
-    await runCopilot(
-      'Tell the customer their order shipped',
-      {},
-      {
-        ...deps,
-        givenFlags: { apiUrl: true, secretKey: true },
-      }
-    );
-
-    const next = lines.find((line) => line.startsWith('Next:'));
-    expect(next).toBe(
-      'Next: send a test with `npx novu setup test order-shipped --subscriber-id <id> --api-url https://api.example.test --secret-key <the same key>`.'
-    );
-  });
-
-  it('asks for a payload without making one up when the API gives no example', async () => {
+  it('prints no example payload when the API gives none', async () => {
     const { lines, deps } = setup({ findWorkflow: vi.fn(async () => ({ ...WORKFLOW, payloadExample: undefined })) });
 
     await runCopilot('Tell the customer their order shipped', {}, deps);
 
-    expect(lines.find((line) => line.startsWith('Next:'))).toBe(
-      'Next: send a test with `npx novu setup test order-shipped --subscriber-id <id> --payload <json with the required fields>`.'
-    );
+    expect(lines).toContain('Payload: orderNumber (required), note');
+    expect(lines.join('\n')).not.toContain('Example payload');
   });
 
   it('fails when a tool call failed and was not made good, and does not keep the changes', async () => {

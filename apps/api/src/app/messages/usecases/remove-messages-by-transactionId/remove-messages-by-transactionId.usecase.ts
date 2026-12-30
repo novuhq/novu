@@ -1,15 +1,21 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
-import { buildFeedKey, buildMessageCountKey, InvalidateCacheService } from '@novu/application-generic';
+import { buildMessageCountKey, InvalidateCacheService, WebSocketsQueueService } from '@novu/application-generic';
 import { EnforceEnvId, MessageEntity, MessageRepository } from '@novu/dal';
+import { ChannelTypeEnum, WebSocketEventEnum } from '@novu/shared';
+import { chunk } from 'es-toolkit';
 
+import { buildInboxJobs } from '../../../inbox/utils/inbox-jobs';
 import { RemoveMessagesByTransactionIdCommand } from './remove-messages-by-transactionId.command';
+
+const SOCKET_JOBS_BATCH_SIZE = 100;
 
 @Injectable()
 export class RemoveMessagesByTransactionId {
   constructor(
     private messageRepository: MessageRepository,
-    private invalidateCache: InvalidateCacheService
+    private invalidateCache: InvalidateCacheService,
+    private webSocketsQueueService: WebSocketsQueueService
   ) {}
 
   async execute(command: RemoveMessagesByTransactionIdCommand) {
@@ -47,5 +53,18 @@ export class RemoveMessagesByTransactionId {
     }
 
     await this.messageRepository.delete(deleteQuery);
+
+    if (!command.channel || command.channel === ChannelTypeEnum.IN_APP) {
+      void this.updateOpenInboxes(messages);
+    }
+  }
+
+  /** A broadcast can reach thousands of Inboxes, so the jobs go out in batches after the response. */
+  private async updateOpenInboxes(deletedMessages: MessageEntity[]): Promise<void> {
+    const jobs = buildInboxJobs(WebSocketEventEnum.DELETED, deletedMessages);
+
+    for (const batch of chunk(jobs, SOCKET_JOBS_BATCH_SIZE)) {
+      await this.webSocketsQueueService.addBulk(batch);
+    }
   }
 }

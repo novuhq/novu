@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { WebSocketsQueueService } from '@novu/application-generic';
 import { ChannelTypeEnum, MessageRepository } from '@novu/dal';
-import { ChannelCTATypeEnum } from '@novu/shared';
+import { ChannelCTATypeEnum, WebSocketEventEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
@@ -32,16 +33,19 @@ describe('MarkNotificationAs', () => {
   let markManyNotificationsAsMock: sinon.SinonStubbedInstance<MarkManyNotificationsAs>;
   let getSubscriberMock: sinon.SinonStubbedInstance<GetSubscriber>;
   let messageRepositoryMock: sinon.SinonStubbedInstance<MessageRepository>;
+  let webSocketsQueueServiceMock: sinon.SinonStubbedInstance<WebSocketsQueueService>;
 
   beforeEach(() => {
     markManyNotificationsAsMock = sinon.createStubInstance(MarkManyNotificationsAs);
     getSubscriberMock = sinon.createStubInstance(GetSubscriber);
     messageRepositoryMock = sinon.createStubInstance(MessageRepository);
+    webSocketsQueueServiceMock = sinon.createStubInstance(WebSocketsQueueService);
 
     updateNotification = new MarkNotificationAs(
       markManyNotificationsAsMock as any,
       getSubscriberMock as any,
-      messageRepositoryMock as any
+      messageRepositoryMock as any,
+      webSocketsQueueServiceMock as any
     );
   });
 
@@ -115,9 +119,50 @@ describe('MarkNotificationAs', () => {
         read: command.read,
         archived: command.archived,
         snoozedUntil: command.snoozedUntil,
-        contextKeys: command.contextKeys,
       }),
     ]);
     expect(mapToDto(updatedMessageMock)).to.deep.equal(updatedMessage);
+  });
+
+  const sentEvents = async (command: Partial<MarkNotificationAsCommand>, updated: Record<string, unknown>) => {
+    getSubscriberMock.execute.resolves(mockSubscriber);
+    messageRepositoryMock.findOneForInbox.onFirstCall().resolves(mockMessage);
+    messageRepositoryMock.findOneForInbox.onSecondCall().resolves({ ...mockMessage, ...updated });
+
+    await updateNotification.execute({
+      environmentId: '6447aff3d89122e250412c23',
+      organizationId: '6447aff3d89122e250412c1d',
+      subscriberId: mockSubscriber.subscriberId,
+      notificationId: mockMessage._id,
+      ...command,
+    });
+
+    const [jobs] = webSocketsQueueServiceMock.addBulk.firstCall.args;
+
+    return jobs.map(({ data }) => [data?.event, data?.payload]);
+  };
+
+  it('should tell the open Inbox what changed, with the notification', async () => {
+    const lastReadDate = '2026-01-01T00:00:00.000Z';
+    const updated: any = { read: true, lastReadDate };
+
+    expect(await sentEvents({ read: true }, updated)).to.deep.equal([
+      [
+        WebSocketEventEnum.UPDATED,
+        {
+          notificationIds: [mockMessage._id],
+          changes: { isRead: true, readAt: lastReadDate },
+          notification: mapToDto({ ...mockMessage, ...updated }),
+        },
+      ],
+      [WebSocketEventEnum.UNREAD, undefined],
+    ]);
+  });
+
+  it('should tell the open Inbox which notification was archived', async () => {
+    expect(await sentEvents({ archived: true }, { read: true, archived: true })).to.deep.equal([
+      [WebSocketEventEnum.ARCHIVED, { notificationIds: [mockMessage._id] }],
+      [WebSocketEventEnum.UNREAD, undefined],
+    ]);
   });
 });

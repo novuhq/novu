@@ -631,6 +631,280 @@ describe('NotificationsCache', () => {
     });
   });
 
+  describe('applyChange', () => {
+    const page = (notifications: Notification[], hasMore = false): ListNotificationsResponse => ({
+      hasMore,
+      filter: {},
+      notifications,
+    });
+    const idsIn = (args: ListNotificationsArgs) => notificationsCache.getAll(args)?.notifications.map(({ id }) => id);
+
+    it('should take the notifications off every page of the list and emit it once', () => {
+      notificationsCache.set({ limit: 10, archived: false }, page([notification1], true));
+      notificationsCache.set({ limit: 10, archived: false, after: '1' }, page([notification2]));
+
+      const nextPage = notificationsCache.applyChange({ notificationIds: ['1', 'not-loaded'] }, { archived: false });
+
+      expect(nextPage).toBeUndefined();
+      expect(idsIn({ limit: 10, archived: false })).toEqual(['2']);
+      expect(mockEmitter.emit).toHaveBeenCalledTimes(1);
+      expect(mockEmitter.emit).toHaveBeenCalledWith('notifications.list.updated', {
+        data: { hasMore: false, filter: { archived: false }, notifications: [notification2] },
+      });
+    });
+
+    it('should leave the lists of other filters alone', () => {
+      notificationsCache.set({ limit: 10, archived: false }, page([notification1]));
+      notificationsCache.set({ limit: 10, read: false }, page([notification1]));
+
+      notificationsCache.applyChange({ notificationIds: ['1'] }, { read: false, tags: undefined });
+
+      expect(idsIn({ limit: 10, archived: false })).toEqual(['1']);
+      expect(idsIn({ limit: 10, read: false })).toEqual([]);
+    });
+
+    it('should return the first page of an emptied list only when the server has more of it', () => {
+      const withMore = { limit: 1, archived: false };
+      notificationsCache.set(withMore, page([notification1], true));
+      notificationsCache.set({ ...withMore, after: '1' }, page([notification2], true));
+      notificationsCache.set({ limit: 1, read: false }, page([notification1]));
+
+      expect(notificationsCache.applyChange({ notificationIds: ['1', '2'] }, { archived: false })).toEqual(withMore);
+      expect(notificationsCache.has(withMore)).toBe(false);
+      expect(mockEmitter.emit).not.toHaveBeenCalled();
+
+      expect(notificationsCache.applyChange({ notificationIds: ['1', '2'] }, { read: false })).toBeUndefined();
+      expect(mockEmitter.emit).toHaveBeenCalledTimes(1);
+      expect(mockEmitter.emit).toHaveBeenCalledWith('notifications.list.updated', {
+        data: { hasMore: false, filter: { read: false }, notifications: [] },
+      });
+    });
+
+    it('should return the page after what is left when only the last pages are emptied', () => {
+      const firstPage = { limit: 2, archived: false };
+      const [third, fourth] = ['3', '4'].map((id) => ({ ...notification1, id }) as Notification);
+      notificationsCache.set(firstPage, page([notification1, notification2], true));
+      notificationsCache.set({ ...firstPage, after: '2' }, page([third], true));
+      notificationsCache.set({ ...firstPage, after: '3' }, page([fourth], true));
+
+      const nextPage = notificationsCache.applyChange({ notificationIds: ['2', '3', '4'] }, { archived: false });
+
+      expect(nextPage).toEqual({ ...firstPage, after: '1' });
+      expect(mockEmitter.emit).toHaveBeenCalledTimes(1);
+      expect(mockEmitter.emit).toHaveBeenCalledWith('notifications.list.updated', {
+        data: { hasMore: true, filter: { archived: false }, notifications: [notification1] },
+      });
+    });
+
+    describe('with a changed status', () => {
+      const listed = (id: string, overrides: Partial<Notification> = {}) =>
+        ({ ...notification1, id, createdAt: `2026-01-0${id}T00:00:00.000Z`, ...overrides }) as Notification;
+      const current = { archived: false, snoozed: false };
+      const read = { isSeen: true, isRead: true, readAt: '2026-02-01T00:00:00.000Z' };
+
+      it('should update the notifications that stay, and say nothing when they already have the change', () => {
+        notificationsCache.set({ limit: 10, ...current }, page([listed('2'), listed('1')]));
+
+        notificationsCache.applyChange({ notificationIds: ['2'], changes: read }, current);
+
+        const [changed, untouched] = notificationsCache.getAll({ limit: 10, ...current })?.notifications ?? [];
+        expect(changed).toMatchObject({ id: '2', body: 'test1', ...read });
+        expect(changed).toBeInstanceOf(Notification);
+        expect(untouched).toMatchObject({ id: '1', isRead: false });
+
+        notificationsCache.applyChange({ notificationIds: ['2'], changes: read }, current);
+        expect(mockEmitter.emit).toHaveBeenCalledTimes(1);
+      });
+
+      it('should take off the ones that no longer match the list', () => {
+        const unread = { read: false, snoozed: false };
+        notificationsCache.set({ limit: 10, ...unread }, page([listed('3'), listed('2'), listed('1')]));
+
+        notificationsCache.applyChange({ notificationIds: ['3'], changes: read }, unread);
+        notificationsCache.applyChange({ notificationIds: ['1'], changes: { isSnoozed: true } }, unread);
+
+        expect(idsIn({ limit: 10, ...unread })).toEqual(['2']);
+      });
+
+      it('should move the ones that were seen between the lists of a custom Inbox', () => {
+        const [fresh, earlier] = [{ seen: false }, { seen: true }];
+        notificationsCache.set({ limit: 10, ...fresh }, page([listed('3'), listed('2')]));
+        notificationsCache.set({ limit: 10, ...earlier }, page([listed('1', { isSeen: true })]));
+
+        const change = {
+          notificationIds: ['2'],
+          changes: { isSeen: true },
+          notification: listed('2', { isSeen: true }),
+        };
+        notificationsCache.applyChange(change, fresh);
+        notificationsCache.applyChange(change, earlier);
+
+        expect(idsIn({ limit: 10, ...fresh })).toEqual(['3']);
+        expect(idsIn({ limit: 10, ...earlier })).toEqual(['2', '1']);
+      });
+
+      it.each([
+        { entered: '4', expected: ['4', '3', '1'] },
+        { entered: '2', expected: ['3', '2', '1'] },
+        { entered: '0', expected: ['3', '1', '0'] },
+      ])('should add the one that entered the list at its place by date ($entered)', ({ entered, expected }) => {
+        notificationsCache.set({ limit: 1, ...current }, page([listed('3')], true));
+        notificationsCache.set({ limit: 1, ...current, after: '3' }, page([listed('1')]));
+
+        const change = { notificationIds: [entered], changes: { isSnoozed: false }, notification: listed(entered) };
+        notificationsCache.applyChange(change, current);
+        notificationsCache.applyChange(change, current);
+
+        expect(idsIn({ limit: 1, ...current })).toEqual(expected);
+      });
+
+      it('should keep the actions of one that another browser tab passed on as plain data', () => {
+        notificationsCache.set({ limit: 10, ...current }, page([]));
+
+        const notification = structuredClone(listed('1'));
+        notificationsCache.applyChange(
+          { notificationIds: ['1'], changes: { isSnoozed: false }, notification },
+          current
+        );
+
+        expect(notificationsCache.get({ limit: 10, ...current })?.notifications[0]).toBeInstanceOf(Notification);
+      });
+
+      it('should leave one that belongs after the loaded pages to the next page', () => {
+        notificationsCache.set({ limit: 1, ...current }, page([listed('3')], true));
+
+        notificationsCache.applyChange(
+          { notificationIds: ['1'], changes: { isSnoozed: false }, notification: listed('1') },
+          current
+        );
+
+        expect(idsIn({ limit: 1, ...current })).toEqual(['3']);
+        expect(mockEmitter.emit).not.toHaveBeenCalled();
+      });
+
+      describe('of notifications that only have their ids', () => {
+        const earlier = { seen: true };
+        const seen = (...notificationIds: string[]) => ({ notificationIds, changes: { isSeen: true } });
+
+        it('should load all the loaded ones again with the ones that entered, and show them at once', () => {
+          notificationsCache.set({ limit: 1, ...earlier }, page([listed('4')], true));
+          notificationsCache.set({ limit: 1, ...earlier, after: '4' }, page([listed('2')], true));
+
+          const change = seen('5', '3');
+          expect(notificationsCache.startReload(change, earlier)).toEqual({ limit: 4, ...earlier });
+          notificationsCache.finishReload(
+            change,
+            earlier,
+            page([listed('5'), listed('4'), listed('3'), listed('2')], true)
+          );
+
+          expect(idsIn({ limit: 1, ...earlier })).toEqual(['5', '4', '3', '2']);
+          expect(mockEmitter.emit).toHaveBeenCalledTimes(1);
+        });
+
+        it('should ask for at most what the API lists in one request', () => {
+          notificationsCache.set({ limit: 10, ...earlier }, page([]));
+
+          const ids = Array.from({ length: 500 }, (_, index) => String(index));
+          expect(notificationsCache.startReload(seen(...ids), earlier)?.limit).toBe(100);
+        });
+
+        it('should ask once for two hooks with the same list, and keep only the answer to the last change', () => {
+          notificationsCache.set({ limit: 10, ...earlier }, page([]));
+          const [first, second] = [seen('1'), seen('2')];
+
+          expect(notificationsCache.startReload(first, earlier)).toBeDefined();
+          expect(notificationsCache.startReload(first, earlier)).toBeUndefined();
+          expect(notificationsCache.startReload(second, earlier)).toBeDefined();
+          notificationsCache.finishReload(second, earlier, page([listed('2'), listed('1')]));
+          notificationsCache.finishReload(first, earlier, page([listed('1')]));
+
+          expect(idsIn({ limit: 10, ...earlier })).toEqual(['2', '1']);
+        });
+
+        it('should ask again when the list changed in the meantime, also with a page that was loaded', () => {
+          notificationsCache.set({ limit: 2, ...earlier }, page([listed('2'), listed('1')], true));
+          const change = seen('5', '3');
+          notificationsCache.startReload(change, earlier);
+
+          const entered = {
+            notificationIds: ['4'],
+            changes: { isSeen: true },
+            notification: listed('4', { isSeen: true }),
+          };
+          notificationsCache.applyChange(entered, earlier);
+          const old = page([listed('5'), listed('3'), listed('2'), listed('1')]);
+          expect(notificationsCache.finishReload(change, earlier, old)).toEqual({ limit: 5, ...earlier });
+          expect(idsIn({ limit: 2, ...earlier })).toEqual(['4', '2', '1']);
+
+          notificationsCache.set({ limit: 2, ...earlier, after: '1' }, page([listed('0')]));
+          expect(notificationsCache.finishReload(change, earlier, old)).toEqual({ limit: 6, ...earlier });
+
+          const latest = page(['5', '4', '3', '2', '1', '0'].map((id) => listed(id)));
+          expect(notificationsCache.finishReload(change, earlier, latest)).toBeUndefined();
+          expect(idsIn({ limit: 2, ...earlier })).toEqual(['5', '4', '3', '2', '1', '0']);
+        });
+
+        it('should drop the answer when the list was cleared in the meantime', () => {
+          notificationsCache.set({ limit: 10, ...earlier }, page([]));
+          const change = seen('1');
+          notificationsCache.startReload(change, earlier);
+
+          notificationsCache.clearAll();
+          notificationsCache.finishReload(change, earlier, page([listed('1')]));
+
+          expect(idsIn({ limit: 10, ...earlier })).toBeUndefined();
+        });
+
+        it.each([
+          { name: 'they leave the list', filter: { seen: false } },
+          { name: 'the list does not depend on the change', filter: current },
+          {
+            name: 'another part of the filter keeps them out',
+            filter: { seen: true, archived: false },
+            archived: true,
+          },
+        ])('should not load the list again when $name', ({ filter, archived }) => {
+          notificationsCache.set({ limit: 10, ...filter }, page([]));
+          const change = seen('1');
+
+          expect(
+            notificationsCache.startReload(
+              { ...change, changes: { ...change.changes, ...(archived && { isArchived: true }) } },
+              filter
+            )
+          ).toBeUndefined();
+        });
+
+        it('should not load the list again when it already has them, or was never loaded', () => {
+          notificationsCache.set({ limit: 10, ...earlier }, page([listed('1')]));
+
+          expect(notificationsCache.startReload(seen('1'), earlier)).toBeUndefined();
+          expect(notificationsCache.startReload(seen('2'), { seen: true, read: true })).toBeUndefined();
+        });
+      });
+
+      it('should not add one that this change did not bring into the list', () => {
+        const high = { ...current, severity: SeverityLevelEnum.HIGH };
+        const news = { ...current, tags: ['news'] };
+        for (const filter of [current, high, news]) {
+          notificationsCache.set({ limit: 10, ...filter }, page([]));
+        }
+
+        // Archived in this client a moment ago: the event of the read before it must not bring it back.
+        notificationsCache.applyChange(
+          { notificationIds: ['1'], changes: read, notification: listed('1', read) },
+          current
+        );
+        const unsnoozed = { notificationIds: ['1'], changes: { isSnoozed: false }, notification: listed('1') };
+        notificationsCache.applyChange(unsnoozed, high);
+        notificationsCache.applyChange(unsnoozed, news);
+
+        expect([current, high, news].map((filter) => idsIn({ limit: 10, ...filter }))).toEqual([[], [], []]);
+      });
+    });
+  });
+
   it('should dedupe notifications by id in unshift', () => {
     const args = { tags: ['tag1'], limit: 10, offset: 0 };
 

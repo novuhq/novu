@@ -6,10 +6,9 @@ import {
   PinoLogger,
   SendWebhookMessage,
   TraceLogRepository,
-  WebSocketsQueueService,
 } from '@novu/application-generic';
 import { ChannelTypeEnum, EnvironmentRepository, MessageRepository } from '@novu/dal';
-import { ChannelCTATypeEnum, WebSocketEventEnum } from '@novu/shared';
+import { ChannelCTATypeEnum } from '@novu/shared';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { GetSubscriber } from '../../../subscribers/usecases/get-subscriber';
@@ -39,7 +38,6 @@ const mockMessage: any = [
 describe('MarkManyNotificationsAs', () => {
   let markManyNotificationsAs: MarkManyNotificationsAs;
   let invalidateCacheMock: sinon.SinonStubbedInstance<InvalidateCacheService>;
-  let webSocketsQueueServiceMock: sinon.SinonStubbedInstance<WebSocketsQueueService>;
   let getSubscriberMock: sinon.SinonStubbedInstance<GetSubscriber>;
   let messageRepositoryMock: sinon.SinonStubbedInstance<MessageRepository>;
   let traceLogRepositoryMock: sinon.SinonStubbedInstance<TraceLogRepository>;
@@ -48,7 +46,6 @@ describe('MarkManyNotificationsAs', () => {
   let environmentRepositoryMock: sinon.SinonStubbedInstance<EnvironmentRepository>;
   beforeEach(() => {
     invalidateCacheMock = sinon.createStubInstance(InvalidateCacheService);
-    webSocketsQueueServiceMock = sinon.createStubInstance(WebSocketsQueueService);
     getSubscriberMock = sinon.createStubInstance(GetSubscriber);
     messageRepositoryMock = sinon.createStubInstance(MessageRepository);
     traceLogRepositoryMock = sinon.createStubInstance(TraceLogRepository);
@@ -57,7 +54,6 @@ describe('MarkManyNotificationsAs', () => {
     environmentRepositoryMock = sinon.createStubInstance(EnvironmentRepository);
     markManyNotificationsAs = new MarkManyNotificationsAs(
       invalidateCacheMock as any,
-      webSocketsQueueServiceMock as any,
       getSubscriberMock as any,
       messageRepositoryMock as any,
       traceLogRepositoryMock as any,
@@ -100,7 +96,7 @@ describe('MarkManyNotificationsAs', () => {
     };
 
     getSubscriberMock.execute.resolves(mockSubscriber);
-    messageRepositoryMock.updateMessagesStatusByIds.resolves(mockMessage);
+    messageRepositoryMock.updateMessagesStatusByIds.resolves({ messages: mockMessage, refs: mockMessage });
     environmentRepositoryMock.findOne.resolves(mockEnvironment);
 
     await markManyNotificationsAs.execute(command);
@@ -114,38 +110,6 @@ describe('MarkManyNotificationsAs', () => {
         read: command.read,
         archived: command.archived,
         snoozedUntil: command.snoozedUntil,
-      },
-    ]);
-  });
-
-  it('should send the websocket unread event', async () => {
-    const command: MarkManyNotificationsAsCommand = {
-      environmentId: 'env-1',
-      organizationId: 'org-1',
-      subscriberId: 'not-found',
-      ids: [mockMessage._id],
-      read: true,
-    };
-
-    getSubscriberMock.execute.resolves(mockSubscriber);
-    messageRepositoryMock.findOne.resolves(mockMessage);
-    messageRepositoryMock.updateMessagesStatusByIds.resolves(mockMessage);
-    environmentRepositoryMock.findOne.resolves(mockEnvironment);
-
-    await markManyNotificationsAs.execute(command);
-
-    expect(webSocketsQueueServiceMock.add.calledOnce).to.be.true;
-    expect(webSocketsQueueServiceMock.add.firstCall.args).to.deep.equal([
-      {
-        name: 'sendMessage',
-        data: {
-          event: WebSocketEventEnum.UNREAD,
-          userId: mockSubscriber._id,
-          _environmentId: mockSubscriber._environmentId,
-          _organizationId: mockSubscriber._organizationId,
-          contextKeys: [],
-        },
-        groupId: mockSubscriber._organizationId,
       },
     ]);
   });

@@ -145,6 +145,7 @@ describe('novu setup workflow', () => {
       ],
     });
     expect(lines).toContain('Trigger identifier: order-shipped');
+    expect(lines.join('\n')).not.toContain('npx novu setup test');
   });
 
   it('makes a valid identifier from an event name that is not one', async () => {
@@ -257,6 +258,18 @@ describe('novu setup next', () => {
     expect(lines[lines.length - 1]).toBe('Then run `npx novu setup next`.');
   });
 
+  it('leaves the first notification to the user', async () => {
+    const { deps, lines } = makeDeps({ getProgress: async () => progress(AgentSetupStepEnum.FIRST_NOTIFICATION) });
+
+    await runNext(deps);
+
+    const output = lines.join('\n');
+    expect(output).toContain('Do not send a notification yourself');
+    expect(output).toContain('Ask the user to send it from the Novu dashboard');
+    expect(output).toContain('tell the user which subscriber to select');
+    expect(output).not.toContain('npx novu setup test');
+  });
+
   it('says so when every step is done', async () => {
     const { deps, lines } = makeDeps({ getProgress: async () => progress() });
 
@@ -272,9 +285,21 @@ describe('novu setup next', () => {
     await runNext(deps);
 
     expect(lines[0]).toBe('This Novu installation does not keep setup progress. Do these steps in order:');
-    expect(lines).toContain('6. Send the first notification');
+    expect(lines).toContain('6. The user sends the first notification');
     expect(lines.join('\n')).not.toContain('npx novu setup done');
     expect(lines.join('\n')).not.toContain('npx novu setup next');
+  });
+
+  it('tells the agent to style the Inbox like the app and check it before it reports the step', async () => {
+    const { deps, lines } = makeDeps({ getProgress: async () => progress(AgentSetupStepEnum.INBOX_ADDED) });
+
+    await runNext(deps);
+
+    const output = lines.join('\n');
+    expect(output).toContain('Make the Inbox look like a part of the app');
+    expect(output).toContain('`appearance` prop');
+    expect(output).toContain('compare it with the UI around it');
+    expect(lines[lines.length - 1]).toBe('Then run `npx novu setup done inbox-added`.');
   });
 });
 

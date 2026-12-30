@@ -54,6 +54,9 @@ export enum ChannelType {
 
 export enum WebSocketEvent {
   RECEIVED = 'notification_received',
+  ARCHIVED = 'notification_archived',
+  DELETED = 'notification_deleted',
+  UPDATED = 'notification_updated',
   UNREAD = 'unread_count_changed',
   UNSEEN = 'unseen_count_changed',
   AGENT_EVENT = 'agent_event',
@@ -194,6 +197,11 @@ export type InboxNotification = {
   workflow?: Workflow;
   severity: SeverityLevelEnum;
 };
+
+/** The status fields that changed on a notification, with their new values. A value that was cleared is `null`. */
+export type NotificationChanges = Partial<
+  Pick<InboxNotification, 'isSeen' | 'isRead' | 'isArchived' | 'isSnoozed' | 'readAt' | 'archivedAt' | 'snoozedUntil'>
+>;
 
 export type NotificationFilter = {
   tags?: TagsFilter;
