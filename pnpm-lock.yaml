@@ -234,7 +234,7 @@ overrides:
   vite@<4.5.10: ^4.5.10
   vite@>=5.0.0 <6.4.6: ^6.4.6
   follow-redirects@>=1.16.0 <1.16.2: ^1.16.2
-  node-forge@<1.4.6: ^1.4.6
+  node-forge@<1.4.4: ^1.4.4
   ws@>=8.0.0 <8.23.0: ^8.23.0
   ws@>=7.0.0 <7.5.14: ^7.5.14
   websocket-driver@<0.8.3: ^0.8.3
@@ -25248,8 +25248,8 @@ packages:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  node-forge@1.4.6:
-    resolution: {integrity: sha512-TfSckJ2cQVc0278DYavJwgd0CZPs7RJQa+2C4djhAgfkw7WFUnSN6XxappCOylq55VBJKKI+7sHM5IdolkXjDg==}
+  node-forge@1.4.4:
+    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build-optional-packages@5.0.7:
@@ -39954,7 +39954,7 @@ snapshots:
     dependencies:
       debug: 4.3.3
       jsonwebtoken: 9.0.0
-      node-forge: 1.4.6
+      node-forge: 1.4.4
       verror: 1.10.1
 
   '@phenomnomnominal/tsquery@6.2.0(typescript@6.0.3)':
@@ -53007,7 +53007,7 @@ snapshots:
       google-auth-library: 9.15.1
       jsonwebtoken: 9.0.3
       jwks-rsa: 3.1.0
-      node-forge: 1.4.6
+      node-forge: 1.4.4
       uuid: 11.1.1
     optionalDependencies:
       '@google-cloud/firestore': 7.11.0
@@ -53544,11 +53544,11 @@ snapshots:
 
   google-p12-pem@3.1.4:
     dependencies:
-      node-forge: 1.4.6
+      node-forge: 1.4.4
 
   google-p12-pem@4.0.1:
     dependencies:
-      node-forge: 1.4.6
+      node-forge: 1.4.4
 
   googleapis-common@4.4.3:
     dependencies:
@@ -58000,7 +58000,7 @@ snapshots:
       fetch-blob: 3.2.0
       formdata-polyfill: 4.0.10
 
-  node-forge@1.4.6: {}
+  node-forge@1.4.4: {}
 
   node-gyp-build-optional-packages@5.0.7:
     optional: true

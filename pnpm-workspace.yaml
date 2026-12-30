@@ -238,15 +238,7 @@ overrides:
   # GHSA-w73w-hhm4-q25p (low): forge reads RSA multi-prime private keys as
   # two-prime keys and signatures leak a factor of the modulus. Patched in
   # 1.4.4 (patch bump within the 1.4.x line). Widen the previous `<1.4.3` floor.
-  # GHSA-hvfg-x766-5wj9, GHSA-6pgf-8pq2-6hv6, GHSA-fmgx-xj44-xhxr (high, denial of
-  # service through crafted keys, PKCS#12 files and ASN.1), GHSA-4f2g-8g52-xpr2,
-  # GHSA-m29p-c7xq-xwj3, GHSA-3749-gxg9-4qm7, GHSA-g43v-85q5-vxpx,
-  # GHSA-v534-89xw-5wvm (high, certificate chain checks that can be bypassed) and
-  # related moderate and low advisories are patched in 1.4.5. GHSA-q5xr-2c22-5qfr,
-  # GHSA-wh4r-fjr5-fj52, GHSA-7v6x-962f-pq9p (high) and four more are patched in
-  # 1.4.6. The advisories patched in 1.5.0 (GHSA-9qhm-wq3j-j774,
-  # GHSA-6jp5-wpxx-g65c and others) stay open until 1.5.0 is past minimumReleaseAge.
-  node-forge@<1.4.6: ^1.4.6
+  node-forge@<1.4.4: ^1.4.4
   # GHSA-37g9-w4hg-h9qr (high): ws denial of service. Patched in 8.23.0 and
   # 7.5.14 (minor/patch bumps within the existing 8.x and 7.x lines).
   ws@>=8.0.0 <8.23.0: ^8.23.0
