@@ -15,11 +15,11 @@ const REMOVED = [
   'stroke-(?:strong|sub|soft|weak|white)',
   'static-(?:black|white)',
   'faded-(?:dark|base|light|lighter)',
-  '(?:foreground|gray)-\\d+',
+  '(?:foreground|gray)-(?:\\d+|alpha-\\d+)',
   'background',
   'accent',
   'input',
-  'destructive',
+  'destructive(?:-foreground)?',
 ].join('|');
 
 /** The utility already says it: `bg-base`, not `bg-bg-base`. */
@@ -33,6 +33,15 @@ const OLD_CLASS = new RegExp(
   `(?<![\\w-])(?:(?:${UTILITIES})-(?:${REMOVED})|${DOUBLED}|${NO_CSS})(?![\\w-])|var\\(--(?:${REMOVED})\\)`,
   'g'
 );
+
+/** Tailwind and the checks above only see whole class names, so `'text-' + color` can break without a warning. */
+const ASSEMBLED_CLASS = new RegExp(`['"](?:${UTILITIES})-['"]\\s*\\+|(?<![\\w-])(?:bg|border|fill|stroke)-\\$\\{`, 'g');
+
+function findInSource(pattern: RegExp): string[] {
+  return sourceFiles(SRC).flatMap((path) =>
+    [...readFileSync(path, 'utf8').matchAll(pattern)].map((match) => `${relative(SRC, path)}: ${match[0]}`)
+  );
+}
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -52,6 +61,10 @@ describe('colour tokens', () => {
     'ring-base',
     'text-subtle',
     'hsl(var(--stroke-soft))',
+    'bg-gray-alpha-10',
+    'text-destructive-foreground',
+    'hsl(var(--gray-alpha-10))',
+    'hsl(var(--destructive-foreground))',
   ])('rejects %s', (value) => {
     expect(value.match(OLD_CLASS)).not.toBeNull();
   });
@@ -64,10 +77,11 @@ describe('colour tokens', () => {
   );
 
   it('uses the Novu 1000 names, see .cursor/rules/dashboard.mdc', () => {
-    const found = sourceFiles(SRC).flatMap((path) =>
-      [...readFileSync(path, 'utf8').matchAll(OLD_CLASS)].map((match) => `${relative(SRC, path)}: ${match[0]}`)
-    );
+    expect(findInSource(OLD_CLASS)).toEqual([]);
+  });
 
-    expect(found).toEqual([]);
+  it('never builds a colour class from parts', () => {
+    expect(`'text-' + color`.match(ASSEMBLED_CLASS)).not.toBeNull();
+    expect(findInSource(ASSEMBLED_CLASS)).toEqual([]);
   });
 });

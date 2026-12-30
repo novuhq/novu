@@ -46,7 +46,7 @@ const DialogContent = React.forwardRef<
       {children}
       {!hideCloseButton && (
         <DialogPrimitive.Close
-          className="ring-offset-bg-base focus:ring-ring data-[state=open]:bg-base-hover absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-md text-foreground-alpha-600 transition-colors hover:bg-neutral-alpha-100 hover:text-foreground focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:pointer-events-none"
+          className="ring-offset-bg-base focus:ring-ring data-[state=open]:bg-base-hover absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-neutral-alpha-100 hover:text-foreground focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:pointer-events-none"
           aria-label="Close"
         >
           <Cross2Icon className="h-4 w-4" />

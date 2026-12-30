@@ -221,7 +221,7 @@ export function ActivityOverview({ activity }: ActivityOverviewProps) {
 
         <OverviewItem label="Status">
           <span
-            className={cn('font-mono text-xs uppercase', 'text-' + JOB_STATUS_CONFIG[status]?.color)}
+            className={cn('font-mono text-xs uppercase', JOB_STATUS_CONFIG[status]?.textClassName)}
             data-testid="activity-status"
           >
             {status || 'QUEUED'}
