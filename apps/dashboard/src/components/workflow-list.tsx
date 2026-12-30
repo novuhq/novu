@@ -18,10 +18,12 @@ import { buildWorkflowListViewing } from '@/components/workflow-list-copilot';
 import { WorkflowListEmpty } from '@/components/workflow-list-empty';
 import { WorkflowRow } from '@/components/workflow-row';
 import { ServerErrorPage } from '@/pages/server-error-page';
+import { cn } from '@/utils/ui';
 
 export type SortableColumn = 'name' | 'updatedAt' | 'lastTriggeredAt';
 
 interface WorkflowListProps {
+  className?: string;
   data?: ListWorkflowResponse;
   isLoading?: boolean;
   isError?: boolean;
@@ -71,6 +73,7 @@ function WorkflowListSkeleton({ limit }: WorkflowListSkeletonProps) {
 }
 
 export function WorkflowList({
+  className,
   data,
   isLoading,
   isError,
@@ -130,7 +133,7 @@ export function WorkflowList({
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className={cn('flex min-h-0 flex-1 flex-col', className)}>
       <Table>
         <TableHeader>
           <TableRow>

@@ -59,6 +59,7 @@ import { itemVariants } from '@/utils/animation';
 import { QueryKeys } from '@/utils/query-keys';
 import { buildRoute, ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
+import { cn } from '@/utils/ui';
 
 const WORKFLOWS_TABLE_ID = 'workflows-list';
 
@@ -80,6 +81,7 @@ interface WorkflowFilters {
 
 const DEFAULT_PAGE_SIZE = getPersistedPageSize(WORKFLOWS_TABLE_ID, 10);
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: long-standing page component already over the limit; splitting it is out of scope here
 export const WorkflowsPage = () => {
   const { environmentSlug } = useParams();
   const track = useTelemetry();
@@ -510,6 +512,8 @@ export const WorkflowsPage = () => {
             <div className="text-label-xs text-text-soft my-2">Your Workflows</div>
           )}
           <WorkflowList
+            // The templates above leave little room on a small screen, so there the page scrolls instead of the rows.
+            className={cn(shouldShowStartWithTemplatesSection && 'flex-none')}
             hasActiveFilters={!!hasActiveFilters}
             onClearFilters={clearFilters}
             orderBy={searchParams.get('orderBy') as SortableColumn}
