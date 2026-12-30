@@ -1,5 +1,5 @@
 import { EnvironmentTypeEnum } from '@novu/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/auth/hooks';
 import { useEnvironment } from '@/context/environment/hooks';
@@ -74,6 +74,8 @@ function setupStatus(
 ): SetupStatus {
   if (firstNotification?.delivered) return { tone: 'connected', text: 'First notification delivered' };
   if (firstNotification) return { tone: 'connected', text: 'Inbox connected' };
+  // The agent is connected and so is the Inbox, but no workflow can reach it yet. The screen waits here for one.
+  if (isInboxConnected && liveProgress) return { tone: 'waiting', text: 'Waiting for a workflow with an In-App step' };
   if (isInboxConnected) return { tone: 'done', text: 'Your Inbox is connected' };
   if (!liveProgress) return { tone: 'waiting', text: 'Waiting for your Inbox to load' };
   if (liveProgress.isInstallComplete) return { tone: 'waiting', text: 'Waiting for your app to load the Inbox' };
@@ -177,6 +179,8 @@ export function AgentSetupView({
         </div>
       ) : (
         <AgentInstallSteps
+          isInboxConnected={isInboxConnected}
+          appHost={appHost}
           liveProgress={liveProgress}
           onManualSetup={onManualSetup}
           onPromptUse={onPromptUse}
@@ -187,14 +191,41 @@ export function AgentSetupView({
   );
 }
 
-// The steps before the Inbox connects: the prompt, then the agent's live progress.
+// What the second step says: nothing under the prompt, what to do while the agent works, and where the Inbox loaded.
+function openInboxDescription({
+  isWaitingForWorkflow,
+  hasLiveProgress,
+  appHost,
+}: {
+  isWaitingForWorkflow: boolean;
+  hasLiveProgress: boolean;
+  appHost?: string;
+}): string | undefined {
+  if (isWaitingForWorkflow) return appHost ? `Loaded on ${appHost}.` : 'Loaded in your app.';
+  if (hasLiveProgress) return 'Start your dev server and open your app. Your first notification lands there.';
+
+  return undefined;
+}
+
+function waitingForWorkflowDescription(agent: string | undefined): string {
+  return `Waiting for a workflow with an In-App step. Ask ${agent ?? 'your agent'} to create one, and it shows up here.`;
+}
+
+// The steps before there is a notification to send: the prompt, then the agent's live progress. When the Inbox
+// connects before the agent has a workflow with an In-App step, the third step says what the screen waits for.
 function AgentInstallSteps({
+  isInboxConnected,
+  appHost,
   liveProgress,
   onManualSetup,
   onPromptUse,
   onSkip,
-}: Pick<AgentSetupViewProps, 'liveProgress' | 'onManualSetup' | 'onPromptUse' | 'onSkip'>) {
+}: Pick<
+  AgentSetupViewProps,
+  'isInboxConnected' | 'appHost' | 'liveProgress' | 'onManualSetup' | 'onPromptUse' | 'onSkip'
+>) {
   const agent = liveProgress?.agentLabel;
+  const isWaitingForWorkflow = isInboxConnected && Boolean(liveProgress);
   const isStalled = liveProgress?.isStalled ?? false;
   const liveDescription = `Stay in ${agent ?? 'your agent'}. Each step shows up here as it happens.`;
   const stalledDescription = `It may be waiting for your OK in ${agent ?? 'your agent'}. Check there, or copy the prompt again.`;
@@ -234,13 +265,24 @@ function AgentInstallSteps({
           <Step
             number={2}
             title="Run your app and open the Inbox"
-            description={
-              liveProgress ? 'Start your dev server and open your app. Your first notification lands there.' : undefined
-            }
+            description={openInboxDescription({
+              isWaitingForWorkflow,
+              hasLiveProgress: Boolean(liveProgress),
+              appHost,
+            })}
             isActive={Boolean(liveProgress) && !isStalled}
+            isDone={isWaitingForWorkflow}
             isLast={!liveProgress}
           />
-          {liveProgress ? <Step number={3} title="Send your first notification" isActive={false} isLast /> : null}
+          {liveProgress ? (
+            <Step
+              number={3}
+              title="Send your first notification"
+              description={isWaitingForWorkflow ? waitingForWorkflowDescription(agent) : undefined}
+              isActive={isWaitingForWorkflow}
+              isLast
+            />
+          ) : null}
         </ol>
       </div>
 
@@ -323,12 +365,10 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
   const isInboxConnected = useIsInboxConnected();
   const setup = useAgentSetupProgress();
   const liveProgress = useLiveProgress(setup);
-  const { currentEnvironment, environments, switchEnvironment } = useEnvironment();
+  const { environments } = useEnvironment();
   const developmentEnvironment = environments?.find((environment) => environment.type === EnvironmentTypeEnum.DEV);
-  const wasWaiting = useRef(false);
-  const isProgressLoaded = Boolean(setup.progress);
 
-  // The third step needs a workflow of the agent that has an In-App step. Without one, the screen works as before.
+  // The third step needs a workflow of the agent that has an In-App step. Without one, the screen waits for it.
   const firstNotification = useFirstNotification({
     environment: setup.environment,
     progress: setup.progress,
@@ -338,36 +378,8 @@ export function AgentSetup({ onManualSetup }: AgentSetupProps) {
     onSent: () => telemetry(TelemetryEvent.INBOX_NOTIFICATION_SENT, { source: 'agent-setup' }),
   });
 
-  const isReadyToDecide = isProgressLoaded && setup.areWorkflowStepsLoaded;
-  const hasThirdStep = Boolean(firstNotification);
-
-  // Without a workflow that can reach the Inbox there is nothing to send here, so the screen moves on to the manual
-  // embed step, which sends its own notification. It moves on only when the Inbox connects while this screen is open, so an organization whose Inbox was
-  // connected before can still read the screen.
-  useEffect(() => {
-    if (isInboxConnected === false) {
-      wasWaiting.current = true;
-
-      return;
-    }
-
-    if (isInboxConnected && wasWaiting.current && isReadyToDecide && !hasThirdStep) {
-      // The next screens work on the selected environment, so select the one that just connected.
-      if (developmentEnvironment && currentEnvironment?._id !== developmentEnvironment._id) {
-        switchEnvironment(developmentEnvironment.slug);
-      }
-
-      void navigate(ROUTES.INBOX_EMBED);
-    }
-  }, [
-    isInboxConnected,
-    isReadyToDecide,
-    hasThirdStep,
-    navigate,
-    developmentEnvironment,
-    currentEnvironment?._id,
-    switchEnvironment,
-  ]);
+  // Without a workflow that can reach the Inbox there is nothing to send yet. The screen stays and waits for one:
+  // the progress is polled, so the third step opens as soon as the agent creates it.
 
   const handleSkip = () => {
     telemetry(TelemetryEvent.SKIP_ONBOARDING_CLICKED, { usecase: 'inbox', skippedFrom: 'agent-setup' });
