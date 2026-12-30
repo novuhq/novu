@@ -1,4 +1,5 @@
 import { TRIGGER_IN_APP_HINT } from '../setup/guide';
+import { serverClientHostLines } from '../setup/inbox-hosts';
 import { type CopilotApi, CopilotApiError, type CopilotWorkflow } from './api';
 import type { CopilotTurn } from './stream';
 
@@ -141,7 +142,7 @@ function printOtherIdentifier(event: string | undefined, workflow: CopilotWorkfl
 function printWorkflow(
   workflow: CopilotWorkflow,
   outcome: { changed: boolean; created: boolean },
-  { print }: CopilotCommandDeps
+  { print, apiUrl }: CopilotCommandDeps
 ): void {
   const verb = outcome.created ? 'Created' : outcome.changed ? 'Changed' : 'Did not change';
   print(`${verb} workflow ${workflow.workflowId} (${workflow.name}).`);
@@ -162,6 +163,9 @@ function printWorkflow(
 
   print(`Trigger identifier: ${workflow.workflowId}`);
   print(TRIGGER_IN_APP_HINT);
+  for (const line of serverClientHostLines(apiUrl)) {
+    print(line);
+  }
 }
 
 /** Changes the Copilot made before a tool failed stay in the workflow, so the agent is told to look. */

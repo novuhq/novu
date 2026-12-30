@@ -1,4 +1,5 @@
 import { AGENT_SETUP_STEPS, type AgentSetupProgress, AgentSetupStepEnum } from '@novu/shared';
+import { inboxHostLines, serverClientHostLines } from './inbox-hosts';
 
 type StepGuide = { title: string; instructions: string[] };
 
@@ -12,6 +13,13 @@ const QUOTING_RULE =
 /** What to do with a workflow that was just made. The user sends the first notification, not the agent. */
 export const TRIGGER_IN_APP_HINT =
   "Next: trigger it in the app's server code, where its event happens. Do not send a test yourself: the user sends the first notification from the Novu dashboard.";
+
+/**
+ * Stand in for the lines that name the hosts of a Novu that is not the US cloud. They are filled in with the API the
+ * agent is signed in to, and are left out on the US cloud.
+ */
+const SERVER_CLIENT_HOST = '{server-client-host}';
+const INBOX_HOSTS = '{inbox-hosts}';
 
 /**
  * How the agent makes the Inbox look like the app around it. The details that are easy to get wrong come from how
@@ -54,6 +62,7 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
       QUOTING_RULE,
       'If the Copilot is not available, run `npx novu setup workflow <event>` instead.',
       "In the app's server code, trigger each workflow where its event happens, with the trigger identifier and the payload fields the command printed. The server client reads the key from `process.env.NOVU_SECRET_KEY`, which the sign-in wrote to the app's env file. If it is not there, run `npx novu setup env` in the app's folder; do not ask the user for the key.",
+      SERVER_CLIENT_HOST,
       'Then run `npx novu setup next`.',
     ],
   },
@@ -62,7 +71,7 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
     instructions: [
       'Run `npx novu setup status` to read the application identifier.',
       "Add Novu's `<Inbox />` component to the app's layout, with that application identifier and the id of the signed-in user as the subscriber.",
-      'If the status lists a backend URL and a socket URL, this is not the US cloud: give both to `<Inbox />` and the backend URL to the server client.',
+      INBOX_HOSTS,
       ...INBOX_STYLING_INSTRUCTIONS,
       // Here and not in the next step: a running app can load the Inbox before this step is reported, and Novu then skips that step.
       'Start the app if it is not running and check the result. If you can see the page, open the Inbox and compare it with the UI around it: font, text size, colors, corners and the bell, in light and dark mode if the app has both. Fix what does not match. If you cannot see it, ask the user if it matches.',
@@ -91,8 +100,22 @@ export function stepTitle(step: AgentSetupStepEnum): string {
   return GUIDE[step].title;
 }
 
-/** The lines that tell the agent where the setup stands and what to do now. */
-export function guideLines(progress: AgentSetupProgress): string[] {
+/** The instructions of a step, with the hosts of the Novu at `apiUrl` where the step needs them. */
+function stepInstructions(step: AgentSetupStepEnum, apiUrl: string | undefined): string[] {
+  return GUIDE[step].instructions.flatMap((instruction) => {
+    if (instruction === SERVER_CLIENT_HOST) {
+      return serverClientHostLines(apiUrl);
+    }
+    if (instruction === INBOX_HOSTS) {
+      return inboxHostLines(apiUrl);
+    }
+
+    return [instruction];
+  });
+}
+
+/** The lines that tell the agent where the setup stands and what to do now. `apiUrl` is the API it is signed in to. */
+export function guideLines(progress: AgentSetupProgress, apiUrl?: string): string[] {
   const done = progress.steps.filter((step) => step.status === 'completed').length;
   const lines = [`Setup progress: ${done} of ${progress.steps.length} steps done.`];
 
@@ -107,18 +130,18 @@ export function guideLines(progress: AgentSetupProgress): string[] {
     return lines;
   }
 
-  lines.push(`Current step: ${stepTitle(progress.currentStep)}`, ...GUIDE[progress.currentStep].instructions);
+  lines.push(`Current step: ${stepTitle(progress.currentStep)}`, ...stepInstructions(progress.currentStep, apiUrl));
 
   return lines;
 }
 
 /** Every step at once, for a Novu installation that does not keep setup progress. */
-export function fullGuideLines(): string[] {
+export function fullGuideLines(apiUrl?: string): string[] {
   const lines = ['This Novu installation does not keep setup progress. Do these steps in order:'];
 
   AGENT_SETUP_STEPS.forEach((step, index) => {
     lines.push(`${index + 1}. ${stepTitle(step)}`);
-    for (const instruction of GUIDE[step].instructions) {
+    for (const instruction of stepInstructions(step, apiUrl)) {
       // Nothing is saved here, so the commands that report or reread progress would only confuse the agent.
       if (!instruction.startsWith('Then run `npx novu setup')) {
         lines.push(`   ${instruction}`);

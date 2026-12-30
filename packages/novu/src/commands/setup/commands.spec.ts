@@ -346,3 +346,58 @@ describe('novu setup done', () => {
     expect(lines[0]).toBe('This Novu installation does not keep setup progress. Do these steps in order:');
   });
 });
+
+describe('the hosts of a Novu that is not the US cloud', () => {
+  const STAGING = 'https://api.novu-staging.co';
+
+  it('names the server URL in the step that writes the trigger code', async () => {
+    const { deps, lines } = makeDeps({ getProgress: async () => progress(AgentSetupStepEnum.WORKFLOWS_CREATED) });
+
+    await runNext({ ...deps, apiUrl: STAGING });
+
+    expect(lines.join('\n')).toContain("create the @novu/api client with `serverURL: 'https://api.novu-staging.co'`");
+  });
+
+  it('names the backend and socket URLs in the step that adds the Inbox', async () => {
+    const { deps, lines } = makeDeps({ getProgress: async () => progress(AgentSetupStepEnum.INBOX_ADDED) });
+
+    await runNext({ ...deps, apiUrl: STAGING });
+
+    expect(lines).toContain(
+      '- Backend URL: https://api.novu-staging.co. Pass it to <Inbox /> as backendUrl and to the @novu/api client as serverURL.'
+    );
+    expect(lines).toContain('- Socket URL: wss://socket.novu-staging.co. Pass it to <Inbox /> as socketUrl.');
+  });
+
+  it('names them after a reported step and with a new workflow', async () => {
+    const { deps, lines } = makeDeps();
+
+    await runStepDone('events-found', {}, { ...deps, apiUrl: STAGING });
+    await runCreateWorkflow('order-shipped', {}, { ...deps, apiUrl: STAGING });
+
+    expect(lines.filter((line) => line.includes('serverURL: '))).toHaveLength(2);
+  });
+
+  it('names them in every step when Novu does not keep setup progress', async () => {
+    const { deps, lines } = makeDeps({ getProgress: async () => undefined });
+
+    await runNext({ ...deps, apiUrl: STAGING });
+
+    const text = lines.join('\n');
+    expect(text).toContain("serverURL: 'https://api.novu-staging.co'");
+    expect(text).toContain('Socket URL: wss://socket.novu-staging.co');
+  });
+
+  it('says nothing about hosts on the US cloud', async () => {
+    for (const step of [AgentSetupStepEnum.WORKFLOWS_CREATED, AgentSetupStepEnum.INBOX_ADDED]) {
+      const { deps, lines } = makeDeps({ getProgress: async () => progress(step) });
+
+      await runNext({ ...deps, apiUrl: 'https://api.novu.co' });
+
+      const text = lines.join('\n');
+      expect(text).not.toContain('serverURL');
+      expect(text).not.toContain('Backend URL');
+      expect(text).not.toContain('{');
+    }
+  });
+});

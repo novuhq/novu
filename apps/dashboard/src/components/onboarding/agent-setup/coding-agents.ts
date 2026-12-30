@@ -8,17 +8,18 @@ export const AGENT_SETUP_URL = `${WEBSITE_URL}/agent-setup.md`;
 const SETUP_PROMPT = `Set up Novu notifications in this project. Fetch ${AGENT_SETUP_URL} and use it as the steps. I am signed in to the Novu dashboard and will approve the sign-in when you ask. Use the Novu Development environment only, and show me the changes before you edit files or install packages.`;
 
 /**
- * The line the prompt needs when the dashboard is not on US Cloud. The instructions tell the agent to run plain
- * `npx novu init --onboarding`, which signs in to US Cloud. Only the sign-in needs the flag: the commands after it
- * use the sign-in it saved.
+ * The lines the prompt needs when the dashboard is not on US Cloud. The instructions tell the agent to run plain
+ * `npx novu init --onboarding`, which signs in to US Cloud, so the prompt gives the whole sign-in command and the API
+ * its output must name: an agent that misses the region then sees it before it writes any code. Only the sign-in
+ * needs the flag: the commands after it use the sign-in it saved, and they print the URLs the app needs.
  */
 function buildSetupRegionHint(apiUrl: string | null | undefined): string | undefined {
   if (isNovuEuApiUrl(apiUrl)) {
-    return 'My Novu account is in the EU region: pass `--region eu` to `npx novu init --onboarding`.';
+    return 'Important: my Novu account is in the EU region, not the US one. Sign in with exactly `npx novu init --onboarding --region eu`, and continue only if its output says `API: https://eu.api.novu.co`. The app must use that API too: give `<Inbox />` and the server client the URLs the Novu commands print.';
   }
 
   if (isNovuStagingApiUrl(apiUrl)) {
-    return 'My Novu account is on staging: use `npx novu@rc` in place of `npx novu`, and pass `--region staging` to `npx novu init --onboarding`.';
+    return 'Important: my Novu account is on staging, not production. Use `npx novu@rc` in place of `npx novu` in every command. Sign in with exactly `npx novu@rc init --onboarding --region staging`, and continue only if its output says `API: https://api.novu-staging.co`. The app must use that API too: give `<Inbox />` and the server client the URLs the Novu commands print.';
   }
 
   return undefined;

@@ -44,6 +44,29 @@ describe('novu init --onboarding', () => {
     expect(lines).toContain('API: https://api.novu.co');
   });
 
+  it('says that it signed in to the US cloud and how to sign in to another region', async () => {
+    const { deps, lines } = makeDeps();
+
+    await runSetup({}, deps);
+
+    expect(lines.join('\n')).toContain(
+      'This is the US cloud. If the user said that their Novu account is in another region'
+    );
+  });
+
+  it('gives the URLs the app needs when it signed in to staging', async () => {
+    const { deps, lines } = makeDeps();
+
+    await runSetup({ region: 'staging' }, deps);
+
+    expect(lines).toContain('API: https://api.novu-staging.co');
+    expect(lines).toContain(
+      '- Backend URL: https://api.novu-staging.co. Pass it to <Inbox /> as backendUrl and to the @novu/api client as serverURL.'
+    );
+    expect(lines).toContain('- Socket URL: wss://socket.novu-staging.co. Pass it to <Inbox /> as socketUrl.');
+    expect(lines.join('\n')).not.toContain('This is the US cloud');
+  });
+
   it('never prints the secret key', async () => {
     const { deps, lines } = makeDeps();
 

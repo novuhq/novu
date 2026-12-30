@@ -29,6 +29,35 @@ export function inboxHostLines(apiUrl: string | undefined): string[] {
   ];
 }
 
+/**
+ * The line for the step that writes the app's server code, which comes before the Inbox step. Without `serverURL`
+ * the client calls the US cloud, which does not know a key of another Novu. No line for the US cloud.
+ */
+export function serverClientHostLines(apiUrl: string | undefined): string[] {
+  const host = hostOf(apiUrl);
+  if (!apiUrl || !host || host === US_API_HOST) {
+    return [];
+  }
+
+  return [
+    `This is not the US cloud: create the @novu/api client with \`serverURL: '${apiUrl.replace(/\/+$/, '')}'\`. Without it the client calls the US cloud, which does not accept this key.`,
+  ];
+}
+
+/**
+ * What the sign-in says about where it signed in, so that a sign-in to the wrong Novu shows at once: the prompt of a
+ * dashboard outside the US cloud names its region, and an agent that missed it lands on the US cloud.
+ */
+export function signedInHostLines(apiUrl: string | undefined): string[] {
+  if (hostOf(apiUrl) === US_API_HOST) {
+    return [
+      'This is the US cloud. If the user said that their Novu account is in another region or on staging, stop and run this command again with `--region <region>`.',
+    ];
+  }
+
+  return inboxHostLines(apiUrl);
+}
+
 function hostOf(url: string | undefined): string | undefined {
   try {
     return url ? new URL(url).host.toLowerCase() : undefined;
