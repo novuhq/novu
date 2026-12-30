@@ -9,6 +9,10 @@ type StepGuide = { title: string; instructions: string[] };
 const QUOTING_RULE =
   'Put each value in a single-quoted variable first and pass the variable in double quotes, in the same shell call. If a value has a single quote or a line break, ask the user.';
 
+/** What to do with a workflow that was just made. The user sends the first notification, not the agent. */
+export const TRIGGER_IN_APP_HINT =
+  "Next: trigger it in the app's server code, where its event happens. Do not send a test yourself: the user sends the first notification from the Novu dashboard.";
+
 /**
  * What the agent does in each step, one step at a time. A step the agent reports ends with the command that reports
  * it; a step Novu reads from its own data ends with `setup next`, which shows whether Novu has seen it yet.
@@ -53,12 +57,12 @@ const GUIDE: Record<AgentSetupStepEnum, StepGuide> = {
     ],
   },
   [AgentSetupStepEnum.FIRST_NOTIFICATION]: {
-    title: 'Send the first notification',
+    title: 'The user sends the first notification',
     instructions: [
-      "Run the test command that `npx novu copilot` or `npx novu setup workflow` printed for one of the workflows, with the signed-in user's id as the subscriber.",
-      "If you no longer have it, run `NOVU_SUBSCRIBER_ID='<the signed-in user's id>'`, `NOVU_PAYLOAD='<JSON with the workflow's payload fields>'` and `npx novu setup test <workflow> --subscriber-id \"$NOVU_SUBSCRIBER_ID\" --payload \"$NOVU_PAYLOAD\"`.",
-      QUOTING_RULE,
-      'Then run `npx novu setup next`.',
+      'Do not send a notification yourself, and do not run the app code that triggers one. The user sends the first notification.',
+      'Ask the user to send it from the Novu dashboard, with "Send notification" on the setup screen or "Test workflow" on the page of a workflow, and to look for it in the Inbox of their app.',
+      'For "Test workflow", tell the user which subscriber to select: the id that the app gives `<Inbox />` for the signed-in user. The form starts with the id of their Novu account, which the Inbox of the app does not show. If the app gives `<Inbox />` a `context`, the user must enter the same context.',
+      'Your part ends here, so do not wait for the notification. Tell the user which workflows you created, which files you changed and anything you could not do.',
     ],
   },
 };

@@ -1,3 +1,4 @@
+import { TRIGGER_IN_APP_HINT } from '../setup/guide';
 import { type CopilotApi, CopilotApiError, type CopilotWorkflow } from './api';
 import type { CopilotTurn } from './stream';
 
@@ -5,11 +6,6 @@ export type CopilotCommandDeps = {
   api: CopilotApi;
   /** Where the API is, for messages only. */
   apiUrl: string;
-  /**
-   * The connection flags the caller gave on the command line. The next command it is told to run needs the same ones,
-   * or it signs in again by its own rules and may reach another workspace.
-   */
-  givenFlags?: { apiUrl?: boolean; secretKey?: boolean };
   /** One line at a time, written for an agent to read. The secret key never goes through here. */
   print: (line: string) => void;
 };
@@ -137,7 +133,7 @@ function resolveEvent(options: CopilotOptions, changesExisting: boolean): string
 function printOtherIdentifier(event: string | undefined, workflow: CopilotWorkflow, deps: CopilotCommandDeps): void {
   if (event && workflow.workflowId !== event) {
     deps.print(
-      `The Copilot named this workflow ${workflow.workflowId}, not ${event}. Use ${workflow.workflowId} in the app's code and in the test command, and tell the user.`
+      `The Copilot named this workflow ${workflow.workflowId}, not ${event}. Use ${workflow.workflowId} in the app's code, and tell the user.`
     );
   }
 }
@@ -145,9 +141,8 @@ function printOtherIdentifier(event: string | undefined, workflow: CopilotWorkfl
 function printWorkflow(
   workflow: CopilotWorkflow,
   outcome: { changed: boolean; created: boolean },
-  deps: CopilotCommandDeps
+  { print }: CopilotCommandDeps
 ): void {
-  const { print } = deps;
   const verb = outcome.created ? 'Created' : outcome.changed ? 'Changed' : 'Did not change';
   print(`${verb} workflow ${workflow.workflowId} (${workflow.name}).`);
 
@@ -161,21 +156,12 @@ function printWorkflow(
     print(`Payload: ${fields.join(', ')}`);
   }
 
+  if (workflow.payloadExample && Object.keys(workflow.payloadExample).length > 0) {
+    print(`Example payload: ${JSON.stringify(workflow.payloadExample)}`);
+  }
+
   print(`Trigger identifier: ${workflow.workflowId}`);
-  print(
-    `Next: send a test with \`npx novu setup test ${workflow.workflowId} --subscriber-id <id>${payloadFlag(workflow)}${connectionFlags(deps)}\`.`
-  );
-  print(
-    "Replace <id> and the example values with the app's own through single-quoted variables, as the setup guide shows."
-  );
-}
-
-/** The API address is repeated as given. The key is never printed: the agent is told to pass the one it used. */
-function connectionFlags(deps: CopilotCommandDeps): string {
-  const apiUrl = deps.givenFlags?.apiUrl ? ` --api-url ${deps.apiUrl}` : '';
-  const secretKey = deps.givenFlags?.secretKey ? ' --secret-key <the same key>' : '';
-
-  return `${apiUrl}${secretKey}`;
+  print(TRIGGER_IN_APP_HINT);
 }
 
 /** Changes the Copilot made before a tool failed stay in the workflow, so the agent is told to look. */
@@ -187,23 +173,6 @@ function describeFailedTools(turn: CopilotTurn): string {
       : ' Nothing was changed.';
 
   return `The Copilot could not finish the request (${failures}).${partly}`;
-}
-
-/**
- * A `--payload` for the test trigger. The example comes from the API, which makes it from the workflow's payload
- * schema, so every field has a value of the right type and the trigger passes the workflow's payload check. Without
- * one, the agent is told that a payload is needed, not given a wrong one.
- */
-function payloadFlag(workflow: CopilotWorkflow): string {
-  if (workflow.payloadExample && Object.keys(workflow.payloadExample).length > 0) {
-    return ` --payload ${shellQuote(JSON.stringify(workflow.payloadExample))}`;
-  }
-
-  return workflow.payload.some((field) => field.required) ? ' --payload <json with the required fields>' : '';
-}
-
-function shellQuote(text: string): string {
-  return `'${text.replace(/'/g, `'\\''`)}'`;
 }
 
 /** Turns an API failure into a line the agent can act on. */

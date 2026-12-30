@@ -5,7 +5,7 @@ import {
   AgentSetupStepEnum,
 } from '@novu/shared';
 import { type SetupApi, SetupApiError, type SetupEnvironment } from './api';
-import { fullGuideLines, guideLines, stepTitle } from './guide';
+import { fullGuideLines, guideLines, stepTitle, TRIGGER_IN_APP_HINT } from './guide';
 import { inboxHostLines } from './inbox-hosts';
 import { SetupError } from './setup';
 
@@ -89,7 +89,7 @@ export async function runCreateWorkflow(
 
   deps.print(`Created workflow ${workflowId} (${name}) with an In-app step and an Email step.`);
   deps.print(`Trigger identifier: ${workflowId}`);
-  deps.print(`Next: send a test with \`npx novu setup test ${workflowId} --subscriber-id <id>\`.`);
+  deps.print(TRIGGER_IN_APP_HINT);
 }
 
 /** `novu setup test <workflow>`: triggers the workflow once for one subscriber. */
