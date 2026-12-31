@@ -45,6 +45,10 @@ export const clerkSignupAppearance: ClerkAppearanceTheme = {
       fontSize: '12px !important',
       fontWeight: '500',
     },
+    // The "Forgot password?" link sits on the label's row, so it takes the label's size.
+    formFieldAction: {
+      fontSize: '12px !important',
+    },
     footer: {
       background: 'linear-gradient(0deg, rgba(0, 0, 0, 0.02) 0%, rgba(0, 0, 0, 0.02) 100%), #FFF',
     },
@@ -71,9 +75,9 @@ export const clerkSignupRedesignAppearance: ClerkAppearanceTheme = {
       fontSize: '12px !important',
       fontWeight: '500',
     },
-    // The labels name the fields, so the inputs start empty.
-    formFieldInput: {
-      '&::placeholder': { color: 'transparent' },
+    // The "Forgot password?" link sits on the label's row, so it takes the label's size.
+    formFieldAction: {
+      fontSize: '12px !important',
     },
     // `!important` because the provider-level appearance styles this button with the primary (red) classes.
     formButtonPrimary: {

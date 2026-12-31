@@ -1,4 +1,10 @@
-import type { CopilotSwitches, DataPrivacySettings, IEnvironment, UpdateExternalOrganizationDto } from '@novu/shared';
+import type {
+  CopilotSwitches,
+  DataPrivacySettings,
+  IBrandEnrichment,
+  IEnvironment,
+  UpdateExternalOrganizationDto,
+} from '@novu/shared';
 import { get, patch, post } from './api.client';
 
 export type GetOrganizationSettingsDto = {
@@ -19,6 +25,22 @@ export async function getOrganizationSettings({
   environment: IEnvironment;
 }): Promise<{ data: GetOrganizationSettingsDto }> {
   return get('/organizations/settings', { environment });
+}
+
+/** The brand the API looked up from the organization's domain. Absent when it was never looked up. */
+export async function getOrganizationBrandEnrichment({
+  environment,
+  signal,
+}: {
+  environment: IEnvironment;
+  signal?: AbortSignal;
+}): Promise<IBrandEnrichment | undefined> {
+  const { data } = await get<{ data: { brandEnrichment?: IBrandEnrichment } }>('/organizations/me', {
+    environment,
+    signal,
+  });
+
+  return data.brandEnrichment;
 }
 
 export async function updateOrganizationSettings({
