@@ -17,7 +17,8 @@ function getTriggerClassName(size: SizeType, isEmpty: boolean, className: string
   return cn(
     'h-10 border-neutral-300 bg-white px-3 text-fg-subtle',
     'hover:border-neutral-300 hover:bg-neutral-50/30 hover:text-fg-base',
-    'rounded-lg border-neutral-200 ring-0 ring-offset-0 transition-colors duration-200 ease-out',
+    'rounded-lg border-neutral-200 shadow-xs ring-0 ring-offset-0 transition-colors duration-200 ease-out',
+    '[&:disabled:not(.loading)]:shadow-none',
     STYLES.size[size].trigger,
     isEmpty && 'border border-dashed px-1.5 hover:border-neutral-300',
     !isEmpty && 'border bg-white',

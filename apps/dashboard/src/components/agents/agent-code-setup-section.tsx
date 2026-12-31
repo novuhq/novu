@@ -320,15 +320,8 @@ function BridgeConnectionStatus({
         </span>
         {onAddProvider && <span className="text-fg-muted text-label-xsmall-plus">·</span>}
         {onAddProvider && (
-          <Button
-            variant="secondary"
-            mode="outline"
-            size="xs"
-            className="text-fg-subtle gap-0.5 px-2 py-1.5"
-            onClick={onAddProvider}
-          >
-            <span className="text-label-xsmall-plus">Add another provider</span>
-            <RiArrowRightSLine className="size-4" />
+          <Button variant="secondary" mode="outline" size="xs" trailingIcon={RiArrowRightSLine} onClick={onAddProvider}>
+            Add another provider
           </Button>
         )}
       </div>

@@ -391,8 +391,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
             variant="primary"
             mode="gradient"
             size="2xs"
-            // The gradient variant's disabled look keeps its gradient image; clear it like the other disabled buttons.
-            className={cn(DATA_PRIVACY_LABEL_13, 'rounded-6 after:rounded-6 [&:disabled:not(.loading)]:bg-none')}
+            className={cn(DATA_PRIVACY_LABEL_13, 'rounded-6')}
             disabled={!isDirty}
             isLoading={updateSettings.isPending}
             onClick={save}

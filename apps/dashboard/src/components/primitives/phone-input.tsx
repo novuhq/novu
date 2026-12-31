@@ -68,7 +68,7 @@ const CountrySelect = ({ disabled, value: selectedCountry, options: countryList,
         <Button
           variant="secondary"
           mode="outline"
-          className="flex h-8 items-center gap-1 rounded-e-none rounded-s-lg border-r-0 px-3 focus:z-10"
+          className="flex h-8 items-center gap-1 rounded-e-none rounded-s-lg border border-r-0 border-base px-3 shadow-xs focus:z-10 [&:disabled:not(.loading)]:shadow-none"
           disabled={disabled}
         >
           <FlagComponent country={selectedCountry} countryName={selectedCountry} />

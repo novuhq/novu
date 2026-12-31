@@ -68,8 +68,8 @@ function CollapseButton({ onClick }: { onClick: () => void }) {
     <Button
       variant="secondary"
       size="2xs"
-      mode="ghost"
-      className="p-1.5 text-fg-muted"
+      mode="ghost-muted"
+      className="p-1.5"
       leadingIcon={RiSidebarFoldLine}
       onClick={onClick}
       aria-label="Collapse sidebar"

@@ -449,7 +449,7 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                   control={form.control}
                   name="timezone"
                   render={({ field }) => (
-                    <FormItem className="flex flex-col gap-1.5 space-y-0 grow-0 overflow-hidden">
+                    <FormItem className="flex min-w-0 grow-0 flex-col gap-1.5 space-y-0">
                       <FormLabel>Timezone</FormLabel>
                       <FormControl>
                         <TimezoneSelect

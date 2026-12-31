@@ -136,10 +136,9 @@ function ManifestControls({
   return (
     <div className="flex flex-col gap-2">
       <a href={createSlackAppUrl} target="_blank" rel="noopener noreferrer">
-        <Button variant="secondary" mode="outline" size="xs" className="text-fg-subtle gap-1 px-2 py-1.5" type="button">
+        <Button variant="secondary" mode="outline" size="xs" type="button" trailingIcon={RiArrowRightUpLine}>
           <ProviderIcon providerId={ChatProviderIdEnum.Slack} providerDisplayName="Slack" className="size-4 shrink-0" />
-          <span className="text-label-xsmall-plus">Create slack app</span>
-          <RiArrowRightUpLine className="size-3" />
+          Create slack app
         </Button>
       </a>
 

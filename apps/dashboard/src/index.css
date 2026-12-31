@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 
 @config '../tailwind.config.ts';
 
@@ -113,7 +113,7 @@
    * Hide role column in Clerk organization members table when RBAC is disabled
    * Unfortunately Clerk doesn't provide a better appearance selector.
    */
-  & .cl-tableHeaderCell[data-localization-key*='role'] {
+  & .cl-tableHeaderCell[data-localization-key*="role"] {
     display: none !important;
   }
   & .cl-tableBodyCell:nth-child(3) {
@@ -126,12 +126,12 @@
    * Hide role column in Clerk organization members table when RBAC is disabled
    * Unfortunately Clerk doesn't provide a better appearance selector.
    */
-  .hide-role-column &[data-localization-key*='role'] {
+  .hide-role-column &[data-localization-key*="role"] {
     display: none !important;
   }
 
   /* Show role column in Clerk organization members table when RBAC is enabled */
-  .show-role-column &[data-localization-key*='role'] {
+  .show-role-column &[data-localization-key*="role"] {
     display: table-cell !important;
   }
 }
@@ -148,7 +148,7 @@
 
 @utility show-role-column {
   /* Show role column in Clerk organization members table when RBAC is enabled */
-  & .cl-tableHeaderCell[data-localization-key*='role'] {
+  & .cl-tableHeaderCell[data-localization-key*="role"] {
     display: table-cell !important;
   }
   & .cl-tableBodyCell:nth-child(3) {
@@ -394,6 +394,8 @@
     --bg-disabled: var(--neutral-100);
     --bg-highlight: var(--novu-50);
     --bg-highlight-hover: var(--novu-100);
+    --bg-brand-subtle: var(--novu-100);
+    --bg-brand-subtle-hover: var(--novu-200);
 
     --border-base: var(--neutral-200);
     --border-strong: var(--neutral-300);

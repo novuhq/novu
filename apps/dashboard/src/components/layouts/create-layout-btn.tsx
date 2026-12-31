@@ -48,13 +48,7 @@ export const CreateLayoutButton = ({
     return (
       <Tooltip>
         <TooltipTrigger className="cursor-not-allowed">
-          <Button
-            className="text-label-xsmall-plus gap-1 rounded-lg p-2"
-            variant="primary"
-            disabled
-            size="xs"
-            leadingIcon={icon}
-          >
+          <Button variant="primary" disabled size="xs" leadingIcon={icon}>
             {text}
           </Button>
         </TooltipTrigger>
@@ -67,13 +61,7 @@ export const CreateLayoutButton = ({
     return (
       <Tooltip>
         <TooltipTrigger className="cursor-not-allowed">
-          <Button
-            className="text-label-xsmall-plus gap-1 rounded-lg p-2"
-            variant="primary"
-            disabled
-            size="xs"
-            leadingIcon={icon}
-          >
+          <Button variant="primary" disabled size="xs" leadingIcon={icon}>
             {text}
           </Button>
         </TooltipTrigger>
@@ -96,7 +84,6 @@ export const CreateLayoutButton = ({
   return (
     <PermissionButton
       permission={PermissionsEnum.WORKFLOW_WRITE}
-      className="rounded-l-lg border-none text-white"
       variant="primary"
       size="xs"
       leadingIcon={icon}

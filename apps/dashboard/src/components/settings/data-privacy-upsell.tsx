@@ -66,7 +66,7 @@ export function DataPrivacyUpsell() {
             variant="primary"
             mode="gradient"
             size="2xs"
-            className="rounded-6 after:rounded-6 gap-1.5 text-label-small-plus font-medium"
+            className="rounded-6 gap-1.5 text-label-small-plus font-medium"
             onClick={() => navigate(`${ROUTES.SETTINGS_BILLING}?utm_source=data-privacy`)}
           >
             Upgrade to Enterprise

@@ -40,6 +40,7 @@ export function UserButton() {
           <Button
             ref={buttonRef}
             variant="secondary"
+            mode="ghost"
             size="sm"
             className="h-6 w-6 rounded-full p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

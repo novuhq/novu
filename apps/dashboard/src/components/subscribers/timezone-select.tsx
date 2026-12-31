@@ -28,7 +28,7 @@ export function TimezoneSelect(props: TimezoneSelectProps) {
           variant="secondary"
           mode="outline"
           className={cn(
-            'flex h-8 w-full items-center gap-1 truncate rounded-lg px-3 focus:z-10 focus-visible:shadow-none',
+            'flex h-8 w-full items-center gap-1 truncate rounded-lg border border-base px-3 text-left shadow-xs focus:z-10 [&:disabled:not(.loading)]:shadow-none',
             className
           )}
           disabled={disabled || readOnly}

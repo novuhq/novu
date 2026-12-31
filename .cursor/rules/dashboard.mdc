@@ -57,7 +57,7 @@ apps/dashboard/src/ee/           # Enterprise-only features
 | Error text | `text-fg-error` |
 | Page, card and input background | `bg-base` |
 | Quiet background | `bg-subtle` |
-| Hover on buttons, inputs and tags | `hover:bg-subtle` |
+| Hover on inputs and tags | `hover:bg-subtle` |
 | Hover on menu and select items | `bg-base-hover` |
 | Borders and dividers | `border-base`, stronger `border-strong` |
 | Error border | `border-error` |

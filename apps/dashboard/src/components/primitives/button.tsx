@@ -11,20 +11,30 @@ import { cn } from '@/utils/ui';
 const BUTTON_ROOT_NAME = 'ButtonRoot';
 const BUTTON_ICON_NAME = 'ButtonIcon';
 
+const GHOST_ROOT = [
+  'bg-transparent focus-visible:bg-base focus-visible:shadow-button-neutral-focus',
+  '[&:disabled:not(.loading)]:bg-transparent [&:disabled:not(.loading)]:shadow-none',
+];
+
+/**
+ * The Button from the Novu 1000 Figma library. Its edge is part of the shadow, outside the box: a parent that clips
+ * needs 1px of room. Figma has no flat solid button: `filled` looks the same as `gradient`.
+ */
 export const buttonVariants = tv({
   slots: {
     root: [
       // base
-      'group select-none relative inline-flex items-center justify-center whitespace-nowrap outline-hidden cursor-pointer disabled:cursor-default',
+      'group select-none relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-6 outline-hidden cursor-pointer disabled:cursor-default',
       'transition duration-200 ease-out',
       // focus
-      'focus:outline-hidden',
+      'focus:outline-hidden focus-visible:z-10',
       // disabled
-      'disabled:pointer-events-none [&:disabled:not(.loading)]:bg-subtle [&:disabled:not(.loading)]:text-fg-disabled [&:disabled:not(.loading)]:ring-transparent',
+      'disabled:pointer-events-none [&:disabled:not(.loading)]:bg-disabled [&:disabled:not(.loading)]:bg-none [&:disabled:not(.loading)]:text-neutral-400 [&:disabled:not(.loading)]:shadow-button-disabled [&:disabled:not(.loading)]:ring-transparent',
     ],
     icon: [
       // base
-      'flex size-5 shrink-0 items-center justify-center transition-transform duration-200',
+      'flex size-[15px] shrink-0 items-center justify-center transition-transform duration-200',
+      'group-disabled:text-current',
       'group-hover:[&.arrow-right-hover-animation]:translate-x-0.5',
     ],
   },
@@ -35,36 +45,40 @@ export const buttonVariants = tv({
       error: {},
     },
     mode: {
-      filled: {},
-      outline: {
-        root: 'border',
-      },
-      lighter: {
-        root: 'ring-1 ring-inset',
-      },
-      ghost: {
-        root: 'ring-1 ring-inset',
+      filled: {
+        root: 'bg-gradient-to-b from-white-alpha-16 to-transparent text-fg-on-color',
       },
       gradient: {
-        root: '',
+        root: 'bg-gradient-to-b from-white-alpha-16 to-transparent text-fg-on-color',
+      },
+      outline: {
+        root: 'bg-base shadow-button-neutral focus-visible:shadow-button-neutral-focus',
+      },
+      lighter: {
+        root: 'focus-visible:shadow-button-neutral-focus',
+      },
+      ghost: {
+        root: GHOST_ROOT,
+      },
+      'ghost-subtle': {
+        root: GHOST_ROOT,
+      },
+      'ghost-muted': {
+        root: GHOST_ROOT,
       },
     },
     size: {
       md: {
-        root: 'h-10 gap-3 rounded-10 px-3.5 text-label-medium-plus',
-        icon: '',
+        root: 'h-10 px-4 text-label-medium-plus',
       },
       sm: {
-        root: 'h-9 gap-3 rounded-lg px-3 text-label-medium-plus',
-        icon: '',
+        root: 'h-9 px-3 text-label-medium-plus',
       },
       xs: {
-        root: 'h-8 gap-2.5 rounded-lg px-3 text-label-xsmall-plus',
-        icon: 'size-4',
+        root: 'h-8 px-2.5 text-label-small-plus',
       },
       '2xs': {
-        root: 'h-7 gap-2.5 rounded-lg px-2 text-label-xsmall-plus',
-        icon: 'size-4',
+        root: 'h-7 px-2 text-label-small-plus',
       },
     },
   },
@@ -72,147 +86,85 @@ export const buttonVariants = tv({
     // #region variant=primary
     {
       variant: 'primary',
-      mode: 'filled',
+      mode: ['filled', 'gradient'],
       class: {
-        root: [
-          // base
-          'bg-primary-base text-fg-on-color',
-          // hover
-          'hover:bg-primary-darker',
-          // focus
-          'focus-visible:shadow-button-primary-focus',
-        ],
+        root: 'bg-primary-base shadow-button-primary hover:bg-primary-darker focus-visible:shadow-button-primary-focus active:bg-primary-dark',
       },
     },
     {
       variant: 'primary',
       mode: 'outline',
       class: {
-        root: [
-          // base
-          'bg-base text-primary-base ring-primary-base',
-          // hover
-          'hover:bg-primary-alpha-10 hover:ring-transparent',
-          // focus
-          'focus-visible:shadow-button-primary-focus',
-        ],
+        root: 'text-primary-darker ring-1 ring-inset ring-primary-base hover:bg-brand-subtle active:bg-brand-subtle-hover',
       },
     },
     {
       variant: 'primary',
       mode: 'lighter',
       class: {
-        root: [
-          // base
-          'bg-primary-alpha-10 text-primary-base ring-transparent',
-          // hover
-          'hover:bg-base hover:ring-primary-base',
-          // focus
-          'focus-visible:bg-base focus-visible:shadow-button-primary-focus focus-visible:ring-primary-base',
-        ],
+        root: 'bg-brand-subtle text-primary-darker hover:bg-brand-subtle-hover',
       },
     },
     {
       variant: 'primary',
-      mode: 'ghost',
+      mode: ['ghost', 'ghost-subtle', 'ghost-muted'],
       class: {
-        root: [
-          // base
-          'bg-transparent text-primary-base ring-transparent',
-          // hover
-          'hover:bg-primary-alpha-10',
-          // focus
-          'focus-visible:bg-base focus-visible:shadow-button-primary-focus focus-visible:ring-primary-base',
-        ],
-      },
-    },
-    {
-      variant: 'primary',
-      mode: 'gradient',
-      class: {
-        root: [
-          // base
-          'bg-gradient-to-b from-primary/90 to-primary text-primary-foreground [clip-path:border-box] shadow-[inset_0_-4px_2px_-2px_hsl(var(--primary)),inset_0_0_0_1px_rgba(255,255,255,0.16),0_0_0_1px_hsl(var(--primary)),0px_1px_2px_0px_#18181b3D] after:content-[""] after:absolute after:w-full after:h-full after:bg-gradient-to-b after:from-bg-base/10 after:opacity-0  after:rounded-lg after:transition-opacity after:duration-300',
-          // hover
-          'hover:after:opacity-100',
-          // focus
-          'focus-visible:bg-base focus-visible:shadow-button-primary-focus focus-visible:ring-primary-base',
-          // disabled
-          'disabled:bg-subtle disabled:text-fg-disabled disabled:shadow-none disabled:before:hidden disabled:after:hidden',
-        ],
+        root: 'text-primary-darker hover:bg-brand-subtle active:bg-brand-subtle-hover',
       },
     },
     // #endregion
 
-    // #region variant=neutral
+    // #region variant=secondary
     {
       variant: 'secondary',
-      mode: 'filled',
+      mode: ['filled', 'gradient'],
       class: {
-        root: [
-          // base
-          'bg-neutral-950 text-fg-on-color',
-          // hover
-          'hover:bg-neutral-800',
-          // focus
-          'focus-visible:shadow-button-important-focus',
-        ],
+        root: 'bg-neutral-800 shadow-button-inverted hover:bg-neutral-700 focus-visible:shadow-button-inverted-focus active:bg-neutral-600',
       },
     },
     {
       variant: 'secondary',
       mode: 'outline',
       class: {
-        root: [
-          // base
-          'bg-base text-fg-subtle shadow-xs ring-border-base',
-          // hover
-          'hover:bg-subtle hover:text-fg-base hover:shadow-none ',
-          // focus
-          'focus-visible:text-fg-base focus-visible:shadow-button-important-focus focus-visible:ring-neutral-950',
-        ],
+        root: 'text-fg-base hover:bg-base-hover active:bg-base-pressed',
+        icon: 'text-fg-subtle',
       },
     },
     {
       variant: 'secondary',
       mode: 'lighter',
       class: {
-        root: [
-          // base
-          'bg-subtle text-fg-subtle ring-transparent',
-          // hover
-          'hover:bg-base hover:text-fg-base hover:shadow-xs hover:ring-border-base',
-          // focus
-          'focus-visible:bg-base focus-visible:text-fg-base focus-visible:shadow-button-important-focus focus-visible:ring-neutral-950',
-        ],
+        root: 'bg-subtle text-fg-base hover:bg-subtle-hover active:bg-subtle-pressed',
+        icon: 'text-fg-subtle',
+      },
+    },
+    {
+      variant: 'secondary',
+      mode: ['ghost', 'ghost-subtle', 'ghost-muted'],
+      class: {
+        root: 'hover:bg-neutral-950/6 active:bg-neutral-950/10',
       },
     },
     {
       variant: 'secondary',
       mode: 'ghost',
       class: {
-        root: [
-          // base
-          'bg-transparent text-fg-subtle ring-transparent',
-          // hover
-          'hover:bg-subtle hover:text-fg-base',
-          // focus
-          'focus-visible:bg-base focus-visible:text-fg-base focus-visible:shadow-button-important-focus focus-visible:ring-neutral-950',
-        ],
+        root: 'text-fg-base',
+        icon: 'text-fg-subtle',
       },
     },
     {
       variant: 'secondary',
-      mode: 'gradient',
+      mode: 'ghost-subtle',
       class: {
-        root: [
-          // base
-          'bg-gradient-to-b from-neutral-alpha-900 to-neutral-900 text-neutral-foreground [clip-path:border-box] shadow-[inset_0_-4px_2px_-2px_hsl(var(--neutral-900)),inset_0_0_0_1px_rgba(255,255,255,0.16),0_0_0_1px_hsl(var(--neutral-900)),0px_1px_2px_0px_#18181b3D] after:content-[""] after:absolute after:w-full after:h-full after:bg-gradient-to-b after:from-bg-base/10 after:opacity-0  after:rounded-lg after:transition-opacity after:duration-300',
-          // hover
-          'hover:after:opacity-100',
-          // focus
-          'focus-visible:bg-base focus-visible:text-fg-base focus-visible:shadow-button-important-focus focus-visible:ring-neutral-950',
-        ],
+        root: 'text-fg-subtle',
+      },
+    },
+    {
+      variant: 'secondary',
+      mode: 'ghost-muted',
+      class: {
+        root: 'text-fg-muted',
       },
     },
     // #endregion
@@ -220,72 +172,30 @@ export const buttonVariants = tv({
     // #region variant=error
     {
       variant: 'error',
-      mode: 'filled',
+      mode: ['filled', 'gradient'],
       class: {
-        root: [
-          // base
-          'bg-error-base text-fg-on-color',
-          // hover
-          'hover:bg-red-700',
-          // focus
-          'focus-visible:shadow-button-error-focus',
-        ],
+        root: 'bg-error-base shadow-button-danger hover:bg-red-700 focus-visible:shadow-button-danger-focus active:bg-red-800',
       },
     },
     {
       variant: 'error',
       mode: 'outline',
       class: {
-        root: [
-          // base
-          'bg-base text-error-base ring-error-base',
-          // hover
-          'hover:bg-red-alpha-10 hover:ring-transparent',
-          // focus
-          'focus-visible:shadow-button-error-focus',
-        ],
+        root: 'text-fg-error ring-1 ring-inset ring-error-base hover:bg-red-alpha-10 active:bg-red-alpha-16',
       },
     },
     {
       variant: 'error',
       mode: 'lighter',
       class: {
-        root: [
-          // base
-          'bg-red-alpha-10 text-error-base ring-transparent',
-          // hover
-          'hover:bg-base hover:ring-error-base',
-          // focus
-          'focus-visible:bg-base focus-visible:shadow-button-error-focus focus-visible:ring-error-base',
-        ],
+        root: 'bg-red-alpha-10 text-fg-error hover:bg-red-alpha-16',
       },
     },
     {
       variant: 'error',
-      mode: 'ghost',
+      mode: ['ghost', 'ghost-subtle', 'ghost-muted'],
       class: {
-        root: [
-          // base
-          'bg-transparent text-error-base ring-transparent',
-          // hover
-          'hover:bg-red-alpha-10',
-          // focus
-          'focus-visible:bg-base focus-visible:shadow-button-error-focus focus-visible:ring-error-base',
-        ],
-      },
-    },
-    {
-      variant: 'error',
-      mode: 'gradient',
-      class: {
-        root: [
-          // base
-          'bg-error-base text-fg-on-color',
-          // hover
-          'hover:bg-red-700',
-          // focus
-          'focus-visible:bg-base focus-visible:shadow-button-error-focus focus-visible:ring-error-base',
-        ],
+        root: 'text-fg-error hover:bg-red-alpha-10 active:bg-red-alpha-16',
       },
     },
     // #endregion
@@ -329,11 +239,7 @@ const ButtonRoot = React.forwardRef<HTMLButtonElement, ButtonRootProps>(
       <Component
         ref={forwardedRef}
         className={root({
-          class: cn(
-            'relative flex items-center justify-center gap-1',
-            className,
-            isLoading && ['animate-pulse-subtle duration-2000', 'loading']
-          ),
+          class: cn('flex', className, isLoading && ['animate-pulse-subtle duration-2000', 'loading']),
         })}
         type="button"
         disabled={disabled || isLoading}
@@ -341,7 +247,7 @@ const ButtonRoot = React.forwardRef<HTMLButtonElement, ButtonRootProps>(
       >
         {extendedChildren}
         {isLoading && (
-          <div className="animate-in zoom-in-50 fade-in absolute inset-0 flex w-full items-center justify-center rounded-lg text-current backdrop-blur-sm duration-300">
+          <div className="animate-in zoom-in-50 fade-in absolute inset-0 flex w-full items-center justify-center rounded-[inherit] text-current backdrop-blur-sm duration-300">
             <RiLoader4Line className="size-4 animate-spin" />
           </div>
         )}
