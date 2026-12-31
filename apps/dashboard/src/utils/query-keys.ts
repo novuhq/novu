@@ -30,6 +30,7 @@ export const QueryKeys = Object.freeze({
   fetchAuditWebhookPortalToken: 'fetchAuditWebhookPortalToken',
   myOrganization: 'myOrganization',
   organizationSettings: 'organizationSettings',
+  organizationBrandEnrichment: 'organizationBrandEnrichment',
   copilotSettings: 'copilotSettings',
   copilotAdminCount: 'copilotAdminCount',
   copilotPreviousUse: 'copilotPreviousUse',

@@ -2,7 +2,7 @@ import { SignUp as SignUpForm, useAuth } from '@clerk/react';
 import { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AuthSideBanner } from '@/components/auth/auth-side-banner';
-import { AuthSplitLayout } from '@/components/auth/auth-split-layout';
+import { AuthFormLoader, AuthSplitLayout } from '@/components/auth/auth-split-layout';
 import { RegionPicker } from '@/components/auth/region-picker';
 import { PageMeta } from '@/components/page-meta';
 import { IS_CLOUD } from '@/config';
@@ -16,6 +16,10 @@ import { capturePendingProductType } from '@/utils/product-type-pending';
 import { ROUTES } from '@/utils/routes';
 import { TelemetryEvent } from '@/utils/telemetry';
 import { getReferrer, getUtmParams } from '@/utils/tracking';
+
+// Both match on the parent, which holds Clerk's card as soon as there is one.
+const SHOWN_WITHOUT_CLERK_CARD = 'hidden [:not(:has(.cl-cardBox))>&]:flex';
+const HIDDEN_WITHOUT_CLERK_CARD = 'w-full [:not(:has(.cl-cardBox))>&]:hidden';
 
 export const SignUpPage = () => {
   const isAgentSetupOnboardingEnabled = useIsAgentSetupOnboardingEnabled();
@@ -52,9 +56,19 @@ export const SignUpPage = () => {
     return ROUTES.SIGN_IN;
   }, [searchParams]);
 
-  // Render nothing while redirecting an already-signed-in user.
+  // Mount no form while redirecting a signed-in user. The new layout stays up with a spinner, so the page does not
+  // go blank between the sign-up form and the organization step.
   if (isLoaded && isSignedIn) {
-    return null;
+    if (!isAgentSetupOnboardingEnabled) {
+      return null;
+    }
+
+    return (
+      <AuthSplitLayout>
+        <PageMeta title="Sign up for Novu" />
+        <AuthFormLoader className="flex" />
+      </AuthSplitLayout>
+    );
   }
 
   if (!isAgentSetupOnboardingEnabled) {
@@ -88,7 +102,13 @@ export const SignUpPage = () => {
         appearance={clerkSignupRedesignAppearance}
         forceRedirectUrl={ROUTES.SIGNUP_ORGANIZATION_LIST}
       />
-      {IS_CLOUD && <RegionPicker />}
+      {/* Clerk draws no card while it loads and once the sign-up is done, so the spinner takes its place. */}
+      <AuthFormLoader className={SHOWN_WITHOUT_CLERK_CARD} />
+      {IS_CLOUD && (
+        <div className={HIDDEN_WITHOUT_CLERK_CARD}>
+          <RegionPicker />
+        </div>
+      )}
     </AuthSplitLayout>
   );
 };

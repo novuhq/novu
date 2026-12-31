@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SubscriberEntity, SubscriberRepository, TenantEntity, TenantRepository } from '@novu/dal';
 import { FilterPartTypeEnum, IMessageFilter } from '@novu/shared';
-import { buildSubscriberKey, CachedResponse } from '../../services';
+import { buildSubscriberKey, CachedResponse, isMissingEntity } from '../../services';
 import { IFilterVariables } from '../../utils';
 import { ConditionsFilterCommand } from '../conditions-filter';
 
@@ -100,6 +100,7 @@ export class NormalizeVariables {
         _environmentId: command._environmentId,
         subscriberId: command.subscriberId,
       }),
+    options: { skipSaveToCache: isMissingEntity },
   })
   public async getSubscriberBySubscriberId({
     subscriberId,

@@ -222,16 +222,29 @@ jobs:
       - name: Check for EE files
         id: check-ee-files
         run: |
-          patterns=(
-            './node_modules/@novu/ee-**/dist/index.js'
-            './node_modules/@taskforcesh/bullmq-pro'  # Add more patterns as needed
-          )
-          for pattern in "${patterns[@]}"; do
-            if docker run --rm entrypoint sh novu-$SERVICE_COMMON_NAME -c "ls $pattern 2>/dev/null"; then
-              echo "::error::'$pattern' files were detected in ${{ matrix.name }}."
-              exit 1
+          if [ "$SERVICE_COMMON_NAME" == "dashboard" ]; then
+            # The dashboard image holds only the built bundle, which never includes the @novu/ee-* packages. Its
+            # edition is the VITE_NOVU_ENTERPRISE build argument, which the dockerfile also stores in this variable.
+            check='[ "$NOVU_DASHBOARD_ENTERPRISE" = "false" ] || echo "NOVU_DASHBOARD_ENTERPRISE=$NOVU_DASHBOARD_ENTERPRISE"'
+          else
+            # An enterprise build leaves a dist, build or src folder in the @novu/ee-* packages; a community build has
+            # only their package.json and config files. `find` also covers node_modules/.pnpm, the only place for a
+            # package that the app does not depend on directly (ws gets @novu/ee-shared-services that way).
+            check="find node_modules -type d \( -path '*/@novu/ee-*/dist' -o -path '*/@novu/ee-*/build' -o -path '*/@novu/ee-*/src' -o -path '*/@taskforcesh/bullmq-pro' \)"
           fi
-          done
+
+          # The command prints what it finds. If it or the container fails, nothing was checked, so the job fails too.
+          status=0
+          found=$(docker run --rm --entrypoint sh novu-$SERVICE_COMMON_NAME -c "$check") || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The EE files check could not run in the Docker image ${{ matrix.name }} (exit code $status)."
+            exit 1
+          fi
+          if [ -n "$found" ]; then
+            echo "$found"
+            echo "::error::The community image ${{ matrix.name }} holds enterprise content (listed above)."
+            exit 1
+          fi
           echo "No matching EE files found in the Docker image ${{ matrix.name }}"
 
       - name: Tag and Push docker image

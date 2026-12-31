@@ -32,6 +32,10 @@ export function useIsInboxConnected(): boolean | undefined {
   );
 }
 
+const STRIPES_STYLE = {
+  backgroundImage: 'repeating-linear-gradient(135deg, #00000008 0px, #00000008 5px, transparent 5px, transparent 10px)',
+} as const;
+
 export type SetupStatus = { tone: 'waiting' | 'done' | 'connected'; text: string };
 
 function StatusLine({ status }: { status: SetupStatus }) {
@@ -249,7 +253,11 @@ export function SetupPage({
         </main>
       </div>
 
-      <div className="sticky top-0 hidden h-screen w-[max(570px,37.7vw)] shrink-0 pl-9 xl:block">{figure}</div>
+      <div className="sticky top-0 hidden h-screen w-[max(570px,37.7vw)] shrink-0 pl-9 xl:block">
+        {/* Over the whole panel, its left padding included, so the hatching runs up to the notch. */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-50" style={STRIPES_STYLE} />
+        {figure}
+      </div>
     </div>
   );
 }

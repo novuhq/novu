@@ -1,8 +1,10 @@
 import { useOrganization } from '@clerk/react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { updateExternalOrganization } from '@/api/organization';
 import { useAuth } from '@/context/auth/hooks';
 import { clearPendingOrganizationDomain, readPendingOrganizationDomain } from '@/utils/organization-domain';
+import { QueryKeys } from '@/utils/query-keys';
 
 /**
  * Saves the domain typed on the create-organization form once Novu has provisioned the organization.
@@ -12,6 +14,7 @@ import { clearPendingOrganizationDomain, readPendingOrganizationDomain } from '@
 export function useSavePendingOrganizationDomain() {
   const { organization: clerkOrganization } = useOrganization();
   const { currentOrganization } = useAuth();
+  const queryClient = useQueryClient();
   const isSavingRef = useRef(false);
 
   const externalOrganizationId = clerkOrganization?.id;
@@ -29,6 +32,8 @@ export function useSavePendingOrganizationDomain() {
     updateExternalOrganization({ domain })
       .then(() => {
         clearPendingOrganizationDomain();
+        // The API looks the brand up again for the new domain.
+        void queryClient.invalidateQueries({ queryKey: [QueryKeys.organizationBrandEnrichment] });
 
         return clerkOrganization?.reload();
       })
@@ -36,5 +41,5 @@ export function useSavePendingOrganizationDomain() {
       .finally(() => {
         isSavingRef.current = false;
       });
-  }, [externalOrganizationId, isProvisioned, clerkOrganization]);
+  }, [externalOrganizationId, isProvisioned, clerkOrganization, queryClient]);
 }

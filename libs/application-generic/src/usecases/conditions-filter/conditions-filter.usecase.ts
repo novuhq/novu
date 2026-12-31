@@ -31,7 +31,7 @@ import { differenceInDays, differenceInHours, differenceInMinutes, parseISO } fr
 import { get as lodashGet } from 'lodash';
 import { decryptApiKey } from '../../encryption';
 import { PinoLogger } from '../../logging';
-import { buildSubscriberKey, CachedResponse, FeatureFlagsService } from '../../services';
+import { buildSubscriberKey, CachedResponse, FeatureFlagsService, isMissingEntity } from '../../services';
 import {
   createHash,
   createWebhookFilterError,
@@ -599,6 +599,7 @@ export class ConditionsFilter extends Filter {
         _environmentId: command._environmentId,
         subscriberId: command.subscriberId,
       }),
+    options: { skipSaveToCache: isMissingEntity },
   })
   public async getSubscriberBySubscriberId({
     subscriberId,
