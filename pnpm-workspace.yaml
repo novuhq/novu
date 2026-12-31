@@ -238,11 +238,19 @@ overrides:
   # GHSA-w73w-hhm4-q25p (low): forge reads RSA multi-prime private keys as
   # two-prime keys and signatures leak a factor of the modulus. Patched in
   # 1.4.4 (patch bump within the 1.4.x line). Widen the previous `<1.4.3` floor.
-  node-forge@<1.4.4: ^1.4.4
+  # GHSA-9qhm-wq3j-j774, GHSA-6jp5-wpxx-g65c, GHSA-q5xr-2c22-5qfr (high) and 26
+  # other advisories: certificate verification bypasses and denial of service in
+  # TLS, X.509, PEM and PKCS#12 handling. All patched in 1.5.0 (minor bump
+  # within the 1.x line). Widen the previous `<1.4.4` floor.
+  node-forge@<1.5.0: ^1.5.0
   # GHSA-37g9-w4hg-h9qr (high): ws denial of service. Patched in 8.23.0 and
   # 7.5.14 (minor/patch bumps within the existing 8.x and 7.x lines).
-  ws@>=8.0.0 <8.23.0: ^8.23.0
-  ws@>=7.0.0 <7.5.14: ^7.5.14
+  # GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w and
+  # GHSA-25qv-j4h4-x525 (high): ws denial of service through retained buffers,
+  # an uncaught TypeError, unaborted decompression and slow frame parsing. All
+  # patched in 8.23.4 and 7.5.16. Widen the previous `<8.23.0` / `<7.5.14` floors.
+  ws@>=8.0.0 <8.23.4: ^8.23.4
+  ws@>=7.0.0 <7.5.16: ^7.5.16
   # GHSA-v36f-rjg3-3v46 (critical) plus several high advisories (GHSA-c4gv-fww2-jp3r,
   # GHSA-9g4r-f5gq-qjrr, GHSA-7487-9gcw-9w8w, GHSA-v674-7268-hvqh): websocket-driver
   # vulnerabilities. Patched in 0.8.1. Transitive via
@@ -397,8 +405,11 @@ overrides:
   # line). Widen the previous `<6.16.0` floor so transitive consumers (express
   # > body-parser, @cypress/request, verdaccio dev tooling) pick up the fix.
   qs@<6.16.1: ^6.16.1
-  js-yaml@<3.15.2: ^3.15.2
-  js-yaml@>=4.0.0 <4.3.2: ^4.3.2
+  # GHSA-2xrw-5p2q-h55j (high): js-yaml uncontrolled resource consumption when
+  # aliased sequences are used as mapping keys. Patched in 3.15.3 and 4.3.3
+  # (patch bumps within the existing 3.x and 4.x lines).
+  js-yaml@<3.15.3: ^3.15.3
+  js-yaml@>=4.0.0 <4.3.3: ^4.3.3
   # GHSA-r3ph-w7gj-g6xm (moderate): js-yaml maxTotalMergeKeys does not limit CPU
   # use for empty merge sources. Patched in 5.4.1 (patch bump within the 5.x
   # line). @nestjs/swagger 11.4.7 pins js-yaml to exactly 5.3.0.
