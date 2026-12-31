@@ -19,7 +19,7 @@ function Frame({ className, children }: { className?: string; children: ReactNod
   return (
     <div
       aria-hidden
-      className={cn('pointer-events-none h-[128px] w-[237px] select-none overflow-hidden', className)}
+      className={cn('pointer-events-none relative h-[128px] w-[237px] select-none overflow-hidden', className)}
       style={FRAME_STYLE}
     >
       {children}
@@ -133,15 +133,18 @@ function NovuConnectIllustration({ className }: { className?: string }) {
   );
 }
 
-/** The picture behind a go-live card's text. It sits just above the card's button. */
+/**
+ * The picture between a go-live card's text and its button. It takes its own room, so the card grows when the text is
+ * long; the margins put it where the design has it, a few pixels under the button's top edge.
+ */
 export function GoLiveIllustration({ id, className }: { id: GoLivePrompt['id']; className?: string }) {
   if (id === 'digest') {
-    return <DigestIllustration className={cn('bottom-[34px] opacity-70', className)} />;
+    return <DigestIllustration className={cn('-mb-[18px] -mt-1 opacity-70', className)} />;
   }
 
   if (id === 'slack') {
-    return <SlackIllustration className={cn('bottom-[34px] opacity-70', className)} />;
+    return <SlackIllustration className={cn('-mb-[18px] -mt-1 opacity-70', className)} />;
   }
 
-  return <NovuConnectIllustration className={cn('bottom-[39px] opacity-50', className)} />;
+  return <NovuConnectIllustration className={cn('-mb-[13px] -mt-[9px] opacity-50', className)} />;
 }

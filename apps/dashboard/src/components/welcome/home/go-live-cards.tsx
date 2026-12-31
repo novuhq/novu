@@ -31,12 +31,12 @@ export function GoLiveCards({ prompts, onPromptCopied }: GoLiveCardsProps) {
               className="relative flex min-w-0 flex-1 flex-col gap-3 overflow-hidden rounded-lg p-2"
               style={PANEL_STYLE}
             >
-              <GoLiveIllustration id={item.id} className="absolute left-1/2 -translate-x-1/2" />
-              <div className="relative flex flex-1 flex-col">
+              <div className="flex flex-1 flex-col">
                 <span className="text-text-sub text-label-xs">{item.label}</span>
                 <h3 className="text-text-strong text-label-sm mt-3">{item.title}</h3>
                 <p className="text-text-sub text-paragraph-xs mt-1 leading-4">{item.description}</p>
               </div>
+              <GoLiveIllustration id={item.id} className="shrink-0 self-center" />
               <CopyPromptButton prompt={item.prompt} onCopied={() => onPromptCopied(item.id)} className="relative" />
             </div>
           </li>
