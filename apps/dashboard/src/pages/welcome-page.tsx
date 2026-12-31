@@ -63,7 +63,12 @@ export function WelcomePage(): ReactElement {
       <>
         <PageMeta title="Get Started with Novu" />
         <DashboardLayout>
-          <motion.div className="flex flex-col gap-2.5 p-2.5" variants={pageVariants} initial="hidden" animate="show">
+          <motion.div
+            className="mx-auto flex w-full max-w-[1400px] flex-col gap-2.5 p-2.5"
+            variants={pageVariants}
+            initial="hidden"
+            animate="show"
+          >
             <motion.div variants={sectionVariants}>
               <WelcomeHeading subtitle="Let's get you to Production." />
             </motion.div>
