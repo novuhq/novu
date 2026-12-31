@@ -12,8 +12,8 @@ export const SubscriberListBlank = () => {
     <div className="mt-[100px] flex h-full w-full flex-col items-center justify-center gap-6">
       <AddSubscriberIllustration />
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="text-fg-subtle text-label-md block font-medium">No subscribers yet</span>
-        <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
+        <span className="text-fg-subtle text-label-large-plus block">No subscribers yet</span>
+        <p className="text-fg-muted text-paragraph-medium max-w-[60ch]">
           A subscriber represents a notification recipient. Subscribers are created automatically while triggering a
           workflow or can be imported via the API.
         </p>

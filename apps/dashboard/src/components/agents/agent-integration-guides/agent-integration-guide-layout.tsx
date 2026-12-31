@@ -68,21 +68,21 @@ export function AgentIntegrationGuideHeader({
               providerDisplayName={providerDisplayName}
               className="size-4 shrink-0"
             />
-            <span className="text-fg-base text-label-sm font-medium leading-5">{providerDisplayName}</span>
+            <span className="text-fg-base text-label-medium-plus leading-5">{providerDisplayName}</span>
           </div>
           {isConnected ? (
             <span className="bg-success-lighter flex items-center gap-1 rounded-md px-1 py-0.5">
               <span className="flex size-4 items-center justify-center rounded-full bg-success-lighter">
                 <span className="bg-success-base size-1.5 rounded-full" />
               </span>
-              <span className="text-success-base text-label-xs font-medium leading-4">Connected</span>
+              <span className="text-success-base text-label-xsmall-plus leading-4">Connected</span>
             </span>
           ) : (
             <span className="bg-error-lighter flex items-center gap-1 rounded-md px-1 py-0.5">
               <span className="bg-error-lighter flex size-4 items-center justify-center rounded-full">
                 <span className="bg-error-base size-1.5 rounded-full" />
               </span>
-              <span className="text-error-base text-label-xs font-medium leading-4">Action needed</span>
+              <span className="text-error-base text-label-xsmall-plus leading-4">Action needed</span>
             </span>
           )}
         </div>
@@ -180,9 +180,9 @@ export function AgentIntegrationGuideLayout({
       ) : null}
 
       <section className="flex flex-col gap-4">
-        <h3 className="text-fg-subtle text-[11px] font-medium uppercase leading-4 tracking-wider">Agent metadata</h3>
+        <h3 className="text-fg-subtle text-label-2xsmall-plus uppercase leading-4 tracking-wider">Agent metadata</h3>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={webhookUrlId} className="text-fg-subtle text-label-xs font-medium leading-5">
+          <label htmlFor={webhookUrlId} className="text-fg-subtle text-label-xsmall-plus leading-5">
             Webhook URL
           </label>
           <div className="border-base bg-base flex h-7 w-full max-w-[500px] items-center overflow-hidden rounded-md border shadow-xs">

@@ -208,7 +208,7 @@ function StoppedNote({ onResume }: { onResume?: () => void }) {
             type="button"
             variant="black"
             size="sm"
-            className="text-label-xs"
+            className="text-label-xsmall-plus"
             trailingIcon={RiPlayLine}
             onClick={onResume}
           >

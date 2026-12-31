@@ -360,7 +360,7 @@ const AssistantMessage: FC = () => {
     >
       <div
         data-slot="aui_assistant-message-content"
-        className="text-paragraph-sm text-fg-base px-2 leading-5 wrap-break-word"
+        className="text-paragraph-medium text-fg-base px-2 leading-5 wrap-break-word"
       >
         <MessagePrimitive.GroupedParts groupBy={groupBy}>
           {({ part, children }) => {
@@ -466,7 +466,7 @@ const UserMessage: FC = () => {
       data-role="user"
     >
       <div className="relative col-start-2 min-w-0">
-        <div className="bg-subtle text-paragraph-sm text-fg-base rounded-xl px-4 py-2 leading-5 wrap-break-word empty:hidden">
+        <div className="bg-subtle text-paragraph-medium text-fg-base rounded-xl px-4 py-2 leading-5 wrap-break-word empty:hidden">
           <MessagePrimitive.Parts />
         </div>
       </div>

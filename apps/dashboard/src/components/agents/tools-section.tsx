@@ -102,14 +102,14 @@ export function ToolsSection({ agent }: ToolsSectionProps) {
           Tools &amp; capabilities
         </span>
         <div className="flex items-center gap-2">
-          <span className="text-fg-muted text-label-xs font-normal truncate">Managed externally</span>
-          <span className="text-fg-muted text-label-xs">·</span>
+          <span className="text-fg-muted text-label-xsmall truncate">Managed externally</span>
+          <span className="text-fg-muted text-label-xsmall-plus">·</span>
           {consoleUrl ? (
             <a
               href={consoleUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 rounded-lg p-0 text-label-xs font-medium transition-colors truncate"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 rounded-lg p-0 text-label-xsmall-plus transition-colors truncate"
             >
               View in Claude
               <RiArrowRightUpLine className="size-4" />
@@ -128,7 +128,7 @@ export function ToolsSection({ agent }: ToolsSectionProps) {
             ))}
           </div>
         ) : configQuery.isError ? (
-          <div className="text-fg-muted text-label-xs p-3">Could not load tools. Try again later.</div>
+          <div className="text-fg-muted text-label-xsmall-plus p-3">Could not load tools. Try again later.</div>
         ) : (
           <ul className="flex flex-col">
             {CLAUDE_BUILTIN_TOOLS.map((tool) => {
@@ -143,9 +143,9 @@ export function ToolsSection({ agent }: ToolsSectionProps) {
                     aria-label={`${isOn ? 'Disable' : 'Enable'} ${tool.name}`}
                   />
                   <div className="flex min-w-0 flex-col">
-                    <span className="text-fg-subtle text-label-sm truncate font-medium">{tool.name}</span>
+                    <span className="text-fg-subtle text-label-medium-plus truncate">{tool.name}</span>
                     {tool.description ? (
-                      <span className="text-fg-muted text-label-xs truncate">{tool.description}</span>
+                      <span className="text-fg-muted text-label-xsmall-plus truncate">{tool.description}</span>
                     ) : null}
                   </div>
                 </li>
@@ -163,9 +163,9 @@ export function ToolsSection({ agent }: ToolsSectionProps) {
                   aria-label={`Disable ${tool.name}`}
                 />
                 <div className="flex min-w-0 flex-col">
-                  <span className="text-fg-subtle text-label-sm truncate font-medium">{tool.name}</span>
+                  <span className="text-fg-subtle text-label-medium-plus truncate">{tool.name}</span>
                   {tool.description ? (
-                    <span className="text-fg-muted text-label-xs truncate">{tool.description}</span>
+                    <span className="text-fg-muted text-label-xsmall-plus truncate">{tool.description}</span>
                   ) : null}
                 </div>
               </li>

@@ -10,7 +10,7 @@ export function SlackBlockKitBuilderHint({ override }: SlackBlockKitBuilderHintP
   const href = buildSlackBlockKitBuilderUrl(override);
 
   return (
-    <Hint className="text-label-xs">
+    <Hint className="text-label-xsmall-plus">
       <HintIcon as={RiInformation2Line} aria-hidden />
       <span className="min-w-0 flex-1">
         Design and preview your message using Slack&apos;s native block editor.{' '}

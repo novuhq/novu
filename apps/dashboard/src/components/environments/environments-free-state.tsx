@@ -39,8 +39,8 @@ export function FreeTierState() {
             <div className="mb-[50px]">
               <EmptyStateSvg />
             </div>
-            <h2 className="text-neutral-900 text-label-md">Manage Your Environments</h2>
-            <p className="text-fg-muted text-label-xs mb-3 max-w-[300px]">
+            <h2 className="text-neutral-900 text-label-large-plus">Manage Your Environments</h2>
+            <p className="text-fg-muted text-label-xsmall-plus mb-3 max-w-[300px]">
               Create additional environments to test, stage, or experiment without affecting your live systems.
             </p>
           </div>
@@ -89,7 +89,7 @@ export function FreeTierState() {
         </div>
 
         <div className="flex flex-col items-center gap-1">
-          <p className="text-fg-muted text-label-xs mb-3 text-center">
+          <p className="text-fg-muted text-label-xsmall-plus mb-3 text-center">
             {tierLabel
               ? `To create additional custom environments, upgrade to the ${tierLabel} plan.`
               : 'To create additional custom environments, upgrade your plan.'}

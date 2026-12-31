@@ -79,7 +79,9 @@ function getSuggestionCopy(suggestion: TierSuggestion): SuggestionCopy {
         cardTitle: 'Eligible for volume pricing',
         bannerTitle: 'Your usage qualifies for volume pricing',
         cardCost: (
-          <span className="text-label-xs text-neutral-500">up to {formatCompactUsd(suggestion.monthlyCost)}</span>
+          <span className="text-label-xsmall-plus text-neutral-500">
+            up to {formatCompactUsd(suggestion.monthlyCost)}
+          </span>
         ),
       };
     default: {
@@ -120,7 +122,7 @@ function PlanLine({ copy, cost }: PlanLineProps) {
         →
       </span>
       <PlanBadge plan={copy.to} />
-      {copy.toPrice && <span className="text-label-xs text-primary-base">{copy.toPrice}</span>}
+      {copy.toPrice && <span className="text-label-xsmall-plus text-primary-base">{copy.toPrice}</span>}
     </div>
   );
 }
@@ -135,7 +137,7 @@ function SuggestionSparkle({ layout }: { layout: TierSuggestionLayout }) {
   );
 }
 
-const TITLE_CLASS_NAME = 'text-fg-base text-[13px] font-medium leading-[18px]';
+const TITLE_CLASS_NAME = 'text-fg-base text-label-small-plus leading-[18px]';
 
 type SuggestionShellProps = {
   layout: TierSuggestionLayout;
@@ -275,7 +277,9 @@ export function TierSuggestionBanner({
           <PlanLine
             copy={copy}
             cost={
-              <span className="text-label-xs text-neutral-500">{formatCompactUsd(suggestion.monthlyCost)} so far</span>
+              <span className="text-label-xsmall-plus text-neutral-500">
+                {formatCompactUsd(suggestion.monthlyCost)} so far
+              </span>
             }
           />
         </div>
@@ -283,7 +287,7 @@ export function TierSuggestionBanner({
           <LinkButton
             variant="modifiable"
             size="sm"
-            className="text-label-xs text-fg-muted hover:text-fg-subtle"
+            className="text-label-xsmall-plus text-fg-muted hover:text-fg-subtle"
             onClick={onComparePlans}
           >
             Compare plans

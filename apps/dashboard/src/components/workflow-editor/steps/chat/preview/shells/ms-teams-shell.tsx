@@ -37,14 +37,14 @@ function MsTeamsPreviewFrame({ children, variant = 'default' }: MsTeamsPreviewFr
         <div className="flex min-w-0 flex-1 flex-col gap-1 max-w-[448px]">
           <div className="flex items-baseline gap-1.5">
             <span className="text-[13px] font-semibold leading-4 text-[#616161]">Novu</span>
-            <span className="text-[12px] font-normal leading-4 text-[#616161]">10:50</span>
+            <span className="text-label-xsmall leading-4 text-[#616161]">10:50</span>
           </div>
           <div className="border-base w-full rounded-lg border p-3 text-[#242424] bg-[#fafafa]">{children}</div>
         </div>
       </div>
       {variant === 'default' && (
         <div className="border-base bg-[#f0f0f0] flex w-[calc(100%-2.25rem)] items-center justify-between gap-2 rounded-lg border px-3 py-2 opacity-70 mt-4 ml-9">
-          <span className="text-[13px] font-normal leading-5 text-[#a19f9d]">Type a message</span>
+          <span className="text-label-small leading-5 text-[#a19f9d]">Type a message</span>
           <RiSendPlane2Fill className="size-4 shrink-0 text-[#c8c6c4]" />
         </div>
       )}

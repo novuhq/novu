@@ -29,8 +29,8 @@ export function CopilotEmptyHero({ title, body }: { title: string; body: string 
         <BroomSparkle className="size-[22px]" />
       </div>
       <div className="relative flex w-full flex-col gap-1">
-        <div className="text-label-md text-fg-base">{title}</div>
-        <p className="text-label-xs text-fg-muted">{body}</p>
+        <div className="text-label-large-plus text-fg-base">{title}</div>
+        <p className="text-label-xsmall-plus text-fg-muted">{body}</p>
       </div>
     </div>
   );

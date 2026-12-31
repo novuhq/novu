@@ -12,7 +12,7 @@ export function SectionHeader({ label, tooltip, rightSlot }: SectionHeaderProps)
   return (
     <div className="flex items-center gap-px px-1 py-1">
       <div className="flex min-w-0 flex-1 items-center gap-1">
-        <span className="text-fg-subtle text-xs font-medium">{label}</span>
+        <span className="text-fg-subtle text-label-xsmall-plus">{label}</span>
         {tooltip && (
           <Tooltip>
             <TooltipTrigger asChild>

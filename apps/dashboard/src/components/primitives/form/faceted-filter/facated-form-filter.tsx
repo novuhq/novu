@@ -53,7 +53,7 @@ export function LockedFilter({
         >
           <div className="flex items-center gap-1">
             <RiLockLine className="text-fg-disabled h-4 w-4" aria-hidden />
-            <span className="text-fg-disabled text-xs font-normal">{title}</span>
+            <span className="text-fg-disabled text-label-xsmall font-normal">{title}</span>
           </div>
         </Button>
       </TooltipTrigger>
@@ -257,7 +257,9 @@ export function FacetedFormFilter({
             {Icon && <Icon className="h-4 w-4 text-fg-subtle" />}
             {isEmpty && !hidePlusIcon && <PlusCircle className="h-4 w-4 text-fg-disabled" />}
             {(isEmpty || !hideTitle) && (
-              <span className={cn('text-xs font-normal', isEmpty ? 'text-fg-muted' : 'text-fg-subtle')}>{title}</span>
+              <span className={cn('text-label-xsmall font-normal', isEmpty ? 'text-fg-muted' : 'text-fg-subtle')}>
+                {title}
+              </span>
             )}
             {!isEmpty && renderTriggerContent()}
             {trailingNode}

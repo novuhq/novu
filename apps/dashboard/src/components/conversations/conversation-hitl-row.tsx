@@ -115,7 +115,7 @@ export function HitlTimelineRow({ activity, formatTimestamp }: HitlTimelineRowPr
     <div className="flex flex-col py-0.5 pl-[11px]">
       <div className="flex items-center gap-1 overflow-hidden">
         <HitlStatusIcon isDenied={isDenied} isPositive={isPositive} />
-        <span className="text-fg-subtle text-label-xs min-w-0 truncate font-medium">
+        <span className="text-fg-subtle text-label-xsmall-plus min-w-0 truncate">
           <HiddenTextParts parts={label} />
         </span>
         <span className="text-fg-muted font-code shrink-0 text-[11px] leading-normal">•</span>

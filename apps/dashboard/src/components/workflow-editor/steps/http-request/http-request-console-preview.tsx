@@ -41,7 +41,7 @@ function BrowserShell({
         <TrafficLights />
         <div className="absolute left-1/2 flex -translate-x-1/2 items-center gap-1">
           <RiGlobalLine className="size-[14px] text-fg-subtle" />
-          <span className="font-medium text-[12px] leading-4 text-fg-subtle">Console</span>
+          <span className="text-label-xsmall-plus leading-4 text-fg-subtle">Console</span>
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
@@ -192,7 +192,7 @@ function ResponsePanel({ result, stepName }: { result: TestHttpEndpointResponse;
       <div className="overflow-clip rounded-bl-lg rounded-br-lg rounded-tl-[4px] rounded-tr-[4px] border border-base">
         <div className="flex items-center justify-between border-b border-base bg-subtle px-2 py-1.5 shadow-[0px_1px_0px_0px_#d2d2d2]">
           <div className="flex items-center gap-1">
-            <span className="font-medium text-xs leading-4" style={{ color: statusColor }}>
+            <span className="text-label-xsmall-plus leading-4" style={{ color: statusColor }}>
               {result.statusCode} {statusText}
             </span>
             <div className="flex items-center rounded px-1 py-0.5" style={{ backgroundColor: badgeBg }}>
@@ -349,7 +349,7 @@ function PreTestState({ novuSignature, onTest }: { novuSignature?: string; onTes
             ) : (
               <RiPlayCircleLine className="size-3.5" />
             )}
-            <span className="font-medium text-xs leading-4">{isTestPending ? 'Testing...' : 'Test endpoint'}</span>
+            <span className="text-label-xsmall-plus leading-4">{isTestPending ? 'Testing...' : 'Test endpoint'}</span>
           </button>
           <CopyButton
             valueToCopy={curlString}
@@ -467,7 +467,7 @@ function ErrorState({
         <div className="overflow-clip rounded-bl-lg rounded-br-lg rounded-tl-[4px] rounded-tr-[4px] border border-base">
           <div className="flex items-center justify-between border-b border-base bg-subtle px-2 py-1.5 shadow-[0px_1px_0px_0px_#d2d2d2]">
             <div className="flex items-center gap-1">
-              <span className="font-medium text-xs leading-4 text-[#fb3748]">
+              <span className="text-label-xsmall-plus leading-4 text-[#fb3748]">
                 {statusCode} {statusText}
               </span>
               <div className="flex items-center rounded px-1 py-0.5 bg-[rgba(251,55,72,0.1)]">

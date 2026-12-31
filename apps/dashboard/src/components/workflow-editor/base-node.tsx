@@ -44,7 +44,9 @@ export const NodeIcon = ({ children, variant, className }: NodeIconProps) => {
 
 export const NodeName = ({ children }: { children: ReactNode }) => {
   return (
-    <span className="text-fg-base overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium">{children}</span>
+    <span className="text-fg-base overflow-hidden text-ellipsis whitespace-nowrap text-label-medium-plus">
+      {children}
+    </span>
   );
 };
 
@@ -94,7 +96,7 @@ export const NodeBody = ({
     <HoverCard openDelay={300}>
       <HoverCardTrigger asChild>
         <div className="bg-neutral-alpha-50 hover-trigger pointer-events-auto relative flex items-center rounded-lg px-1 py-2">
-          <span className="text-fg-muted overflow-hidden text-ellipsis text-nowrap text-sm font-medium">
+          <span className="text-fg-muted overflow-hidden text-ellipsis text-nowrap text-label-medium-plus">
             {children}
           </span>
           <span className="to-bg-base/90 absolute left-0 top-0 h-full w-full rounded-b-[calc(var(--radius)-1px)] bg-linear-to-r from-[rgba(255,255,255,0.00)] from-70% to-95%" />
@@ -131,7 +133,7 @@ export const NodeError = ({ children }: { children: ReactNode }) => {
       <PopoverPortal>
         <PopoverContent className="flex min-w-min max-w-[200px] rounded-xl p-2" side="right">
           <PopoverArrow />
-          <span className="text-fg-error text-xs font-normal">{children}</span>
+          <span className="text-fg-error text-label-xsmall">{children}</span>
         </PopoverContent>
       </PopoverPortal>
     </Popover>
@@ -400,7 +402,7 @@ export const Node = (props: BaseNodeProps) => {
         )}
         {pill && (
           <div
-            className="border-neutral-alpha-200 text-fg-subtle absolute left-0 top-0 flex -translate-y-full items-center gap-1 rounded-t-lg border border-b-0 bg-neutral-50 px-1.5 py-0.5 text-xs font-medium"
+            className="border-neutral-alpha-200 text-fg-subtle absolute left-0 top-0 flex -translate-y-full items-center gap-1 rounded-t-lg border border-b-0 bg-neutral-50 px-1.5 py-0.5 text-label-xsmall-plus"
             onClick={onPillClick}
           >
             {pill}

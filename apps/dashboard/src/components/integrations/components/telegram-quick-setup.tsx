@@ -89,7 +89,7 @@ export function TelegramQuickSetup({
               )}
               <div className="flex flex-col gap-3">
                 <RiClipboardLine className="text-fg-subtle size-5" />
-                <div className="text-label-xs flex flex-col gap-1">
+                <div className="text-label-xsmall-plus flex flex-col gap-1">
                   <p className="text-fg-base">Paste the full message below</p>
                   <p className="text-fg-subtle">
                     Copy the full confirmation message from BotFather and paste it here — the token is set
@@ -130,7 +130,7 @@ function BotTokenField({
 
         return (
           <FormItem className="flex flex-col gap-1">
-            <label htmlFor={inputId} className="text-label-xs text-fg-subtle">
+            <label htmlFor={inputId} className="text-label-xsmall-plus text-fg-subtle">
               Bot token <span className="text-primary-base">*</span>
             </label>
             <SecretInput
@@ -180,15 +180,15 @@ function PhoneSetup({ environment }: { environment?: IEnvironment }) {
     <div className="flex items-start gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <p className="text-label-xs text-fg-base flex items-center gap-1">
+          <p className="text-label-xsmall-plus text-fg-base flex items-center gap-1">
             <RiPhoneFindLine className="size-4" />
             Setup from your phone
           </p>
-          <p className="text-label-xs text-fg-muted">
+          <p className="text-label-xsmall-plus text-fg-muted">
             Scan or open the link, then paste the full BotFather message. Refreshes every 5 minutes.
           </p>
           {linkQuery.isError && (
-            <p className="text-label-xs text-error-base">Couldn’t generate a setup link. Try refreshing.</p>
+            <p className="text-label-xsmall-plus text-error-base">Couldn’t generate a setup link. Try refreshing.</p>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -282,7 +282,7 @@ function OrDivider() {
   return (
     <div className="flex items-center gap-2.5">
       <span className="bg-border-base h-px flex-1" />
-      <span className="text-fg-muted text-[11px] font-medium uppercase leading-3 tracking-[0.22px]">Or paste it</span>
+      <span className="text-fg-muted text-label-2xsmall-plus uppercase leading-3 tracking-[0.22px]">Or paste it</span>
       <span className="bg-border-base h-px flex-1" />
     </div>
   );

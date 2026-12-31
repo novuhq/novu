@@ -79,7 +79,7 @@ export function AddNodeEdge({
             data-droppable-edge-id={id}
           >
             <RiInsertRowTop className="size-3.5 text-fg-muted" />
-            <span className="text-label-xs text-fg-muted">Drop here</span>
+            <span className="text-label-xsmall-plus text-fg-muted">Drop here</span>
           </div>
           <div
             style={{

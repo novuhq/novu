@@ -41,7 +41,7 @@ class OverriddenKeyChipWidget extends WidgetType {
   toDOM() {
     const chip = document.createElement('span');
     chip.className =
-      'cm-overridden-key-chip bg-feature-lighter text-feature text-label-2xs pointer-events-none absolute right-0 top-1/2 inline-flex -translate-y-1/2 select-none items-center gap-1 rounded px-1.5 py-0.5 font-sans';
+      'cm-overridden-key-chip bg-feature-lighter text-feature text-[10px] leading-3.5 font-medium pointer-events-none absolute right-0 top-1/2 inline-flex -translate-y-1/2 select-none items-center gap-1 rounded px-1.5 py-0.5 font-sans';
     chip.setAttribute('aria-label', this.label);
 
     const text = document.createElement('span');

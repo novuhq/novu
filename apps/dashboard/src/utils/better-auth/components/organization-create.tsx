@@ -55,12 +55,12 @@ function OrganizationItem({
       className="group flex w-full items-center gap-3 rounded-lg border border-neutral-200 bg-white p-4 text-left transition-all hover:border-neutral-300 hover:shadow-sm disabled:opacity-50"
     >
       <Avatar className="h-10 w-10">
-        <AvatarFallback className="bg-primary-base text-fg-on-color text-sm font-medium">
+        <AvatarFallback className="bg-primary-base text-fg-on-color text-label-medium-plus font-medium">
           {getOrganizationInitials(organization.name)}
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-fg-base">{organization.name}</p>
+        <p className="truncate text-label-medium-plus text-fg-base">{organization.name}</p>
       </div>
       {isSelecting ? (
         <RiLoader4Line className="size-5 shrink-0 animate-spin text-fg-subtle" />
@@ -108,7 +108,7 @@ function CreateOrganizationForm({ onSuccess }: { onSuccess: () => void }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor={orgNameId} className="mb-1.5 block text-xs font-medium text-neutral-700">
+        <label htmlFor={orgNameId} className="mb-1.5 block text-label-xsmall-plus text-neutral-700">
           Organization name
         </label>
         <Input

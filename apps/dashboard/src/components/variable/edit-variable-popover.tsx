@@ -221,7 +221,7 @@ export const EditVariablePopover = ({
           <div className="bg-subtle border-b border-b-neutral-100">
             <div className="flex flex-row items-center justify-between space-y-0 px-1.5 py-1">
               <div className="flex w-full items-center justify-between gap-1">
-                <span className="text-subheading-2xs text-fg-muted">CONFIGURE VARIABLE</span>
+                <span className="text-label-2xsmall-plus text-fg-muted">CONFIGURE VARIABLE</span>
                 <Button variant="secondary" mode="ghost" className="h-5 p-1" onClick={onDeleteClick}>
                   <RiDeleteBin2Line className="size-3.5 text-fg-muted" />
                 </Button>
@@ -234,12 +234,12 @@ export const EditVariablePopover = ({
                 <FormControl>
                   <div className="grid">
                     <div className="mb-1 flex w-full flex-row items-center justify-between gap-1">
-                      <label className="text-fg-subtle text-label-xs items-start">Variable</label>
+                      <label className="text-fg-subtle text-label-xsmall-plus items-start">Variable</label>
                       {showManageSchemaButton && (
                         <LinkButton
                           variant="gray"
                           size="sm"
-                          className="text-label-2xs text-xs"
+                          className="text-xs"
                           leadingIcon={RiListView}
                           onClick={handleManageSchema}
                         >
@@ -274,13 +274,13 @@ export const EditVariablePopover = ({
                     )}
 
                     {validation.hasError && showAddToSchemaButton && (
-                      <FormMessagePure hasError={true} className="text-label-2xs mb-0.5 mt-0.5">
+                      <FormMessagePure hasError={true} className="text-[10px] leading-3.5 font-medium mb-0.5 mt-0.5">
                         <RiErrorWarningLine className="h-3 w-3" />
                         Variable missing from Schema{' '}
                         <LinkButton
                           variant="modifiable"
                           size="sm"
-                          className="text-label-2xs"
+                          className="text-[10px] leading-3.5 font-medium"
                           onClick={handleAddToSchema}
                         >
                           <span className="underline"> Add to schema ↗</span>
@@ -313,13 +313,13 @@ export const EditVariablePopover = ({
               )}
 
               {showVariableTypeInput && isPayloadSchemaEnabled && (
-                <div className="text-label-2xs text-fg-muted items-center gap-1.5 px-1 py-0.5 font-medium">
+                <div className="text-[10px] leading-3.5 text-fg-muted items-center gap-1.5 px-1 py-0.5 font-medium">
                   💡 <b className="text-fg-subtle font-medium">Tip:</b> Edit variable type, mark as required field, and
                   add validation via{' '}
                   <LinkButton
                     variant="gray"
                     size="sm"
-                    className="text-fg-subtle text-label-2xs font-medium"
+                    className="text-fg-subtle text-[10px] leading-3.5 font-medium"
                     onClick={handleManageSchema}
                     trailingIcon={RiArrowRightUpLine}
                   >
@@ -335,14 +335,14 @@ export const EditVariablePopover = ({
               <FormItem>
                 <FormControl>
                   <div className="">
-                    <label className="text-fg-subtle text-label-xs mb-1 flex items-center gap-1">
+                    <label className="text-fg-subtle text-label-xsmall-plus mb-1 flex items-center gap-1">
                       LiquidJS Filters
                       <Tooltip>
                         <TooltipTrigger className="relative cursor-pointer">
                           <RiQuestionLine className="text-fg-muted size-4" />
                         </TooltipTrigger>
                         <TooltipContent side="top" className="max-w-xs">
-                          <p className="text-label-xs">
+                          <p className="text-label-xsmall-plus">
                             LiquidJS filters modify the variable output in sequence, with each filter using the previous
                             one's result. Reorder them by dragging and dropping.
                           </p>

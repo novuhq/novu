@@ -92,7 +92,7 @@ function ResultCardShell({ title, meta, children }: { title: string; meta?: stri
       className="flex shrink-0 flex-col overflow-hidden rounded-lg border border-base bg-base shadow-xs"
     >
       <header className="flex items-center gap-2 border-b border-neutral-100 bg-subtle px-3 py-2">
-        <p title={title} className="min-w-0 flex-1 truncate text-xs font-medium leading-4 text-fg-base">
+        <p title={title} className="min-w-0 flex-1 truncate text-label-xsmall-plus leading-4 text-fg-base">
           {title}
         </p>
         {meta && <span className="shrink-0 text-xs leading-4 text-fg-muted">{meta}</span>}
@@ -115,7 +115,7 @@ function ListRow({ item, actions }: { item: CopilotResultListItem; actions: Resu
   const content = (
     <>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-xs font-medium leading-4 text-fg-base">{item.title}</span>
+        <span className="truncate text-label-xsmall-plus leading-4 text-fg-base">{item.title}</span>
         {item.description && <span className="truncate text-xs leading-4 text-fg-muted">{item.description}</span>}
       </span>
       {item.status && <StatusBadge status={item.status} />}
@@ -238,7 +238,7 @@ function ChecklistCard({ card }: { card: CopilotResultChecklistCard }) {
             <li key={`${item.label}:${index}`} className="flex items-start gap-2 py-2 pl-3 pr-2.5">
               <Icon className={cn('mt-px size-3.5 shrink-0', status.className)} aria-label={status.label} />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-xs font-medium leading-4 text-fg-base">{item.label}</span>
+                <span className="text-label-xsmall-plus leading-4 text-fg-base">{item.label}</span>
                 {item.description && <span className="text-xs leading-4 text-fg-muted">{item.description}</span>}
               </span>
               {item.fix && <FixButton fix={item.fix} actions={actions} />}

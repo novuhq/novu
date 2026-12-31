@@ -133,7 +133,7 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
     return (
       <div
         className={cn(
-          'bg-subtle border-base text-fg-subtle flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-label-xs',
+          'bg-subtle border-base text-fg-subtle flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-label-xsmall-plus',
           className
         )}
       >
@@ -147,7 +147,7 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
     return (
       <div
         className={cn(
-          'bg-base border-base shadow-xs flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-label-xs',
+          'bg-base border-base shadow-xs flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-label-xsmall-plus',
           className
         )}
       >
@@ -166,7 +166,7 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
             type="button"
             disabled={disabled}
             className={cn(
-              'bg-base border-base shadow-xs flex h-7 w-full items-center gap-1.5 overflow-hidden rounded-md border px-2 text-left text-label-xs transition-colors',
+              'bg-base border-base shadow-xs flex h-7 w-full items-center gap-1.5 overflow-hidden rounded-md border px-2 text-left text-label-xsmall-plus transition-colors',
               'hover:border-base focus-visible:ring-border-base/50 focus-visible:ring-[3px] focus-visible:outline-hidden',
               disabled && 'cursor-not-allowed opacity-50',
               isUnavailable && 'text-warning-base',
@@ -197,7 +197,7 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
             />
             <CommandList ref={listRef}>
               {listQuery.isLoading ? (
-                <div className="text-fg-muted flex items-center justify-center gap-2 py-6 text-label-xs">
+                <div className="text-fg-muted flex items-center justify-center gap-2 py-6 text-label-xsmall-plus">
                   <RiLoader4Line className="size-4 animate-spin" />
                   Loading agents…
                 </div>
@@ -232,7 +232,7 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
                     <div className="border-neutral-100 border-t p-1">
                       <button
                         type="button"
-                        className="text-fg-subtle hover:bg-subtle flex w-full items-center justify-center rounded px-2 py-1.5 text-label-xs font-medium disabled:opacity-50"
+                        className="text-fg-subtle hover:bg-subtle flex w-full items-center justify-center rounded px-2 py-1.5 text-label-xsmall-plus disabled:opacity-50"
                         disabled={listQuery.isFetchingNextPage}
                         onClick={() => listQuery.fetchNextPage()}
                       >

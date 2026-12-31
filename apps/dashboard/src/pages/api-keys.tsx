@@ -116,7 +116,7 @@ export function ApiKeysPage() {
             <Card className="w-full overflow-hidden shadow-none">
               <CardHeader>
                 {'<Inbox />'}
-                <p className="text-neutral-500 mt-1 text-xs font-normal">
+                <p className="text-neutral-500 mt-1 text-label-xsmall">
                   {'Use the public application identifier in Novu <Inbox />. '}
                   <ExternalLink href="https://docs.novu.co/platform/inbox/overview" className="text-neutral-500">
                     Learn more
@@ -138,7 +138,7 @@ export function ApiKeysPage() {
             <Card className="w-full overflow-hidden shadow-none">
               <CardHeader>
                 Secret Keys
-                <p className="text-neutral-500 mt-1 text-xs font-normal">
+                <p className="text-neutral-500 mt-1 text-label-xsmall">
                   {'Use the secret key to authenticate your SDK requests. Keep it secure and never share it publicly. '}
                   <ExternalLink href="https://docs.novu.co/platform/sdks/overview" className="text-neutral-500">
                     Learn more
@@ -216,7 +216,7 @@ export function ApiKeysPage() {
             <Card className="w-full overflow-hidden shadow-none">
               <CardHeader>
                 API URLs
-                <p className="text-neutral-500 mt-1 text-xs font-normal">
+                <p className="text-neutral-500 mt-1 text-label-xsmall">
                   {IS_SELF_HOSTED
                     ? 'API and WebSocket endpoints for your self-hosted Novu instance. '
                     : `API and WebSocket URLs for Novu Cloud in the ${region} region. `}

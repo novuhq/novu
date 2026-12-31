@@ -211,7 +211,7 @@ export const CreateTopicForm = (props: CreateTopicFormProps) => {
               </span>
               <Link
                 to="https://docs.novu.co/platform/concepts/topics"
-                className="text-xs font-medium text-fg-subtle underline"
+                className="text-label-xsmall-plus text-fg-subtle underline"
                 target="_blank"
               >
                 Learn more

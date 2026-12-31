@@ -124,7 +124,7 @@ export function StepEditorModeToggle() {
           )}
         >
           <DraftingCompass className="size-3" />
-          <span className="text-code-xs">EDITOR</span>
+          <span className="text-code-label-xsmall-plus">EDITOR</span>
         </button>
 
         <Switch
@@ -146,7 +146,7 @@ export function StepEditorModeToggle() {
                 className="flex cursor-not-allowed items-center gap-0.5 rounded border border-neutral-100 bg-subtle px-1 py-0.5 text-fg-subtle opacity-60"
               >
                 <FileCode2 className="size-3" />
-                <span className="text-code-xs">CUSTOM CODE</span>
+                <span className="text-code-label-xsmall-plus">CUSTOM CODE</span>
                 <Badge variant="lighter" color="purple" size="sm">
                   New
                 </Badge>
@@ -167,7 +167,7 @@ export function StepEditorModeToggle() {
                 )}
               >
                 <FileCode2 className="size-3" />
-                <span className="text-code-xs">CUSTOM CODE</span>
+                <span className="text-code-label-xsmall-plus">CUSTOM CODE</span>
                 <span className=" ml-1 mr-0.5 inline-flex shrink-0 items-center">
                   <span aria-hidden className="size-1 rounded-full bg-purple-500/35 ring-1 ring-purple-alpha-10" />
                   <span className="sr-only">New</span>
@@ -182,13 +182,13 @@ export function StepEditorModeToggle() {
             >
               <div className="flex items-center gap-1.5 border-b border-neutral-100 bg-subtle px-2 py-1.5">
                 <FileCode2 className="size-3 shrink-0 text-fg-base" />
-                <span className="text-label-xs text-fg-base">Manage this step in your code</span>
+                <span className="text-label-xsmall-plus text-fg-base">Manage this step in your code</span>
                 <Badge variant="lighter" color="gray" size="sm">
                   BETA
                 </Badge>
               </div>
               <div className="flex flex-col gap-3 px-2 py-2">
-                <p className="text-paragraph-xs text-fg-subtle">
+                <p className="text-paragraph-xsmall text-fg-subtle">
                   Write and deploy this step as a serverless function from your repository.
                 </p>
                 <ul className="flex flex-col gap-1.5">
@@ -209,7 +209,7 @@ export function StepEditorModeToggle() {
                   ).map(({ label, detail }) => (
                     <li key={label} className="flex items-center gap-1">
                       <Check className="size-3 shrink-0 text-fg-subtle" />
-                      <span className="text-paragraph-xs">
+                      <span className="text-paragraph-xsmall">
                         <span className="font-medium text-fg-base">{label}:</span>
                         <span className="text-fg-subtle"> {detail}</span>
                       </span>
@@ -220,13 +220,13 @@ export function StepEditorModeToggle() {
               <div className="flex items-center justify-between border-t border-neutral-100 bg-subtle px-2 py-1.5">
                 <div className="flex items-center gap-1">
                   <Check className="size-3 shrink-0 text-fg-muted" />
-                  <span className="text-paragraph-xs text-fg-muted">You can switch back anytime</span>
+                  <span className="text-paragraph-xsmall text-fg-muted">You can switch back anytime</span>
                 </div>
                 <a
                   href="https://docs.novu.co/platform/workflow/add-and-configure-steps/code-steps"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-0.5 text-label-xs text-fg-base hover:underline"
+                  className="flex items-center gap-0.5 text-label-xsmall-plus text-fg-base hover:underline"
                 >
                   Learn more
                   <ArrowRight className="size-3" />

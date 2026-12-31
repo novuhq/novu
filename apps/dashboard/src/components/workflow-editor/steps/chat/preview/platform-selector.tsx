@@ -37,7 +37,9 @@ export function PlatformSelector({ activeOption, options, onSelect }: PlatformSe
             className="border-base bg-base hover:bg-subtle flex h-full items-center gap-1 border-r pl-2 pr-1 transition-colors"
           >
             {activeOption && <PlatformIcon option={activeOption} className="size-3.5 shrink-0" />}
-            <span className="text-label-xs text-fg-subtle">{activeOption?.displayName ?? activeProviderId}</span>
+            <span className="text-label-xsmall-plus text-fg-subtle">
+              {activeOption?.displayName ?? activeProviderId}
+            </span>
             <RiExpandUpDownLine className="text-fg-subtle size-3" />
           </button>
         </DropdownMenuTrigger>
@@ -56,7 +58,7 @@ export function PlatformSelector({ activeOption, options, onSelect }: PlatformSe
               >
                 <span className="flex min-w-0 items-center gap-1.5">
                   <PlatformIcon option={option} className="size-4 shrink-0" />
-                  <span className="text-fg-base truncate text-xs font-medium">{option.displayName}</span>
+                  <span className="text-fg-base truncate text-label-xsmall-plus">{option.displayName}</span>
                 </span>
                 {isSelected && <RiCheckLine className="text-fg-subtle size-3.5 shrink-0" />}
               </DropdownMenuItem>

@@ -20,7 +20,7 @@ export function AuditEventSaves({
 }) {
   if (view.kind === 'not-kept') {
     return (
-      <p className="text-paragraph-xs text-fg-muted px-3.5 py-2.5">
+      <p className="text-paragraph-xsmall text-fg-muted px-3.5 py-2.5">
         This update was recorded before each save was kept, so only the net change of its {view.count} saves shows.
       </p>
     );
@@ -70,10 +70,10 @@ function SaveList({
 
         return (
           <li key={save.id}>
-            <div className="text-paragraph-xs text-fg-muted flex flex-wrap items-baseline gap-x-1.5 pl-3.5 pr-3 pt-2.5">
-              <span className="text-fg-subtle text-label-xs">Save {from + index + 1}</span>
+            <div className="text-paragraph-xsmall text-fg-muted flex flex-wrap items-baseline gap-x-1.5 pl-3.5 pr-3 pt-2.5">
+              <span className="text-fg-subtle text-label-xsmall-plus">Save {from + index + 1}</span>
               <span>·</span>
-              <span className="font-code text-label-xs tracking-[-0.24px]">
+              <span className="font-code text-label-xsmall-plus tracking-[-0.24px]">
                 {day === firstDay ? TIME.format(date) : `${day} ${TIME.format(date)}`}
               </span>
               {save.browser && (

@@ -120,7 +120,7 @@ function AgentIntegrationsCell({ agent }: { agent: AgentResponse }) {
   const integrations = agent.integrations ?? [];
 
   if (integrations.length === 0) {
-    return <span className="text-label-sm text-fg-subtle italic">-</span>;
+    return <span className="text-label-medium-plus text-fg-subtle italic">-</span>;
   }
 
   const visible = integrations.slice(0, MAX_VISIBLE_INTEGRATION_ICONS);
@@ -159,7 +159,7 @@ function AgentIntegrationsCell({ agent }: { agent: AgentResponse }) {
           );
         })}
         {overflowCount > 0 ? (
-          <span className="text-fg-muted text-label-xs ml-1.5 shrink-0 tabular-nums">+{overflowCount}</span>
+          <span className="text-fg-muted text-label-xsmall-plus ml-1.5 shrink-0 tabular-nums">+{overflowCount}</span>
         ) : null}
       </div>
     </div>
@@ -272,7 +272,7 @@ export function AgentsTable({
                     <AgentIcon agent={agent} />
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <TruncatedText
-                        className="text-fg-base block max-w-[40ch] text-label-sm leading-5 tracking-tight"
+                        className="text-fg-base block max-w-[40ch] text-label-medium-plus leading-5 tracking-tight"
                         title={agent.name}
                       >
                         {agent.name}
@@ -301,9 +301,9 @@ export function AgentsTable({
                 </AgentNavTableCell>
                 <AgentNavTableCell
                   to={agentDetailsPath}
-                  className="text-fg-subtle p-3 align-middle text-sm font-medium"
+                  className="text-fg-subtle p-3 align-middle text-label-medium-plus font-medium"
                 >
-                  <span className="text-label-sm">{formatDateSimple(agent.updatedAt)}</span>
+                  <span className="text-label-medium-plus">{formatDateSimple(agent.updatedAt)}</span>
                 </AgentNavTableCell>
                 <AgentNavTableCell className="w-1 p-3 text-right align-middle">
                   {canWrite ? (

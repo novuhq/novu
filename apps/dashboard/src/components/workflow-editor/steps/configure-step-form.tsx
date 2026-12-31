@@ -113,7 +113,8 @@ const CHANNEL_PREVIEW_STEP_TYPES = new Set<StepTypeEnum>([
   StepTypeEnum.TOOL,
 ]);
 
-const SIDEPANEL_ACTION_ROW_BASE_CLASS = 'flex h-12 w-full justify-start gap-1.5 rounded-none px-3 text-xs font-medium';
+const SIDEPANEL_ACTION_ROW_BASE_CLASS =
+  'flex h-12 w-full justify-start gap-1.5 rounded-none px-3 text-label-xsmall-plus';
 
 type ConfigureStepFormProps = {
   workflow: WorkflowResponseDto;
@@ -299,7 +300,7 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
           exit={{ opacity: 0.1 }}
           transition={{ duration: 0.1 }}
         >
-          <SidebarHeader className="flex items-center gap-2.5 border-b py-3 text-sm font-medium">
+          <SidebarHeader className="flex items-center gap-2.5 border-b py-3 text-label-medium-plus font-medium">
             <Link
               to={buildRoute(editWorkflowRoute, {
                 environmentSlug: environment.slug!,
@@ -420,7 +421,7 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                                     whileHover={!isReadOnly ? { x: 2 } : {}}
                                     whileTap={!isReadOnly ? { scale: 0.98 } : {}}
                                     className={cn(
-                                      'text-fg-subtle text-right text-label-xs transition-colors h-8 flex items-center justify-end w-full min-w-0',
+                                      'text-fg-subtle text-right text-label-xsmall-plus transition-colors h-8 flex items-center justify-end w-full min-w-0',
                                       !isReadOnly && 'hover:text-neutral-800 cursor-pointer',
                                       isReadOnly && 'cursor-default'
                                     )}
@@ -458,7 +459,7 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                             <motion.span
                               whileHover={{ x: -2 }}
                               transition={{ duration: 0.15 }}
-                              className="text-fg-subtle text-right text-label-xs"
+                              className="text-fg-subtle text-right text-label-xsmall-plus"
                             >
                               {field.value}
                             </motion.span>
@@ -515,7 +516,7 @@ export const ConfigureStepForm = (props: ConfigureStepFormProps) => {
                             </div>
                             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-20 rounded-b-lg bg-linear-to-b from-transparent via-bg-base/75 to-bg-base opacity-0 transition-opacity duration-200 peer-hover:opacity-100 peer-focus:opacity-100" />
                             <div className="pointer-events-none absolute inset-x-2 bottom-2 z-30 flex justify-center opacity-0 transition-opacity duration-200 peer-hover:opacity-100 peer-focus:opacity-100">
-                              <span className="border-neutral-alpha-200 bg-base text-fg-subtle inline-flex h-8 items-center gap-1 rounded-md border border-solid px-3 text-xs font-medium shadow-xs">
+                              <span className="border-neutral-alpha-200 bg-base text-fg-subtle inline-flex h-8 items-center gap-1 rounded-md border border-solid px-3 text-label-xsmall-plus shadow-xs">
                                 View full preview <RiArrowRightSLine className="size-3.5 shrink-0" />
                               </span>
                             </div>

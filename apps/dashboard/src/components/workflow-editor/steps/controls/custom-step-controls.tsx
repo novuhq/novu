@@ -66,7 +66,7 @@ export const CustomStepControls = (props: CustomStepControlsProps) => {
             <AccordionTrigger className="flex w-full items-center justify-between text-sm">
               <div className="flex items-center gap-1">
                 <RiInputField className="text-feature size-5" />
-                <span className="text-sm font-medium">Code-defined step controls</span>
+                <span className="text-label-medium-plus">Code-defined step controls</span>
               </div>
             </AccordionTrigger>
             <AccordionContent>
@@ -82,7 +82,7 @@ export const CustomStepControls = (props: CustomStepControlsProps) => {
                       </div>
                     </div>
                     <div className="flex flex-col items-center justify-center gap-1">
-                      <p className="text-sm font-medium">No controls defined yet</p>
+                      <p className="text-label-medium-plus">No controls defined yet</p>
                       <span className="text-neutral-alpha-600 w-3/4 text-center text-xs">
                         Define step controls to render fields here. This lets your team collaborate and ensure changes
                         are validated in code.
@@ -161,7 +161,7 @@ export const CustomStepControls = (props: CustomStepControlsProps) => {
           <AccordionTrigger className="flex w-full items-center justify-between text-sm">
             <div className="flex items-center gap-1">
               <RiInputField className="text-feature size-5" />
-              <span className="text-sm font-medium">Code-defined step controls</span>
+              <span className="text-label-medium-plus">Code-defined step controls</span>
             </div>
           </AccordionTrigger>
 

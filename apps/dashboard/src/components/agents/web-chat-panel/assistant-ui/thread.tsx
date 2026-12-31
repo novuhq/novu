@@ -129,7 +129,7 @@ function WebChatUserMessage() {
       <div className="col-start-2 min-w-0">
         <div
           className={cn(
-            'text-paragraph-sm text-fg-base rounded-xl px-4 py-2 leading-5 wrap-break-word',
+            'text-paragraph-medium text-fg-base rounded-xl px-4 py-2 leading-5 wrap-break-word',
             failed ? 'border-error-light bg-red-alpha-10 border' : 'bg-subtle'
           )}
         >
@@ -167,7 +167,7 @@ function WebChatComposer({ autoFocus }: { autoFocus: boolean }) {
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex min-w-0 flex-1 cursor-default items-center gap-2 px-2 py-1">
-                <p className="text-label-xs text-fg-subtle min-w-0 flex-1 truncate font-medium leading-4">
+                <p className="text-label-xsmall-plus text-fg-subtle min-w-0 flex-1 truncate leading-4">
                   Talk to your agent from wherever you work
                 </p>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -208,7 +208,7 @@ function WebChatComposer({ autoFocus }: { autoFocus: boolean }) {
 
         <ComposerPrimitive.Input
           placeholder={`Message ${agentName}...`}
-          className="text-fg-base placeholder:text-fg-muted relative min-h-[60px] w-full flex-1 resize-none bg-transparent px-4 pt-3 text-[13px] font-medium leading-[1.1] outline-hidden"
+          className="text-fg-base placeholder:text-fg-muted relative min-h-[60px] w-full flex-1 resize-none bg-transparent px-4 pt-3 text-label-small-plus font-medium outline-hidden"
           rows={1}
           autoFocus={autoFocus}
           enterKeyHint="send"
@@ -222,7 +222,7 @@ function WebChatComposer({ autoFocus }: { autoFocus: boolean }) {
                 <span className="bg-fg-muted size-0.5 shrink-0 rounded-full" aria-hidden />
                 <Link
                   to={addToAppHref}
-                  className="text-label-xs text-fg-base hover:text-fg-subtle truncate font-medium leading-4"
+                  className="text-label-xsmall-plus text-fg-base hover:text-fg-subtle truncate leading-4"
                 >
                   Add web chat to your app →
                 </Link>

@@ -27,8 +27,8 @@ export function WebhooksPaywallState() {
             <div className="mb-[50px]">
               <EmptyStateSvg />
             </div>
-            <h2 className="text-neutral-900 text-label-md">Webhooks</h2>
-            <p className="text-fg-muted text-label-xs mb-3 max-w-[300px]">
+            <h2 className="text-neutral-900 text-label-large-plus">Webhooks</h2>
+            <p className="text-fg-muted text-label-xsmall-plus mb-3 max-w-[300px]">
               Get webhook events about important events in your Novu instance, including message deliveries, workflow
               updates, and subscriber changes.
             </p>
@@ -36,7 +36,7 @@ export function WebhooksPaywallState() {
         </div>
 
         <div className="flex flex-col items-center gap-1">
-          <p className="text-fg-muted text-label-xs mb-3 text-center">
+          <p className="text-fg-muted text-label-xsmall-plus mb-3 text-center">
             {tierLabel
               ? `To create webhooks, upgrade to the ${tierLabel} plan.`
               : 'To create webhooks, upgrade your plan.'}

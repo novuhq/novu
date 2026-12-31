@@ -31,7 +31,7 @@ function FieldLabel({
   info?: string;
 }) {
   return (
-    <label htmlFor={htmlFor} className="text-fg-subtle text-label-xs flex items-center gap-1 font-medium leading-5">
+    <label htmlFor={htmlFor} className="text-fg-subtle text-label-xsmall-plus flex items-center gap-1 leading-5">
       <span>{label}</span>
       {required ? <span className="text-error-base">*</span> : null}
       {info ? (
@@ -103,7 +103,7 @@ export function DetailSection({ title, action, children }: { title: string; acti
   return (
     <section className="rounded-[10px] bg-subtle flex flex-col p-1">
       <div className="flex items-center justify-between gap-2 py-2 px-1">
-        <h3 className="text-fg-muted text-code-xs font-normal uppercase tracking-wider">{title}</h3>
+        <h3 className="text-fg-muted text-code-label-xsmall uppercase tracking-wider">{title}</h3>
         {action}
       </div>
       <div className="bg-base flex flex-col gap-5 overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)] p-4">
@@ -135,7 +135,7 @@ export function SectionLinkButton({
   );
 
   const className =
-    'text-fg-subtle hover:text-fg-base text-label-xs inline-flex items-center gap-1 font-medium leading-4 transition-colors';
+    'text-fg-subtle hover:text-fg-base text-label-xsmall-plus inline-flex items-center gap-1 font-medium leading-4 transition-colors';
 
   if (href) {
     return (
@@ -237,7 +237,7 @@ export function AgentConnectedDetailsShell({
           isConnected ? 'border-l-success-base border-l-2' : 'border-l-warning-base border-l-2'
         )}
       >
-        <div className="text-fg-subtle text-label-xs flex min-w-0 items-center gap-1.5 leading-4">
+        <div className="text-fg-subtle text-label-xsmall-plus flex min-w-0 items-center gap-1.5 leading-4">
           <RiCheckLine className={cn('size-4 shrink-0', isConnected ? 'text-success-base' : 'text-warning-base')} />
           <span className="text-fg-base font-medium">{isConnected ? 'Connected' : 'Action needed'}</span>
         </div>

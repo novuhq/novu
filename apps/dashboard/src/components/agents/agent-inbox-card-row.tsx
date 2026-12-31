@@ -38,8 +38,8 @@ export function AgentInboxCardRow({ title, description, children, divider, disab
     <div className={cn('flex flex-col p-3', divider && 'border-neutral-100 border-b', disabled && 'opacity-60')}>
       <div className="flex items-start justify-between gap-6">
         <div className="flex min-w-0 max-w-[350px] flex-1 flex-col gap-1">
-          <div className="text-fg-subtle text-label-sm font-medium leading-5">{title}</div>
-          <p className="text-fg-muted text-paragraph-xs leading-4">{description}</p>
+          <div className="text-fg-subtle text-label-medium-plus leading-5">{title}</div>
+          <p className="text-fg-muted text-paragraph-xsmall leading-4">{description}</p>
         </div>
         {children != null ? <div className="flex w-[360px] shrink-0 flex-col gap-1.5">{children}</div> : null}
       </div>

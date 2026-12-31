@@ -236,7 +236,7 @@ const ConfigureActionPopover = (
       <PopoverTrigger {...rest} disabled={readOnly} />
       <PopoverContent className="max-w-72 overflow-visible" side="bottom" align="end">
         <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-2 text-sm font-medium leading-none">
+          <div className="flex items-center gap-2 text-label-medium-plus leading-none">
             <RiEdit2Line className="size-4" /> {title}
           </div>
           <Separator />

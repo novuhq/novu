@@ -95,7 +95,7 @@ function CommandFooter({ commands }: { commands: CommandType[] }) {
               <RiArrowDownLine className="size-3 text-fg-subtle" />
             </CommandMenu.FooterKeyBox>
           </div>
-          <span className="text-paragraph-xs text-fg-muted">Navigate</span>
+          <span className="text-paragraph-xsmall text-fg-muted">Navigate</span>
         </div>
         <Button variant="primary" size="2xs" mode="gradient">
           <span>{getCategoryActionLabel(selectedCommand?.category, selectedValue)}</span>
@@ -200,7 +200,7 @@ export function CommandPalette() {
             IS_AI_FEATURES_ENABLED ? 'Type a command, search or ask Novu AI...' : 'Type a command or search...'
           }
           autoFocus
-          className="text-label-md text-fg-subtle placeholder:text-fg-muted"
+          className="text-label-large-plus text-fg-subtle placeholder:text-fg-muted"
         />
         <button
           onClick={closeCommandPalette}
@@ -223,7 +223,7 @@ export function CommandPalette() {
                 <CategoryIconWrapper>
                   <RiSparklingLine />
                 </CategoryIconWrapper>
-                <span className="text-fg-subtle text-label-sm flex-1 truncate">
+                <span className="text-fg-subtle text-label-medium-plus flex-1 truncate">
                   {copilotPrompt ? `Ask Copilot "${copilotPrompt}"` : 'Ask Copilot'}
                 </span>
               </div>
@@ -250,11 +250,11 @@ export function CommandPalette() {
                 >
                   <div className="flex items-center gap-1.5 flex-1">
                     <CategoryIconWrapper>{command.icon || getDefaultIcon(command.category)}</CategoryIconWrapper>
-                    <span className="text-fg-subtle text-label-sm flex-1 truncate">{command.label}</span>
+                    <span className="text-fg-subtle text-label-medium-plus flex-1 truncate">{command.label}</span>
                   </div>
                   {command.metadata?.workflowId && (
                     <span
-                      className="text-paragraph-sm text-fg-muted ml-auto max-w-32 truncate"
+                      className="text-paragraph-medium text-fg-muted ml-auto max-w-32 truncate"
                       title={command.metadata.workflowId}
                     >
                       {command.metadata.workflowId}
@@ -277,7 +277,7 @@ export function CommandPalette() {
                 <CategoryIconWrapper>
                   <RiSparklingLine />
                 </CategoryIconWrapper>
-                <span className="text-fg-subtle text-label-sm flex-1 truncate">Ask AI "{search}"</span>
+                <span className="text-fg-subtle text-label-medium-plus flex-1 truncate">Ask AI "{search}"</span>
               </div>
             </CommandMenu.Item>
           </CommandMenu.Group>

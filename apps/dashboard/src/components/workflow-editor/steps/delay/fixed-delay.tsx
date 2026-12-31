@@ -28,7 +28,7 @@ export const FixedDelay = ({ isReadOnly }: { isReadOnly: boolean }) => {
 
   return (
     <div className="flex items-center justify-between">
-      <span className="text-fg-subtle text-xs font-medium">Delay execution by</span>
+      <span className="text-fg-subtle text-label-xsmall-plus">Delay execution by</span>
       <AmountInput
         fields={{ inputKey: AMOUNT_KEY, selectKey: UNIT_KEY }}
         options={TIME_UNIT_OPTIONS}

@@ -21,10 +21,10 @@ export function ServerErrorPage() {
         <div className="mt-6 flex flex-col items-center gap-3">
           <p className="font-medium text-neutral-900">Uh-oh, this is on us, not you.</p>
           <div>
-            <p className="text-fg-muted text-center text-xs font-medium">
+            <p className="text-fg-muted text-center text-label-xsmall-plus">
               Whoops, we missed a beat. This 500 is a reminder
             </p>
-            <p className="text-fg-muted text-center text-xs font-medium">we're still human… mostly.</p>
+            <p className="text-fg-muted text-center text-label-xsmall-plus">we're still human… mostly.</p>
           </div>
 
           <Button

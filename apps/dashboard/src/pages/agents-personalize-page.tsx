@@ -267,8 +267,8 @@ export function AgentsPersonalizePage() {
         onBack={canGoBack ? () => navigate(ROUTES.USECASE_SELECT) : undefined}
       />
 
-      <h1 className="text-foreground text-label-lg text-xl font-normal">{PAGE_TITLE}</h1>
-      <p className="text-fg-muted text-label-xs mt-2 max-w-[340px] font-normal">
+      <h1 className="text-foreground text-label-xlarge text-xl">{PAGE_TITLE}</h1>
+      <p className="text-fg-muted text-label-xsmall mt-2 max-w-[340px]">
         Tell us about the agent you want to connect and how it should reach users.
       </p>
 

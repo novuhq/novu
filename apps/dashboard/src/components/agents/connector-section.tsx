@@ -25,7 +25,7 @@ function shortenIdentifier(value: string | undefined): string {
 function ProviderBrand({ providerId }: { providerId: string }) {
   if (isClaudePlatformConsoleProvider(providerId)) {
     return (
-      <span className="text-fg-subtle inline-flex items-center gap-1 text-label-xs font-medium">
+      <span className="text-fg-subtle inline-flex items-center gap-1 text-label-xsmall-plus">
         <ClaudeIcon className="size-3.5 shrink-0" aria-hidden />
         <span>Claude</span>
       </span>
@@ -34,13 +34,13 @@ function ProviderBrand({ providerId }: { providerId: string }) {
 
   const provider = AGENT_RUNTIME_PROVIDERS.find((p) => p.providerId === providerId);
 
-  return <span className="text-fg-subtle text-label-xs font-medium">{provider?.displayName ?? providerId}</span>;
+  return <span className="text-fg-subtle text-label-xsmall-plus">{provider?.displayName ?? providerId}</span>;
 }
 
 function Row({ label, tooltip, children }: { label: string; tooltip?: string; children: React.ReactNode }) {
   return (
     <div className="flex h-8 items-center justify-between gap-2 px-1.5">
-      <span className="text-fg-muted text-label-xs flex shrink-0 items-center gap-0.5 font-medium">
+      <span className="text-fg-muted text-label-xsmall-plus flex shrink-0 items-center gap-0.5">
         {label}
         {tooltip ? (
           <Tooltip>
@@ -99,7 +99,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
       </Row>
 
       <Row label="API key">
-        <span className="text-fg-subtle min-w-0 truncate text-label-xs font-medium">
+        <span className="text-fg-subtle min-w-0 truncate text-label-xsmall-plus">
           {integration?.name ?? 'Loading…'}
         </span>
       </Row>
@@ -107,7 +107,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
       <Row label="Workspace ID">
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="text-fg-subtle font-code text-label-xs cursor-default tracking-tight">
+            <span className="text-fg-subtle font-code text-label-xsmall-plus cursor-default tracking-tight">
               {shortenIdentifier(managed.externalWorkspaceId || 'default')}
             </span>
           </TooltipTrigger>
@@ -118,7 +118,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
       <Row label="Connector ID">
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="text-fg-subtle font-code text-label-xs cursor-default tracking-tight">
+            <span className="text-fg-subtle font-code text-label-xsmall-plus cursor-default tracking-tight">
               {shortenIdentifier(managed.externalAgentId)}
             </span>
           </TooltipTrigger>
@@ -130,7 +130,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
         <Row label="Environment ID">
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="text-fg-subtle font-code text-label-xs cursor-default tracking-tight">
+              <span className="text-fg-subtle font-code text-label-xsmall-plus cursor-default tracking-tight">
                 {shortenIdentifier(managed.externalEnvironmentId)}
               </span>
             </TooltipTrigger>
@@ -157,7 +157,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
             disabled={!isProvisioned || testConnectionMutation.isPending}
             onClick={() => testConnectionMutation.mutate()}
             className={cn(
-              'text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 text-label-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+              'text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 text-label-xsmall-plus transition-colors disabled:cursor-not-allowed disabled:opacity-60',
               testConnectionMutation.isPending && 'opacity-60'
             )}
           >
@@ -172,7 +172,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
       </div>
 
       {showDisconnected && connectionError ? (
-        <p className="text-destructive-base text-label-xs px-1.5 pt-1" role="alert">
+        <p className="text-destructive-base text-label-xsmall-plus px-1.5 pt-1" role="alert">
           {connectionError}
         </p>
       ) : null}

@@ -190,7 +190,7 @@ function CopilotPopover({
               )}
             >
               <BroomSparkle className="size-4 shrink-0" isAnimating={isBusy} />
-              <span className="min-w-0 flex-1 truncate text-label-sm text-fg-subtle">{title}</span>
+              <span className="min-w-0 flex-1 truncate text-label-medium-plus text-fg-subtle">{title}</span>
               <HeaderButton
                 label="Chat history"
                 disabled={!isAvailable}

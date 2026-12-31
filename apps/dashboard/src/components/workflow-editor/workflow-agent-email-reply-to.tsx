@@ -29,7 +29,7 @@ export function WorkflowAgentEmailReplyTo({
   return (
     <div className="border-base flex flex-col gap-1.5 border-t border-b px-3 py-3">
       <div className="flex items-center">
-        <span className="text-fg-subtle text-label-xs font-medium leading-4">Email Reply-to</span>
+        <span className="text-fg-subtle text-label-xsmall-plus leading-4">Email Reply-to</span>
         <Tooltip>
           <TooltipTrigger asChild>
             <button type="button" className="text-fg-muted inline-flex size-5 items-center justify-center">
@@ -61,7 +61,7 @@ export function WorkflowAgentEmailReplyTo({
         </SelectTrigger>
         <SelectContent>
           {addresses.map((address) => (
-            <SelectItem key={address} value={address} className="text-label-xs">
+            <SelectItem key={address} value={address} className="text-label-xsmall-plus">
               {address}
             </SelectItem>
           ))}
@@ -69,7 +69,7 @@ export function WorkflowAgentEmailReplyTo({
       </Select>
 
       {isStale ? (
-        <p className="text-warning-base text-label-2xs leading-4">
+        <p className="text-warning-base text-[10px] font-medium leading-4">
           The saved reply-to address is no longer available for this agent. Pick a valid address before publishing.
         </p>
       ) : null}

@@ -158,12 +158,12 @@ export const ScheduleTable = (props: ScheduleTableProps) => {
                   </SelectTrigger>
                   <SelectContent className="min-w-[100px]">
                     {startHour && !hours.includes(startHour) && (
-                      <SelectItem key={startHour} value={startHour} className="text-label-xs">
+                      <SelectItem key={startHour} value={startHour} className="text-label-xsmall-plus">
                         {startHour}
                       </SelectItem>
                     )}
                     {hours.map((value) => (
-                      <SelectItem key={value} value={value} className="text-label-xs">
+                      <SelectItem key={value} value={value} className="text-label-xsmall-plus">
                         {value}
                       </SelectItem>
                     ))}
@@ -207,12 +207,12 @@ export const ScheduleTable = (props: ScheduleTableProps) => {
                   </SelectTrigger>
                   <SelectContent className="min-w-[100px]">
                     {endHour && !hours.includes(endHour) && (
-                      <SelectItem key={endHour} value={endHour} className="text-label-xs">
+                      <SelectItem key={endHour} value={endHour} className="text-label-xsmall-plus">
                         {endHour}
                       </SelectItem>
                     )}
                     {hours.map((value) => (
-                      <SelectItem key={value} value={value} className="text-label-xs">
+                      <SelectItem key={value} value={value} className="text-label-xsmall-plus">
                         {value}
                       </SelectItem>
                     ))}

@@ -89,7 +89,7 @@ export function PausedUsageCard({ subscription, canEditUsageLimits }: PausedUsag
       className="bg-warning-lighter mb-2 flex flex-col rounded-lg"
       onClick={trackClick}
     >
-      <span className="text-warning-dark text-label-xs flex items-center gap-1 px-2 py-1">
+      <span className="text-warning-dark text-label-xsmall-plus flex items-center gap-1 px-2 py-1">
         <RiErrorWarningFill className="text-warning-base size-3.5 shrink-0" />
         You've reached your usage limit.
         <RiArrowRightSLine className="ml-auto size-3.5 shrink-0" />
@@ -117,14 +117,14 @@ function UsageMetricRow({ metric, showsLimitReached = false }: UsageMetricRowPro
     <div className="space-y-1">
       <div className="flex items-center">
         {showsLimitReached ? (
-          <span className="text-error-base text-label-xs flex items-center gap-1">
+          <span className="text-error-base text-label-xsmall-plus flex items-center gap-1">
             <RiErrorWarningLine className="size-3.5" />
             {label} limit reached
           </span>
         ) : (
-          <span className="text-label-xs">{label}</span>
+          <span className="text-label-xsmall-plus">{label}</span>
         )}
-        <span className="text-fg-subtle text-label-xs ml-auto text-[12px]">
+        <span className="text-fg-subtle text-label-xsmall-plus ml-auto text-[12px]">
           {formatCompactNumber(current)} / <span className="text-fg-muted">{formatCompactNumber(max)}</span>
         </span>
       </div>
@@ -148,7 +148,7 @@ function UpgradeButton() {
 
 function ResetDateLabel({ resetDate }: { resetDate: string }) {
   return (
-    <span className="text-fg-muted text-label-xs flex items-center gap-1 leading-[16px]">
+    <span className="text-fg-muted text-label-xsmall-plus flex items-center gap-1 leading-[16px]">
       <RiCalendarEventLine className="size-3.5" />
       Usage resets on {formatShortDate(resetDate)}
     </span>

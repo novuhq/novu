@@ -59,7 +59,7 @@ export function ConnectedWorkspacesSection() {
 
   return (
     <div>
-      <h1 className="text-label-sm text-fg-base mb-2">Connected workspaces</h1>
+      <h1 className="text-label-medium-plus text-fg-base mb-2">Connected workspaces</h1>
       <CopilotConnectProvider fallback={<ConnectedWorkspacesSkeleton />}>
         <ConnectedWorkspacesContent organizationId={currentOrganization._id} />
       </CopilotConnectProvider>
@@ -126,7 +126,7 @@ function ConnectedWorkspacesContent({ organizationId }: ConnectedWorkspacesConte
             />
           </div>
           {workspaceName && connectedDate ? (
-            <span className="text-label-xs">
+            <span className="text-label-xsmall-plus">
               <span className="text-fg-subtle">{workspaceName} · </span>
               <span className="text-fg-muted">Enabled </span>
               <span className="text-fg-subtle">{connectedDate}</span>
@@ -240,9 +240,9 @@ function WorkspaceRowLabel() {
     <div className="flex flex-col min-w-0 justify-between gap-1">
       <div className="flex items-center gap-1.5">
         <img src={slackIcon} alt="" className="size-4 shrink-0" />
-        <span className="text-label-sm text-fg-base font-medium leading-5">Slack workspace</span>
+        <span className="text-label-medium-plus text-fg-base leading-5">Slack workspace</span>
       </div>
-      <span className="text-paragraph-xs text-fg-muted leading-4">
+      <span className="text-paragraph-xsmall text-fg-muted leading-4">
         Create and edit workflows directly from Slack via Novu Copilot
       </span>
     </div>
@@ -252,8 +252,8 @@ function WorkspaceRowLabel() {
 function UserLinkRowLabel() {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-label-sm text-fg-base font-medium leading-5">Link your Slack account</span>
-      <span className="text-paragraph-xs text-fg-muted leading-4">
+      <span className="text-label-medium-plus text-fg-base leading-5">Link your Slack account</span>
+      <span className="text-paragraph-xsmall text-fg-muted leading-4">
         Link your profile for @mentions and message attribution
       </span>
     </div>
@@ -264,7 +264,7 @@ function ConnectedBadge() {
   return (
     <div className="flex items-center gap-2">
       <BadgeIcon as={RiCheckboxCircleFill} variant="filled" color="green" className="size-3.5 text-success-base" />
-      <span className="text-label-xs font-normal">Connected</span>
+      <span className="text-label-xsmall">Connected</span>
     </div>
   );
 }

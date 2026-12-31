@@ -39,7 +39,7 @@ export function FilteredValue({ word, source }: FilteredValueProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="text-neutral-500 font-code text-code-xs bg-subtle rounded-4 inline-flex shrink-0 items-center px-1 tracking-[-0.02em]">
+        <span className="text-neutral-500 font-code text-code-label-xsmall-plus bg-subtle rounded-4 inline-flex shrink-0 items-center px-1 tracking-[-0.02em]">
           {FILTERED_VALUE}
         </span>
       </TooltipTrigger>

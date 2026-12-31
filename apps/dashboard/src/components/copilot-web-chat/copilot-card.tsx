@@ -253,7 +253,7 @@ export function CopilotCardBlock({ card, sourceMessageId }: { card: AgentCardEle
 
   return (
     <div className={cn('flex flex-col gap-2', hasHeader && 'rounded-lg border border-base bg-subtle p-3')}>
-      {card.title && <p className="text-xs font-medium leading-4 text-fg-base">{card.title}</p>}
+      {card.title && <p className="text-label-xsmall-plus leading-4 text-fg-base">{card.title}</p>}
       {card.subtitle && <p className="text-xs leading-4 text-fg-muted">{card.subtitle}</p>}
       {children.length > 0 && <CardChildren items={children} context={context} />}
       {review && (

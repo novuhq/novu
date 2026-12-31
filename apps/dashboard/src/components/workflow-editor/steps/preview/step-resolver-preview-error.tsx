@@ -9,7 +9,7 @@ export function StepResolverPreviewError({ error }: { error: PreviewError }) {
           <div className="flex size-5 shrink-0 items-center justify-center rounded-full bg-error-base/10">
             <RiErrorWarningLine className="text-fg-error size-3" />
           </div>
-          <span className="text-fg-base text-[13px] font-medium leading-none tracking-tight">{error.title}</span>
+          <span className="text-fg-base text-label-small-plus leading-none tracking-tight">{error.title}</span>
         </div>
         <div className="flex flex-col gap-3 p-4">
           <pre className="text-fg-subtle whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-neutral-50 p-3 font-mono text-[12px] leading-relaxed">

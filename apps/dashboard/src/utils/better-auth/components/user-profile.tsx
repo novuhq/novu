@@ -117,7 +117,7 @@ function ProfileSection() {
           </AvatarFallback>
         </Avatar>
         <div className="flex flex-col">
-          <span className="text-base font-medium text-fg-base">{user.fullName}</span>
+          <span className="text-label-large-plus text-fg-base">{user.fullName}</span>
           <span className="text-sm text-fg-subtle">{user.primaryEmailAddress?.emailAddress}</span>
         </div>
       </div>
@@ -126,7 +126,7 @@ function ProfileSection() {
         <div className="rounded-lg border border-neutral-200 bg-white p-4">
           <div className="mb-3 flex items-center gap-2">
             <RiUser3Line className="size-5 text-fg-subtle" />
-            <h3 className="text-sm font-medium text-fg-base">Full Name</h3>
+            <h3 className="text-label-medium-plus text-fg-base">Full Name</h3>
           </div>
 
           {isEditingName ? (
@@ -188,7 +188,7 @@ function ProfileSection() {
         <div className="rounded-lg border border-neutral-200 bg-white p-4">
           <div className="mb-3 flex items-center gap-2">
             <RiMailLine className="size-5 text-fg-subtle" />
-            <h3 className="text-sm font-medium text-fg-base">Email Address</h3>
+            <h3 className="text-label-medium-plus text-fg-base">Email Address</h3>
           </div>
 
           {isEditingEmail ? (
@@ -332,13 +332,13 @@ function SecuritySection() {
       <div className="rounded-lg border border-neutral-200 bg-white p-4">
         <div className="mb-3 flex items-center gap-2">
           <RiLockPasswordLine className="size-5 text-fg-subtle" />
-          <h3 className="text-sm font-medium text-fg-base">Password</h3>
+          <h3 className="text-label-medium-plus text-fg-base">Password</h3>
         </div>
 
         {showPasswordForm ? (
           <form onSubmit={handleChangePassword} className="space-y-3">
             <div>
-              <label htmlFor={currentPasswordId} className="mb-1.5 block text-sm font-medium text-neutral-700">
+              <label htmlFor={currentPasswordId} className="mb-1.5 block text-label-medium-plus text-neutral-700">
                 Current Password
               </label>
               <Input
@@ -355,7 +355,7 @@ function SecuritySection() {
             </div>
 
             <div>
-              <label htmlFor={newPasswordId} className="mb-1.5 block text-sm font-medium text-neutral-700">
+              <label htmlFor={newPasswordId} className="mb-1.5 block text-label-medium-plus text-neutral-700">
                 New Password
               </label>
               <Input
@@ -371,7 +371,7 @@ function SecuritySection() {
             </div>
 
             <div>
-              <label htmlFor={confirmPasswordId} className="mb-1.5 block text-sm font-medium text-neutral-700">
+              <label htmlFor={confirmPasswordId} className="mb-1.5 block text-label-medium-plus text-neutral-700">
                 Confirm New Password
               </label>
               <Input

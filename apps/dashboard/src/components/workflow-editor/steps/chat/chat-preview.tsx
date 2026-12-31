@@ -31,7 +31,7 @@ export const ChatPreview = ({
     <div className="relative w-full min-w-0 rounded-xl border border-dashed border-base p-3">
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex w-full min-w-0 items-start gap-2">
-          <div className="flex size-6 min-w-6 items-center rounded-[5px] bg-neutral-800 p-0.5 text-sm font-medium">
+          <div className="flex size-6 min-w-6 items-center rounded-[5px] bg-neutral-800 p-0.5 text-label-medium-plus">
             <LogoCircle />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -47,7 +47,7 @@ export const ChatPreview = ({
             ) : (
               <span
                 className={cn(
-                  'text-fg-base min-h-4 w-full min-w-0 whitespace-pre-wrap wrap-anywhere text-xs font-normal',
+                  'text-fg-base min-h-4 w-full min-w-0 whitespace-pre-wrap wrap-anywhere text-label-xsmall',
                   {
                     'line-clamp-3': variant === 'mini',
                   }
@@ -65,7 +65,7 @@ export const ChatPreview = ({
           })}
         >
           <div className="flex w-full items-center justify-between">
-            <span className="text-fg-disabled text-xs font-normal">Jot something down</span>
+            <span className="text-fg-disabled text-label-xsmall">Jot something down</span>
             <RiSendPlane2Fill className="text-fg-disabled size-3" />
           </div>
         </div>

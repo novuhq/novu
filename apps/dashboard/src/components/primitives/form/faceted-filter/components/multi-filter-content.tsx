@@ -94,7 +94,7 @@ export function MultiFilterContent({
                       onToggle={groupSelection.onToggle}
                     />
                   ) : (
-                    <div className="px-1 pb-0.5 pt-1.5 text-[11px] font-medium uppercase leading-4 text-fg-muted">
+                    <div className="px-1 pb-0.5 pt-1.5 text-label-2xsmall-plus font-medium uppercase leading-4 text-fg-muted">
                       {option.group}
                     </div>
                   ))}
@@ -108,7 +108,7 @@ export function MultiFilterContent({
                   )}
                 >
                   {option.icon && <option.icon className="mr-2 h-4 w-4 text-neutral-500" />}
-                  <span className={cn('text-xs font-normal text-neutral-700', optionLabelClassName)}>
+                  <span className={cn('text-label-xsmall font-normal text-neutral-700', optionLabelClassName)}>
                     {option.label}
                   </span>
                   {isSelected && (
@@ -145,7 +145,7 @@ function GroupHeading({
       aria-pressed={state === 'indeterminate' ? 'mixed' : state}
       onClick={() => onToggle(group)}
       className={cn(
-        'flex items-center rounded-[6px] px-1 pb-0.5 pt-1.5 text-left text-[11px] font-medium uppercase leading-4',
+        'flex items-center rounded-[6px] px-1 pb-0.5 pt-1.5 text-left text-label-2xsmall-plus font-medium uppercase leading-4',
         'text-fg-muted outline-none transition-colors duration-150 ease-out',
         'hover:bg-subtle hover:text-fg-subtle focus-visible:ring-1 focus-visible:ring-neutral-200'
       )}

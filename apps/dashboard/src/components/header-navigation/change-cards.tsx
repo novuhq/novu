@@ -61,14 +61,14 @@ export function ChangesSummaryBar({ total, breaking }: { total: number; breaking
   return (
     <div className="flex shrink-0 items-center justify-between border-b border-neutral-100 bg-subtle px-5 py-3">
       <div className="flex items-end gap-0.5">
-        <span className="text-label-md leading-5 text-fg-base">{total}</span>
-        <span className="ml-1 text-label-xs text-fg-muted">{totalLabel}</span>
+        <span className="text-label-large-plus leading-5 text-fg-base">{total}</span>
+        <span className="ml-1 text-label-xsmall-plus text-fg-muted">{totalLabel}</span>
       </div>
 
       {breaking > 0 && (
         <div className="flex items-center gap-2 rounded-md border border-warning-light bg-warning-lighter px-2 py-1.5">
           <TriangleAlert className="size-3.5 shrink-0 text-warning-base" aria-hidden />
-          <span className="text-label-xs text-warning-base">
+          <span className="text-label-xsmall-plus text-warning-base">
             {breaking} {breakingLabel}
           </span>
         </div>
@@ -182,7 +182,7 @@ function ChangeCard({
       <div className="flex min-w-0 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
           <Icon className="size-4 shrink-0 text-fg-subtle" />
-          <span className="truncate text-label-sm text-fg-base">{row.name}</span>
+          <span className="truncate text-label-medium-plus text-fg-base">{row.name}</span>
           {row.status !== 'modified' && <ResourceStatusBadge status={row.status} />}
         </div>
 
@@ -276,7 +276,7 @@ const UTC_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('default', { ...DATE_TIM
 
 function UpdatedAgoLabel({ relativeTime }: { relativeTime: string }) {
   return (
-    <span className="text-label-xs whitespace-nowrap">
+    <span className="text-label-xsmall-plus whitespace-nowrap">
       <span className="text-fg-muted">Updated </span>
       <span className="text-fg-subtle transition-colors group-hover:text-fg-base">{relativeTime}</span>
     </span>
@@ -330,9 +330,9 @@ function ChangeCardMeta({
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-label-2xs leading-4 text-fg-muted">Last updated by</span>
+                  <span className="text-[10px] font-medium leading-4 text-fg-muted">Last updated by</span>
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="max-w-40 truncate text-label-xs text-fg-base">{authorName}</span>
+                    <span className="max-w-40 truncate text-label-xsmall-plus text-fg-base">{authorName}</span>
                     {isCurrentUser && (
                       <Kbd variant="flat" className="h-4 rounded bg-subtle">
                         You
@@ -345,14 +345,14 @@ function ChangeCardMeta({
 
             <div className={cn('flex flex-col gap-1 px-2.5 py-2', authorName && 'border-t border-neutral-100')}>
               <div className="flex items-center justify-between gap-6">
-                <span className="text-label-xs text-fg-muted">Local</span>
-                <span className="text-label-xs text-fg-subtle tabular-nums">
+                <span className="text-label-xsmall-plus text-fg-muted">Local</span>
+                <span className="text-label-xsmall-plus text-fg-subtle tabular-nums">
                   {LOCAL_DATE_TIME_FORMATTER.format(updatedAtDate)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-6">
-                <span className="text-label-xs text-fg-muted">UTC</span>
-                <span className="text-label-xs text-fg-subtle tabular-nums">
+                <span className="text-label-xsmall-plus text-fg-muted">UTC</span>
+                <span className="text-label-xsmall-plus text-fg-subtle tabular-nums">
                   {UTC_DATE_TIME_FORMATTER.format(updatedAtDate)}
                 </span>
               </div>
@@ -360,7 +360,7 @@ function ChangeCardMeta({
 
             {hasDiff && (
               <div className="flex items-center justify-between gap-6 border-t border-neutral-100 px-2.5 py-2">
-                <span className="text-label-xs text-fg-muted">Lines changed</span>
+                <span className="text-label-xsmall-plus text-fg-muted">Lines changed</span>
                 <DiffStat stat={diffStat} />
               </div>
             )}
@@ -426,8 +426,8 @@ function ChangeSectionRow({
           <span className="flex size-4 shrink-0 items-center justify-center">
             <Icon className="size-3.5 text-fg-subtle" />
           </span>
-          <span className="truncate text-label-xs text-fg-base">{section.label}</span>
-          {section.meta && <span className="min-w-0 truncate text-paragraph-xs text-fg-muted">{section.meta}</span>}
+          <span className="truncate text-label-xsmall-plus text-fg-base">{section.label}</span>
+          {section.meta && <span className="min-w-0 truncate text-paragraph-xsmall text-fg-muted">{section.meta}</span>}
           {section.status === 'breaking' && <BreakingBadge />}
           {section.status === 'deleted' && stepItems.length === 0 && <ResourceStatusBadge status="deleted" />}
         </div>

@@ -115,7 +115,7 @@ export function ToolWebhookSettings({ control, setValue, isReadOnly }: ToolWebho
       <div className="flex flex-col gap-2 border-t border-neutral-100 pt-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <Label className="text-fg-subtle inline-flex items-center gap-1 py-1 text-xs font-medium">
+            <Label className="text-fg-subtle inline-flex items-center gap-1 py-1 text-label-xsmall-plus font-medium">
               Request schema
               <LabelSub>(optional)</LabelSub>
             </Label>
@@ -190,7 +190,7 @@ function StaticRoutingFields({ control, setValue, isReadOnly }: ToolWebhookSetti
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1">
-        <Label className="text-fg-subtle py-1 text-xs font-medium">
+        <Label className="text-fg-subtle py-1 text-label-xsmall-plus font-medium">
           Request endpoint
           <HelpTooltipIndicator text="The URL Novu sends webhook requests to." size="3" className="text-fg-muted" />
         </Label>
@@ -266,7 +266,7 @@ function DynamicRoutingFields({ control, setValue, isReadOnly }: ToolWebhookSett
       />
 
       <div className="flex flex-col gap-1">
-        <Label className="text-fg-subtle py-1 text-xs font-medium">
+        <Label className="text-fg-subtle py-1 text-label-xsmall-plus font-medium">
           Default HTTP method
           <HelpTooltipIndicator
             text="Used when a subscriber's endpoint doesn't specify its own method."
@@ -363,7 +363,7 @@ function SigningSecretField({ control, isReadOnly }: Pick<ToolWebhookSettingsPro
       name={`credentials.${CredentialsKeyEnum.SecretKey}`}
       render={({ field, formState }) => (
         <div className="flex flex-col gap-1">
-          <Label className="text-fg-subtle py-1 text-xs font-medium">
+          <Label className="text-fg-subtle py-1 text-label-xsmall-plus font-medium">
             Signing secret
             <LabelSub>(optional)</LabelSub>
             <HelpTooltipIndicator

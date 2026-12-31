@@ -70,7 +70,7 @@ type WorkflowMetadataOutput = {
 function MetadataRow({ term, children }: { term: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-5 py-0.5 pl-1 pr-1.5">
-      <span className="font-mono text-label-xs font-medium text-fg-muted">{term}</span>
+      <span className="font-mono text-label-xsmall-plus text-fg-muted">{term}</span>
       <div className="flex items-center gap-1 overflow-hidden">{children}</div>
     </div>
   );
@@ -86,7 +86,7 @@ function WorkflowInitializedSection({
   if (isStreaming || !output) {
     return (
       <ChainOfThoughtStep
-        label={<Shimmer className={cn('text-label-xs font-medium')}>Drafting Workflow metadata</Shimmer>}
+        label={<Shimmer className={cn('text-label-xsmall-plus font-medium')}>Drafting Workflow metadata</Shimmer>}
         status="active"
         icon={BroomIcon}
         collapsible={false}
@@ -101,7 +101,7 @@ function WorkflowInitializedSection({
     <ChainOfThoughtStep
       label={
         <span className={cn('flex items-center justify-between gap-1')}>
-          <span className="text-label-xs font-medium text-fg-muted">Workflow metadata</span>
+          <span className="text-label-xsmall-plus text-fg-muted">Workflow metadata</span>
         </span>
       }
       status="complete"
@@ -111,12 +111,12 @@ function WorkflowInitializedSection({
     >
       <div className="flex flex-col gap-1.5 rounded-lg p-2">
         <MetadataRow term="Workflow">
-          <span className="font-mono text-code-xs text-fg-subtle truncate" title={output.name}>
+          <span className="font-mono text-code-label-xsmall-plus text-fg-subtle truncate" title={output.name}>
             {output.name}
           </span>
         </MetadataRow>
         <MetadataRow term="ID">
-          <span className="font-mono text-code-xs text-fg-subtle truncate" title={workflowId}>
+          <span className="font-mono text-code-label-xsmall-plus text-fg-subtle truncate" title={workflowId}>
             {workflowId}
           </span>
         </MetadataRow>
@@ -124,30 +124,34 @@ function WorkflowInitializedSection({
           <Collapsible defaultOpen={false} className="group [&[data-state=open]_.chevron-icon]:rotate-90">
             <div className="flex flex-col gap-1 py-0.5 pl-1 pr-1.5">
               <CollapsibleTrigger className="flex w-full items-center justify-between gap-5 text-left transition-opacity hover:opacity-80">
-                <span className="font-mono text-label-xs font-medium text-fg-muted">Description</span>
+                <span className="font-mono text-label-xsmall-plus text-fg-muted">Description</span>
                 <RiArrowRightSLine className="chevron-icon size-3.5 transition-transform text-fg-muted" />
               </CollapsibleTrigger>
               <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-                <span className="font-mono text-code-xs text-fg-subtle text-left">{output.description}</span>
+                <span className="font-mono text-code-label-xsmall-plus text-fg-subtle text-left">
+                  {output.description}
+                </span>
               </CollapsibleContent>
             </div>
           </Collapsible>
         )}
         {output.severity && (
           <MetadataRow term="Severity">
-            <span className="font-mono text-code-xs text-fg-subtle capitalize">{output.severity}</span>
+            <span className="font-mono text-code-label-xsmall-plus text-fg-subtle capitalize">{output.severity}</span>
           </MetadataRow>
         )}
         {output.critical != null && (
           <MetadataRow term="Critical">
-            <span className="font-mono text-code-xs text-fg-subtle">{output.critical ? 'ON' : 'OFF'}</span>
+            <span className="font-mono text-code-label-xsmall-plus text-fg-subtle">
+              {output.critical ? 'ON' : 'OFF'}
+            </span>
           </MetadataRow>
         )}
         {output.tags && output.tags.length > 0 && (
           <Collapsible defaultOpen={false} className="group [&[data-state=open]_.chevron-icon]:rotate-90">
             <div className="flex flex-col gap-1 py-0.5 pl-1 pr-1.5">
               <CollapsibleTrigger className="flex w-full items-center justify-between gap-5 text-left transition-opacity hover:opacity-80">
-                <span className="font-mono text-label-xs font-medium text-fg-muted">Tags</span>
+                <span className="font-mono text-label-xsmall-plus text-fg-muted">Tags</span>
                 <RiArrowRightSLine className="chevron-icon size-3.5 transition-transform text-fg-muted" />
               </CollapsibleTrigger>
               <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
@@ -245,11 +249,11 @@ function WorkflowStepItem({
           >
             <Icon className="size-3" />
           </div>
-          <span className="text-label-xs text-fg-subtle truncate">{output?.name ?? ''}</span>
-          <span className="block truncate text-label-xs text-fg-muted font-code italic font-normal">
+          <span className="text-label-xsmall-plus text-fg-subtle truncate">{output?.name ?? ''}</span>
+          <span className="block truncate text-label-xsmall text-fg-muted font-code italic">
             {output?.stepId ?? ''}
           </span>
-          <span className="ml-auto flex items-center gap-1 text-label-xs text-success-base">
+          <span className="ml-auto flex items-center gap-1 text-label-xsmall-plus text-success-base">
             {action === 'add' ? (
               <Badge variant="lighter" color="green">
                 <RiAddBoxLine className="size-3" /> Added
@@ -292,12 +296,12 @@ function StepTool({
   const icon = hasError ? ErrorCircleIcon : isStreaming ? BroomIcon : CheckCircleIcon;
 
   const label = isStreaming ? (
-    <Shimmer className={cn('text-label-xs font-medium')}>{labelStreaming}</Shimmer>
+    <Shimmer className={cn('text-label-xsmall-plus font-medium')}>{labelStreaming}</Shimmer>
   ) : hasError ? (
-    <span className="text-label-xs font-medium">{labelError}</span>
+    <span className="text-label-xsmall-plus">{labelError}</span>
   ) : (
     <span className={cn('flex items-center justify-between gap-1')}>
-      <span className="text-label-xs font-medium text-fg-muted">{labelComplete}</span>
+      <span className="text-label-xsmall-plus text-fg-muted">{labelComplete}</span>
     </span>
   );
 
@@ -312,7 +316,7 @@ function StepTool({
     >
       {hasError ? (
         <div className="rounded-lg border border-error/20 bg-error-base/5 my-2 px-2 py-1">
-          <span className="text-label-xs text-fg-error">{error}</span>
+          <span className="text-label-xsmall-plus text-fg-error">{error}</span>
         </div>
       ) : (
         <div className="flex flex-col gap-2 p-2 pl-0 pr-0">
@@ -362,7 +366,7 @@ function PayloadSchemaToolItem({ output, isStreaming }: { output?: PayloadSchema
             <div className="flex size-5 min-w-5 items-center justify-center border opacity-40 rounded-full border-fg-muted text-fg-muted">
               <RiListView className="size-3" />
             </div>
-            <span className="text-label-xs text-fg-subtle truncate">Payload Schema</span>
+            <span className="text-label-xsmall-plus text-fg-subtle truncate">Payload Schema</span>
             <span className="ml-auto flex items-center gap-1">
               {addedCount > 0 && (
                 <Badge variant="lighter" color="green">
@@ -405,12 +409,12 @@ function PayloadSchemaTool({
   const icon = hasError ? ErrorCircleIcon : isStreaming ? BroomIcon : CheckCircleIcon;
 
   const label = isStreaming ? (
-    <Shimmer className={cn('text-label-xs font-medium')}>Updating Payload Schema</Shimmer>
+    <Shimmer className={cn('text-label-xsmall-plus font-medium')}>Updating Payload Schema</Shimmer>
   ) : hasError ? (
-    <span className="text-label-xs font-medium">Failed to Update Payload Schema</span>
+    <span className="text-label-xsmall-plus">Failed to Update Payload Schema</span>
   ) : (
     <span className={cn('flex items-center justify-between gap-1')}>
-      <span className="text-label-xs font-medium text-fg-muted">Updated Payload Schema</span>
+      <span className="text-label-xsmall-plus text-fg-muted">Updated Payload Schema</span>
     </span>
   );
 
@@ -425,7 +429,7 @@ function PayloadSchemaTool({
     >
       {hasError ? (
         <div className="rounded-lg border border-error/20 bg-error-base/5 my-2 px-2 py-1">
-          <span className="text-label-xs text-fg-error">{error}</span>
+          <span className="text-label-xsmall-plus text-fg-error">{error}</span>
         </div>
       ) : (
         <div className="flex flex-col gap-2 p-2 pl-0 pr-0">
@@ -536,9 +540,9 @@ export function ChatChainOfThought({ message }: ChatChainOfThoughtReasoningProps
                   icon={isStreaming ? BroomIcon : CheckCircleIcon}
                   label={
                     isStreaming ? (
-                      <Shimmer className={cn('text-label-xs font-medium')}>{label}</Shimmer>
+                      <Shimmer className={cn('text-label-xsmall-plus font-medium')}>{label}</Shimmer>
                     ) : (
-                      <span className="text-label-xs font-medium text-fg-muted">{label}</span>
+                      <span className="text-label-xsmall-plus text-fg-muted">{label}</span>
                     )
                   }
                   collapsible

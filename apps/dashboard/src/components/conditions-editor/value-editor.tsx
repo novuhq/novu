@@ -51,7 +51,7 @@ const TIME_UNITS = [
 const DefaultConditionsValueInput: ConditionsValueInput = ({ value, onChange, placeholder, disabled }) => {
   return (
     <InputPure
-      className="text-paragraph-xs h-7 px-2"
+      className="text-paragraph-xsmall h-7 px-2"
       value={value}
       placeholder={placeholder}
       disabled={disabled}
@@ -252,7 +252,7 @@ function BetweenValueEditor({
   return (
     <div className="flex items-start gap-1">
       {editors[0]}
-      <span className="text-fg-subtle text-paragraph-xs mt-1.5">and</span>
+      <span className="text-fg-subtle text-paragraph-xsmall mt-1.5">and</span>
       {editors[1]}
     </div>
   );
@@ -317,13 +317,16 @@ function ArrayItemConditionEditor({
         }}
         disabled={disabled}
       >
-        <SelectTrigger size="2xs" className="bg-base hover:bg-subtle hover:text-fg-base text-label-xs w-fit gap-1">
+        <SelectTrigger
+          size="2xs"
+          className="bg-base hover:bg-subtle hover:text-fg-base text-label-xsmall-plus w-fit gap-1"
+        >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className="text-label-xs max-h-48 min-w-18 gap-1">
+        <SelectContent className="text-label-xsmall-plus max-h-48 min-w-18 gap-1">
           {ARRAY_ITEM_COMPARISON_OPERATORS.map((comparison) => (
             <SelectItem key={comparison.name} value={comparison.name} className="h-6">
-              <span className="text-fg-subtle text-label-xs font-medium">{comparison.label}</span>
+              <span className="text-fg-subtle text-label-xsmall-plus">{comparison.label}</span>
             </SelectItem>
           ))}
         </SelectContent>
@@ -453,12 +456,12 @@ function RelativeDateEditor({
       </InputRoot>
 
       <Select value={parsedValue.unit} onValueChange={handleUnitChange} disabled={disabled}>
-        <SelectTrigger className="bg-base text-paragraph-xs border-strong h-7 w-20 px-2">
+        <SelectTrigger className="bg-base text-paragraph-xsmall border-strong h-7 w-20 px-2">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {TIME_UNITS.map((unit) => (
-            <SelectItem key={unit.value} value={unit.value} className="text-paragraph-xs">
+            <SelectItem key={unit.value} value={unit.value} className="text-paragraph-xsmall">
               {unit.label}
             </SelectItem>
           ))}

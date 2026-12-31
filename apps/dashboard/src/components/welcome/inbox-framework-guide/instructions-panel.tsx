@@ -7,7 +7,7 @@ import type { Framework } from '../framework-guides.instructions';
 import type { InstallationMethod } from './types';
 
 const TABS_TRIGGER_CLASSES =
-  'relative text-xs font-medium text-fg-muted transition-all data-[state=active]:text-fg-base data-[state=active]:bg-white data-[state=active]:shadow-[0px_4px_10px_rgba(24,24,27,0.06),0px_2px_4px_rgba(24,24,27,0.03)] hover:text-fg-base px-1.5 py-0.5 rounded data-[state=active]:rounded-sm h-5 flex items-center justify-center min-w-fit';
+  'relative text-label-xsmall-plus text-fg-muted transition-all data-[state=active]:text-fg-base data-[state=active]:bg-white data-[state=active]:shadow-[0px_4px_10px_rgba(24,24,27,0.06),0px_2px_4px_rgba(24,24,27,0.03)] hover:text-fg-base px-1.5 py-0.5 rounded data-[state=active]:rounded-sm h-5 flex items-center justify-center min-w-fit';
 
 type InstallationMethodSelectorProps = {
   installationMethod: InstallationMethod;
@@ -25,7 +25,7 @@ function InstallationMethodSelector({ installationMethod, onMethodChange }: Inst
   return (
     <div className="mb-2 pl-8">
       <div className="inline-flex items-center gap-64 border border-neutral-100 rounded-lg p-4">
-        <span className="text-base font-medium text-[#222]">Installation method</span>
+        <span className="text-label-large-plus text-[#222]">Installation method</span>
         <Tabs defaultValue="ai-assist" value={installationMethod} onValueChange={handleMethodChange}>
           <TabsList className="h-7 gap-1 rounded-md bg-subtle p-1 shadow-none">
             <TabsTrigger value="ai-assist" className={TABS_TRIGGER_CLASSES}>

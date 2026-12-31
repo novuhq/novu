@@ -20,7 +20,7 @@ import { AgentCustomDomainSheet } from './agent-custom-domain-sheet';
 import { useEmailSetupCredentials } from './use-email-setup-credentials';
 
 const connectDomainButtonClassName = cn(
-  'text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 self-start py-1 text-label-xs font-medium leading-4 transition-colors',
+  'text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 self-start py-1 text-label-xsmall-plus leading-4 transition-colors',
   'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-fg-subtle'
 );
 

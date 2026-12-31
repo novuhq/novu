@@ -44,7 +44,7 @@ export const DigestKey = () => {
           <div className="flex flex-row gap-1">
             <div className="flex h-[28px] items-center gap-1">
               <Code2 className="text-feature size-3 min-w-3" />
-              <span className="text-fg-subtle whitespace-nowrap text-xs font-normal">subscriberId - </span>
+              <span className="text-fg-subtle whitespace-nowrap text-label-xsmall">subscriberId - </span>
             </div>
             <VariableSelect
               key={field.value || 'empty'} // This key is used to force the component to re-render when the value changes

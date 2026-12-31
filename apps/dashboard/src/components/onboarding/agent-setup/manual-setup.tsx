@@ -101,7 +101,7 @@ function FrameworkPicker({
             <span className="flex size-8 items-center justify-center">
               <FrameworkIcon id={framework.id} />
             </span>
-            <span className="whitespace-nowrap text-sm font-medium leading-5 tracking-[-0.006em] text-fg-subtle">
+            <span className="whitespace-nowrap text-label-medium-plus leading-5 tracking-[-0.006em] text-fg-subtle">
               {framework.label}
             </span>
           </button>
@@ -150,7 +150,7 @@ function CodeBlock({ header, copy, children }: { header: ReactNode; copy: ReactN
   return (
     <div className="flex w-full flex-col overflow-hidden rounded-xl bg-[#18181be6] shadow-[inset_0_0_0_1px_#18181b,inset_0_0_0_1.5px_#ffffff1a]">
       <div className="flex w-full items-center gap-3 px-4 py-2">
-        <div className="min-w-0 flex-1 text-xs font-medium leading-4">{header}</div>
+        <div className="min-w-0 flex-1 text-label-xsmall-plus leading-4">{header}</div>
         {copy}
       </div>
       <div className="w-full px-[5px] pb-[5px]">
@@ -298,7 +298,7 @@ function InstallSteps({
             onClick={sendStepProblem.onRetry}
             disabled={sendStepProblem.isRetrying}
             className={cn(
-              'self-start rounded-md border border-base px-2.5 py-1.5 text-xs font-medium leading-4 text-fg-subtle shadow-[0_1px_2px_0_#0a0d1408] hover:text-fg-base disabled:opacity-60',
+              'self-start rounded-md border border-base px-2.5 py-1.5 text-label-xsmall-plus leading-4 text-fg-subtle shadow-[0_1px_2px_0_#0a0d1408] hover:text-fg-base disabled:opacity-60',
               FOCUS_RING
             )}
             style={STROKE_BUTTON_STYLE}

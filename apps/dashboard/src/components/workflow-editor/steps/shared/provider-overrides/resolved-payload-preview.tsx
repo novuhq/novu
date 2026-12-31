@@ -80,8 +80,8 @@ export function ResolvedPayloadPreview({
     <div className="flex min-h-0 flex-col gap-1.5">
       <div className="border-base flex min-h-0 flex-col overflow-hidden rounded-lg border">
         <div className="bg-subtle border-base flex h-8 shrink-0 items-center justify-between gap-2 border-b pl-3 pr-2">
-          <span className="text-label-xs text-fg-subtle">{title}</span>
-          <span className="text-label-xs text-fg-subtle truncate">{sourceName}</span>
+          <span className="text-label-xsmall-plus text-fg-subtle">{title}</span>
+          <span className="text-label-xsmall-plus text-fg-subtle truncate">{sourceName}</span>
         </div>
         <div className="bg-base min-h-0 overflow-auto p-3">
           <div className="flex min-w-max flex-col gap-1">
@@ -92,7 +92,7 @@ export function ResolvedPayloadPreview({
                 <div key={`${index}-${line.json}`} className="flex items-center gap-2">
                   <span
                     className={cn(
-                      'text-code-xs whitespace-pre font-normal tracking-[-0.24px]',
+                      'text-code-label-xsmall whitespace-pre tracking-[-0.24px]',
                       STRUCTURAL_LINE_PATTERN.test(line.json) ? 'text-fg-muted' : 'text-fg-subtle'
                     )}
                   >
@@ -104,7 +104,7 @@ export function ResolvedPayloadPreview({
                       <TooltipTrigger asChild>
                         <span
                           className={cn(
-                            'text-label-2xs shrink-0 select-none rounded px-1.5 py-px',
+                            'text-[10px] leading-3.5 font-medium shrink-0 select-none rounded px-1.5 py-px',
                             ORIGIN_CHIP_CLASS[line.origin]
                           )}
                         >
@@ -120,12 +120,12 @@ export function ResolvedPayloadPreview({
           </div>
         </div>
       </div>
-      {hint && <div className="text-paragraph-xs text-fg-muted">{hint}</div>}
+      {hint && <div className="text-paragraph-xsmall text-fg-muted">{hint}</div>}
       <a
         href={PROVIDER_OVERRIDES_DOCS_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-paragraph-xs text-fg-muted hover:text-fg-subtle flex w-fit items-center gap-1.5 transition-colors"
+        className="text-paragraph-xsmall text-fg-muted hover:text-fg-subtle flex w-fit items-center gap-1.5 transition-colors"
       >
         Learn more about provider integration overrides. Read docs
         <RiExternalLinkLine className="size-3 shrink-0" />

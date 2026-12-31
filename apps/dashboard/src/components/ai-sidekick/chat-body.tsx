@@ -74,11 +74,11 @@ const ChatBodyNoHistory = ({
       <div className="flex flex-col gap-1 px-1 py-5">
         <div className="flex flex-col gap-3">
           <BroomSparkle className="size-5" />
-          <span className="text-label-md font-normal bg-linear-to-b from-[hsla(0,0%,57%,1)] to-[hsla(0,0%,39%,1)] bg-clip-text text-transparent">
+          <span className="text-label-large bg-linear-to-b from-[hsla(0,0%,57%,1)] to-[hsla(0,0%,39%,1)] bg-clip-text text-transparent">
             Novu Copilot
           </span>
         </div>
-        <span className="text-label-xs text-fg-muted">
+        <span className="text-label-xsmall-plus text-fg-muted">
           Suggests improvements, fills gaps, and applies best practices as you build.{' '}
         </span>
       </div>
@@ -89,7 +89,7 @@ const ChatBodyNoHistory = ({
             variant="stroke"
             color="gray"
             size="md"
-            className="cursor-pointer px-2.5 py-1.5 text-label-xs h-auto ring-border-base"
+            className="cursor-pointer px-2.5 py-1.5 text-label-xsmall-plus h-auto ring-border-base"
             disabled={isGenerating}
             onClick={() => onSuggestionClick(suggestion.label)}
           >
@@ -226,7 +226,7 @@ export const ChatBody = ({
             {errorMessage && (
               <Message from="assistant">
                 <div className="rounded-lg border border-red-200 bg-red-50 p-2 flex">
-                  <span className="text-label-xs text-red-700">Error: {errorMessage}</span>
+                  <span className="text-label-xsmall-plus text-red-700">Error: {errorMessage}</span>
                 </div>
               </Message>
             )}

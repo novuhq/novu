@@ -85,13 +85,13 @@ export const ScheduledType = ({
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-x-1 gap-y-2">
         <div className="flex items-center gap-1">
-          <span className="text-fg-subtle text-xs font-medium">{isDigest ? 'Every' : 'Until'}</span>
+          <span className="text-fg-subtle text-label-xsmall-plus">{isDigest ? 'Every' : 'Until'}</span>
           <Period value={period} onPeriodChange={handlePeriodChange} isDisabled={isDisabled} />
         </div>
         {period !== PeriodValues.HOUR && period !== PeriodValues.MONTH && <span className="min-w-full" />}
         {period === PeriodValues.MONTH && (
           <div className="ml-auto flex items-center gap-1">
-            <span className="text-fg-subtle text-xs font-medium">on</span>
+            <span className="text-fg-subtle text-label-xsmall-plus">on</span>
             <NumbersPicker
               numbers={dayOfMonth}
               length={31}
@@ -105,7 +105,7 @@ export const ScheduledType = ({
         )}
         {(period === PeriodValues.MONTH || period === PeriodValues.WEEK) && (
           <div className="col-span-2 flex min-w-full items-center gap-1">
-            <span className="text-fg-subtle text-xs font-medium">and</span>
+            <span className="text-fg-subtle text-label-xsmall-plus">and</span>
             <DaysOfWeek
               daysOfWeek={dayOfWeek}
               onDaysChange={(value) => {
@@ -117,7 +117,7 @@ export const ScheduledType = ({
         )}
         {period !== PeriodValues.HOUR && period !== PeriodValues.MINUTE && (
           <div className="flex items-center gap-1">
-            <span className="text-fg-subtle text-xs font-medium">at</span>
+            <span className="text-fg-subtle text-label-xsmall-plus">at</span>
             <NumbersPicker
               numbers={hour}
               length={24}
@@ -132,7 +132,7 @@ export const ScheduledType = ({
         )}
         {period !== PeriodValues.MINUTE && (
           <div className="flex items-center gap-1">
-            <span className="text-fg-subtle text-xs font-medium">{period === PeriodValues.HOUR ? 'at' : ':'}</span>
+            <span className="text-fg-subtle text-label-xsmall-plus">{period === PeriodValues.HOUR ? 'at' : ':'}</span>
             <NumbersPicker
               numbers={minute}
               length={60}

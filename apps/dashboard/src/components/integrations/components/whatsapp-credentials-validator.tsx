@@ -134,7 +134,7 @@ export function WhatsAppCredentialsValidator({ control }: WhatsAppCredentialsVal
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Headline status={status} result={result} error={error} />
         {expiryWarning && status === 'success' ? (
-          <p className="text-warning-base text-label-xs leading-4">{expiryWarning}</p>
+          <p className="text-warning-base text-label-xsmall-plus leading-4">{expiryWarning}</p>
         ) : null}
       </div>
     </output>
@@ -175,17 +175,17 @@ function Headline({
   error: Error | null;
 }) {
   if (status === 'loading') {
-    return <p className="text-fg-subtle text-label-xs font-medium leading-4">Checking with Meta…</p>;
+    return <p className="text-fg-subtle text-label-xsmall-plus leading-4">Checking with Meta…</p>;
   }
 
   if (status === 'success' && result) {
     return (
       <>
-        <p className="text-fg-base text-label-xs font-medium leading-4">
+        <p className="text-fg-base text-label-xsmall-plus leading-4">
           {result.verifiedName ? `Connected to ${result.verifiedName}` : 'Credentials look good'}
           {result.displayPhoneNumber ? ` (${result.displayPhoneNumber})` : ''}
         </p>
-        <p className="text-fg-muted text-label-xs leading-4">
+        <p className="text-fg-muted text-label-xsmall-plus leading-4">
           {result.wabaId
             ? 'Save and continue: Novu can register the webhook with Meta automatically.'
             : 'Save and continue to the next step.'}
@@ -196,5 +196,5 @@ function Headline({
 
   const message = result?.error?.message ?? error?.message ?? 'We could not validate this token with Meta.';
 
-  return <p className="text-error-base text-label-xs font-medium leading-4">{message}</p>;
+  return <p className="text-error-base text-label-xsmall-plus leading-4">{message}</p>;
 }

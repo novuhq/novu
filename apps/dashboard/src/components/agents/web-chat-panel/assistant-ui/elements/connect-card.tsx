@@ -44,8 +44,8 @@ export function ConnectCard({ part }: { part: McpConnectionPart }) {
           <McpIcon mcpId={part.mcpId} className="size-5" />
         </span>
         <div className="flex min-w-0 flex-col">
-          <p className="text-label-sm text-fg-base truncate font-medium">Connect {part.displayName}</p>
-          <p className="text-paragraph-xs text-fg-muted">Connection request</p>
+          <p className="text-label-medium-plus text-fg-base truncate">Connect {part.displayName}</p>
+          <p className="text-paragraph-xsmall text-fg-muted">Connection request</p>
         </div>
       </div>
 

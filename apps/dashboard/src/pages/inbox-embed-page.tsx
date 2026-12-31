@@ -45,7 +45,7 @@ function MobileEmbedSkip() {
               <RiComputerLine className="size-5 text-neutral-700" />
             </div>
             <div className="min-w-0 flex-1 text-left">
-              <p className="text-sm font-medium text-neutral-800">Open on your computer</p>
+              <p className="text-label-medium-plus text-neutral-800">Open on your computer</p>
               <p className="truncate text-xs text-fg-muted">Complete the Inbox integration</p>
             </div>
           </div>

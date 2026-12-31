@@ -30,7 +30,7 @@ export function StepIndicator({ status, index }: { status: WelcomeStepStatus; in
 
   return (
     <div className="relative z-10 flex size-6 items-center justify-center rounded-full border-2 border-base">
-      <div className="text-fg-base text-label-xs bg-neutral-100 m-px flex size-[22px] items-center justify-center rounded-full">
+      <div className="text-fg-base text-label-xsmall-plus bg-neutral-100 m-px flex size-[22px] items-center justify-center rounded-full">
         {index}
       </div>
     </div>
@@ -61,10 +61,15 @@ function StepRow({
 
       <div className="flex min-w-0 flex-1 items-start gap-4 py-2.5">
         <div className="flex min-w-0 max-w-88 flex-col gap-0.5">
-          <h3 className={cn('text-label-sm leading-5', isCompleted ? 'text-fg-muted line-through' : 'text-fg-base')}>
+          <h3
+            className={cn(
+              'text-label-medium-plus leading-5',
+              isCompleted ? 'text-fg-muted line-through' : 'text-fg-base'
+            )}
+          >
             {step.title}
           </h3>
-          <p className="text-fg-muted text-paragraph-xs mt-1 leading-4">{step.description}</p>
+          <p className="text-fg-muted text-paragraph-xsmall mt-1 leading-4">{step.description}</p>
         </div>
 
         {!isCompleted && step.ctaLabel ? (
@@ -95,13 +100,13 @@ export function SetupStepsCard({ steps, onLearnMore }: SetupStepsCardProps) {
   return (
     <div className="bg-subtle flex flex-col rounded-[10px] p-1">
       <div className="flex items-center justify-between px-2 py-1.5">
-        <span className="text-fg-muted text-code-xs font-code font-medium uppercase leading-4 tracking-wider">
+        <span className="text-fg-muted text-code-label-xsmall-plus font-code uppercase leading-4 tracking-wider">
           Set things up
         </span>
         <button
           type="button"
           onClick={onLearnMore}
-          className="text-fg-subtle hover:text-fg-base text-paragraph-xs cursor-pointer transition-colors"
+          className="text-fg-subtle hover:text-fg-base text-paragraph-xsmall cursor-pointer transition-colors"
         >
           How it works?
         </button>
@@ -119,7 +124,7 @@ export function SetupStepsCard({ steps, onLearnMore }: SetupStepsCardProps) {
           <button
             type="button"
             onClick={onLearnMore}
-            className="text-fg-subtle hover:text-fg-base text-paragraph-xs cursor-pointer underline underline-offset-2 transition-colors"
+            className="text-fg-subtle hover:text-fg-base text-paragraph-xsmall cursor-pointer underline underline-offset-2 transition-colors"
           >
             Learn more in docs
           </button>

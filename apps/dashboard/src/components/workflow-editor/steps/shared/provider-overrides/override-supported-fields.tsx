@@ -7,7 +7,7 @@ import { type AnnotateOverrideField, getConstraints, type OverrideFieldSchema } 
 import { DISCRIMINATOR_KEY, type SchemaResolver, type UnionBranchSummary } from './schema-resolver';
 
 const DEFAULT_CONTENT_CHIP_CLASS =
-  'text-label-2xs text-fg-subtle bg-neutral-alpha-100 inline-flex h-4 select-none items-center rounded-sm px-1 font-medium';
+  'text-[10px] leading-3.5 text-fg-subtle bg-neutral-alpha-100 inline-flex h-4 select-none items-center rounded-sm px-1 font-medium';
 
 /** `-mx-1 px-3` cancels the group's horizontal padding so the pinned header covers the full scroll width. */
 const STICKY_GROUP_HEADER_CLASS =
@@ -108,7 +108,7 @@ export function OverrideSupportedFields({
       </PopoverTrigger>
       <PopoverContent align={trigger ? 'center' : 'end'} className="w-96 p-0">
         <div className="border-b border-neutral-100 px-3 py-2">
-          <span className="text-label-xs text-fg-base block">Supported fields</span>
+          <span className="text-label-xsmall-plus text-fg-base block">Supported fields</span>
           <p className="text-fg-muted text-xs">
             {canInsert
               ? `Click a field to add it to the ${displayName} override.`
@@ -134,7 +134,7 @@ export function OverrideSupportedFields({
                   className="group hover:bg-subtle flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors disabled:cursor-default disabled:hover:bg-transparent"
                 >
                   <div className="flex w-full items-center gap-1.5">
-                    <code className="text-code-xs text-fg-base">{field.key}</code>
+                    <code className="text-code-label-xsmall-plus text-fg-base">{field.key}</code>
                     <span className="text-fg-muted text-[11px]">{field.typeLabel}</span>
                     {annotations?.badge}
                     {field.isDefaultContent && (
@@ -173,13 +173,13 @@ export function OverrideSupportedFields({
                 <span className="ml-1.5 font-normal normal-case tracking-normal">· reference</span>
               </div>
               <p className="text-fg-muted px-2 py-1 text-[11px]">
-                Set <code className="text-code-xs">{DISCRIMINATOR_KEY}</code> inside{' '}
-                <code className="text-code-xs">{section.propertyKey}</code> to use one of these. Not inserted from this
-                list.
+                Set <code className="text-code-label-xsmall-plus">{DISCRIMINATOR_KEY}</code> inside{' '}
+                <code className="text-code-label-xsmall-plus">{section.propertyKey}</code> to use one of these. Not
+                inserted from this list.
               </p>
               {section.branches.map((branch) => (
                 <div key={branch.typeValue} className="flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5">
-                  <code className="text-code-xs text-fg-base">{branch.typeValue}</code>
+                  <code className="text-code-label-xsmall-plus text-fg-base">{branch.typeValue}</code>
                   {branch.description && <span className="text-fg-subtle text-xs">{branch.description}</span>}
                 </div>
               ))}

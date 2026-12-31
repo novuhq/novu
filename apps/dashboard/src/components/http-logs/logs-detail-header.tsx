@@ -7,7 +7,7 @@ export function LogsDetailHeader({ className }: LogsDetailHeaderProps) {
     <div className={`bg-subtle border-base border-b px-2 py-1.5 ${className || ''}`}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-label-sm text-fg-base font-medium">API request</span>
+          <span className="text-label-medium-plus text-fg-base">API request</span>
         </div>
       </div>
     </div>

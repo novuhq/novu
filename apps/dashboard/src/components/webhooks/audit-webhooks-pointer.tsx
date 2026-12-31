@@ -28,7 +28,7 @@ export function AuditWebhooksPointer({ className }: { className?: string }) {
   return (
     <p
       className={cn(
-        'text-paragraph-xs text-fg-muted',
+        'text-paragraph-xsmall text-fg-muted',
         'animate-in fade-in-0 duration-150 ease-out motion-reduce:animate-none',
         className
       )}

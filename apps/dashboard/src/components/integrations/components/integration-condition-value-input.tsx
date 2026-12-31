@@ -7,7 +7,7 @@ import { InputPure } from '@/components/primitives/input';
 export const IntegrationConditionValueInput: ConditionsValueInput = ({ value, onChange, placeholder, disabled }) => {
   return (
     <InputPure
-      className="text-paragraph-xs h-7 px-2"
+      className="text-paragraph-xsmall h-7 px-2"
       value={value}
       placeholder={placeholder}
       disabled={disabled}

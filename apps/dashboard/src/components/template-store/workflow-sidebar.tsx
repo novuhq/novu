@@ -62,7 +62,7 @@ function SidebarButton({
       <motion.div variants={iconVariants} className={`rounded-lg p-[5px] ${bgColor}`}>
         {icon}
       </motion.div>
-      <span className="text-label-sm">{label}</span>
+      <span className="text-label-medium-plus">{label}</span>
       {hasExternalLink && (
         <motion.div whileHover={{ x: 2 }} transition={{ type: 'spring', stiffness: 300 }} className="ml-auto">
           <ExternalLink className="text-fg-subtle h-3 w-3" />
@@ -251,7 +251,7 @@ export function WorkflowSidebar({ selectedCategory, onCategorySelect, extraCateg
       </div>
       <section className="p-2">
         <div className="mb-2">
-          <span className="text-subheading-2xs text-neutral-500">EXPLORE</span>
+          <span className="text-label-2xsmall-plus text-neutral-500">EXPLORE</span>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -290,10 +290,10 @@ export function WorkflowSidebar({ selectedCategory, onCategorySelect, extraCateg
             <motion.div variants={iconVariants} className="rounded-lg bg-neutral-50 p-1.5">
               <FileCode2 className="h-3 w-3 text-neutral-700" />
             </motion.div>
-            <span className="text-label-sm">Documentation</span>
+            <span className="text-label-medium-plus">Documentation</span>
           </div>
 
-          <p className="text-paragraph-xs text-fg-muted">Find out more about how to best setup workflows</p>
+          <p className="text-paragraph-xsmall text-fg-muted">Find out more about how to best setup workflows</p>
         </motion.div>
       </div>
     </div>

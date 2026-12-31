@@ -310,7 +310,7 @@ export const WorkflowsPage = () => {
           {shouldShowStartWithTemplatesSection && (
             <div className="mb-2">
               <div className="my-2 flex items-center justify-between">
-                <div className="text-label-xs text-fg-muted">Start with</div>
+                <div className="text-label-xsmall-plus text-fg-muted">Start with</div>
                 <LinkButton
                   size="sm"
                   variant="gray"
@@ -339,11 +339,11 @@ export const WorkflowsPage = () => {
                     className="bg-base border border-border-sub shadow-sm rounded-12 flex items-start gap-3 px-3 py-3"
                   >
                     <div className="flex flex-col gap-2">
-                      <span className="flex items-center gap-1 text-label-sm text-fg-base">
+                      <span className="flex items-center gap-1 text-label-medium-plus text-fg-base">
                         <Broom fill="#52525b" className="text-fg-subtle h-3 w-3 shrink-0 animate-pulse" />
-                        <Shimmer className="text-label-xs">Generating personal suggestions for you...</Shimmer>
+                        <Shimmer className="text-label-xsmall-plus">Generating personal suggestions for you...</Shimmer>
                       </span>
-                      <span className="text-paragraph-xs text-fg-muted">
+                      <span className="text-paragraph-xsmall text-fg-muted">
                         Identifying common notification flows used by similar products. View{' '}
                         <LinkButton
                           size="sm"
@@ -486,7 +486,7 @@ export const WorkflowsPage = () => {
                           )}
                         </div>
                         {onboardingStatus === 'skipped' && (
-                          <div className="text-paragraph-xs text-fg-muted flex items-center gap-1.5 px-1">
+                          <div className="text-paragraph-xsmall text-fg-muted flex items-center gap-1.5 px-1">
                             <RiInformation2Line className="text-fg-base h-3 w-3 shrink-0" />
                             <p>
                               <span className="text-fg-base">Tip: </span>Generate suggestions tailored to your product.
@@ -506,7 +506,7 @@ export const WorkflowsPage = () => {
             </div>
           )}
           {shouldShowStartWithTemplatesSection && (
-            <div className="text-label-xs text-fg-muted my-2">Your Workflows</div>
+            <div className="text-label-xsmall-plus text-fg-muted my-2">Your Workflows</div>
           )}
           <WorkflowList
             // The templates above leave little room on a small screen, so there the page scrolls instead of the rows.
@@ -568,7 +568,7 @@ const CreateWorkflowButton = () => {
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            className="text-label-xs gap-1 rounded-lg p-2"
+            className="text-label-xsmall-plus gap-1 rounded-lg p-2"
             variant="primary"
             disabled
             size="xs"
@@ -601,7 +601,7 @@ const CreateWorkflowButton = () => {
       <ButtonGroupItem asChild className="gap-1">
         <Button
           mode="gradient"
-          className="text-label-xs rounded-l-lg rounded-r-none border-none p-2 text-white"
+          className="text-label-xsmall-plus rounded-l-lg rounded-r-none border-none p-2 text-white"
           variant="primary"
           size="xs"
           leadingIcon={RiRouteFill}

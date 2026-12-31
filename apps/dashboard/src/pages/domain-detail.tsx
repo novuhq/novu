@@ -388,7 +388,7 @@ export function DomainDetailPage() {
               {isLoading ? (
                 <Skeleton className="h-6 w-40" />
               ) : (
-                <h1 className="text-fg-base text-[18px] font-medium leading-6 tracking-tight">{domain?.name}</h1>
+                <h1 className="text-fg-base text-label-xlarge-plus leading-6 tracking-tight">{domain?.name}</h1>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -439,7 +439,7 @@ export function DomainDetailPage() {
                     {isLoading ? (
                       <Skeleton className="h-4 w-32" />
                     ) : (
-                      <span className="text-fg-subtle text-label-xs">{domain?.name}</span>
+                      <span className="text-fg-subtle text-label-xsmall-plus">{domain?.name}</span>
                     )}
                   </DetailsSidebarRow>
                   <DetailsSidebarRow label="Provider">
@@ -450,7 +450,7 @@ export function DomainDetailPage() {
                       <Skeleton className="h-4 w-28" />
                     ) : domain ? (
                       <TimeDisplayHoverCard date={domain.createdAt}>
-                        <span className="text-fg-subtle font-code text-code-xs">
+                        <span className="text-fg-subtle font-code text-code-label-xsmall-plus">
                           {formatLongDate(domain.createdAt)}
                         </span>
                       </TimeDisplayHoverCard>
@@ -469,13 +469,13 @@ export function DomainDetailPage() {
                       disabled={!canWriteDomains || updateDomainMeta.isPending}
                       isPersisting={updateDomainMeta.isPending}
                       spellCheck={false}
-                      textareaClassName="font-code text-code-xs min-h-[120px]"
+                      textareaClassName="font-code text-code-label-xsmall-plus min-h-[120px]"
                     />
                   )}
                 </DetailsSidebarCard>
 
                 {!isLoading && domain && (
-                  <p className="text-label-xs font-medium">
+                  <p className="text-label-xsmall-plus">
                     <span className="text-fg-muted">Last updated </span>
                     <span className="text-fg-subtle">
                       {formatDistanceToNow(new Date(domain.updatedAt), { addSuffix: true })}
@@ -555,7 +555,7 @@ export function DomainDetailPage() {
                   {/* Card header row */}
                   <div className="flex items-center gap-1 justify-between">
                     <div className="flex items-center gap-1">
-                      <p className="text-sm font-medium text-neutral-900">
+                      <p className="text-label-medium-plus text-neutral-900">
                         Receiving emails <span className="font-normal text-fg-muted">(MX)</span>
                       </p>
                       <RiInformationLine className="size-4 shrink-0 text-fg-muted" />
@@ -580,7 +580,7 @@ export function DomainDetailPage() {
                         <div className="flex min-w-0 flex-1 items-center gap-3">
                           <LoadingIndicator size="md" />
                           <div className="flex min-w-0 flex-col gap-1">
-                            <p className="text-fg-base text-sm font-medium">
+                            <p className="text-fg-base text-label-medium-plus">
                               Verifying DNS at {domainConnectProviderName}
                             </p>
                             <p className="text-fg-subtle text-xs">
@@ -618,7 +618,7 @@ export function DomainDetailPage() {
                         routingRef.current?.startAdding();
                       }}
                       disabled={!canWriteDomains}
-                      className="text-neutral-900 hover:text-fg-subtle flex items-center gap-1 text-xs font-medium transition-colors disabled:text-fg-disabled"
+                      className="text-neutral-900 hover:text-fg-subtle flex items-center gap-1 text-label-xsmall-plus transition-colors disabled:text-fg-disabled"
                     >
                       <RiAddLine className="size-3" />
                       Add new route
@@ -698,7 +698,7 @@ function AutoConfigureButton({ providerName, providerSlug, isLoading, disabled, 
       onClick={onClick}
       disabled={disabled}
       aria-label={`Auto configure with ${providerName}`}
-      className="text-fg-base hover:bg-subtle focus-visible:ring-neutral-950 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-label-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+      className="text-fg-base hover:bg-subtle focus-visible:ring-neutral-950 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-label-xsmall-plus outline-none transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {ProviderIcon && (
         <ProviderIcon
@@ -732,7 +732,7 @@ function ProviderValue({ provider }: { provider?: string }) {
   const isVercel = provider?.toLowerCase() === 'vercel';
 
   return (
-    <span className="text-fg-subtle flex items-center gap-1.5 font-code text-code-xs">
+    <span className="text-fg-subtle flex items-center gap-1.5 font-code text-code-label-xsmall-plus">
       {isCloudflare && <SiCloudflare className="size-4 shrink-0 text-[#f38020]" aria-hidden />}
       {isVercel && <SiVercel className="size-4 shrink-0 text-fg-base" aria-hidden />}
       {label}

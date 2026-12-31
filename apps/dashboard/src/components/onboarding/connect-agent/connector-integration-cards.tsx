@@ -103,7 +103,7 @@ function ConnectAction({ isVisible }: { isVisible: boolean }) {
         isVisible ? 'opacity-100' : 'opacity-0'
       )}
     >
-      <span className="px-0.5 text-label-xs font-medium leading-4">Connect</span>
+      <span className="px-0.5 text-label-xsmall-plus leading-4">Connect</span>
       <RiArrowRightSLine className="size-4 shrink-0" aria-hidden />
     </div>
   );
@@ -172,7 +172,7 @@ function ConnectorCard({
       {!isSelected && !comingSoon ? <ConnectAction isVisible={isConnectVisible} /> : null}
       <span
         className={cn(
-          'text-fg-subtle min-w-0 text-label-xs font-medium leading-4',
+          'text-fg-subtle min-w-0 text-label-xsmall-plus leading-4',
           !isDisabled && 'group-hover:text-fg-base group-focus-visible:text-fg-base'
         )}
       >

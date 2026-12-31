@@ -118,7 +118,7 @@ export function OnboardingLoader({ variant = 'platform', startedAt = null }: Onb
           initial={isResuming ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: isResuming ? 0 : 0.2, duration: 0.4 }}
-          className="text-label-md text-fg-base font-medium"
+          className="text-label-large-plus text-fg-base"
         >
           {title}
         </motion.span>
@@ -152,7 +152,7 @@ export function OnboardingLoader({ variant = 'platform', startedAt = null }: Onb
                   <RiLoader4Fill className="size-4 shrink-0 animate-spin text-fg-subtle" />
                 )}
                 {step.status === 'pending' && <RiLoader3Line className="size-4 shrink-0 text-fg-subtle" />}
-                <span className="text-label-sm text-fg-subtle">{step.text}</span>
+                <span className="text-label-medium-plus text-fg-subtle">{step.text}</span>
               </motion.div>
             ))}
           </motion.div>

@@ -168,7 +168,7 @@ function CardHeader({ title, children, rightContent, titleInline = false }: Card
       className={`flex justify-between self-stretch bg-subtle px-3 py-2.5 rounded-t-xl border-b border-neutral-200 h-[60px] ${containerClasses}`}
     >
       <div className={contentClasses}>
-        <h3 className="text-sm font-medium leading-5 tracking-tight text-foreground">{title}</h3>
+        <h3 className="text-label-medium-plus leading-5 tracking-tight text-foreground">{title}</h3>
         {children}
       </div>
       {rightContent}
@@ -192,7 +192,7 @@ function UsageMetricRow({ metric, subscription, conversationUsage, organization 
     return (
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1 text-label-xs text-fg-muted">
+          <div className="flex items-center gap-1 text-label-xsmall-plus text-fg-muted">
             <Icon className="h-4 w-4" />
             <span>{metric.label}</span>
           </div>
@@ -206,11 +206,11 @@ function UsageMetricRow({ metric, subscription, conversationUsage, organization 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1 text-label-xs text-fg-muted">
+        <div className="flex items-center gap-1 text-label-xsmall-plus text-fg-muted">
           <Icon className="h-4 w-4" />
           <span>{metric.label}</span>
         </div>
-        <span className="text-label-xs">
+        <span className="text-label-xsmall-plus">
           <span className="text-fg-subtle">{formatNumber(usageData.current)}</span> /{' '}
           <span className="text-fg-muted">
             {formatLimit(usageData.included)}{' '}
@@ -252,10 +252,10 @@ function FeatureList({ title, features, isIncluded }: FeatureListProps) {
 
   return (
     <div>
-      <h4 className={`mb-2 text-label-xs ${titleColor}`}>{title}</h4>
+      <h4 className={`mb-2 text-label-xsmall-plus ${titleColor}`}>{title}</h4>
       <ul className="space-y-2">
         {features.map((feature, index) => (
-          <li key={index} className="flex items-center gap-2 text-label-xs">
+          <li key={index} className="flex items-center gap-2 text-label-xsmall-plus">
             {!feature.isMore && <Icon className={`h-4 w-4 ${iconColor}`} />}
             <span className={isIncluded ? (feature.isMore ? 'text-fg-muted' : 'text-fg-subtle') : 'text-fg-muted'}>
               {feature.text}
@@ -305,13 +305,16 @@ function UsageCard({
 }) {
   return (
     <Card className="flex h-full flex-col border shadow-none">
-      <CardHeader title="Usage" rightContent={<span className="text-label-xs text-fg-muted">Updates hourly</span>}>
+      <CardHeader
+        title="Usage"
+        rightContent={<span className="text-label-xsmall-plus text-fg-muted">Updates hourly</span>}
+      >
         <div className="flex items-center gap-1 text-fg-muted">
           <RiCalendarEventLine className="h-3.5 w-3.5" />
           {!subscription ? (
             <Skeleton className="h-4 w-32" />
           ) : (
-            <span className="text-xs font-medium leading-4">{formatDateRange(subscription, daysLeft)}</span>
+            <span className="text-label-xsmall-plus leading-4">{formatDateRange(subscription, daysLeft)}</span>
           )}
         </div>
       </CardHeader>
@@ -405,7 +408,7 @@ export function ActivePlanBanner({ selectedBillingInterval }: ActivePlanBannerPr
       {usageLimits && <UsageLimitsDrawer view={usageLimits} />}
 
       <div className="flex justify-end">
-        <span className="text-paragraph-sm text-fg-subtle">
+        <span className="text-paragraph-medium text-fg-subtle">
           Have questions or need a custom plan?{' '}
           <LinkButton variant="primary">
             <button

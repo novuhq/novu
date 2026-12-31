@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 
 function TimelineStepNumber({ index }: { index: number }) {
   return (
-    <div className="text-label-xs bg-subtle text-fg-base flex h-6 w-6 shrink-0 items-center justify-center rounded-full p-0.5 text-xs font-medium shadow-[0px_0px_0px_1px_#FFF,0px_0px_0px_2px_#e4e4e7]">
+    <div className="text-label-xsmall-plus bg-subtle text-fg-base flex h-6 w-6 shrink-0 items-center justify-center rounded-full p-0.5 text-label-xsmall-plus font-medium shadow-[0px_0px_0px_1px_#FFF,0px_0px_0px_2px_#e4e4e7]">
       {index + 1}
     </div>
   );
@@ -57,7 +57,7 @@ export function TimelineStep({
             <TimelineStepNumber index={index} />
           </div>
           <div className="flex w-full flex-col items-start gap-2 pr-5">
-            <h3 className="text-fg-base text-sm font-medium">{title}</h3>
+            <h3 className="text-fg-base text-label-medium-plus font-medium">{title}</h3>
             {description && <p className="text-fg-muted text-xs">{description}</p>}
             {leftExtraContent}
           </div>
@@ -76,8 +76,8 @@ export function TimelineStep({
         <TimelineLine />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-label-sm text-fg-base">{title}</div>
-        {description && <div className="text-label-xs text-fg-muted mt-2">{description}</div>}
+        <div className="text-label-medium-plus text-fg-base">{title}</div>
+        {description && <div className="text-label-xsmall-plus text-fg-muted mt-2">{description}</div>}
         {children}
       </div>
     </motion.div>

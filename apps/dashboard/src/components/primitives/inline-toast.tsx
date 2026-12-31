@@ -79,7 +79,7 @@ export function InlineToast({
           size="2xs"
           type="button"
           className={cn(
-            'h-[22px] shrink-0 p-0 text-xs font-medium hover:bg-transparent',
+            'h-[22px] shrink-0 p-0 text-label-xsmall-plus font-medium hover:bg-transparent',
             buttonColorClass,
             ctaClassName
           )}

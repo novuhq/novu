@@ -59,11 +59,11 @@ function TelegramMobileSetupCardShell({
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
           <div className="flex flex-col gap-1">
-            <div className="text-fg-base text-label-xs flex items-center gap-1.5 font-medium">
+            <div className="text-fg-base text-label-xsmall-plus flex items-center gap-1.5">
               <RiSmartphoneLine className="size-3.5" />
               Set up from your phone
             </div>
-            <p className="text-fg-muted text-label-xs leading-4">
+            <p className="text-fg-muted text-label-xsmall-plus leading-4">
               Scan or open the link on the device where BotFather sent the token and paste the entire message. Refreshes
               every 5 minutes.
             </p>
@@ -83,7 +83,9 @@ function TelegramMobileSetupCardShell({
               </>
             )}
             {isError && (
-              <p className="text-error-base text-label-xs">Couldn&apos;t generate a setup link. Try refreshing.</p>
+              <p className="text-error-base text-label-xsmall-plus">
+                Couldn&apos;t generate a setup link. Try refreshing.
+              </p>
             )}
           </div>
         </div>
@@ -98,11 +100,11 @@ function TelegramMobileSetupCardShell({
         className
       )}
     >
-      <div className="text-fg-base text-label-xs flex items-center gap-1.5 font-medium">
+      <div className="text-fg-base text-label-xsmall-plus flex items-center gap-1.5">
         <RiSmartphoneLine className="size-3.5" />
         Set up from your phone
       </div>
-      <p className="text-fg-muted text-label-xs leading-4">
+      <p className="text-fg-muted text-label-xsmall-plus leading-4">
         Scan the QR code or open the link on the device where BotFather sent the token. Refreshes every 5 minutes.
       </p>
 
@@ -110,7 +112,9 @@ function TelegramMobileSetupCardShell({
         {link ? <QrPreview link={link} isRefreshing={isRefreshing} onRefresh={onRefresh} /> : <QrSkeleton />}
       </div>
 
-      {isError && <p className="text-error-base text-label-xs">Couldn&apos;t generate a setup link. Try refreshing.</p>}
+      {isError && (
+        <p className="text-error-base text-label-xsmall-plus">Couldn&apos;t generate a setup link. Try refreshing.</p>
+      )}
     </div>
   );
 }
@@ -260,7 +264,7 @@ function ExpiresCountdown({ expiresAtMs }: { expiresAtMs: number }) {
 
   if (isStale) {
     return (
-      <div className="text-fg-muted flex items-center gap-1 text-label-xs">
+      <div className="text-fg-muted flex items-center gap-1 text-label-xsmall-plus">
         <RiRefreshLine className="size-3" />
         Refreshing…
       </div>
@@ -273,7 +277,9 @@ function ExpiresCountdown({ expiresAtMs }: { expiresAtMs: number }) {
   const nearExpiry = remainingMs < TOKEN_TTL_MS - LINK_REFRESH_INTERVAL_MS;
 
   return (
-    <div className={cn('text-fg-muted flex items-center gap-1 text-label-xs', nearExpiry && 'text-warning-base')}>
+    <div
+      className={cn('text-fg-muted flex items-center gap-1 text-label-xsmall-plus', nearExpiry && 'text-warning-base')}
+    >
       <RiRefreshLine className="size-3" />
       Refreshes in {padded}
     </div>

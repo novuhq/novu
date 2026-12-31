@@ -99,7 +99,7 @@ export const LookbackWindow = ({ isReadOnly }: { isReadOnly: boolean }) => {
       />
       {lookbackType === 'custom' && (
         <div className="flex items-center justify-between">
-          <span className="text-fg-subtle text-xs font-medium">When events repeat within</span>
+          <span className="text-fg-subtle text-label-xsmall-plus">When events repeat within</span>
           <AmountInput
             fields={{ inputKey: LOOKBACK_AMOUNT_KEY, selectKey: LOOKBACK_UNIT_KEY }}
             options={TIME_UNIT_OPTIONS}

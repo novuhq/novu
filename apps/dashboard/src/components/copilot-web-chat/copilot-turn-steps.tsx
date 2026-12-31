@@ -47,7 +47,9 @@ function StepRow({ step, hasLine }: { step: CopilotStepEventData; hasLine: boole
     <RiCheckLine className="size-2.5 text-fg-muted" />
   );
   const label = (
-    <span className="min-w-0 truncate text-label-xs text-fg-muted group-hover:text-fg-subtle">{step.label}</span>
+    <span className="min-w-0 truncate text-label-xsmall-plus text-fg-muted group-hover:text-fg-subtle">
+      {step.label}
+    </span>
   );
 
   return (
@@ -93,7 +95,7 @@ function ChecklistRow({ item, hasLine }: { item: ChecklistItem; hasLine: boolean
           {/* A flex column, as in a step row: the inline-block label would otherwise sit on the thread's 24px line,
               below the spinner. */}
           <div className="flex min-w-0 flex-1 flex-col items-start pb-2 pt-0.5">
-            <Shimmer key={item.label} as="span" className="text-label-xs">
+            <Shimmer key={item.label} as="span" className="text-label-xsmall-plus">
               {item.label}
             </Shimmer>
           </div>
@@ -161,7 +163,7 @@ export function CopilotTurnSteps({
         type="button"
         onClick={() => setIsOpen((value) => !value)}
         aria-expanded={isOpen}
-        className="flex w-fit items-center gap-1.5 pb-2 text-label-xs text-fg-base hover:text-fg-subtle"
+        className="flex w-fit items-center gap-1.5 pb-2 text-label-xsmall-plus text-fg-base hover:text-fg-subtle"
       >
         <Triangle className="size-[15px] text-fg-muted" />
         {`Thought for ${seconds}s`}

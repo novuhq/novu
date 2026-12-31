@@ -477,8 +477,10 @@ export function McpsSheet({ agent, isOpen, onOpenChange, enabledServers, console
         onEscapeKeyDown={handleCloseAttempt}
       >
         <SheetHeader className="bg-subtle border-base space-y-1 border-b p-3 pr-10 text-left sm:text-left">
-          <SheetTitle className="text-fg-base text-label-md font-medium">Configure external Claude MCPs</SheetTitle>
-          <SheetDescription className="text-fg-muted text-paragraph-xs leading-4">
+          <SheetTitle className="text-fg-base text-label-large-plus font-medium">
+            Configure external Claude MCPs
+          </SheetTitle>
+          <SheetDescription className="text-fg-muted text-paragraph-xsmall leading-4">
             Configure external MCPs to let your agent communicate with the tools you use.{' '}
             <ExternalLink href="https://docs.claude.com/en/docs/agents-and-tools/mcp">Learn more</ExternalLink>
           </SheetDescription>
@@ -497,7 +499,9 @@ export function McpsSheet({ agent, isOpen, onOpenChange, enabledServers, console
 
         <SheetMain className="bg-base flex-1 p-0">
           {enabledList.length === 0 && availableList.length === 0 ? (
-            <div className="text-fg-muted text-label-xs p-6 text-center">No MCP servers match your search.</div>
+            <div className="text-fg-muted text-label-xsmall-plus p-6 text-center">
+              No MCP servers match your search.
+            </div>
           ) : (
             <div className="flex flex-col pb-3">
               {enabledList.length > 0 ? (
@@ -581,7 +585,7 @@ function McpSection({
   return (
     <section className="flex flex-col">
       <div className={withTopSpacing ? 'px-4 pt-6 pb-2' : 'px-4 pt-1.5 pb-1.5'}>
-        <span className="text-fg-subtle text-label-xs font-medium">{title}</span>
+        <span className="text-fg-subtle text-label-xsmall-plus">{title}</span>
       </div>
       <div className="flex flex-col px-4 gap-3">{children}</div>
     </section>
@@ -630,8 +634,8 @@ function McpRow({
         <span
           className={
             isActionable
-              ? 'text-fg-subtle text-label-sm min-w-0 truncate font-medium'
-              : 'text-fg-muted text-label-sm min-w-0 truncate font-medium'
+              ? 'text-fg-subtle text-label-medium-plus min-w-0 truncate'
+              : 'text-fg-muted text-label-medium-plus min-w-0 truncate'
           }
         >
           {entry.name}

@@ -223,7 +223,7 @@ export function ActorCell({ event }: { event: Pick<IAuditEvent, 'actor' | 'sourc
         <AuditName
           name={formatAuditActorName(event.actor)}
           goneLabel={auditActorGoneLabelOf(event.actor)}
-          className="text-label-xs text-fg-base max-w-[150px] truncate"
+          className="text-label-xsmall-plus text-fg-base max-w-[150px] truncate"
         />
         {detail && <span className="text-fg-muted max-w-[150px] truncate text-[11px] leading-[14px]">{detail}</span>}
       </div>
@@ -235,7 +235,7 @@ export function EventChip({ action, className }: { action: string; className?: s
   return (
     <span
       className={cn(
-        'bg-subtle text-fg-subtle font-code text-label-xs inline-block max-w-[226px] truncate rounded px-1.5 py-0.5 tracking-[-0.24px]',
+        'bg-subtle text-fg-subtle font-code text-label-xsmall-plus inline-block max-w-[226px] truncate rounded px-1.5 py-0.5 tracking-[-0.24px]',
         className
       )}
     >
@@ -256,9 +256,9 @@ export function ResourceCell({ resource }: { resource: IAuditEvent['resource'] }
       <AuditName
         name={auditResourceName(resource)}
         goneLabel={auditResourceGoneLabelOf(resource)}
-        className="text-label-xs text-fg-base min-w-0 truncate"
+        className="text-label-xsmall-plus text-fg-base min-w-0 truncate"
       />
-      <span className="text-paragraph-xs text-fg-muted whitespace-nowrap">
+      <span className="text-paragraph-xsmall text-fg-muted whitespace-nowrap">
         {formatAuditResourceType(resource.type)}
       </span>
     </div>
@@ -289,7 +289,7 @@ export function OrganizationIcon({ size = 'sm' }: { size?: 'xs' | 'sm' }) {
 const SCOPE_CELL = 'grid min-w-[104px] grid-cols-[auto_minmax(0,max-content)] items-center justify-start gap-2';
 
 function ScopeName({ children }: { children: string }) {
-  return <TruncatedText className="text-paragraph-xs text-fg-subtle font-normal">{children}</TruncatedText>;
+  return <TruncatedText className="text-paragraph-xsmall text-fg-subtle font-normal">{children}</TruncatedText>;
 }
 
 /**

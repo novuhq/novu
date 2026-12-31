@@ -52,7 +52,7 @@ function RecapToggleRow({ count, isExpanded, onToggle }: { count: number; isExpa
         onClick={onToggle}
         className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 self-start transition-colors"
       >
-        <span className="text-label-xs font-medium">
+        <span className="text-label-xsmall-plus">
           {isExpanded ? 'Hide instructions' : `Show all ${count} instructions`}
         </span>
         <RiExpandUpDownLine className="size-4" />
@@ -80,7 +80,7 @@ function StepRow({ step, index }: { step: GuideStep; index: number }) {
 function ProductionReadyFooter({ ready }: { ready: boolean }) {
   return (
     <div className="py-4 pl-8">
-      <p className="text-fg-muted text-label-xs font-medium leading-4">
+      <p className="text-fg-muted text-label-xsmall-plus leading-4">
         {ready
           ? 'Your agent is production-ready. Your users can email it on your own domain with full deliverability.'
           : 'Complete the steps above to graduate off the demo sender and make your agent production-ready.'}
@@ -219,7 +219,7 @@ export function EmailWhatsNextGuide({ agent, integrationLink, justConnected = fa
                     key={`${addr.address}-${addr.domainId}`}
                     className="border-base bg-base flex items-center gap-2 rounded-lg border px-2 py-1.5 shadow-xs"
                   >
-                    <span className="text-fg-subtle text-label-xs flex-1 font-medium leading-4">{full}</span>
+                    <span className="text-fg-subtle text-label-xsmall-plus flex-1 leading-4">{full}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${full}`}
@@ -247,7 +247,7 @@ export function EmailWhatsNextGuide({ agent, integrationLink, justConnected = fa
           <button
             type="button"
             onClick={() => navigate(domainsPath)}
-            className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 self-start text-label-xs font-medium leading-4 transition-colors"
+            className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 self-start text-label-xsmall-plus leading-4 transition-colors"
           >
             <span>Configure custom domains</span>
             <RiArrowRightSLine className="size-4" />

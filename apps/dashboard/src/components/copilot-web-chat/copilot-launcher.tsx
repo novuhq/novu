@@ -25,14 +25,14 @@ function LauncherStatus({ state }: { state: LauncherState }) {
     case 'working':
       return (
         <>
-          <span className="text-label-xs text-fg-muted">Working…</span>
+          <span className="text-label-xsmall-plus text-fg-muted">Working…</span>
           <RiArrowUpSLine className="size-4 text-fg-muted" />
         </>
       );
     case 'ready':
-      return <span className="text-label-xs text-success-base">Answer ready</span>;
+      return <span className="text-label-xsmall-plus text-success-base">Answer ready</span>;
     case 'error':
-      return <span className="text-label-xs text-error-base">Couldn’t finish</span>;
+      return <span className="text-label-xsmall-plus text-error-base">Couldn’t finish</span>;
     case 'off':
       return null;
     case 'idle':
@@ -162,7 +162,7 @@ export function CopilotLauncher({ isHiddenWhileOpen }: { isHiddenWhileOpen: bool
         className="overflow-hidden"
       >
         <span className="flex items-center gap-2 whitespace-nowrap pl-2">
-          <span className={cn('text-label-sm', isOff ? 'text-fg-muted' : 'text-fg-base')}>
+          <span className={cn('text-label-medium-plus', isOff ? 'text-fg-muted' : 'text-fg-base')}>
             {getLauncherLabel(state, isCloudOnly)}
           </span>
           <LauncherStatus state={state} />

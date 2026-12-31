@@ -257,7 +257,7 @@ function ProviderPill({
   if (connecting) {
     return (
       <div className="bg-subtle flex w-full items-center justify-center rounded-[4px] p-1">
-        <span className="text-fg-muted px-1 text-label-xs font-medium leading-4">{label}</span>
+        <span className="text-fg-muted px-1 text-label-xsmall-plus leading-4">{label}</span>
       </div>
     );
   }
@@ -274,7 +274,7 @@ function ProviderPill({
           'linear-gradient(180deg, transparent 30%, rgba(0,0,0,0.02) 100%), linear-gradient(90deg, #fff 0%, #fff 100%)',
       }}
     >
-      <span className="px-1 text-label-xs font-medium leading-4">{label}</span>
+      <span className="px-1 text-label-xsmall-plus leading-4">{label}</span>
       {loading ? (
         <RiLoader4Line className="size-4 shrink-0 animate-spin text-fg-muted" aria-hidden />
       ) : (
@@ -433,7 +433,7 @@ function ProviderCard({
         </div>
 
         <div className="flex w-full flex-col items-start">
-          <span className="text-label-xs text-fg-subtle font-medium leading-4">{item.displayName}</span>
+          <span className="text-label-xsmall-plus text-fg-subtle leading-4">{item.displayName}</span>
         </div>
 
         <ProviderPill
@@ -666,7 +666,9 @@ export function ProviderCards({
       <CardScroller
         dimmed={dimmed}
         footer={
-          <p className="text-fg-muted mt-2 px-1 text-label-xs leading-4">Set up multiple channels: switch anytime.</p>
+          <p className="text-fg-muted mt-2 px-1 text-label-xsmall-plus leading-4">
+            Set up multiple channels: switch anytime.
+          </p>
         }
       >
         {switcherItems.map((item) => {

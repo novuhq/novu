@@ -94,7 +94,7 @@ export function SavingStatusIndicator({ isSaving, hasError }: { isSaving: boolea
               initial={{ opacity: 0, x: -4 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.15, duration: 0.2 }}
-              className="text-label-xs text-success"
+              className="text-label-xsmall-plus text-success"
             >
               Changes saved
             </motion.span>

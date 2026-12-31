@@ -118,24 +118,24 @@ function ChangedFieldPart({
           )}
         />
         <Icon aria-hidden className="text-fg-muted size-3.5 shrink-0" />
-        {group.kind === 'step' && <span className="text-fg-muted text-label-xs shrink-0">Step</span>}
-        <span className="text-fg-base text-label-xs truncate">{group.title}</span>
+        {group.kind === 'step' && <span className="text-fg-muted text-label-xsmall-plus shrink-0">Step</span>}
+        <span className="text-fg-base text-label-xsmall-plus truncate">{group.title}</span>
         {stepTypeTag && (
-          <span className="font-code text-fg-muted border-base bg-base text-label-xs shrink-0 rounded-[4px] border px-1 tracking-[-0.24px]">
+          <span className="font-code text-fg-muted border-base bg-base text-label-xsmall-plus shrink-0 rounded-[4px] border px-1 tracking-[-0.24px]">
             {stepTypeTag}
           </span>
         )}
         {group.status && (
           <span
             className={cn(
-              'text-label-xs shrink-0 rounded-full px-1.5 py-px',
+              'text-label-xsmall-plus shrink-0 rounded-full px-1.5 py-px',
               group.status === 'removed' ? 'bg-error-lighter text-error-base' : 'bg-success-lighter text-success-base'
             )}
           >
             {group.status === 'removed' ? 'Removed' : 'Added'}
           </span>
         )}
-        <span className="text-fg-muted text-paragraph-xs ml-auto shrink-0 tabular-nums">{group.rows.length}</span>
+        <span className="text-fg-muted text-paragraph-xsmall ml-auto shrink-0 tabular-nums">{group.rows.length}</span>
       </button>
       {/* Folds by its own height, so the parts below slide up rather than jump. The grid clips the lines, not their
           row: mid-animation Chrome sizes the row shorter than the grid, and clipping at the row would show an empty
@@ -171,7 +171,7 @@ function ChangedFieldRowView({ row }: { row: ChangedFieldRow }) {
 
   return (
     <li className="grid min-h-9 grid-cols-[148px_minmax(0,1fr)] items-baseline gap-x-3 py-2 pl-3.5 pr-3">
-      <span className="text-fg-muted text-paragraph-xs break-words">
+      <span className="text-fg-muted text-paragraph-xsmall break-words">
         {row.name}
         {row.path && (
           <>
@@ -195,7 +195,7 @@ function FieldPath({ path }: { path: string }) {
   const parts = path.split('.');
 
   return (
-    <span className="font-code text-label-xs tracking-[-0.24px]">
+    <span className="font-code text-label-xsmall-plus tracking-[-0.24px]">
       {parts.map((part, index) => (
         // A path's parts can repeat, so each is keyed by its place.
         <Fragment key={index}>
@@ -213,7 +213,7 @@ function FieldPath({ path }: { path: string }) {
 
 function SecretChanged() {
   return (
-    <span className="text-fg-subtle text-paragraph-xs inline-flex items-baseline gap-1">
+    <span className="text-fg-subtle text-paragraph-xsmall inline-flex items-baseline gap-1">
       <RiLockLine aria-hidden className="text-fg-muted mt-px size-3.5 shrink-0 self-start" />
       <span>
         changed <span className="text-fg-muted">· values are never kept</span>
@@ -225,7 +225,7 @@ function SecretChanged() {
 /** A field a save kept only by name: the save changed more than its values can hold. */
 function OmittedChange() {
   return (
-    <span className="text-fg-subtle text-paragraph-xs">
+    <span className="text-fg-subtle text-paragraph-xsmall">
       changed <span className="text-fg-muted">· values not kept, the save was too large</span>
     </span>
   );
@@ -247,11 +247,11 @@ function InlineChange({ row }: { row: ChangedFieldRow }) {
 
 function ChangeValue({ value, items, side }: { value: ChangeValueText; items?: string[]; side: Side }) {
   if (value.text === undefined) {
-    return <span className="text-fg-disabled text-paragraph-xs">—</span>;
+    return <span className="text-fg-disabled text-paragraph-xsmall">—</span>;
   }
 
   if (items?.length === 0) {
-    return <span className="text-fg-muted text-paragraph-xs italic">empty list</span>;
+    return <span className="text-fg-muted text-paragraph-xsmall italic">empty list</span>;
   }
 
   if (items) {
@@ -273,7 +273,7 @@ function Chip({ side, children }: { side: Side; children: React.ReactNode }) {
   return (
     <span
       className={cn(
-        'font-code text-label-xs rounded-[4px] px-1 py-px tracking-[-0.24px] wrap-anywhere [box-decoration-break:clone]',
+        'font-code text-label-xsmall-plus rounded-[4px] px-1 py-px tracking-[-0.24px] wrap-anywhere [box-decoration-break:clone]',
         CHIP_TONE[side]
       )}
     >
@@ -297,7 +297,7 @@ function ValueBlock({ value, side }: { value: ChangeValueText; side: Side }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
   if (value.text === undefined) {
-    return <span className="text-fg-disabled text-paragraph-xs">—</span>;
+    return <span className="text-fg-disabled text-paragraph-xsmall">—</span>;
   }
 
   const isLong = value.preview !== undefined;
@@ -306,7 +306,7 @@ function ValueBlock({ value, side }: { value: ChangeValueText; side: Side }) {
   return (
     <div
       className={cn(
-        'font-code text-label-xs min-w-0 whitespace-pre-wrap rounded-[6px] px-2 py-1.5 tracking-[-0.24px] wrap-anywhere',
+        'font-code text-label-xsmall-plus min-w-0 whitespace-pre-wrap rounded-[6px] px-2 py-1.5 tracking-[-0.24px] wrap-anywhere',
         CHIP_TONE[side]
       )}
     >
@@ -318,7 +318,7 @@ function ValueBlock({ value, side }: { value: ChangeValueText; side: Side }) {
           type="button"
           onClick={() => setIsExpanded((expanded) => !expanded)}
           aria-expanded={isExpanded}
-          className="text-fg-muted hover:text-fg-subtle text-label-xs ml-1.5 font-sans tracking-normal underline decoration-transparent underline-offset-[3px] transition duration-150 ease-out hover:decoration-current motion-reduce:transition-none"
+          className="text-fg-muted hover:text-fg-subtle text-label-xsmall-plus ml-1.5 font-sans tracking-normal underline decoration-transparent underline-offset-[3px] transition duration-150 ease-out hover:decoration-current motion-reduce:transition-none"
         >
           {isExpanded ? 'Show less' : 'Show more'}
         </button>
@@ -330,7 +330,10 @@ function ValueBlock({ value, side }: { value: ChangeValueText; side: Side }) {
 /** A change whose long value the log cut, as every value past 4,000 characters is. */
 function CutMark() {
   return (
-    <span className="text-fg-muted text-paragraph-xs font-sans" title="The log keeps only the start of a long value.">
+    <span
+      className="text-fg-muted text-paragraph-xsmall font-sans"
+      title="The log keeps only the start of a long value."
+    >
       (cut)
     </span>
   );

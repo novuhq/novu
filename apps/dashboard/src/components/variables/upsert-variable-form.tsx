@@ -206,7 +206,7 @@ export const UpsertVariableForm = ({
 
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <p className="text-fg-base text-xs font-medium">Values</p>
+            <p className="text-fg-base text-label-xsmall-plus">Values</p>
             <p className="text-fg-subtle text-xs">Add values for this variable in different environments.</p>
           </div>
 
@@ -225,7 +225,7 @@ export const UpsertVariableForm = ({
                       <div className="flex items-center gap-1.5">
                         <div className="flex w-[175px] shrink-0 items-center gap-1.5">
                           <EnvironmentBranchIcon environment={env} size="sm" />
-                          <span className="text-fg-subtle truncate text-xs font-medium">{env.name}</span>
+                          <span className="text-fg-subtle truncate text-label-xsmall-plus">{env.name}</span>
                         </div>
                         <div className="flex flex-1 flex-col gap-1">
                           <FormControl>

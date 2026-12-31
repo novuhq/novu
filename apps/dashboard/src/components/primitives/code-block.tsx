@@ -293,7 +293,12 @@ export function CodeBlock({
         <div
           className={cn('flex items-center justify-between px-4 py-2', theme === 'light' ? 'bg-white' : 'bg-[#0d1117]')}
         >
-          <span className={cn('text-xs font-medium', theme === 'light' ? 'text-neutral-700' : 'text-neutral-300')}>
+          <span
+            className={cn(
+              'text-label-xsmall-plus font-medium',
+              theme === 'light' ? 'text-neutral-700' : 'text-neutral-300'
+            )}
+          >
             {title}
           </span>
           {showToolbar && <div className="ml-auto flex items-center gap-1">{toolbar}</div>}

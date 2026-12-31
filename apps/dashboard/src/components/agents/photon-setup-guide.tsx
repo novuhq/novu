@@ -93,7 +93,7 @@ function ConnectPhotonPanel({
       <div className="flex w-full max-w-[400px] flex-col gap-2">
         <div className="text-success-base flex items-center gap-1.5">
           <RiCheckLine className="size-4" />
-          <span className="text-label-xs font-medium">Photon project connected</span>
+          <span className="text-label-xsmall-plus">Photon project connected</span>
         </div>
         {state.phase === 'complete' && state.warning ? (
           <InlineToast className="w-full" variant="warning" description={state.warning} />
@@ -101,7 +101,7 @@ function ConnectPhotonPanel({
         <button
           type="button"
           onClick={onOpenCredentials}
-          className="text-fg-subtle hover:text-fg-base w-fit text-label-xs font-medium underline"
+          className="text-fg-subtle hover:text-fg-base w-fit text-label-xsmall-plus underline"
         >
           Edit credentials
         </button>
@@ -113,7 +113,7 @@ function ConnectPhotonPanel({
     <div className="flex w-full max-w-[400px] flex-col gap-3">
       {state.phase === 'waiting' ? (
         <div className="border-neutral-100 bg-subtle flex w-full flex-col gap-3 rounded-lg border p-3">
-          <p className="text-fg-muted text-label-xs leading-4">
+          <p className="text-fg-muted text-label-xsmall-plus leading-4">
             Enter this code on the Photon verification page to approve the connection.
           </p>
           <ReadOnlyValueRow label="Verification code" value={state.userCode} />
@@ -129,7 +129,7 @@ function ConnectPhotonPanel({
           >
             Open Photon to approve
           </SetupButton>
-          <p className="text-fg-muted text-label-xs flex items-center gap-1.5">
+          <p className="text-fg-muted text-label-xsmall-plus flex items-center gap-1.5">
             <RiLoader4Line className="size-3 shrink-0 animate-spin" aria-hidden />
             Waiting for approval…
           </p>
@@ -194,7 +194,7 @@ function ConnectPhotonPanel({
       <button
         type="button"
         onClick={onOpenCredentials}
-        className="text-fg-subtle hover:text-fg-base w-fit text-label-xs font-medium underline"
+        className="text-fg-subtle hover:text-fg-base w-fit text-label-xsmall-plus underline"
       >
         {isCredentialsSaved ? 'Edit credentials' : 'Enter credentials manually instead'}
       </button>

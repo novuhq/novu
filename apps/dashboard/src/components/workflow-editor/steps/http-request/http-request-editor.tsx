@@ -66,10 +66,18 @@ export function HttpRequestEditor({ uiSchema }: HttpRequestEditorProps) {
       }}
     >
       <SegmentedControlList className="w-fit min-w-[148px] rounded-md bg-neutral-alpha-100 p-0.5">
-        <SegmentedControlTrigger value="key-value" className="h-5 px-2 text-label-xs font-medium" disabled={isReadOnly}>
+        <SegmentedControlTrigger
+          value="key-value"
+          className="h-5 px-2 text-label-xsmall-plus font-medium"
+          disabled={isReadOnly}
+        >
           Key-value
         </SegmentedControlTrigger>
-        <SegmentedControlTrigger value="raw" className="h-5 px-2 text-label-xs font-medium" disabled={isReadOnly}>
+        <SegmentedControlTrigger
+          value="raw"
+          className="h-5 px-2 text-label-xsmall-plus font-medium"
+          disabled={isReadOnly}
+        >
           Raw JSON
         </SegmentedControlTrigger>
       </SegmentedControlList>

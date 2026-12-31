@@ -98,8 +98,8 @@ export function SenderAddressOverride({
   }
 
   const labelClassName = disabled
-    ? 'text-fg-muted text-label-xs font-medium leading-4'
-    : 'text-fg-subtle text-label-xs cursor-pointer font-medium leading-4';
+    ? 'text-fg-muted text-label-xsmall-plus leading-4'
+    : 'text-fg-subtle text-label-xsmall-plus cursor-pointer leading-4';
 
   return (
     <div className="flex w-full flex-col gap-2">
@@ -146,7 +146,7 @@ export function SenderAddressOverride({
             disabled={isSaving}
           />
           {hasInvalidValue && (
-            <p id={inputErrorId} className="text-fg-error text-label-xs leading-4">
+            <p id={inputErrorId} className="text-fg-error text-label-xsmall-plus leading-4">
               Enter a valid email address (for example, name@company.com).
             </p>
           )}
@@ -200,7 +200,7 @@ function PreviewRow({ label, value, muted }: { label: string; value: string; mut
       <span
         className={
           muted
-            ? 'text-fg-muted text-paragraph-xs min-w-0 flex-1 italic'
+            ? 'text-fg-muted text-paragraph-xsmall min-w-0 flex-1 italic'
             : 'text-fg-base font-code min-w-0 flex-1 text-[12px] leading-4 break-all'
         }
       >

@@ -10,7 +10,7 @@ import { buildRoute, ROUTES } from '@/utils/routes';
 const CREATE_SUBSCRIBER_DOCS_URL = 'https://docs.novu.co/api-reference/subscribers/create-a-subscriber';
 
 const quietLinkClassName =
-  'text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xs font-medium leading-4 transition-colors';
+  'text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xsmall-plus leading-4 transition-colors';
 
 const AGENT_WIDE_SETTING_HINT = 'This setting is agent-wide and managed under Agent behavior on the agent overview.';
 

@@ -57,16 +57,16 @@ export function SubscriptionItem({
     >
       <div className="flex flex-1 flex-row items-center gap-2 overflow-hidden">
         <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="text-neutral-900 text-label-xs font-medium">
+          <div className="text-neutral-900 text-label-xsmall-plus">
             <TruncatedText>{subscription.topic.name || subscription.topic.key}</TruncatedText>
           </div>
-          <div className="text-fg-muted text-label-2xs font-code">
+          <div className="text-fg-muted text-[10px] leading-3.5 font-medium font-code">
             <TruncatedText>{subscription.topic.key}</TruncatedText>
           </div>
         </div>
       </div>
       {subscription.createdAt && (
-        <TimeDisplayHoverCard date={subscription.createdAt} className="text-label-xs text-fg-muted">
+        <TimeDisplayHoverCard date={subscription.createdAt} className="text-label-xsmall-plus text-fg-muted">
           {format(new Date(subscription.createdAt), 'MMM d, yyyy')}
         </TimeDisplayHoverCard>
       )}

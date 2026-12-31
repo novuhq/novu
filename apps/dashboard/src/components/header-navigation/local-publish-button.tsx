@@ -39,8 +39,10 @@ export const LocalPublishButton = () => {
           </div>
 
           <div>
-            <DialogTitle className="text-label-sm text-fg-base">Publishing from the Local environment</DialogTitle>
-            <DialogDescription className="text-fg-muted text-paragraph-xs mt-1">
+            <DialogTitle className="text-label-medium-plus text-fg-base">
+              Publishing from the Local environment
+            </DialogTitle>
+            <DialogDescription className="text-fg-muted text-paragraph-xsmall mt-1">
               Workflows here stream live from your machine and can't be published from the dashboard. To push them to
               Development or Production, deploy your bridge application and run the sync command from your CLI or CI
               against the deployed server.

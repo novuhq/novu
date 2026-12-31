@@ -32,7 +32,7 @@ export function RegionSelector() {
           <SelectItem key={option.value} value={option.value}>
             <div className="flex items-center gap-2">
               <span className="text-sm">{option.flag}</span>
-              <span className="text-xs font-medium">{option.label}</span>
+              <span className="text-label-xsmall-plus">{option.label}</span>
             </div>
           </SelectItem>
         ))}

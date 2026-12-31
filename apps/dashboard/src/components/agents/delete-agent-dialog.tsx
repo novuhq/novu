@@ -52,7 +52,7 @@ export function DeleteAgentDialog({
           <p>
             This will permanently delete{' '}
             <TruncatedText className="max-w-[32ch] font-semibold">{agentName}</TruncatedText>{' '}
-            <span className="font-mono text-label-xs">
+            <span className="font-mono text-label-xsmall-plus">
               (<TruncatedText className="max-w-[32ch] font-normal">{agentIdentifier}</TruncatedText>)
             </span>{' '}
             and remove its integration links.
@@ -88,7 +88,7 @@ export function DeleteAgentDialog({
                             <RiRouteFill className="text-feature h-3.5 w-3.5" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <TruncatedText className="max-w-[200px] text-xs font-medium text-neutral-900">
+                            <TruncatedText className="max-w-[200px] text-label-xsmall-plus font-medium text-neutral-900">
                               {workflow.name}
                             </TruncatedText>
                             <p className="truncate font-mono text-xs text-neutral-500">{workflow.workflowId}</p>
@@ -108,7 +108,10 @@ export function DeleteAgentDialog({
                 checked={deleteFromProvider}
                 onCheckedChange={(checked) => setDeleteFromProvider(checked === true)}
               />
-              <Label htmlFor="delete-from-provider" className="cursor-pointer text-fg-subtle text-sm font-normal">
+              <Label
+                htmlFor="delete-from-provider"
+                className="cursor-pointer text-fg-subtle text-label-medium font-normal"
+              >
                 Also delete from provider
               </Label>
             </div>

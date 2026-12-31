@@ -172,8 +172,8 @@ export function WhatsAppCredentialsPaste({ control, setValue, isReadOnly }: What
             <RiClipboardLine className="size-5" />
           </span>
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-fg-base text-label-xs font-medium leading-4">Skip the back and forth.</p>
-            <p className="text-fg-subtle text-label-xs leading-4">
+            <p className="text-fg-base text-label-xsmall-plus leading-4">Skip the back and forth.</p>
+            <p className="text-fg-subtle text-label-xsmall-plus leading-4">
               Open <strong className="text-fg-base">API Setup</strong> in Meta, hit CMD+A and CMD+C, paste below.
               We&apos;ll pull out the Access Token, Phone Number ID and WhatsApp Business Account ID for you.
             </p>
@@ -276,14 +276,14 @@ function OutcomeHeadline({ tone, outcome }: { tone: OutcomeTone; outcome: ApplyO
 
   if (tone === 'info') {
     return (
-      <p className="text-fg-base text-label-xs font-medium">
+      <p className="text-fg-base text-label-xsmall-plus">
         Couldn&apos;t recognize a WhatsApp credentials block in the pasted text. Fill the fields below manually.
       </p>
     );
   }
 
   return (
-    <p className="text-fg-base text-label-xs font-medium">
+    <p className="text-fg-base text-label-xsmall-plus">
       Filled {outcome.filled.length} of {WHATSAPP_FIELDS.length} fields
       {formatOverwrittenSuffix(outcome.overwritten.length)}.
     </p>
@@ -319,13 +319,13 @@ function PasteOutcomeSummary({ outcome, onDismiss }: { outcome: ApplyOutcome; on
         <OutcomeHeadline tone={tone} outcome={outcome} />
 
         {showApiSetupGap && (
-          <p className="text-fg-muted text-label-xs">
+          <p className="text-fg-muted text-label-xsmall-plus">
             Still empty: {stillMissingFromApiSetup.map(getWhatsAppFieldDisplayName).join(', ')}.
           </p>
         )}
 
         {showAppSecretHint && (
-          <p className="text-fg-muted text-label-xs leading-4">
+          <p className="text-fg-muted text-label-xsmall-plus leading-4">
             <strong className="text-fg-base font-medium">App Secret</strong> lives on a different page in Meta. Open{' '}
             <strong className="text-fg-base font-medium">App settings &gt; Basic</strong> from the bottom of the left
             sidebar, then paste the value into the field below.
@@ -333,7 +333,7 @@ function PasteOutcomeSummary({ outcome, onDismiss }: { outcome: ApplyOutcome; on
         )}
 
         {outcome.invalid.length > 0 && (
-          <p className="text-warning-base text-label-xs">
+          <p className="text-warning-base text-label-xsmall-plus">
             Double-check format: {outcome.invalid.map(getWhatsAppFieldDisplayName).join(', ')}.
           </p>
         )}
@@ -362,8 +362,8 @@ function MaskedFieldsHeadline({ outcome }: { outcome: ApplyOutcome }) {
 
   return (
     <>
-      <p className="text-fg-base text-label-xs font-medium">{headline}</p>
-      <p className="text-fg-subtle text-label-xs leading-4">
+      <p className="text-fg-base text-label-xsmall-plus">{headline}</p>
+      <p className="text-fg-subtle text-label-xsmall-plus leading-4">
         In Meta, click <span className="text-fg-base font-medium">Show</span> next to {formatList(maskedNames)} to
         reveal {isSingular ? 'it' : 'them'}, then paste again.
       </p>

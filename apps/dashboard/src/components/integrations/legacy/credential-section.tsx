@@ -264,7 +264,7 @@ function PushResources({
             <div key={resource.key} className="grid grid-cols-[150px_1fr] items-center gap-3">
               <label
                 htmlFor={inputId}
-                className="text-fg-subtle font-medium inline-flex items-center gap-1 text-xs whitespace-nowrap"
+                className="text-fg-subtle inline-flex items-center gap-1 text-label-xsmall-plus whitespace-nowrap"
               >
                 {resource.label}
               </label>

@@ -53,7 +53,7 @@ export const SubscriptionPreferenceRule = ({ preference }: { preference: TopicSu
           })}
           onClick={() => setIsExpanded(!isExpanded)}
         >
-          <span className="text-label-xs truncate">{preference.workflow.name}</span>
+          <span className="text-label-xsmall-plus truncate">{preference.workflow.name}</span>
           <div className="mt-0! flex items-center gap-1.5">
             {isExpanded ? (
               <RiContractUpDownLine className="text-fg-muted h-3 w-3" />
@@ -102,7 +102,7 @@ export const SubscriptionPreferenceRule = ({ preference }: { preference: TopicSu
 
   return (
     <div className="flex justify-between gap-2 items-center">
-      <span className="text-label-xs truncate">{preference.workflow.name}</span>
+      <span className="text-label-xsmall-plus truncate">{preference.workflow.name}</span>
       <Checkbox checked={preference.enabled} disabled />
     </div>
   );

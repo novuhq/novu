@@ -101,7 +101,7 @@ function SenderHeader({ activity }: { activity: ConversationActivityDto }) {
         {isNameHidden ? (
           <HiddenValue icon={false} />
         ) : (
-          <span className="text-fg-subtle text-label-xs min-w-0 truncate font-medium">{name}</span>
+          <span className="text-fg-subtle text-label-xsmall-plus min-w-0 truncate">{name}</span>
         )}
       </div>
       {isAgent && (
@@ -160,11 +160,11 @@ function MessageContent({ content }: { content: string }) {
         id={contentId}
         dir="auto"
         className={cn(
-          'text-label-xs min-w-0 flex-1 font-medium text-fg-base',
+          'text-label-xsmall-plus min-w-0 flex-1 text-fg-base',
           isCollapsed ? 'truncate' : 'wrap-break-word whitespace-pre-wrap'
         )}
       >
-        {isCollapsed ? preview : <MarkdownText className="text-label-xs text-fg-base">{content}</MarkdownText>}
+        {isCollapsed ? preview : <MarkdownText className="text-label-xsmall-plus text-fg-base">{content}</MarkdownText>}
       </div>
       {isLong && (
         <button
@@ -232,12 +232,12 @@ function InlineLogRow({ activity }: { activity: ConversationActivityDto }) {
       {activityFeedLink ? (
         <Link
           to={activityFeedLink}
-          className="text-fg-subtle text-label-xs min-w-0 truncate font-medium underline decoration-dashed underline-offset-[3px] decoration-[currentColor]/40 transition-colors hover:text-fg-base hover:decoration-[currentColor]/70"
+          className="text-fg-subtle text-label-xsmall-plus min-w-0 truncate underline decoration-dashed underline-offset-[3px] decoration-[currentColor]/40 transition-colors hover:text-fg-base hover:decoration-[currentColor]/70"
         >
           <HiddenTextParts parts={label} />
         </Link>
       ) : (
-        <span className="text-fg-subtle text-label-xs min-w-0 truncate font-medium">
+        <span className="text-fg-subtle text-label-xsmall-plus min-w-0 truncate">
           <HiddenTextParts parts={label} />
         </span>
       )}
@@ -266,7 +266,7 @@ function ResolvedFooter({ totalCount }: { totalCount: number }) {
                 strokeLinejoin="round"
               />
             </svg>
-            <span className="text-fg-subtle text-label-xs font-medium">{totalCount}</span>
+            <span className="text-fg-subtle text-label-xsmall-plus">{totalCount}</span>
           </div>
         </div>
       </div>
@@ -313,7 +313,7 @@ export function ConversationTimeline({
   if (activities.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-        <p className="text-fg-muted text-paragraph-sm">No activities yet</p>
+        <p className="text-fg-muted text-paragraph-medium">No activities yet</p>
       </div>
     );
   }
@@ -323,8 +323,8 @@ export function ConversationTimeline({
   return (
     <div className="flex flex-col gap-3 p-3">
       <div>
-        <h3 className="text-fg-subtle text-label-sm font-medium">Conversation timeline</h3>
-        <p className="text-fg-muted text-label-xs mt-0.5 font-medium">
+        <h3 className="text-fg-subtle text-label-medium-plus">Conversation timeline</h3>
+        <p className="text-fg-muted text-label-xsmall-plus mt-0.5">
           Everything that happened in this conversation, in order
         </p>
       </div>

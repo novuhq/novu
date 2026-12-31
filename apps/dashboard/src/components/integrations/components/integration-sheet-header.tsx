@@ -27,8 +27,8 @@ export function IntegrationSheetHeader({ provider, mode, onBack, step }: Integra
   if (mode === 'create' && step === 'select') {
     return (
       <SheetHeader className="border-base space-y-0.5 border-b py-3 pl-5 pr-12">
-        <SheetTitle className="text-label-md text-fg-base">Add a provider</SheetTitle>
-        <SheetDescription className="text-paragraph-xs text-fg-subtle">
+        <SheetTitle className="text-label-large-plus text-fg-base">Add a provider</SheetTitle>
+        <SheetDescription className="text-paragraph-xsmall text-fg-subtle">
           {targetEnvironment?.name
             ? `Connects to ${targetEnvironment.name}. You can add it to other environments after.`
             : 'You can add it to other environments after.'}
@@ -55,7 +55,7 @@ export function IntegrationSheetHeader({ provider, mode, onBack, step }: Integra
         <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]">
           <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-4" />
         </span>
-        <SheetTitle className="text-label-md text-fg-base truncate">Connect {provider.displayName}</SheetTitle>
+        <SheetTitle className="text-label-large-plus text-fg-base truncate">Connect {provider.displayName}</SheetTitle>
         <Badge variant="stroke" color="gray" size="sm" className="shrink-0">
           {CHANNEL_LABELS[provider.channel]}
         </Badge>
@@ -64,7 +64,7 @@ export function IntegrationSheetHeader({ provider, mode, onBack, step }: Integra
             href={provider.docReference}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-label-xs text-fg-subtle hover:text-fg-base ml-auto flex shrink-0 items-center gap-1"
+            className="text-label-xsmall-plus text-fg-subtle hover:text-fg-base ml-auto flex shrink-0 items-center gap-1"
           >
             Docs
             <RiShareBoxLine className="size-3.5" />

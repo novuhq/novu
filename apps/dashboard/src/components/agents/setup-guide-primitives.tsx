@@ -83,7 +83,7 @@ export function SetupModeToggle({ mode, onChange }: { mode: SetupMode; onChange:
         aria-pressed={mode === 'quick'}
         onClick={() => onChange('quick')}
         className={cn(
-          'flex items-center gap-1.5 rounded-[4px] py-1 pl-1.5 pr-2 text-label-xs font-medium transition-colors',
+          'flex items-center gap-1.5 rounded-[4px] py-1 pl-1.5 pr-2 text-label-xsmall-plus transition-colors',
           mode === 'quick'
             ? 'bg-base text-fg-base shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
             : 'text-fg-subtle hover:text-fg-base'
@@ -97,7 +97,7 @@ export function SetupModeToggle({ mode, onChange }: { mode: SetupMode; onChange:
         aria-pressed={mode === 'manual'}
         onClick={() => onChange('manual')}
         className={cn(
-          'flex items-center gap-1.5 rounded-[4px] py-1 pl-1.5 pr-2 text-label-xs font-medium transition-colors',
+          'flex items-center gap-1.5 rounded-[4px] py-1 pl-1.5 pr-2 text-label-xsmall-plus transition-colors',
           mode === 'manual'
             ? 'bg-base text-fg-base shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
             : 'text-fg-subtle hover:text-fg-base'
@@ -146,7 +146,7 @@ function StepIndicator({
   }
 
   return (
-    <div className="bg-subtle text-fg-base flex size-5 shrink-0 items-center justify-center rounded-full text-[12px] font-medium leading-[10px] shadow-[0px_0px_0px_2px_#FFF,0px_0px_0px_3px_#e4e4e7]">
+    <div className="bg-subtle text-fg-base flex size-5 shrink-0 items-center justify-center rounded-full text-label-xsmall-plus leading-[10px] shadow-[0px_0px_0px_2px_#FFF,0px_0px_0px_3px_#e4e4e7]">
       {index}
     </div>
   );
@@ -229,7 +229,7 @@ export function SetupStep({
             {sectionLabel && (
               <p
                 className={cn(
-                  'text-fg-muted text-code-xs leading-4 tracking-[-0.24px]',
+                  'text-fg-muted text-code-label-xsmall-plus leading-4 tracking-[-0.24px]',
                   isMedium ? 'font-code font-medium' : 'font-normal'
                 )}
               >
@@ -237,11 +237,19 @@ export function SetupStep({
               </p>
             )}
             {headerSlot}
-            <p className={cn('font-medium text-fg-base', isMedium ? 'text-label-md' : 'text-label-sm leading-5')}>
+            <p
+              className={cn(
+                'font-medium text-fg-base',
+                isMedium ? 'text-label-large-plus' : 'text-label-medium-plus leading-5'
+              )}
+            >
               {title}
             </p>
             <div
-              className={cn('text-label-xs leading-4 text-fg-muted', isMedium ? '-mt-1 font-medium' : 'font-normal')}
+              className={cn(
+                'text-label-xsmall-plus leading-4 text-fg-muted',
+                isMedium ? '-mt-1 font-medium' : 'font-normal'
+              )}
             >
               {description}
             </div>
@@ -292,7 +300,7 @@ export function SetupButton({
         tabIndex={isDisabled ? -1 : undefined}
       >
         {leadingIcon}
-        <span className="text-label-xs inline-flex min-w-0 items-center font-medium">{children}</span>
+        <span className="text-label-xsmall-plus inline-flex min-w-0 items-center">{children}</span>
         <RiArrowRightUpLine className="size-3 shrink-0" />
       </a>
     );
@@ -309,7 +317,7 @@ export function SetupButton({
       disabled={disabled}
     >
       {leadingIcon}
-      <span className="text-label-xs inline-flex min-w-0 items-center font-medium">{children}</span>
+      <span className="text-label-xsmall-plus inline-flex min-w-0 items-center">{children}</span>
     </Button>
   );
 }
@@ -318,7 +326,7 @@ export function SetupButton({
 export function ReadOnlyValueRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex w-full max-w-[320px] flex-col gap-1.5">
-      <p className="text-fg-subtle text-label-xs font-medium leading-5">{label}</p>
+      <p className="text-fg-subtle text-label-xsmall-plus leading-5">{label}</p>
       <div className="border-base bg-base flex h-7 items-center overflow-hidden rounded-md border shadow-xs">
         <input
           type="text"
@@ -359,18 +367,18 @@ export function ListeningStatusView({
           connected ? (
             <div className="flex items-center gap-1">
               <CheckCircle2 className="text-success-base size-3.5 shrink-0" />
-              <span className="text-fg-base text-label-sm font-medium">{connectedTitle}</span>
+              <span className="text-fg-base text-label-medium-plus">{connectedTitle}</span>
             </div>
           ) : (
             <div className="flex items-center gap-1">
               <Loader className="size-3.5 text-[#dd2476] animate-[spin_5s_linear_infinite]" />
-              <span className="animate-gradient bg-linear-to-r from-[#dd2476] via-[#ff512f] to-[#dd2476] bg-size-[400%_400%] bg-clip-text text-label-sm font-medium text-transparent">
+              <span className="animate-gradient bg-linear-to-r from-[#dd2476] via-[#ff512f] to-[#dd2476] bg-size-[400%_400%] bg-clip-text text-label-medium-plus text-transparent">
                 {listeningTitle}
               </span>
             </div>
           )
         ) : null}
-        <p className="text-fg-muted text-label-xs font-medium leading-4">
+        <p className="text-fg-muted text-label-xsmall-plus leading-4">
           {connected ? connectedMessage : listeningMessage}
         </p>
       </div>

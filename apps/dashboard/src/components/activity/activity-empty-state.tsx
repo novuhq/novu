@@ -102,7 +102,7 @@ export function ActivityEmptyState({
             <h2 className="text-fg-subtle text-md font-medium">
               {emptySearchResults ? emptySearchTitle : emptyFiltersTitle}
             </h2>
-            <p className="text-fg-muted max-w-md text-sm font-normal">
+            <p className="text-fg-muted max-w-md text-label-medium">
               {emptySearchResults ? emptySearchDescription : emptyFiltersDescription}
             </p>
           </motion.div>

@@ -14,7 +14,7 @@ export function CopyableEmailAddress({ email, className }: CopyableEmailAddressP
         className
       )}
     >
-      <span className="text-fg-subtle text-label-xs px-2 font-mono whitespace-nowrap">{email}</span>
+      <span className="text-fg-subtle text-label-xsmall-plus px-2 font-mono whitespace-nowrap">{email}</span>
       <CopyButton
         size="2xs"
         valueToCopy={email}

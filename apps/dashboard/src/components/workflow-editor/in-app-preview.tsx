@@ -56,7 +56,7 @@ export const InAppPreviewHeader = (props: InAppPreviewHeaderProps) => {
       {...rest}
     >
       <div className="flex items-center gap-1">
-        <span className="text-sm font-medium">Inbox</span>
+        <span className="text-label-medium-plus">Inbox</span>
         <InboxArrowDown />
       </div>
       <div className="flex items-center gap-2">
@@ -122,7 +122,7 @@ export const InAppPreviewSubject = (props: InAppPreviewSubjectProps) => {
 
   return (
     <Markdown
-      className={cn('text-fg-subtle truncate text-xs font-medium', className)}
+      className={cn('text-fg-subtle truncate text-label-xsmall-plus font-medium', className)}
       {...rest}
       data-testid="in-app-preview-subject"
     />
@@ -145,7 +145,7 @@ export const InAppPreviewBody = (props: InAppPreviewBodyProps) => {
 
   return (
     <Markdown
-      className={cn('text-fg-muted whitespace-pre-wrap text-xs font-normal', className)}
+      className={cn('text-fg-muted whitespace-pre-wrap text-label-xsmall font-normal', className)}
       {...rest}
       data-testid="in-app-preview-body"
     />
@@ -203,7 +203,7 @@ export const InAppPreviewSecondaryAction = (props: InAppPreviewSecondaryActionPr
     <Button
       variant="secondary"
       mode="outline"
-      className={cn('h-6 px-3 text-xs font-medium', className)}
+      className={cn('h-6 px-3 text-label-xsmall-plus font-medium', className)}
       type="button"
       size="2xs"
       {...rest}

@@ -54,7 +54,7 @@ export const VariablePill = React.forwardRef<
           isNotInSchema={isPayloadSchemaEnabled ? isNotInSchema : false}
         />
         {/* INFO: Keep the color defined on the span to avoid overriding it in maily components for example button */}
-        <span className="text-label-xs text-fg-subtle max-w-[24ch] truncate" title={displayVariableName}>
+        <span className="text-label-xsmall-plus text-fg-subtle max-w-[24ch] truncate" title={displayVariableName}>
           {displayVariableName}
         </span>
         <FiltersSection filters={filters} />
@@ -93,7 +93,7 @@ const FiltersSection = ({ filters }: { filters?: string[] }) => {
               </TooltipTrigger>
               <TooltipPortal>
                 <TooltipContent side="top" className="border-neutral-200 bg-subtle border p-0.5 shadow-sm">
-                  <div className="border-base/70 text-label-2xs text-fg-muted rounded-sm border bg-white p-1">
+                  <div className="border-base/70 text-[10px] leading-3.5 font-medium text-fg-muted rounded-sm border bg-white p-1">
                     <span>
                       Other filters: <span className="text-feature">{getFilterNames}</span>
                     </span>

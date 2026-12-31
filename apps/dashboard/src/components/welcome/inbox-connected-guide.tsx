@@ -161,7 +161,7 @@ export function InboxConnectedGuide({ subscriberId, environment }: InboxConnecte
               </div>
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-success text-sm font-medium">In-App Channel Integration Activated</span>
+                  <span className="text-success text-label-medium-plus">In-App Channel Integration Activated</span>
                 </div>
                 <p className="text-fg-muted text-xs">
                   You've initialized your Inbox. The last step is to make an API call to confirm everything is working.
@@ -186,7 +186,7 @@ export function InboxConnectedGuide({ subscriberId, environment }: InboxConnecte
               </div>
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium">
+                  <span className="text-label-medium-plus">
                     {isTriggerDetectionLoading
                       ? 'Loading trigger detection...'
                       : isTriggerDetectionError || isWorkflowsError

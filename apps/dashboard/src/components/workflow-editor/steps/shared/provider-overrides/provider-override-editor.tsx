@@ -293,7 +293,7 @@ export function ProviderOverrideEditor({
                 <SectionHeader
                   label="Override fields"
                   tooltip={resolvedTooltip}
-                  rightSlot={<span className="text-paragraph-xs text-fg-muted">0 keys</span>}
+                  rightSlot={<span className="text-paragraph-xsmall text-fg-muted">0 keys</span>}
                 />
                 <OverrideEmptyState
                   message={inheritance.emptyMessage}

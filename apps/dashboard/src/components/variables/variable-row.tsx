@@ -53,7 +53,7 @@ function CoverageBadge({ filledCount, totalCount }: { filledCount: number; total
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-label-xsmall-plus',
         isFull ? 'bg-success/10 text-success-600' : 'bg-warning/10 text-warning-600'
       )}
     >
@@ -81,7 +81,7 @@ function EnvironmentSubRow({
         <div className="flex items-center gap-2">
           <RiCornerDownRightLine className="text-fg-disabled size-4 shrink-0" />
           <EnvironmentBranchIcon environment={environment} size="sm" />
-          <span className="text-fg-subtle text-xs font-medium">{environment.name}</span>
+          <span className="text-fg-subtle text-label-xsmall-plus">{environment.name}</span>
         </div>
       </TableCell>
       <TableCell>
@@ -154,7 +154,7 @@ export const VariableRow = ({
             )}
             <span className="font-code text-fg-base max-w-[200px] truncate text-sm font-medium">{variable.key}</span>
             {variable.isSecret && (
-              <span className="bg-feature/10 text-feature rounded px-1.5 py-0.5 text-xs font-medium">Secret</span>
+              <span className="bg-feature/10 text-feature rounded px-1.5 py-0.5 text-label-xsmall-plus">Secret</span>
             )}
           </div>
         </VariableCell>

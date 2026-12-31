@@ -298,7 +298,7 @@ export function CopilotHistoryPanel() {
           <button
             type="button"
             onClick={() => void refetch()}
-            className="text-xs font-medium leading-4 text-fg-base transition-opacity hover:opacity-80"
+            className="text-label-xsmall-plus leading-4 text-fg-base transition-opacity hover:opacity-80"
           >
             Retry
           </button>
@@ -359,7 +359,7 @@ export function CopilotHistoryPanel() {
             <ToggleGroupItem
               key={value}
               value={value}
-              className="h-auto min-w-0 rounded-full border border-base px-2 py-[3px] text-paragraph-xs text-fg-subtle hover:bg-subtle hover:text-fg-base data-[state=on]:border-neutral-950 data-[state=on]:bg-neutral-950 data-[state=on]:text-fg-on-color data-[state=on]:hover:bg-neutral-950"
+              className="h-auto min-w-0 rounded-full border border-base px-2 py-[3px] text-paragraph-xsmall text-fg-subtle hover:bg-subtle hover:text-fg-base data-[state=on]:border-neutral-950 data-[state=on]:bg-neutral-950 data-[state=on]:text-fg-on-color data-[state=on]:hover:bg-neutral-950"
             >
               {label}
             </ToggleGroupItem>

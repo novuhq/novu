@@ -13,8 +13,8 @@ export function BillingRestrictedState() {
       </div>
 
       <div className="flex max-w-[420px] flex-col gap-2">
-        <h2 className="text-neutral-900 text-label-md">Billing is limited to organization owners</h2>
-        <p className="text-fg-muted text-paragraph-sm">
+        <h2 className="text-neutral-900 text-label-large-plus">Billing is limited to organization owners</h2>
+        <p className="text-fg-muted text-paragraph-medium">
           Only users with the <span className="text-fg-base font-medium">Owner</span> role can view plans, change
           subscriptions, and manage payment methods. Admins, Authors, and Viewers can use the rest of the dashboard but
           cannot access billing settings.
@@ -32,7 +32,7 @@ export function BillingRestrictedState() {
         </Button>
       </div>
 
-      <p className="text-fg-muted text-paragraph-xs max-w-[420px]">
+      <p className="text-fg-muted text-paragraph-xsmall max-w-[420px]">
         Need billing access? Ask an organization owner to update your role from{' '}
         <span className="text-fg-base">Settings → Team</span>.
       </p>

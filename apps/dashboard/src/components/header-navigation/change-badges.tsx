@@ -25,7 +25,7 @@ export function DiffStat({ stat, showBars = true }: { stat: ChangeDiffStat; show
       className="flex shrink-0 items-center gap-0.5"
       aria-label={`${stat.added} added, ${stat.deleted} deleted`}
     >
-      <span className="flex items-center gap-1 text-label-xs">
+      <span className="flex items-center gap-1 text-label-xsmall-plus">
         {stat.added > 0 && <span className="text-success-base">+{stat.added}</span>}
         {stat.deleted > 0 && <span className="text-error-base">-{stat.deleted}</span>}
       </span>
@@ -95,7 +95,7 @@ export function ChangeNote({
       <span className="flex size-4 shrink-0 items-center justify-center">
         <Icon className={cn('size-3.5', tone === 'error' ? 'text-error-base' : 'text-warning-base')} />
       </span>
-      <p className="text-label-xs text-fg-subtle">{text}</p>
+      <p className="text-label-xsmall-plus text-fg-subtle">{text}</p>
     </div>
   );
 }

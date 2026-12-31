@@ -308,8 +308,8 @@ export function SubscriberCredentials({
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-1 py-10 text-center">
-            <span className="text-label-sm text-fg-base">No credentials</span>
-            <span className="text-label-xs text-fg-muted">
+            <span className="text-label-medium-plus text-fg-base">No credentials</span>
+            <span className="text-label-xsmall-plus text-fg-muted">
               {`Connect a push, chat, email or SMS${isToolChannelEnabled ? ', or tool' : ''} integration to manage subscriber credentials.`}
             </span>
           </div>

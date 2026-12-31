@@ -36,7 +36,7 @@ export const buttonGroupVariants = tv({
       sm: {
         item: [
           // base
-          'h-9 gap-4 px-4 text-label-sm',
+          'h-9 gap-4 px-4 text-label-medium-plus',
           // radius
           'first:rounded-l-lg last:rounded-r-lg',
         ],
@@ -48,7 +48,7 @@ export const buttonGroupVariants = tv({
       xs: {
         item: [
           // base
-          'h-8 gap-3.5 px-3.5 text-label-sm',
+          'h-8 gap-3.5 px-3.5 text-label-medium-plus',
           // radius
           'first:rounded-l-lg last:rounded-r-lg',
         ],
@@ -60,7 +60,7 @@ export const buttonGroupVariants = tv({
       '2xs': {
         item: [
           // base
-          'h-6 gap-3 px-3 text-label-xs',
+          'h-6 gap-3 px-3 text-label-xsmall-plus',
           // radius
           'first:rounded-l-md last:rounded-r-md',
         ],
@@ -154,7 +154,7 @@ function ButtonGroupText({
   return (
     <Comp
       className={cn(
-        "bg-muted gap-2 rounded-lg border px-2.5 text-sm font-medium [&_svg:not([class*='size-'])]:size-4 flex items-center [&_svg]:pointer-events-none",
+        "bg-muted gap-2 rounded-lg border px-2.5 text-label-medium-plus font-medium [&_svg:not([class*='size-'])]:size-4 flex items-center [&_svg]:pointer-events-none",
         className
       )}
       {...props}

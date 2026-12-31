@@ -62,7 +62,7 @@ export function ToolWebhookKeyValueField({
 }: ToolWebhookKeyValueFieldProps) {
   return (
     <div className="flex flex-col gap-1">
-      <Label className="text-fg-subtle py-1 text-xs font-medium">
+      <Label className="text-fg-subtle py-1 text-label-xsmall-plus font-medium">
         {label}
         {tooltip && <HelpTooltipIndicator text={tooltip} size="3" className="text-fg-muted" />}
       </Label>

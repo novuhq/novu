@@ -22,7 +22,7 @@ function MergesOverRow({ inheritance, onSelectSource }: MergesOverRowProps) {
   return (
     <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
       <RiStackLine className="text-fg-muted size-[13px] shrink-0" />
-      <span className="text-label-xs text-fg-muted shrink-0">Merges over</span>
+      <span className="text-label-xsmall-plus text-fg-muted shrink-0">Merges over</span>
       <AnimatePresence initial={false} mode="popLayout">
         {segments.map(({ label, source, isOwner }, index) => (
           <motion.div
@@ -38,7 +38,7 @@ function MergesOverRow({ inheritance, onSelectSource }: MergesOverRowProps) {
             <button
               type="button"
               className={cn(
-                'text-label-2xs min-w-0 truncate rounded border px-1.5 py-0.5 transition-colors disabled:pointer-events-none',
+                'text-[10px] leading-3.5 font-medium min-w-0 truncate rounded border px-1.5 py-0.5 transition-colors disabled:pointer-events-none',
                 isOwner
                   ? 'border-base bg-base text-fg-base'
                   : 'bg-neutral-100 text-fg-subtle hover:bg-neutral-200 hover:text-fg-base border-transparent'
@@ -61,7 +61,7 @@ function MergesOverRow({ inheritance, onSelectSource }: MergesOverRowProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={MERGES_OVER_TRANSITION}
-            className="text-code-2xs text-fg-muted min-w-0 shrink truncate"
+            className="text-[10px] leading-[15px] tracking-[-0.0125em] font-normal font-code text-fg-muted min-w-0 shrink truncate"
           >
             {inheritance.ownerIdentifier}
           </motion.span>

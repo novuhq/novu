@@ -58,11 +58,11 @@ export const LayoutSelect = () => {
                       <SelectValue placeholder="Select layout" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="no_layout" className="text-paragraph-xs">
+                      <SelectItem value="no_layout" className="text-paragraph-xsmall">
                         No layout
                       </SelectItem>
                       {layoutsSortedByDefault.map((layout) => (
-                        <SelectItem key={layout.value} value={layout.value} className="text-paragraph-xs">
+                        <SelectItem key={layout.value} value={layout.value} className="text-paragraph-xsmall">
                           {layout.label}
                         </SelectItem>
                       ))}

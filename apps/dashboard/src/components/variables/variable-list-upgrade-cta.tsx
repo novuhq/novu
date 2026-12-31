@@ -49,10 +49,10 @@ export const VariableListUpgradeCta = () => {
       <EmptyVariablesIllustration />
 
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="text-fg-subtle text-label-md block font-medium">
+        <span className="text-fg-subtle text-label-large-plus block">
           One config is good. Environment-aware variables? Better.
         </span>
-        <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
+        <p className="text-fg-muted text-paragraph-medium max-w-[60ch]">
           Unlock environment variables to manage secrets and config values across your environments without changing
           code.
         </p>

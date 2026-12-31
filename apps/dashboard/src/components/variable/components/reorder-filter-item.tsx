@@ -111,7 +111,7 @@ export const ReorderFilterItem = (props: ReorderFilterItemProps) => {
             onClick={preventClick}
           />
 
-          <span className="text-code-xs select-none">{filterDef?.label}</span>
+          <span className="text-code-label-xsmall-plus select-none">{filterDef?.label}</span>
           <Tooltip>
             <TooltipTrigger className="cursor-pointer" asChild>
               <span>
@@ -119,8 +119,8 @@ export const ReorderFilterItem = (props: ReorderFilterItemProps) => {
               </span>
             </TooltipTrigger>
             <TooltipContent side="top" align="center" className="max-w-xs">
-              <p className="text-label-xs">{filterDef?.description}</p>
-              <p className="text-label-xs">Example: {filterDef?.example}</p>
+              <p className="text-label-xsmall-plus">{filterDef?.description}</p>
+              <p className="text-label-xsmall-plus">Example: {filterDef?.example}</p>
             </TooltipContent>
           </Tooltip>
         </div>
@@ -145,7 +145,7 @@ export const ReorderFilterItem = (props: ReorderFilterItemProps) => {
 
             return (
               <div className="flex flex-col gap-1" key={paramIndex}>
-                <label className="text-fg-subtle text-label-xs flex select-none gap-1">
+                <label className="text-fg-subtle text-label-xsmall-plus flex select-none gap-1">
                   {param.label}
                   {param.tip && (
                     <Tooltip>
@@ -153,7 +153,7 @@ export const ReorderFilterItem = (props: ReorderFilterItemProps) => {
                         <RiQuestionLine className="text-fg-muted size-4" />
                       </TooltipTrigger>
                       <TooltipContent side="top" className="max-w-xs">
-                        <p className="text-label-xs">{param.tip}</p>
+                        <p className="text-label-xsmall-plus">{param.tip}</p>
                       </TooltipContent>
                     </Tooltip>
                   )}

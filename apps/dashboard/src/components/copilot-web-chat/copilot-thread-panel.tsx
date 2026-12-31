@@ -55,7 +55,7 @@ function EmptyState({
         <CopilotEmptyHero title={copy.title} body={copy.body} />
         {suggestions.length > 0 && (
           <div className="relative flex flex-col rounded-[10px] border border-neutral-0 bg-subtle p-1">
-            <div className="px-2 py-1.5 font-code text-code-xs uppercase text-fg-subtle">Try asking</div>
+            <div className="px-2 py-1.5 font-code text-code-label-xsmall-plus uppercase text-fg-subtle">Try asking</div>
             <div className={cn('flex flex-col overflow-hidden rounded-md bg-base', COPILOT_RAISED_SURFACE_SHADOW)}>
               {suggestions.map(({ label, icon: Icon }) => (
                 <button
@@ -67,7 +67,7 @@ function EmptyState({
                 >
                   {/* Figma's 20px slot holds a 15px glyph, the size of a Remix icon drawn at 18px. */}
                   {Icon && <Icon className="m-px size-[18px] shrink-0 text-fg-subtle" />}
-                  <span className="min-w-0 flex-1 truncate text-label-xs text-fg-base">{label}</span>
+                  <span className="min-w-0 flex-1 truncate text-label-xsmall-plus text-fg-base">{label}</span>
                   <RiArrowRightSLine className="size-3.5 shrink-0 text-fg-subtle" />
                 </button>
               ))}
@@ -95,14 +95,14 @@ function SendFailureStrip({
       className="mx-2 -mb-px flex items-center gap-1 rounded-t-lg border-l border-r border-t border-base bg-subtle p-2 shadow-xs"
     >
       <RiErrorWarningFill className="size-3.5 shrink-0 text-error-base" aria-hidden />
-      <span className="min-w-0 flex-1 text-label-xs font-medium leading-4 text-error-base">
+      <span className="min-w-0 flex-1 text-label-xsmall-plus leading-4 text-error-base">
         Couldn’t send. Your message is saved.
       </span>
       <button
         type="button"
         onClick={onRetry}
         disabled={disabled}
-        className="cursor-pointer text-label-xs font-medium leading-4 text-fg-base transition-opacity hover:opacity-80 disabled:opacity-50"
+        className="cursor-pointer text-label-xsmall-plus leading-4 text-fg-base transition-opacity hover:opacity-80 disabled:opacity-50"
       >
         Retry
       </button>
@@ -125,7 +125,7 @@ function ComposerChip({ chip }: { chip: CopilotPanelCopy['chip'] }) {
   const ChipIcon = chip.icon;
 
   return (
-    <span className="flex min-w-0 max-w-[260px] items-center gap-1 rounded-md bg-subtle py-1 pl-1.5 pr-2 text-label-xs text-fg-subtle">
+    <span className="flex min-w-0 max-w-[260px] items-center gap-1 rounded-md bg-subtle py-1 pl-1.5 pr-2 text-label-xsmall-plus text-fg-subtle">
       {ChipIcon && <ChipIcon className="size-3 shrink-0" aria-hidden />}
       <span className="truncate">{chip.label}</span>
     </span>
@@ -234,7 +234,7 @@ function Composer({
           onKeyDown={onKeyDown}
           placeholder={lock?.placeholder ?? ghost?.followUp.text ?? idlePlaceholder}
           className={cn(
-            'w-full resize-none bg-transparent px-3 pt-3 text-label-xs text-fg-base outline-none placeholder:text-fg-muted disabled:cursor-not-allowed',
+            'w-full resize-none bg-transparent px-3 pt-3 text-label-xsmall-plus text-fg-base outline-none placeholder:text-fg-muted disabled:cursor-not-allowed',
             ghost && 'pr-12'
           )}
         />

@@ -19,7 +19,7 @@ export const selectTriggerVariants = cva(
     variants: {
       size: {
         default: 'h-9 px-3 py-2',
-        '2xs': 'h-7 px-2 py-2 text-label-xs',
+        '2xs': 'h-7 px-2 py-2 text-label-xsmall-plus',
       },
     },
     defaultVariants: {
@@ -132,7 +132,7 @@ const SelectItem = React.forwardRef<
     {description ? (
       <div className="flex flex-col gap-0.5">
         <SelectPrimitive.ItemText className="text-sm">{children}</SelectPrimitive.ItemText>
-        <span className="text-fg-muted text-paragraph-xs">{description}</span>
+        <span className="text-fg-muted text-paragraph-xsmall">{description}</span>
       </div>
     ) : (
       <SelectPrimitive.ItemText className="text-sm">{children}</SelectPrimitive.ItemText>

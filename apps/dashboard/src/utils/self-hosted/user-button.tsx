@@ -64,7 +64,7 @@ export function UserButton() {
         >
           <div className="flex items-center gap-3 p-3">
             <UserAvatar className="rounded-full" />
-            <span className="truncate text-sm font-medium text-neutral-900">{userName}</span>
+            <span className="truncate text-label-medium-plus text-neutral-900">{userName}</span>
           </div>
           <DropdownMenuSeparator />
           <DropdownMenuItem

@@ -124,7 +124,7 @@ export function EditorActions({ selectedTranslation, modifiedContent, isReadOnly
           <div className="flex items-center gap-3">
             <FlagCircle locale={selectedLocale} size="md" />
             <div className="flex items-center gap-1">
-              <span className="text-sm font-medium text-fg-subtle">{selectedLocale}</span>
+              <span className="text-label-medium-plus text-fg-subtle">{selectedLocale}</span>
               <span className="text-sm text-fg-muted">({displayName})</span>
             </div>
           </div>
@@ -135,7 +135,7 @@ export function EditorActions({ selectedTranslation, modifiedContent, isReadOnly
         </div>
 
         <div className="flex w-full items-center justify-between">
-          <span className="text-sm font-medium text-neutral-900">Translation JSON</span>
+          <span className="text-label-medium-plus text-neutral-900">Translation JSON</span>
           <div className="flex items-center gap-1">
             <CopyButton
               valueToCopy={contentToCopy}

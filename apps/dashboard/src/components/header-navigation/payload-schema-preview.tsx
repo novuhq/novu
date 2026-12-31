@@ -86,7 +86,7 @@ export function PayloadSchemaPreview({
           <span className="flex size-4 shrink-0 items-center justify-center">
             <TriangleAlert className="size-3.5 text-warning-base" />
           </span>
-          <p className="text-label-xs text-fg-subtle">{note}</p>
+          <p className="text-label-xsmall-plus text-fg-subtle">{note}</p>
         </div>
       )}
 
@@ -134,8 +134,10 @@ export function PayloadSchemaPreview({
 function ValidationValue({ name, enabled }: { name: string; enabled: boolean }) {
   return (
     <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md bg-neutral-100 px-2.5 py-1.5">
-      <span className="truncate text-label-xs text-fg-muted">{name}</span>
-      <span className="shrink-0 text-label-xs text-fg-base">{enabled ? 'Validation on' : 'Validation off'}</span>
+      <span className="truncate text-label-xsmall-plus text-fg-muted">{name}</span>
+      <span className="shrink-0 text-label-xsmall-plus text-fg-base">
+        {enabled ? 'Validation on' : 'Validation off'}
+      </span>
     </div>
   );
 }
@@ -153,7 +155,7 @@ export function EnvironmentHeader({ name, tone }: { name: string; tone: 'feature
       >
         <RiTerminalFill className="size-4" />
       </span>
-      <span className="truncate text-label-xs text-fg-base">{name}</span>
+      <span className="truncate text-label-xsmall-plus text-fg-base">{name}</span>
     </div>
   );
 }
@@ -215,7 +217,7 @@ export function DiffColumn({
   if (emptyLabel) {
     return (
       <div className="flex min-h-24 min-w-0 flex-1 items-center justify-center self-stretch rounded-md border border-base bg-base p-3">
-        <span className="text-center text-paragraph-xs text-fg-muted">{emptyLabel}</span>
+        <span className="text-center text-paragraph-xsmall text-fg-muted">{emptyLabel}</span>
       </div>
     );
   }

@@ -104,7 +104,7 @@ export function SignIn() {
       <h2 className="mb-6 text-center text-xl font-semibold">Sign In</h2>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
-          <label htmlFor={emailId} className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor={emailId} className="mb-1 block text-label-medium-plus text-neutral-700">
             Email
           </label>
           <Input
@@ -119,13 +119,13 @@ export function SignIn() {
         </div>
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <label htmlFor={passwordId} className="block text-sm font-medium text-neutral-700">
+            <label htmlFor={passwordId} className="block text-label-medium-plus text-neutral-700">
               Password
             </label>
             <span
               role="button"
               tabIndex={0}
-              className="text-primary-base focus:ring-primary-base/50 cursor-pointer text-sm font-medium hover:underline focus:outline-none focus:ring-2"
+              className="text-primary-base focus:ring-primary-base/50 cursor-pointer text-label-medium-plus hover:underline focus:outline-none focus:ring-2"
               onClick={() => navigate(ROUTES.FORGOT_PASSWORD)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') navigate(ROUTES.FORGOT_PASSWORD);

@@ -108,7 +108,7 @@ export function AgentPlatformEventsSection({ agent, integrationLink, providerId 
     >
       {ownApp ? (
         <div className="flex flex-col gap-3">
-          <p className="text-fg-subtle text-label-xs leading-4">
+          <p className="text-fg-subtle text-label-xsmall-plus leading-4">
             Forward events Novu doesn&apos;t handle to your bridge&apos;s <code>onPlatformEvent</code> handler, and call
             the platform&apos;s API from it with <code>ctx.platformApi</code>. Use{' '}
             <code>{AGENT_PLATFORM_EVENTS_WILDCARD}</code> to forward every unhandled event (this can be a lot of
@@ -122,16 +122,18 @@ export function AgentPlatformEventsSection({ agent, integrationLink, providerId 
             hasError={problems.length > 0}
             aria-label="Forwarded platform events"
           />
-          {problems.length > 0 ? <p className="text-error-base text-label-xs leading-4">{problems[0]}</p> : null}
+          {problems.length > 0 ? (
+            <p className="text-error-base text-label-xsmall-plus leading-4">{problems[0]}</p>
+          ) : null}
           {SETUP_HINT[platform] ? (
-            <p className="text-fg-muted text-label-xs flex items-start gap-1 leading-4">
+            <p className="text-fg-muted text-label-xsmall-plus flex items-start gap-1 leading-4">
               <RiInformationLine className="mt-0.5 size-3.5 shrink-0" aria-hidden />
               <span>{SETUP_HINT[platform]}</span>
             </p>
           ) : null}
         </div>
       ) : (
-        <p className="text-fg-subtle text-label-xs leading-4">
+        <p className="text-fg-subtle text-label-xsmall-plus leading-4">
           Platform events are available when you connect your own app to this agent.
         </p>
       )}

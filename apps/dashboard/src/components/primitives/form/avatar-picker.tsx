@@ -54,7 +54,7 @@ export const AvatarPicker = forwardRef<HTMLInputElement, AvatarPickerProps>((pro
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[300px] space-y-4 p-4">
-          <div className="flex items-center gap-2 text-sm font-medium leading-none">
+          <div className="flex items-center gap-2 text-label-medium-plus font-medium leading-none">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="16"
@@ -72,7 +72,7 @@ export const AvatarPicker = forwardRef<HTMLInputElement, AvatarPickerProps>((pro
           </div>
           <Separator />
           <div className="space-y-2">
-            <Label className="text-xs font-medium">Avatar URL</Label>
+            <Label className="text-label-xsmall-plus font-medium">Avatar URL</Label>
             <InputRoot className="overflow-visible" hasError={!!error}>
               <ControlInput
                 indentWithTab={false}

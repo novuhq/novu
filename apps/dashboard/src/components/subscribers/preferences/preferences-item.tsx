@@ -32,7 +32,7 @@ export function PreferencesItem(props: PreferencesItemProps) {
           <Step variant={STEP_TYPE_TO_COLOR[channel]} className="size-5">
             <Icon />
           </Step>
-          <span className="text-fg-base text-xs font-medium">{capitalize(CHANNEL_LABELS_LOOKUP[channel])}</span>
+          <span className="text-fg-base text-label-xsmall-plus">{capitalize(CHANNEL_LABELS_LOOKUP[channel])}</span>
         </div>
         <Switch checked={enabled} onCheckedChange={readOnly ? undefined : onChange} />
       </div>

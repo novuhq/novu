@@ -14,7 +14,7 @@ export function OnboardingContinueFooter({ onContinue, className }: OnboardingCo
       <button
         type="button"
         onClick={onContinue}
-        className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-2 text-xs font-medium text-white transition-opacity hover:opacity-90"
+        className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-2 text-label-xsmall-plus text-white transition-opacity hover:opacity-90"
         style={{
           backgroundImage:
             'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 100%), linear-gradient(90deg, #18181b 0%, #18181b 100%)',
@@ -31,7 +31,7 @@ export function OnboardingContinueFooter({ onContinue, className }: OnboardingCo
           href={BOOK_DEMO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-fg-base inline-flex items-center gap-1 text-xs font-medium hover:underline"
+          className="text-fg-base inline-flex items-center gap-1 text-label-xsmall-plus hover:underline"
         >
           <CalendarDays className="size-4" />
           Book a demo

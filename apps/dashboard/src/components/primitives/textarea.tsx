@@ -20,7 +20,7 @@ const Textarea = React.forwardRef<
       className={cn(
         [
           // base
-          'text-paragraph-xs text-fg-base block w-full resize-none outline-hidden',
+          'text-paragraph-xsmall text-fg-base block w-full resize-none outline-hidden',
           !simple && ['pointer-events-auto h-full min-h-[82px] bg-transparent pl-3 pr-2.5 pt-2.5'],
           simple && [
             'bg-base shadow-regular-xs min-h-28 rounded-xl px-3 py-2.5',
@@ -169,7 +169,7 @@ function CharCounter({
   return (
     <span
       className={cn(
-        'text-subheading-2xs text-fg-muted',
+        'text-label-2xsmall-plus text-fg-muted',
         // disabled
         'group-has-[[disabled]]/textarea:text-fg-disabled',
         {

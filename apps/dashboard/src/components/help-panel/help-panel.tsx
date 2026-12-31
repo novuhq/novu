@@ -32,7 +32,7 @@ export function HelpPanel({ inputRef, onClose }: HelpPanelProps) {
             value={query}
             onValueChange={setQuery}
             placeholder={IS_AI_FEATURES_ENABLED ? 'Ask the docs anything…' : 'Search the docs…'}
-            className="h-5 min-w-0 flex-1 bg-transparent text-label-sm tracking-[-0.084px] text-fg-base caret-fg-disabled outline-none placeholder:text-fg-muted"
+            className="h-5 min-w-0 flex-1 bg-transparent text-label-medium-plus tracking-[-0.084px] text-fg-base caret-fg-disabled outline-none placeholder:text-fg-muted"
           />
           <button
             type="button"

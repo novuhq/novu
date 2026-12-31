@@ -95,7 +95,7 @@ function SendblueWebhookPanel({
         <button
           type="button"
           onClick={onOpenCredentials}
-          className="text-fg-subtle hover:text-fg-base w-fit text-label-xs font-medium underline"
+          className="text-fg-subtle hover:text-fg-base w-fit text-label-xsmall-plus underline"
         >
           View Callback URL and secret in Edit credentials
         </button>
@@ -125,8 +125,8 @@ function RecipientNotVerifiedPanel({
 }) {
   return (
     <div className="border-neutral-100 bg-subtle flex w-full flex-col gap-3 rounded-lg border p-3">
-      <p className="text-fg-base text-label-xs font-medium leading-4">You need to message this number first</p>
-      <p className="text-fg-muted text-label-xs leading-4">
+      <p className="text-fg-base text-label-xsmall-plus leading-4">You need to message this number first</p>
+      <p className="text-fg-muted text-label-xsmall-plus leading-4">
         Sendblue only allows replies to numbers that have already texted it. Send a quick message to start the
         conversation, then try again.
       </p>
@@ -140,7 +140,7 @@ function RecipientNotVerifiedPanel({
         <button
           type="button"
           onClick={onTryAgain}
-          className="text-fg-subtle hover:text-fg-base text-label-xs font-medium underline"
+          className="text-fg-subtle hover:text-fg-base text-label-xsmall-plus underline"
         >
           I've sent a message, try again
         </button>

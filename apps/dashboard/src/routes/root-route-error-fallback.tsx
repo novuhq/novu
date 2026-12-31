@@ -151,7 +151,7 @@ export function RootRouteErrorFallback(props: RootRouteErrorFallbackProps) {
               This is on us, not you.
             </motion.h1>
             <motion.p
-              className="text-fg-subtle text-paragraph-sm max-w-prose leading-relaxed"
+              className="text-fg-subtle text-paragraph-medium max-w-prose leading-relaxed"
               custom={2}
               variants={lineVariants}
               initial={prefersReducedMotion ? false : 'hidden'}
@@ -161,7 +161,7 @@ export function RootRouteErrorFallback(props: RootRouteErrorFallbackProps) {
             </motion.p>
             {IS_SELF_HOSTED ? (
               <motion.p
-                className="text-fg-muted text-paragraph-sm max-w-prose leading-relaxed"
+                className="text-fg-muted text-paragraph-medium max-w-prose leading-relaxed"
                 custom={3}
                 variants={lineVariants}
                 initial={prefersReducedMotion ? false : 'hidden'}

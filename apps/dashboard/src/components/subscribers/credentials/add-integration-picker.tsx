@@ -54,13 +54,13 @@ export function AddIntegrationPicker({ rows, channelLabel, onSelect }: AddIntegr
                 size="xs"
                 inputRootClassName="min-w-0 flex-1 rounded-none border-none bg-transparent shadow-none divide-none before:ring-0 has-[input:focus]:shadow-none has-[input:focus]:ring-0 focus-within:shadow-none focus-within:ring-0"
                 inputWrapperClassName="h-4 min-h-4 bg-transparent px-0 py-0 hover:[&:not(&:has(input:focus))]:bg-transparent has-[input:disabled]:bg-transparent"
-                className="text-fg-subtle text-label-xs leading-4 placeholder:text-fg-subtle h-4 min-h-4 py-0"
+                className="text-fg-subtle text-label-xsmall-plus leading-4 placeholder:text-fg-subtle h-4 min-h-4 py-0"
               />
               <RiSearchLine className="text-fg-muted size-3 shrink-0" aria-hidden />
             </div>
           ) : null}
           <CommandList className="min-h-0 flex-1 overflow-y-auto p-1">
-            <CommandEmpty className="text-fg-muted text-label-xs py-4">No integrations found.</CommandEmpty>
+            <CommandEmpty className="text-fg-muted text-label-xsmall-plus py-4">No integrations found.</CommandEmpty>
             <CommandGroup>
               {sortedRows.map((row) => (
                 <CommandItem
@@ -77,11 +77,11 @@ export function AddIntegrationPicker({ rows, channelLabel, onSelect }: AddIntegr
                     providerDisplayName={row.displayName}
                     className="size-5 shrink-0"
                   />
-                  <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                  <span className="text-fg-subtle text-label-xsmall-plus min-w-0 flex-1 truncate leading-4">
                     {row.displayName}
                   </span>
                   {row.integrationIdentifier ? (
-                    <span className="text-fg-muted text-label-xs shrink-0 truncate font-mono">
+                    <span className="text-fg-muted text-label-xsmall-plus shrink-0 truncate font-mono">
                       {row.integrationIdentifier}
                     </span>
                   ) : null}

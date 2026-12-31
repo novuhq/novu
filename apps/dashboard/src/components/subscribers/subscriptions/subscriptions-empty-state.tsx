@@ -49,7 +49,7 @@ export function SubscriptionsEmptyState() {
           className="flex flex-col items-center gap-2 text-center"
         >
           <h2 className="text-fg-subtle text-md font-medium">This subscriber has no topic subscriptions</h2>
-          <p className="text-fg-muted max-w-md text-sm font-normal">
+          <p className="text-fg-muted max-w-md text-label-medium">
             Subscribers can be added to topics via the API or from the topic screen.
           </p>
         </motion.div>

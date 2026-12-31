@@ -175,9 +175,7 @@ export function OpenInAgentButton({
         className={cn('flex items-center gap-0.5 py-1 pl-2 pr-1 hover:bg-[#0000000a]', FOCUS_RING)}
       >
         <img src={agent.icon} alt="" className="size-4 shrink-0" />
-        <span className="whitespace-nowrap px-1 text-[13px] font-medium leading-[1.6] text-fg-base">
-          Open in {agent.label}
-        </span>
+        <span className="whitespace-nowrap px-1 text-paragraph-small-plus text-fg-base">Open in {agent.label}</span>
       </button>
       <span aria-hidden className="w-px bg-neutral-200" />
       <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
@@ -199,12 +197,12 @@ export function OpenInAgentButton({
           sideOffset={8}
           className="w-[248px] rounded-lg border-0 bg-[#fafafa] p-1 shadow-[0_0_0_1px_#00000014,0_4px_8px_0_#00000014,0_8px_16px_0_#00000014]"
         >
-          <p className="px-2 py-1 text-xs font-medium leading-[1.6] text-[#71717a]">Open prompt in</p>
+          <p className="px-2 py-1 text-label-xsmall-plus leading-[1.6] text-[#71717a]">Open prompt in</p>
           {CODING_AGENTS.map((option) => (
             <DropdownMenuItem
               key={option.id}
               onSelect={() => handleChoose(option)}
-              className="h-7 cursor-pointer gap-2 rounded px-2 py-0 text-[13px] font-medium leading-[1.1] text-[#52525b] focus:bg-[#0000000a]"
+              className="h-7 cursor-pointer gap-2 rounded px-2 py-0 text-label-small-plus font-medium text-[#52525b] focus:bg-[#0000000a]"
             >
               <img src={option.icon} alt="" className="size-[15px] shrink-0" />
               <span className="min-w-0 flex-1">{option.label}</span>
@@ -259,9 +257,7 @@ export function CopyPromptButton({
     >
       {isStroke ? null : <img src={`${ASSETS}/copy.svg`} alt="" className="size-4 shrink-0" />}
       {/* Both labels are laid out, so the button keeps its width when the label changes. */}
-      <span
-        className={cn('grid px-1 text-[13px] font-medium leading-[1.6]', isStroke ? 'text-fg-subtle' : 'text-white')}
-      >
+      <span className={cn('grid px-1 text-paragraph-small-plus', isStroke ? 'text-fg-subtle' : 'text-white')}>
         <span className={cn('col-start-1 row-start-1 whitespace-nowrap', isCopied && 'invisible')}>Copy prompt</span>
         <span aria-hidden={!isCopied} className={cn('col-start-1 row-start-1', !isCopied && 'invisible')}>
           Copied
@@ -280,7 +276,7 @@ export function DocsLink() {
       className={cn('flex items-center gap-0.5 rounded-lg px-1 py-1.5 text-fg-subtle hover:text-fg-base', FOCUS_RING)}
     >
       <img src={`${ASSETS}/book-mark-line.svg`} alt="" className="size-4 shrink-0" />
-      <span className="px-1 text-xs font-medium leading-4 underline">Learn more in docs</span>
+      <span className="px-1 text-label-xsmall-plus leading-4 underline">Learn more in docs</span>
     </a>
   );
 }

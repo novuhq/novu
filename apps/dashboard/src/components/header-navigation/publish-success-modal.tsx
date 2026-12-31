@@ -124,8 +124,8 @@ export function PublishSuccessModal({
         </div>
 
         <div className="flex flex-col gap-1">
-          <DialogTitle className="text-label-md font-medium text-fg-base">{title}</DialogTitle>
-          <DialogDescription className="text-[13px] font-normal leading-5 text-fg-subtle">
+          <DialogTitle className="text-label-large-plus font-medium text-fg-base">{title}</DialogTitle>
+          <DialogDescription className="text-label-small font-normal leading-5 text-fg-subtle">
             Published by you just now. New triggers use these versions from now on.
           </DialogDescription>
         </div>
@@ -141,7 +141,7 @@ export function PublishSuccessModal({
                   className="flex items-center gap-2 rounded-[7px] bg-base px-2.5 py-2"
                 >
                   <Icon className="size-3.5 shrink-0 text-fg-subtle" />
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-5 text-fg-base">
+                  <span className="min-w-0 flex-1 truncate text-label-small-plus leading-5 text-fg-base">
                     {item.resourceName}
                   </span>
                   <PublishActionBadge action={item.action} />
@@ -156,7 +156,7 @@ export function PublishSuccessModal({
             <div className="overflow-hidden rounded-lg border border-base">
               <div className="flex h-7 items-center gap-1 border-b border-base bg-subtle px-1.5 pt-1 pb-[5px]">
                 <RiListCheck3 className="h-4 w-4 shrink-0 text-fg-subtle" />
-                <span className="flex-1 text-label-xs font-medium text-fg-subtle">Needs setup in production</span>
+                <span className="flex-1 text-label-xsmall-plus text-fg-subtle">Needs setup in production</span>
                 <Badge variant="lighter" color="orange" size="sm" square>
                   {newAgents.length}
                 </Badge>
@@ -187,7 +187,7 @@ export function PublishSuccessModal({
                     >
                       <RiRobot2Line className="h-4 w-4 shrink-0 text-fg-subtle" />
                       <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                        <span className="truncate text-label-xs font-medium text-fg-base">{agent.resourceName}</span>
+                        <span className="truncate text-label-xsmall-plus text-fg-base">{agent.resourceName}</span>
                         <span className="truncate font-mono text-[10px] tracking-[-0.2px] text-fg-muted">
                           {agent.resourceId}
                         </span>

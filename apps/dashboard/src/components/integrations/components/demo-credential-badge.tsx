@@ -17,7 +17,7 @@ export function DemoCredentialBadge({ className }: DemoCredentialBadgeProps) {
       <span className="flex size-3.5 shrink-0 items-center justify-center" aria-hidden>
         <span className="bg-success-base size-2 rounded-full shadow-xs" />
       </span>
-      <span className="text-fg-subtle text-label-xs font-medium leading-4 whitespace-nowrap">Demo credential</span>
+      <span className="text-fg-subtle text-label-xsmall-plus leading-4 whitespace-nowrap">Demo credential</span>
     </span>
   );
 }
@@ -47,7 +47,7 @@ export function DemoCredentialDropdownItem({
     >
       <div className="flex min-w-0 flex-1 items-center gap-1">
         <ProviderIcon providerId={providerId} providerDisplayName={providerDisplayName} className="size-4 shrink-0" />
-        <p className="text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+        <p className="text-label-xsmall-plus min-w-0 flex-1 truncate leading-4">
           <span className="text-fg-subtle">Demo credential</span>
           <span className="text-fg-muted">{` · ${quotaLabel}`}</span>
         </p>

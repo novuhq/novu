@@ -93,7 +93,7 @@ function LocaleButton({ locale, isSelected, isDefault, isOutdated, onClick }: Lo
       variant="secondary"
       mode="outline"
       className={cn(
-        'h-10 w-full justify-start gap-3 px-3 py-2 text-sm font-normal',
+        'h-10 w-full justify-start gap-3 px-3 py-2 text-label-medium font-normal',
         isSelected ? 'border-neutral-200 bg-neutral-50' : 'border-neutral-100'
       )}
       onClick={onClick}
@@ -101,8 +101,8 @@ function LocaleButton({ locale, isSelected, isDefault, isOutdated, onClick }: Lo
     >
       <FlagCircle locale={locale} size="md" />
       <div className="flex min-w-0 flex-1 items-center gap-1">
-        <span className="text-sm font-medium text-neutral-900">{locale}</span>
-        <span className="truncate text-xs text-neutral-500">({displayName})</span>
+        <span className="text-label-medium-plus text-neutral-900">{locale}</span>
+        <span className="truncate text-label-xsmall text-neutral-500">({displayName})</span>
       </div>
       <div className="flex items-center gap-2">
         {isOutdated && (

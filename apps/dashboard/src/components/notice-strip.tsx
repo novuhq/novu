@@ -21,7 +21,7 @@ const NOTICE_TONE_CLASS_NAME: Record<NoticeTone, { strip: string; action: string
 };
 
 export function noticeActionClassName(tone: NoticeTone): string {
-  return cn('text-label-xs gap-0.5', NOTICE_TONE_CLASS_NAME[tone].action);
+  return cn('text-label-xsmall-plus gap-0.5', NOTICE_TONE_CLASS_NAME[tone].action);
 }
 
 type NoticeStripProps = {
@@ -36,7 +36,7 @@ export function NoticeStrip({ tone, children, actions, onDismiss }: NoticeStripP
     <div
       className={cn(
         NOTICE_TONE_CLASS_NAME[tone].strip,
-        'text-label-xs flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 bg-[linear-gradient(180deg,rgba(255,255,255,0.24)_0%,rgba(255,255,255,0)_100%)] px-3 py-1.5 text-center'
+        'text-label-xsmall-plus flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-0.5 bg-[linear-gradient(180deg,rgba(255,255,255,0.24)_0%,rgba(255,255,255,0)_100%)] px-3 py-1.5 text-center'
       )}
     >
       <span>{children}</span>

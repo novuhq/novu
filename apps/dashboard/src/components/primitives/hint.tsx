@@ -9,7 +9,7 @@ const HINT_ICON_NAME = 'HintIcon';
 
 export const hintVariants = tv({
   slots: {
-    root: 'group flex items-center gap-1 text-paragraph-xs text-fg-subtle',
+    root: 'group flex items-center gap-1 text-paragraph-xsmall text-fg-subtle',
     icon: 'size-4 shrink-0 text-fg-muted self-start',
   },
   variants: {

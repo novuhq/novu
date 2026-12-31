@@ -232,8 +232,8 @@ export function SenderConfigDrawer({ open, onOpenChange, disabled = false }: Sen
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-[400px] flex-col p-0 sm:max-w-[400px]">
         <SheetHeader className="space-y-1 px-3 py-4">
-          <SheetTitle className="text-label-lg mb-0 flex items-center gap-2">Sender configuration</SheetTitle>
-          <SheetDescription className="text-paragraph-xs mt-0 hidden">
+          <SheetTitle className="text-label-xlarge-plus mb-0 flex items-center gap-2">Sender configuration</SheetTitle>
+          <SheetDescription className="text-paragraph-xsmall mt-0 hidden">
             Configure the sender name and email address for this email step.
           </SheetDescription>
         </SheetHeader>
@@ -241,7 +241,7 @@ export function SenderConfigDrawer({ open, onOpenChange, disabled = false }: Sen
 
         <SheetMain className="space-y-4 p-3">
           <div className="rounded-4 mt-1.5 flex items-center justify-between bg-white">
-            <div className="text-fg-base text-label-xs flex items-center gap-1">
+            <div className="text-fg-base text-label-xsmall-plus flex items-center gap-1">
               Use provider defaults
               <Tooltip>
                 <TooltipTrigger className="flex cursor-default flex-row items-center gap-1">
@@ -390,7 +390,7 @@ export function SenderConfigDrawer({ open, onOpenChange, disabled = false }: Sen
                 </InputRoot>
               </FormControl>
               {hasAgent && linkState.replyToLinked ? (
-                <div className="text-fg-muted text-label-xs flex items-center gap-0.5">
+                <div className="text-fg-muted text-label-xsmall-plus flex items-center gap-0.5">
                   <RiInformation2Line className="size-4 shrink-0" />
                   <p className="leading-4">
                     Set via <span className="text-fg-subtle">Agent</span>.{' '}
@@ -483,7 +483,7 @@ function FieldAgentAction({
     <button
       type="button"
       onClick={onReset}
-      className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 text-label-xs font-medium"
+      className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 text-label-xsmall-plus"
     >
       <RiArrowGoBackLine className="size-3.5" />
       Reset to Agent defaults

@@ -146,8 +146,8 @@ export function WorkflowChecklist({ steps, workflow }: WorkflowChecklistProps) {
       >
         <div className="flex items-start justify-between">
           <div>
-            <h3 className="text-neutral-900 text-label-sm mb-1 font-medium">Actions Recommended</h3>
-            <p className="text-fg-muted text-paragraph-xs mb-3">
+            <h3 className="text-neutral-900 text-label-medium-plus mb-1">Actions Recommended</h3>
+            <p className="text-fg-muted text-paragraph-xsmall mb-3">
               Let's make sure you have everything you need to send notifications to your users
             </p>
           </div>
@@ -298,7 +298,7 @@ function ChecklistItemButton({ item, steps }: { item: ChecklistItem; steps: Step
           )}
         </div>
       </div>
-      <div className="text-label-xs text-fg-subtle">
+      <div className="text-label-xsmall-plus text-fg-subtle">
         <span className={cn(item.isCompleted(steps) && 'line-through')}>{item.title}</span>
       </div>
 

@@ -46,7 +46,7 @@ export function MsTeamsManualSetup({
         extraContent={
           <>
             <div className="flex flex-col gap-1">
-              <span className="text-label-xs text-fg-subtle">OAuth callback URL</span>
+              <span className="text-label-xsmall-plus text-fg-subtle">OAuth callback URL</span>
               <div className="border-base bg-base flex items-center overflow-hidden rounded-md border shadow-xs">
                 <input
                   type="text"
@@ -57,7 +57,7 @@ export function MsTeamsManualSetup({
                 />
                 <CopyButton valueToCopy={callbackUrl} size="xs" className="border-base shrink-0 border-l" />
               </div>
-              <p className="text-paragraph-xs text-fg-subtle flex items-start gap-1">
+              <p className="text-paragraph-xsmall text-fg-subtle flex items-start gap-1">
                 <RiInformationFill className="text-fg-muted size-4 shrink-0" aria-hidden="true" />
                 Read only. Copy it into the redirect URI field.
               </p>

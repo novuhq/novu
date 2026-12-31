@@ -60,7 +60,7 @@ function ReadonlyCard({
       {!row.hideProviderHeader && (
         <div className="flex min-h-7 items-center gap-1.5 px-0.5">
           <ProviderIcon providerId={row.providerId} providerDisplayName={row.displayName} className="size-5 shrink-0" />
-          <span className="text-label-xs truncate font-medium text-fg-base">{row.displayName}</span>
+          <span className="text-label-xsmall-plus truncate text-fg-base">{row.displayName}</span>
           {showVisibilityToggle && (
             <div className="ml-auto flex shrink-0 items-center gap-1">
               <CredentialVisibilityToggle

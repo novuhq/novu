@@ -180,7 +180,7 @@ export function CopySlackMessageButton({ agentName }: { agentName: string }) {
       className="text-fg-subtle hover:text-fg-base flex cursor-pointer items-center gap-1 transition-colors"
     >
       {copied ? <RiCheckLine className="size-4" /> : <RiFileCopyLine className="size-4" />}
-      <span className="text-label-xs font-medium">{copied ? 'Copied!' : 'Copy Slack message'}</span>
+      <span className="text-label-xsmall-plus">{copied ? 'Copied!' : 'Copy Slack message'}</span>
     </button>
   );
 }
@@ -195,7 +195,7 @@ function EmailTestActions({ agentName, inboundAddress }: { agentName: string; in
         className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 transition-colors"
       >
         <RiMailSendLine className="size-4" />
-        <span className="text-label-xs font-medium">Open in email client</span>
+        <span className="text-label-xsmall-plus">Open in email client</span>
       </a>
     </div>
   );
@@ -315,10 +315,10 @@ function BridgeConnectionStatus({
     return (
       <div className={cn(inline ? 'flex items-center gap-2' : 'flex items-center gap-2 py-4 pl-6')}>
         <RiCheckLine className="size-3.5 shrink-0 text-[#dd2476]" />
-        <span className="animate-gradient bg-linear-to-r from-[#dd2476] via-[#ff512f] to-[#dd2476] bg-size-[400%_400%] bg-clip-text text-label-sm font-medium text-transparent">
+        <span className="animate-gradient bg-linear-to-r from-[#dd2476] via-[#ff512f] to-[#dd2476] bg-size-[400%_400%] bg-clip-text text-label-medium-plus text-transparent">
           Setup complete
         </span>
-        {onAddProvider && <span className="text-fg-muted text-label-xs font-medium">·</span>}
+        {onAddProvider && <span className="text-fg-muted text-label-xsmall-plus">·</span>}
         {onAddProvider && (
           <Button
             variant="secondary"
@@ -327,7 +327,7 @@ function BridgeConnectionStatus({
             className="text-fg-subtle gap-0.5 px-2 py-1.5"
             onClick={onAddProvider}
           >
-            <span className="text-label-xs font-medium">Add another provider</span>
+            <span className="text-label-xsmall-plus">Add another provider</span>
             <RiArrowRightSLine className="size-4" />
           </Button>
         )}
@@ -339,11 +339,11 @@ function BridgeConnectionStatus({
     <div className={wrapperClass}>
       <div className="flex items-center gap-1">
         <Loader className="size-3.5 text-[#dd2476] animate-[spin_5s_linear_infinite]" />
-        <span className="animate-gradient bg-linear-to-r from-[#dd2476] via-[#ff512f] to-[#dd2476] bg-size-[400%_400%] bg-clip-text text-label-sm font-medium text-transparent">
+        <span className="animate-gradient bg-linear-to-r from-[#dd2476] via-[#ff512f] to-[#dd2476] bg-size-[400%_400%] bg-clip-text text-label-medium-plus text-transparent">
           Waiting for your agent to connect
         </span>
       </div>
-      <p className="text-fg-muted text-label-xs font-medium leading-4">
+      <p className="text-fg-muted text-label-xsmall-plus leading-4">
         Run the commands above, then come back here; we'll detect the connection automatically.
       </p>
     </div>

@@ -21,7 +21,7 @@ const Panel = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEleme
 const PanelHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ children, ...restDivProps }, ref) => {
     return (
-      <div ref={ref} className="flex items-center gap-1 text-sm font-medium" {...restDivProps}>
+      <div ref={ref} className="flex items-center gap-1 text-label-medium-plus font-medium" {...restDivProps}>
         {children}
       </div>
     );

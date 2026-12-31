@@ -113,7 +113,7 @@ export function TelegramCredentialsPaste({
 
   return (
     <div className="border-neutral-100 bg-base mb-3 flex flex-col gap-2 overflow-hidden rounded-lg border p-3">
-      <Label className="text-label-xs text-fg-base font-medium">BotFather confirmation message</Label>
+      <Label className="text-label-xsmall-plus text-fg-base font-medium">BotFather confirmation message</Label>
       <Textarea
         value={draft}
         onChange={handleChange}
@@ -124,7 +124,7 @@ export function TelegramCredentialsPaste({
         rows={5}
         className={cn('font-mono text-xs', outcome?.recognized && 'border-success-base')}
       />
-      <p className="text-fg-muted text-label-xs leading-4">
+      <p className="text-fg-muted text-label-xsmall-plus leading-4">
         Copy the full confirmation message from BotFather and paste it here: the token is set automatically.
       </p>
 
@@ -150,7 +150,7 @@ export function TelegramCredentialsPaste({
 
 function OrDivider() {
   return (
-    <div className="text-fg-muted my-1 flex items-center gap-2 text-label-xs">
+    <div className="text-fg-muted my-1 flex items-center gap-2 text-label-xsmall-plus">
       <span className="bg-border-base h-px flex-1" />
       <span className="uppercase tracking-wide">or set up from your phone</span>
       <span className="bg-border-base h-px flex-1" />
@@ -166,8 +166,8 @@ function PasteOutcome({ outcome, onDismiss }: { outcome: ApplyOutcome; onDismiss
           <RiInformationLine className="size-4" />
         </span>
         <div className="flex flex-1 flex-col gap-0.5">
-          <p className="text-fg-base text-label-xs font-medium">Couldn't find a bot token in the pasted text.</p>
-          <p className="text-fg-muted text-label-xs leading-4">
+          <p className="text-fg-base text-label-xsmall-plus">Couldn't find a bot token in the pasted text.</p>
+          <p className="text-fg-muted text-label-xsmall-plus leading-4">
             Paste the full message from BotFather, or enter the token manually in the field below.
           </p>
         </div>
@@ -189,11 +189,11 @@ function PasteOutcome({ outcome, onDismiss }: { outcome: ApplyOutcome; onDismiss
         <RiCheckLine className="size-4" />
       </span>
       <div className="flex flex-1 flex-col gap-0.5">
-        <p className="text-fg-base text-label-xs font-medium">
+        <p className="text-fg-base text-label-xsmall-plus">
           {outcome.token ? 'Bot token set.' : 'Token not found: fill it manually below.'}
         </p>
         {outcome.botUsername && (
-          <p className="text-fg-muted text-label-xs leading-4">
+          <p className="text-fg-muted text-label-xsmall-plus leading-4">
             Bot username set to <span className="text-fg-base font-medium">@{outcome.botUsername}</span>
           </p>
         )}

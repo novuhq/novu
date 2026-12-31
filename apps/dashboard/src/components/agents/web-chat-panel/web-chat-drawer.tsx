@@ -82,9 +82,11 @@ export function WebChatDrawer({
                   className="size-5 shrink-0"
                   aria-hidden
                 />
-                <SheetTitle className="text-label-md text-fg-base font-medium leading-6">Web chat preview</SheetTitle>
+                <SheetTitle className="text-label-large-plus text-fg-base font-medium leading-6">
+                  Web chat preview
+                </SheetTitle>
               </div>
-              <p className="text-paragraph-xs text-fg-muted leading-4">
+              <p className="text-paragraph-xsmall text-fg-muted leading-4">
                 Send a message to see how it replies.{' '}
                 <a
                   href={WEB_CHAT_DOCS_URL}
@@ -109,9 +111,7 @@ export function WebChatDrawer({
             {showAddToAppCallouts ? (
               <div className="bg-subtle flex min-h-9 shrink-0 flex-wrap items-center gap-2 rounded-lg py-1.5 pr-1.5 pl-2">
                 <span className="bg-fg-subtle h-[22px] w-1 shrink-0 rounded-full" aria-hidden />
-                <p className="text-label-xs text-fg-base min-w-0 flex-1 font-medium leading-4">
-                  Add Web Chat to your app
-                </p>
+                <p className="text-label-xsmall-plus text-fg-base min-w-0 flex-1 leading-4">Add Web Chat to your app</p>
                 <CursorPromptActions prompt={prompt} source="web-chat-preview-drawer" compact />
               </div>
             ) : null}

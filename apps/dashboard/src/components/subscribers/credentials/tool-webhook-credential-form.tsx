@@ -113,7 +113,7 @@ function ToolWebhookFieldset({ draft, onChange, showError, disabled }: ToolWebho
           onValueChange={(value) => onChange({ ...draft, method: value === NO_METHOD_OVERRIDE ? '' : value })}
           disabled={disabled}
         >
-          <SelectTrigger className="h-7 text-paragraph-xs">
+          <SelectTrigger className="h-7 text-paragraph-xsmall">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -317,7 +317,7 @@ export function ToolWebhookCredentialFormRow({
       <div className="flex min-w-0 items-start justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className={CREDENTIAL_FIELD_LABEL_CLASS}>URL</span>
-          <span className="text-paragraph-xs font-mono text-fg-subtle truncate px-0.5">
+          <span className="text-paragraph-xsmall font-mono text-fg-subtle truncate px-0.5">
             {webhookPayload.url || '-'}
           </span>
         </div>
@@ -346,14 +346,14 @@ export function ToolWebhookCredentialFormRow({
       {webhookPayload.method && (
         <div className="flex flex-col gap-1">
           <span className={CREDENTIAL_FIELD_LABEL_CLASS}>Method</span>
-          <span className="text-paragraph-xs font-mono text-fg-subtle px-0.5">{webhookPayload.method}</span>
+          <span className="text-paragraph-xsmall font-mono text-fg-subtle px-0.5">{webhookPayload.method}</span>
         </div>
       )}
       {headerEntries.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className={CREDENTIAL_FIELD_LABEL_CLASS}>Headers</span>
           {headerEntries.map(([key, value]) => (
-            <div key={key} className="flex items-center gap-1 px-0.5 text-paragraph-xs font-mono text-fg-subtle">
+            <div key={key} className="flex items-center gap-1 px-0.5 text-paragraph-xsmall font-mono text-fg-subtle">
               <span className="w-[120px] shrink-0 truncate">{key}</span>
               <span className="min-w-0 flex-1 truncate">{getCredentialDisplayValue(value, valuesVisible)}</span>
             </div>

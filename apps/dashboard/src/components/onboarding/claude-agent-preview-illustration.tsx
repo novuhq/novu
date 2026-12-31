@@ -167,7 +167,7 @@ export function AgentCard({
             <ConnectorBrandIcon connector={connector} className="size-4 shrink-0" />
             <AnimatedField as="span" enabled={agentCreated} signature={displayName}>
               <span
-                className={`truncate text-label-xs font-normal leading-4 ${
+                className={`truncate text-label-xsmall-plus font-normal leading-4 ${
                   isPlaceholderName ? 'text-fg-subtle' : 'text-fg-base'
                 }`}
                 title={displayName}
@@ -182,7 +182,7 @@ export function AgentCard({
         <div className="flex flex-col gap-5 px-2 pb-3 pt-2">
           {description ? (
             <AnimatedField enabled={agentCreated} signature={description}>
-              <p className="text-label-xs font-normal text-fg-muted line-clamp-2 leading-4" title={description}>
+              <p className="text-label-xsmall text-fg-muted line-clamp-2 leading-4" title={description}>
                 {description}
               </p>
             </AnimatedField>
@@ -409,7 +409,7 @@ function PreviewSection({ label, children }: PreviewSectionProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <span className="text-fg-muted text-[11px] font-medium leading-3">{label}</span>
+        <span className="text-fg-muted text-label-2xsmall-plus leading-3">{label}</span>
         <span className="bg-neutral-100 h-px flex-1" />
       </div>
       <div>{children}</div>
@@ -418,7 +418,7 @@ function PreviewSection({ label, children }: PreviewSectionProps) {
 }
 
 function NotConfiguredLabel() {
-  return <span className="text-label-xs font-normal text-fg-disabled leading-4">Not configured</span>;
+  return <span className="text-label-xsmall text-fg-disabled leading-4">Not configured</span>;
 }
 
 type McpTagRowProps = {
@@ -457,7 +457,7 @@ function McpTag({ id }: McpTagProps) {
       {iconPath && !hasIconError ? (
         <img src={iconPath} alt={label} className="size-3.5" aria-hidden onError={() => setHasIconError(true)} />
       ) : null}
-      <span className="text-fg-subtle text-[12px] font-medium leading-4">{label}</span>
+      <span className="text-fg-subtle text-label-xsmall-plus leading-4">{label}</span>
     </span>
   );
 }
@@ -502,7 +502,7 @@ function ToolTag({ id }: ToolTagProps) {
 
   return (
     <span
-      className="border border-base bg-subtle text-fg-subtle inline-flex h-5 items-center rounded px-1 text-[12px] font-medium leading-4"
+      className="border border-base bg-subtle text-fg-subtle inline-flex h-5 items-center rounded px-1 text-label-xsmall-plus leading-4"
       title={tool?.description}
     >
       {tool?.name}
@@ -518,7 +518,7 @@ type OverflowTagProps = {
 function OverflowTag({ count, title }: OverflowTagProps) {
   return (
     <span
-      className="border-base bg-subtle text-fg-muted inline-flex h-5 items-center rounded px-1 text-[12px] font-medium leading-4"
+      className="border-base bg-subtle text-fg-muted inline-flex h-5 items-center rounded px-1 text-label-xsmall-plus leading-4"
       title={title}
     >
       +{count}
@@ -555,7 +555,7 @@ function ConnectorFooter({ connector, isDemoCredential }: ConnectorFooterProps) 
   return (
     <div className="flex h-7 items-center gap-1 px-1">
       <ConnectorBrandIcon connector={connector} className="size-4 shrink-0" />
-      <span className="text-fg-base text-label-xs font-normal leading-4">{label}</span>
+      <span className="text-fg-base text-label-xsmall leading-4">{label}</span>
       <AnimatePresence initial={false}>
         {isDemoCredential ? (
           <motion.span
@@ -564,7 +564,7 @@ function ConnectorFooter({ connector, isDemoCredential }: ConnectorFooterProps) 
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -4 }}
             transition={TRANSITION}
-            className="text-label-xs font-normal ml-1 inline-flex items-center gap-1.5 text-[12px] leading-4 border bg-base border-neutral-100 rounded-lg px-1.5 py-[2px]"
+            className="text-label-xsmall ml-1 inline-flex items-center gap-1.5 text-label-xsmall leading-4 border bg-base border-neutral-100 rounded-lg px-1.5 py-[2px]"
           >
             <span className="inline-block size-[6px] rounded-full bg-[#1fc16b]" />
             Demo credential
@@ -684,7 +684,7 @@ function ChannelsCard({ agentCreated, selectedProviderId, connectedProviderIds }
     <div className="flex flex-col gap-1">
       <div className="border-base bg-base flex flex-col gap-3 rounded-lg border p-2 shadow-[0_1px_2px_rgba(24,24,27,0.04)]">
         <div className="flex h-3 items-center gap-2">
-          <span className="text-fg-muted text-[11px] font-medium leading-3">Channels</span>
+          <span className="text-fg-muted text-label-2xsmall-plus leading-3">Channels</span>
           <span className="bg-neutral-100 h-px flex-1" />
         </div>
         <div className="flex items-stretch gap-[11px]">
@@ -728,7 +728,7 @@ function ChannelCard({ providerId, status }: ChannelCardProps) {
             className="absolute inset-0 flex min-w-0 items-center gap-1"
           >
             <ProviderIcon providerId={providerId} providerDisplayName={name} className="size-4 shrink-0" />
-            <span className="text-fg-subtle truncate text-[12px] font-medium leading-4">{name}</span>
+            <span className="text-fg-subtle truncate text-label-xsmall-plus leading-4">{name}</span>
           </motion.div>
         </AnimatePresence>
       </motion.div>
@@ -820,7 +820,7 @@ function NovuConnectFooter() {
   return (
     <div className="mt-1 flex h-7 items-center gap-1 px-1">
       <LogoCircle className="size-4" />
-      <span className="text-fg-base text-label-xs font-normal leading-4">Novu</span>
+      <span className="text-fg-base text-label-xsmall leading-4">Novu</span>
     </div>
   );
 }

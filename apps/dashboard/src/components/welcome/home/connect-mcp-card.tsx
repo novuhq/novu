@@ -56,13 +56,13 @@ export function ConnectMcpCard({ prompt, onConnect, onPromptCopied }: ConnectMcp
     <div className="flex flex-col rounded-[10px] p-1">
       <div className="flex items-center gap-1 px-2 py-1.5">
         <RiPlugLine className="text-fg-muted size-4" aria-hidden />
-        <h2 className="text-fg-muted text-code-xs font-code font-medium uppercase leading-4 tracking-wider">
+        <h2 className="text-fg-muted text-code-label-xsmall-plus font-code uppercase leading-4 tracking-wider">
           Connect Novu MCP
         </h2>
       </div>
       <div className={`bg-base flex flex-col rounded-md ${CARD_SHADOW}`}>
         <McpPicture />
-        <p className="text-fg-muted text-paragraph-xs border-base border-t px-3 pt-3">
+        <p className="text-fg-muted text-paragraph-xsmall border-base border-t px-3 pt-3">
           Let your coding agent create and edit your workflows for you.
         </p>
         <div className="flex items-center gap-1.5 p-3">

@@ -100,7 +100,7 @@ export function HelpSearchView({ query, actions }: { query: string; actions: Hel
         ) : null}
         {!IS_AI_FEATURES_ENABLED && docsResults.length === 0 ? (
           <HelpSection>
-            <p className="px-2.5 py-2 text-paragraph-xs text-fg-muted">No docs pages match “{query}”.</p>
+            <p className="px-2.5 py-2 text-paragraph-xsmall text-fg-muted">No docs pages match “{query}”.</p>
           </HelpSection>
         ) : null}
         <ChatWithUsRow actions={actions} />

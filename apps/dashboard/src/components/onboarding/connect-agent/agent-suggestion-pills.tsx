@@ -64,7 +64,7 @@ export function AgentSuggestionPills({
             className={cn(ROW_HEIGHT_CLASS, 'flex min-w-0 items-center gap-1')}
           >
             <Broom fill="#52525b" className="text-fg-subtle h-3 w-3 shrink-0 animate-pulse" />
-            <Shimmer className="text-label-xs">Generating personal suggestions for you...</Shimmer>
+            <Shimmer className="text-label-xsmall-plus">Generating personal suggestions for you...</Shimmer>
           </motion.div>
         ) : (
           <motion.div
@@ -120,7 +120,7 @@ function SuggestionPill({ suggestion, disabled, onSelect }: SuggestionPillProps)
     >
       <span className="inline-flex items-center gap-1">
         <OrbIcon className="text-feature size-4 shrink-0 opacity-70" aria-hidden />
-        <span className="text-fg-subtle text-label-xs font-medium leading-4">{suggestion.label}</span>
+        <span className="text-fg-subtle text-label-xsmall-plus leading-4">{suggestion.label}</span>
       </span>
       {(visibleIcons.length > 0 || overflowCount > 0) && (
         <span className="inline-flex items-center gap-0.5">

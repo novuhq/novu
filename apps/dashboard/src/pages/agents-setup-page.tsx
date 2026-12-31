@@ -62,14 +62,14 @@ function SkipBanner({ onSkip }: SkipBannerProps) {
   return (
     <div className="border-base bg-subtle my-4 flex items-center gap-3 rounded-lg border px-2 py-1.5">
       <div className="bg-fg-muted h-[22px] w-1 shrink-0 rounded-full" />
-      <p className="text-fg-subtle flex-1 text-xs font-medium leading-4">
+      <p className="text-fg-subtle flex-1 text-label-xsmall-plus leading-4">
         <span className="text-fg-base">Not the right time?</span> Skip for now and finish setup later.
       </p>
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onSkip}
-          className="border-base text-fg-subtle inline-flex cursor-pointer items-center gap-0.5 rounded px-2 py-1 text-xs font-medium shadow-[0px_1px_3px_0px_rgba(24,24,27,0.12),0px_0px_0px_1px_#e4e4e7]"
+          className="border-base text-fg-subtle inline-flex cursor-pointer items-center gap-0.5 rounded px-2 py-1 text-label-xsmall-plus shadow-[0px_1px_3px_0px_rgba(24,24,27,0.12),0px_0px_0px_1px_#e4e4e7]"
           style={{
             backgroundImage:
               'linear-gradient(180deg, transparent 30%, rgba(0,0,0,0.02) 100%), linear-gradient(90deg, #fff 0%, #fff 100%)',
@@ -99,9 +99,7 @@ function ShowAllInstructionsToggle({ expanded, onToggle }: { expanded: boolean; 
           onClick={onToggle}
           className="text-fg-subtle hover:text-fg-base flex cursor-pointer items-center gap-1 transition-colors"
         >
-          <span className="text-label-xs font-medium">
-            {expanded ? 'Hide all instructions' : 'Show all instructions'}
-          </span>
+          <span className="text-label-xsmall-plus">{expanded ? 'Hide all instructions' : 'Show all instructions'}</span>
           <RiExpandUpDownLine className="size-4" />
         </button>
       </div>
@@ -356,7 +354,7 @@ export function AgentsSetupPage() {
         <>
           <OnboardingStepHeader current={3} total={3} onBack={handleBackStep} className="mb-1 font-medium" />
           <h1 className="text-lg font-medium leading-6 tracking-[-0.27px] text-fg-base">{pageTitle}</h1>
-          <p className="text-fg-muted mt-1 max-w-[352px] text-xs font-medium leading-4">
+          <p className="text-fg-muted mt-1 max-w-[352px] text-label-xsmall-plus leading-4">
             Connect the agent your users will talk to. Novu runs the channels.
           </p>
         </>
@@ -365,7 +363,7 @@ export function AgentsSetupPage() {
           <OnboardingStepHeader current={3} total={3} onBack={handleBackStep} />
 
           <h1 className="text-foreground text-lg font-medium tracking-[-0.27px]">{pageTitle}</h1>
-          <p className="text-fg-muted mt-1 text-xs font-normal leading-4 w-1/2">
+          <p className="text-fg-muted mt-1 text-label-xsmall leading-4 w-1/2">
             Novu connects your customer facing agent to multiple communication channels.
           </p>
         </>
@@ -512,7 +510,7 @@ export function AgentsSetupPage() {
       {showFooterActions ? (
         <div className="mt-6 flex items-center gap-3 pb-10 pl-6">
           <Button
-            className="text-label-xs gap-1 rounded-lg p-2"
+            className="text-label-xsmall-plus gap-1 rounded-lg p-2"
             variant="primary"
             size="xs"
             onClick={handleNavigateToOverview}
@@ -523,7 +521,7 @@ export function AgentsSetupPage() {
           <button
             type="button"
             onClick={handleSetupAnotherChannel}
-            className="text-fg-subtle hover:text-fg-base text-label-xs cursor-pointer font-medium"
+            className="text-fg-subtle hover:text-fg-base text-label-xsmall-plus cursor-pointer"
           >
             Setup another channel
           </button>

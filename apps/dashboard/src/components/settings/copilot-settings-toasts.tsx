@@ -11,8 +11,8 @@ function showCopilotToast({ icon, title, body }: { icon: ReactNode; title: strin
       <>
         {icon}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1">
-          <span className="text-label-sm text-fg-base">{title}</span>
-          <span className="text-paragraph-xs text-fg-subtle">{body}</span>
+          <span className="text-label-medium-plus text-fg-base">{title}</span>
+          <span className="text-paragraph-xsmall text-fg-subtle">{body}</span>
         </div>
         <ToastClose onClick={close} />
       </>

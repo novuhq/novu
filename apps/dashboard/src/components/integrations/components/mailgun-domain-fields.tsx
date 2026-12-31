@@ -206,7 +206,7 @@ export function MailgunDomainFields({
               </Select>
               {fieldState.error?.message && <FormMessage>{fieldState.error.message}</FormMessage>}
               {selected && selected.state !== 'active' && (
-                <p className="text-paragraph-xs text-warning-base">
+                <p className="text-paragraph-xsmall text-warning-base">
                   Mailgun hasn’t verified this domain yet, so it can’t send until its DNS records are in place.
                 </p>
               )}
@@ -221,7 +221,7 @@ export function MailgunDomainFields({
             isReadOnly={isReadOnly}
           />
           <div className="mb-2 flex flex-col gap-1">
-            <span id={regionLabelId} className="text-label-xs text-fg-subtle">
+            <span id={regionLabelId} className="text-label-xsmall-plus text-fg-subtle">
               Region
             </span>
             <SetupSegmentedControl
@@ -235,12 +235,12 @@ export function MailgunDomainFields({
         </>
       )}
       {note && (
-        <p className="text-paragraph-xs text-fg-subtle flex items-start gap-1" aria-live="polite">
+        <p className="text-paragraph-xsmall text-fg-subtle flex items-start gap-1" aria-live="polite">
           <RiInformationFill className="text-fg-muted size-4 shrink-0" />
           {note}
         </p>
       )}
-      <div className={cn('text-paragraph-xs text-fg-muted flex flex-wrap gap-x-3 gap-y-1', isReadOnly && 'hidden')}>
+      <div className={cn('text-paragraph-xsmall text-fg-muted flex flex-wrap gap-x-3 gap-y-1', isReadOnly && 'hidden')}>
         {hasList && !showsList && (
           <button
             type="button"

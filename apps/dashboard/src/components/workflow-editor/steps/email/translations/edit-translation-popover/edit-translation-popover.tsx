@@ -48,7 +48,7 @@ interface EditTranslationPopoverProps {
 const PopoverHeader = ({ onDelete }: { onDelete: () => void }) => (
   <div className="bg-subtle border-b border-b-neutral-100 px-1.5 py-1">
     <div className="flex items-center justify-between">
-      <span className="text-subheading-2xs text-fg-muted">CONFIGURE TRANSLATION</span>
+      <span className="text-label-2xsmall-plus text-fg-muted">CONFIGURE TRANSLATION</span>
       <Button variant="secondary" mode="ghost" className="h-5 p-1" onClick={onDelete}>
         <RiDeleteBin2Line className="size-3.5 text-fg-muted" />
       </Button>
@@ -92,9 +92,9 @@ const TranslationKeyInput = ({
       <FormControl>
         <div className="space-y-1">
           <div className="flex w-full items-center justify-between gap-1">
-            <label className="text-fg-subtle text-label-xs flex items-center gap-1">
+            <label className="text-fg-subtle text-label-xsmall-plus flex items-center gap-1">
               Translation key
-              <span className="text-fg-muted bg-neutral-alpha-50 text-label-2xs rounded px-1.5 py-0.5 font-medium">
+              <span className="text-fg-muted bg-neutral-alpha-50 text-[10px] leading-3.5 rounded px-1.5 py-0.5 font-medium">
                 {DEFAULT_LOCALE}
               </span>
               <Tooltip>
@@ -102,7 +102,7 @@ const TranslationKeyInput = ({
                   <RiQuestionLine className="text-fg-muted size-4" />
                 </TooltipTrigger>
                 <TooltipContent side="top" className="max-w-xs">
-                  <p className="text-label-xs">
+                  <p className="text-label-xsmall-plus">
                     A unique identifier for this translation. Keys are added to the default language ({DEFAULT_LOCALE}).
                     Use dot notation for nested keys (e.g., "welcome.title" or "buttons.submit").
                   </p>
@@ -112,7 +112,7 @@ const TranslationKeyInput = ({
             <LinkButton
               variant="gray"
               size="sm"
-              className="text-label-2xs text-xs"
+              className="text-xs"
               leadingIcon={RiListView}
               onClick={handleManageTranslationsClick}
             >
@@ -133,13 +133,13 @@ const TranslationKeyInput = ({
             </InputWrapper>
           </InputRoot>
           {hasError && !isLoading && (
-            <FormMessagePure hasError={true} className="text-label-2xs mb-0.5 mt-0.5">
+            <FormMessagePure hasError={true} className="text-[10px] leading-3.5 font-medium mb-0.5 mt-0.5">
               <RiErrorWarningLine className="h-3 w-3" />
               {errorMessage}{' '}
               <LinkButton
                 variant="modifiable"
                 size="sm"
-                className="text-label-2xs"
+                className="text-[10px] leading-3.5 font-medium"
                 onClick={onAddTranslationKey}
                 disabled={isCreatingKey}
               >
@@ -179,14 +179,14 @@ const TranslationValueInput = ({
     <FormControl>
       <div className="space-y-1">
         <div className="flex items-center justify-between">
-          <label className="text-fg-subtle text-label-xs flex items-center gap-1">
+          <label className="text-fg-subtle text-label-xsmall-plus flex items-center gap-1">
             Value
             <Tooltip>
               <TooltipTrigger className="relative cursor-pointer">
                 <RiQuestionLine className="text-fg-muted size-4" />
               </TooltipTrigger>
               <TooltipContent side="top" className="max-w-xs">
-                <p className="text-label-xs">
+                <p className="text-label-xsmall-plus">
                   The translated text content. Use {'{{'} to insert dynamic variables from your workflow payload or step
                   data.
                 </p>
@@ -194,7 +194,7 @@ const TranslationValueInput = ({
             </Tooltip>
           </label>
           {isSaving && (
-            <span className="text-fg-muted text-label-2xs flex items-center gap-1">
+            <span className="text-fg-muted text-[10px] leading-3.5 font-medium flex items-center gap-1">
               <div className="h-2 w-2 animate-spin rounded-full border border-neutral-300 border-t-neutral-600" />
               Saving...
             </span>

@@ -28,8 +28,8 @@ export function showIntegrationDeletedToast({
       <>
         <RiDeleteBin2Line className="text-fg-base mt-0.5 size-5 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-label-sm text-fg-base truncate">{integration.name} deleted</span>
-          <span className="text-paragraph-xs text-fg-subtle">{description}</span>
+          <span className="text-label-medium-plus text-fg-base truncate">{integration.name} deleted</span>
+          <span className="text-paragraph-xsmall text-fg-subtle">{description}</span>
         </div>
         <ToastClose className="text-fg-muted shrink-0" onClick={close} />
         <ToastProgress durationMs={TOAST_DURATION_MS} />

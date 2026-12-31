@@ -37,7 +37,7 @@ function IssueList({ issues, tone }: { issues: RuntimeIssue[]; tone: 'error' | '
         ) : (
           <RiAlertLine className="text-warning size-4" />
         )}
-        <span className={cn('text-label-xs font-medium', isError ? 'text-red-600' : 'text-warning')}>
+        <span className={cn('text-label-xsmall-plus', isError ? 'text-red-600' : 'text-warning')}>
           {isError ? 'Action required' : 'Delivery warnings'}
         </span>
       </div>
@@ -46,7 +46,7 @@ function IssueList({ issues, tone }: { issues: RuntimeIssue[]; tone: 'error' | '
           {issues.map((issue, index) => (
             <li key={index} className="flex items-start gap-2 text-sm text-neutral-700">
               <span className={cn('mt-1.5 size-1 shrink-0 rounded-full', isError ? 'bg-red-600' : 'bg-warning')} />
-              <span className="text-label-xs text-fg-subtle font-medium leading-4">{issue.message}</span>
+              <span className="text-label-xsmall-plus text-fg-subtle leading-4">{issue.message}</span>
             </li>
           ))}
         </ul>
@@ -103,7 +103,7 @@ export function IssuesPanel({
                 ) : (
                   <RiAlertFill className="text-warning size-4" />
                 )}
-                <span className={cn('text-paragraph-xs font-medium', hasErrors ? 'text-red-600' : 'text-warning')}>
+                <span className={cn('text-paragraph-xsmall-plus', hasErrors ? 'text-red-600' : 'text-warning')}>
                   {displayText}
                 </span>
               </div>
@@ -129,7 +129,7 @@ export function IssuesPanel({
         ) : (
           <div className="flex items-center gap-2">
             <RiInformation2Line className="size-4 text-neutral-500" />
-            <span className="text-paragraph-xs text-fg-subtle">{displayHintMessage}</span>
+            <span className="text-paragraph-xsmall text-fg-subtle">{displayHintMessage}</span>
           </div>
         )}
         {children}

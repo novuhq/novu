@@ -11,7 +11,7 @@ import {
 } from './override-source';
 import { DEFAULT_CONTENT_LABEL, describeOverrideSource } from './override-source-description';
 
-const MODAL_BUTTON_CLASS = 'text-label-2xs h-5 rounded-[5px] px-2';
+const MODAL_BUTTON_CLASS = 'text-[10px] leading-3.5 font-medium h-5 rounded-[5px] px-2';
 
 type RemoveOverrideCopy = {
   title: string;
@@ -114,8 +114,10 @@ export function RemoveOverrideModal({
       }}
     >
       <DialogContent className="w-[320px] min-w-0 gap-1.5 overflow-hidden rounded-xl! p-4" hideCloseButton>
-        <DialogTitle className="text-label-sm text-fg-base font-medium tracking-[-0.084px]">{copy?.title}</DialogTitle>
-        <DialogDescription className="text-paragraph-xs text-fg-subtle">{copy?.description}</DialogDescription>
+        <DialogTitle className="text-label-medium-plus text-fg-base font-medium tracking-[-0.084px]">
+          {copy?.title}
+        </DialogTitle>
+        <DialogDescription className="text-paragraph-xsmall text-fg-subtle">{copy?.description}</DialogDescription>
         <DialogFooter className="mt-2.5 gap-2 px-4 py-3 sm:space-x-0">
           <Button
             type="button"

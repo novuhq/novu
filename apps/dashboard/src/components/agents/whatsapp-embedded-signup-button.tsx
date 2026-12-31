@@ -170,7 +170,7 @@ function MetaFacebookLoginButton({ isLoading, disabled, onClick }: MetaFacebookL
       disabled={disabled || isLoading}
       className={cn(
         'inline-flex h-8 w-fit cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3',
-        'border-0 text-label-xs font-semibold leading-none text-white',
+        'border-0 text-label-xsmall-plus font-semibold leading-none text-white',
         'font-[Helvetica,Arial,sans-serif]',
         'transition-opacity duration-200 ease-out',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2]/40 focus-visible:ring-offset-2',

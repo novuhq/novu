@@ -46,7 +46,7 @@ export function CopyableTerminalBlock({
   return (
     <div className="relative w-full overflow-hidden rounded-lg shadow-[inset_0px_0px_0px_1px_#18181b,inset_0px_0px_0px_1.5px_rgba(255,255,255,0.1)]">
       <div className="flex items-center justify-between bg-[rgba(24,24,27,0.9)] px-4 py-1.5">
-        <span className="text-label-xs text-fg-muted">{title ?? 'Terminal'}</span>
+        <span className="text-label-xsmall-plus text-fg-muted">{title ?? 'Terminal'}</span>
         <button
           type="button"
           onClick={handleCopyButtonClick}

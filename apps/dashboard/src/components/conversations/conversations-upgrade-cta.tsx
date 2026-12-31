@@ -56,14 +56,17 @@ export function ConversationsUpgradeCta({ source, variant = 'default', className
 
       <div className="flex flex-col items-center gap-2">
         <span
-          className={cn('text-fg-subtle block font-medium', variant === 'compact' ? 'text-label-sm' : 'text-label-md')}
+          className={cn(
+            'text-fg-subtle block font-medium',
+            variant === 'compact' ? 'text-label-medium-plus' : 'text-label-large-plus'
+          )}
         >
           {copy.title}
         </span>
         <p
           className={cn(
             'text-fg-muted max-w-[48ch]',
-            variant === 'compact' ? 'text-label-xs leading-4' : 'text-paragraph-sm'
+            variant === 'compact' ? 'text-label-xsmall-plus leading-4' : 'text-paragraph-medium'
           )}
         >
           {copy.description}

@@ -20,7 +20,7 @@ export function GoLiveCards({ prompts, onPromptCopied }: GoLiveCardsProps) {
     <section className="flex flex-col p-1">
       <div className="flex items-center gap-1 px-2 py-1.5">
         <LinkIcon className="text-fg-muted size-4" aria-hidden />
-        <h2 className="text-fg-muted text-code-xs font-code font-medium uppercase leading-4 tracking-wider">
+        <h2 className="text-fg-muted text-code-label-xsmall-plus font-code uppercase leading-4 tracking-wider">
           After you go live
         </h2>
       </div>
@@ -32,9 +32,9 @@ export function GoLiveCards({ prompts, onPromptCopied }: GoLiveCardsProps) {
               style={PANEL_STYLE}
             >
               <div className="flex flex-1 flex-col">
-                <span className="text-fg-subtle text-label-xs">{item.label}</span>
-                <h3 className="text-fg-base text-label-sm mt-3">{item.title}</h3>
-                <p className="text-fg-subtle text-paragraph-xs mt-1 leading-4">{item.description}</p>
+                <span className="text-fg-subtle text-label-xsmall-plus">{item.label}</span>
+                <h3 className="text-fg-base text-label-medium-plus mt-3">{item.title}</h3>
+                <p className="text-fg-subtle text-paragraph-xsmall mt-1 leading-4">{item.description}</p>
               </div>
               <GoLiveIllustration id={item.id} className="shrink-0 self-center" />
               <CopyPromptButton prompt={item.prompt} onCopied={() => onPromptCopied(item.id)} className="relative" />

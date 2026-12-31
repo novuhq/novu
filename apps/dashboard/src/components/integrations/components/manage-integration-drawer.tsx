@@ -71,10 +71,12 @@ function DuplicateTargetItems({ targets, note, isDuplicating, onDuplicate }: Dup
       className="group/env h-8 gap-2 rounded-lg px-2 py-1.5 focus:bg-neutral-100 data-[disabled]:opacity-100"
     >
       <EnvironmentBranchIcon environment={environment} size="xs" />
-      <span className="text-label-sm text-fg-base group-data-[disabled]/env:text-fg-muted flex-1 truncate">
+      <span className="text-label-medium-plus text-fg-base group-data-[disabled]/env:text-fg-muted flex-1 truncate">
         {environment.name}
       </span>
-      <span className="text-label-xs text-fg-muted shrink-0">{existing ? 'Already set up' : 'Not set up'}</span>
+      <span className="text-label-xsmall-plus text-fg-muted shrink-0">
+        {existing ? 'Already set up' : 'Not set up'}
+      </span>
     </DropdownMenuItem>
   );
 
@@ -83,13 +85,13 @@ function DuplicateTargetItems({ targets, note, isDuplicating, onDuplicate }: Dup
       {development.map(renderRow)}
       {live.length > 0 && (
         <>
-          <span className="text-fg-muted px-2 pb-1 pt-1.5 text-[11px] font-medium uppercase leading-5 tracking-wide">
+          <span className="text-fg-muted px-2 pb-1 pt-1.5 text-label-2xsmall-plus uppercase leading-5 tracking-wide">
             Live environments
           </span>
           {live.map(renderRow)}
         </>
       )}
-      <p className="text-label-xs text-fg-muted px-2 pb-1 pt-1.5">{note}</p>
+      <p className="text-label-xsmall-plus text-fg-muted px-2 pb-1 pt-1.5">{note}</p>
     </>
   );
 }
@@ -101,7 +103,7 @@ const DUPLICATE_MENU_CLASS = cn('bg-base flex w-64 flex-col gap-0.5 rounded-xl b
  * 13px label and 15px icon.
  */
 const ENV_HEADER_BUTTON_CLASS = cn(
-  'text-fg-base h-7 shrink-0 gap-1.5 rounded-md border-0 px-2 text-[13px] font-medium leading-[1.1] [&>svg]:size-[15px]',
+  'text-fg-base h-7 shrink-0 gap-1.5 rounded-md border-0 px-2 text-label-small-plus [&>svg]:size-[15px]',
   'shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.08)] hover:shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.08)]'
 );
 
@@ -159,7 +161,7 @@ export function ManageIntegrationHeader({
       <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]">
         <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-[18px]" />
       </span>
-      <SheetTitle className="text-label-md text-fg-base truncate">{integration.name}</SheetTitle>
+      <SheetTitle className="text-label-large-plus text-fg-base truncate">{integration.name}</SheetTitle>
       <Badge variant="stroke" color="gray" size="sm" className="shrink-0">
         {CHANNEL_LABELS[provider.channel]}
       </Badge>
@@ -168,7 +170,7 @@ export function ManageIntegrationHeader({
           href={provider.docReference}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-label-xs text-fg-subtle hover:text-fg-base ml-auto flex shrink-0 items-center gap-1 underline"
+          className="text-label-xsmall-plus text-fg-subtle hover:text-fg-base ml-auto flex shrink-0 items-center gap-1 underline"
         >
           Docs
           <RiArrowRightUpLine className="size-4" />
@@ -279,7 +281,7 @@ export function EnvironmentTitle({
   return (
     <div className="flex items-center gap-2">
       <EnvironmentBranchIcon environment={environment} size="sm" />
-      <h3 className="text-label-sm text-fg-base min-w-0 truncate">{environment?.name ?? 'Environment'}</h3>
+      <h3 className="text-label-medium-plus text-fg-base min-w-0 truncate">{environment?.name ?? 'Environment'}</h3>
       {isPrimary && (
         <Badge variant="lighter" color="orange" size="md" className="shrink-0 gap-0.5 pl-1 pr-2">
           <BadgeIcon as={RiStarFill} className="mx-0" />
@@ -315,7 +317,7 @@ export function VerificationBanner({ verification }: { verification: Integration
         className={cn('w-1 shrink-0 rounded-full', verification.tone === 'error' ? 'bg-error-base' : 'bg-warning-base')}
         aria-hidden="true"
       />
-      <p className="text-label-xs text-fg-base">
+      <p className="text-label-xsmall-plus text-fg-base">
         {verification.message ? `${verification.message} ` : ''}
         {nextStep}
       </p>
@@ -326,7 +328,7 @@ export function VerificationBanner({ verification }: { verification: Integration
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 py-1.5">
-      <span className="text-label-xs text-fg-subtle shrink-0">{label}</span>
+      <span className="text-label-xsmall-plus text-fg-subtle shrink-0">{label}</span>
       <span className="min-w-0 truncate text-right">{children}</span>
     </div>
   );
@@ -350,7 +352,7 @@ function EnvironmentGroupLabel({ label, hint }: { label: string; hint: string })
   return (
     <div className="flex w-full items-center gap-1 py-1">
       <span className="bg-border-base h-px w-3 shrink-0" />
-      <span className="text-paragraph-2xs text-fg-muted flex shrink-0 items-center gap-0.5 uppercase">
+      <span className="text-[10px] leading-3.5 font-normal text-fg-muted flex shrink-0 items-center gap-0.5 uppercase">
         {label}
         <Tooltip>
           <TooltipTrigger asChild>
@@ -406,7 +408,7 @@ export function IntegrationDetailsPanel({
 
   const currentBadge = (environment: IEnvironment) =>
     environment._id === currentEnvironmentId && (
-      <span className="bg-feature-lighter text-feature-base text-label-xs shrink-0 rounded px-1.5 py-0.5 uppercase">
+      <span className="bg-feature-lighter text-feature-base text-label-xsmall-plus shrink-0 rounded px-1.5 py-0.5 uppercase">
         Current
       </span>
     );
@@ -421,13 +423,13 @@ export function IntegrationDetailsPanel({
         <span className="flex shrink-0 opacity-50">
           <EnvironmentBranchIcon environment={environment} size="sm" />
         </span>
-        <span className="text-label-sm text-fg-base truncate">{environment.name}</span>
+        <span className="text-label-medium-plus text-fg-base truncate">{environment.name}</span>
         {currentBadge(environment)}
         <span className="flex-1" />
         {canAdd && (
           <span className="text-fg-subtle group-hover:text-fg-base flex shrink-0 items-center py-0.5 transition-colors">
             <RiAddFill className="size-4" />
-            <span className="text-label-xs px-1">Add</span>
+            <span className="text-label-xsmall-plus px-1">Add</span>
           </span>
         )}
       </>
@@ -484,7 +486,7 @@ export function IntegrationDetailsPanel({
         )}
       >
         <EnvironmentBranchIcon environment={environment} size="sm" />
-        <span className="text-label-sm text-fg-base truncate">{environment.name}</span>
+        <span className="text-label-medium-plus text-fg-base truncate">{environment.name}</span>
         {currentBadge(environment)}
         <span className="flex-1" />
         {/* Primary is set per environment, so each row says whether it's the primary there. */}
@@ -521,35 +523,37 @@ export function IntegrationDetailsPanel({
               href={provider.docReference}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-label-xs text-fg-base inline-flex items-center gap-1.5"
+              className="text-label-xsmall-plus text-fg-base inline-flex items-center gap-1.5"
             >
               <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-4" />
               {provider.displayName}
               <RiArrowRightUpLine className="text-fg-muted size-3.5" />
             </a>
           ) : (
-            <span className="text-label-xs text-fg-base">{provider.displayName}</span>
+            <span className="text-label-xsmall-plus text-fg-base">{provider.displayName}</span>
           )}
         </DetailRow>
         <DetailRow label="Channel">
-          <span className="text-label-xs text-fg-base">{CHANNEL_LABELS[provider.channel]}</span>
+          <span className="text-label-xsmall-plus text-fg-base">{CHANNEL_LABELS[provider.channel]}</span>
         </DetailRow>
         <DetailRow label="Identifier">
-          <span className="text-code-xs font-code text-fg-muted">{integration.identifier}</span>
+          <span className="text-code-label-xsmall-plus font-code text-fg-muted">{integration.identifier}</span>
         </DetailRow>
         <DetailRow label="Created at">
-          <span className="text-code-xs font-code text-fg-muted">
+          <span className="text-code-label-xsmall-plus font-code text-fg-muted">
             {formatUtc(getIntegrationTimestamp(integration, 'createdAt'))}
           </span>
         </DetailRow>
         <DetailRow label="Last updated at">
-          <span className="text-code-xs font-code text-fg-muted">
+          <span className="text-code-label-xsmall-plus font-code text-fg-muted">
             {formatUtc(getIntegrationTimestamp(integration, 'updatedAt'))}
           </span>
         </DetailRow>
       </div>
 
-      <span className="text-code-xs font-code text-fg-subtle px-4 pt-4 uppercase tracking-[-0.24px]">Environments</span>
+      <span className="text-code-label-xsmall-plus font-code text-fg-subtle px-4 pt-4 uppercase tracking-[-0.24px]">
+        Environments
+      </span>
       <div className="flex flex-col gap-2 p-4">
         {development.map(renderEnvironment)}
         {live.length > 0 && (
@@ -583,7 +587,7 @@ export function ManageIntegrationFooter({
     <div className="bg-subtle border-base flex items-center gap-2 border-t px-5 py-3">
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <StatusDot tone={verification.tone} />
-        <span className="text-label-xs text-fg-subtle truncate">{verification.label}</span>
+        <span className="text-label-xsmall-plus text-fg-subtle truncate">{verification.label}</span>
       </span>
       <Button
         type="button"

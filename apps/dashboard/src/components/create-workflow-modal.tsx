@@ -275,8 +275,8 @@ export function CreateWorkflowModal({ mode, workflowId }: { mode: 'create' | 'du
           <div className="flex flex-col gap-3 p-3">
             <div className="flex items-start gap-2">
               <div className="flex flex-1 flex-col gap-0.5">
-                <DialogTitle className="text-label-md font-medium">{title}</DialogTitle>
-                <DialogDescription className="text-fg-muted text-label-xs flex items-center gap-1">
+                <DialogTitle className="text-label-large-plus font-medium">{title}</DialogTitle>
+                <DialogDescription className="text-fg-muted text-label-xsmall-plus flex items-center gap-1">
                   Turn product activity into messages across channels.{' '}
                   <ExternalLink href="https://docs.novu.co/platform/concepts/workflows" underline={false}>
                     Learn more
@@ -493,10 +493,10 @@ function GuidedModeContent({ onSubmit, isGenerating, error }: GuidedModeContentP
       <div className="flex flex-col items-start gap-2 pt-8 pb-0">
         <Sparkling className="size-8" />
         <div className="flex flex-col gap-1">
-          <span className="text-label-md text-fg-base font-medium flex items-center gap-1">
+          <span className="text-label-large-plus text-fg-base flex items-center gap-1">
             Create a workflow that works out of the box
           </span>
-          <span className="text-label-xs text-fg-muted">
+          <span className="text-label-xsmall-plus text-fg-muted">
             Describe a product activity and how you want to reach users. Novu designs a complete workflow with best
             practices.
           </span>
@@ -560,7 +560,7 @@ function GuidedModeContent({ onSubmit, isGenerating, error }: GuidedModeContentP
                       <RiLoader3Line className="size-3 text-fg-subtle" />
                     </div>
                   )}
-                  <span className="text-label-xs text-fg-subtle">{step.text}</span>
+                  <span className="text-label-xsmall-plus text-fg-subtle">{step.text}</span>
                 </motion.div>
               ))}
             </motion.div>
@@ -629,9 +629,9 @@ function GuidedModeContent({ onSubmit, isGenerating, error }: GuidedModeContentP
             )}
           />
           {areOnboardingSuggestionsSkipped && (
-            <div className="text-paragraph-xs text-fg-subtle flex items-center justify-center gap-1.5 bg-subtle rounded-md mx-2 rounded-t-none px-3 py-1.5 border border-neutral-200 border-t-0">
+            <div className="text-paragraph-xsmall text-fg-subtle flex items-center justify-center gap-1.5 bg-subtle rounded-md mx-2 rounded-t-none px-3 py-1.5 border border-neutral-200 border-t-0">
               <RiInformation2Line className="text-fg-base h-3 w-3 shrink-0" />
-              <p className="text-paragraph-xs">
+              <p className="text-paragraph-xsmall">
                 <span className="text-fg-base">Tip: </span>Generate suggestions tailored to your product. Add your{' '}
                 <Link to={ROUTES.SETTINGS_ORGANIZATION} className="inline cursor-pointer text-fg-base">
                   domain →

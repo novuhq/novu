@@ -104,7 +104,7 @@ export const LayoutEditor = () => {
                             </div>
                           </div>
                           <div className="space-y-2">
-                            <h3 className="text-base font-medium text-fg-subtle">Step editor unavailable</h3>
+                            <h3 className="text-label-large-plus text-fg-subtle">Step editor unavailable</h3>
                             <p className="text-sm leading-relaxed text-neutral-500">
                               Step editing is only available in development environments. Switch to a development
                               environment to modify this step.

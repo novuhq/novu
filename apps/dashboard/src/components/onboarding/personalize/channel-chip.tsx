@@ -16,7 +16,7 @@ export function ChannelChip({ label, icon, accent, isSelected, onToggle }: Chann
       aria-pressed={isSelected}
       onClick={onToggle}
       className={cn(
-        'text-label-xs inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2 font-medium transition-colors',
+        'text-label-xsmall-plus inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2 transition-colors',
         isSelected ? 'text-fg-base' : 'border-neutral-100 hover:border-base text-fg-subtle bg-white'
       )}
       style={isSelected ? { backgroundColor: `${accent}1f`, borderColor: `${accent}3d` } : undefined}

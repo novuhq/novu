@@ -25,7 +25,7 @@ export function CopilotChangeBadge({ kind, className }: { kind: CopilotWorkflowC
     <Badge
       variant="lighter"
       color={color}
-      className={cn('h-[18px] shrink-0 gap-0.5 pl-1 pr-2 text-label-2xs leading-[14px]', className)}
+      className={cn('h-[18px] shrink-0 gap-0.5 pl-1 pr-2 text-[10px] font-medium leading-[14px]', className)}
     >
       <BadgeIcon as={icon} className="mx-0" />
       {label}
@@ -70,7 +70,7 @@ export function CopilotChangeRow({
         )}
       >
         <StepGlyph stepType={change.stepType} />
-        <span className="truncate text-label-xs text-fg-subtle">{change.stepName}</span>
+        <span className="truncate text-label-xsmall-plus text-fg-subtle">{change.stepName}</span>
         <span className="min-w-0 flex-1 truncate font-code text-xs italic leading-4 text-fg-muted">
           {change.stepId}
         </span>

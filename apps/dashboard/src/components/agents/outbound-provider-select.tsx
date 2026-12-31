@@ -81,7 +81,7 @@ function getInstanceKey(item: OutboundInstanceItem, index: number): string {
 }
 
 const groupHeadingClassName =
-  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
+  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xsmall-plus **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
 
 export function OutboundProviderSelect({
   selectedId,
@@ -219,12 +219,12 @@ export function OutboundProviderSelect({
           disabled={isBusy}
           inputRootClassName="min-w-0 flex-1 rounded-none border-none bg-transparent shadow-none divide-none before:ring-0 has-[input:focus]:shadow-none has-[input:focus]:ring-0 focus-within:shadow-none focus-within:ring-0"
           inputWrapperClassName="h-4 min-h-4 bg-transparent px-0 py-0 hover:[&:not(&:has(input:focus))]:bg-transparent has-[input:disabled]:bg-transparent"
-          className="text-fg-subtle text-label-xs leading-4 placeholder:text-fg-subtle h-4 min-h-4 py-0"
+          className="text-fg-subtle text-label-xsmall-plus leading-4 placeholder:text-fg-subtle h-4 min-h-4 py-0"
         />
         <RiSearchLine className="text-fg-muted size-3 shrink-0" />
       </div>
       <CommandList className="max-h-[260px] p-1">
-        <CommandEmpty className="text-fg-muted text-label-xs py-4">No email providers found.</CommandEmpty>
+        <CommandEmpty className="text-fg-muted text-label-xsmall-plus py-4">No email providers found.</CommandEmpty>
         {novuDemoIntegration ? (
           <CommandGroup heading="Default · for testing" className={groupHeadingClassName}>
             <CommandItem
@@ -240,7 +240,7 @@ export function OutboundProviderSelect({
                   providerDisplayName={DEMO_PROVIDER_DISPLAY_NAME}
                   className="size-4 shrink-0"
                 />
-                <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                <span className="text-fg-subtle text-label-xsmall-plus min-w-0 flex-1 truncate leading-4">
                   {novuDemoIntegration.name || DEMO_PROVIDER_DISPLAY_NAME}
                 </span>
                 <DemoBadge />
@@ -275,7 +275,7 @@ export function OutboundProviderSelect({
                     providerDisplayName={pt.displayName}
                     className="size-4 shrink-0"
                   />
-                  <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                  <span className="text-fg-subtle text-label-xsmall-plus min-w-0 flex-1 truncate leading-4">
                     {pt.displayName}
                   </span>
                   {hasInstances && (
@@ -306,11 +306,11 @@ export function OutboundProviderSelect({
           providerDisplayName={expandedProvider.displayName}
           className="size-4 shrink-0"
         />
-        <span className="text-fg-subtle text-label-xs font-medium leading-4">{expandedProvider.displayName}</span>
+        <span className="text-fg-subtle text-label-xsmall-plus leading-4">{expandedProvider.displayName}</span>
       </button>
 
       <CommandList className="max-h-[260px] p-1">
-        <CommandEmpty className="text-fg-muted text-label-xs py-4">No integrations found.</CommandEmpty>
+        <CommandEmpty className="text-fg-muted text-label-xsmall-plus py-4">No integrations found.</CommandEmpty>
 
         <CommandGroup heading="Existing" className={groupHeadingClassName}>
           {expandedProvider.integrations.map((integration, index) => {
@@ -334,7 +334,7 @@ export function OutboundProviderSelect({
                 )}
               >
                 <div className="flex w-full min-w-0 items-center gap-1">
-                  <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                  <span className="text-fg-subtle text-label-xsmall-plus min-w-0 flex-1 truncate leading-4">
                     {integration.name || expandedProvider.displayName}
                   </span>
                   {isRowPending ? (
@@ -371,7 +371,7 @@ export function OutboundProviderSelect({
           ) : (
             <RiAddLine className="text-fg-muted size-3 shrink-0" aria-hidden />
           )}
-          <span className="text-fg-subtle text-label-xs font-medium leading-4">
+          <span className="text-fg-subtle text-label-xsmall-plus leading-4">
             Create another {expandedProvider.displayName} integration
           </span>
         </CommandItem>
@@ -383,7 +383,7 @@ export function OutboundProviderSelect({
     <div className={cn('flex w-full flex-col gap-1', !hideLabel && 'min-w-[300px]')}>
       {!hideLabel && (
         <div className="flex items-center gap-px">
-          <span className="text-fg-subtle text-label-xs font-medium leading-4">Send emails via</span>
+          <span className="text-fg-subtle text-label-xsmall-plus leading-4">Send emails via</span>
           <span aria-hidden="true" className="text-fg-muted ml-0.5 text-[10px]">
             &#9432;
           </span>
@@ -409,13 +409,11 @@ export function OutboundProviderSelect({
                     providerDisplayName={selected.displayName}
                     className="size-4 shrink-0"
                   />
-                  <span className="text-fg-base text-label-xs truncate font-medium leading-4">
-                    {selected.displayName}
-                  </span>
+                  <span className="text-fg-base text-label-xsmall-plus truncate leading-4">{selected.displayName}</span>
                   {selected.isDemo ? <DemoBadge /> : null}
                 </div>
               ) : (
-                <span className="text-fg-muted text-label-xs font-medium leading-4">Select provider...</span>
+                <span className="text-fg-muted text-label-xsmall-plus leading-4">Select provider...</span>
               )}
               {isBusy ? (
                 <RiLoader4Line className="text-fg-muted size-3 shrink-0 animate-spin" aria-hidden />

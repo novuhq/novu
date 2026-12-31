@@ -342,7 +342,7 @@ export function SubscriberOverviewForm(props: SubscriberOverviewFormProps) {
                     <span className="ml-auto">
                       <Link
                         to="https://docs.novu.co/platform/concepts/subscribers"
-                        className="text-xs font-medium text-fg-subtle hover:underline"
+                        className="text-label-xsmall-plus text-fg-subtle hover:underline"
                         target="_blank"
                       >
                         How it works?

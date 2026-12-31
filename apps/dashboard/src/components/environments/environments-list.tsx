@@ -58,7 +58,7 @@ const EnvironmentRowSkeleton = () => (
 const EnvironmentSectionHeader = () => (
   <TableRow>
     <TableCell colSpan={4} className="px-3 py-1 bg-subtle">
-      <div className="flex items-center gap-1 text-paragraph-2xs text-fg-muted">
+      <div className="flex items-center gap-1 text-[10px] leading-3.5 font-normal text-fg-muted">
         Live Environments
         <Tooltip>
           <TooltipTrigger asChild>
@@ -132,7 +132,7 @@ export function EnvironmentsList({ environments, isLoading }: { environments: IE
           />
         </div>
       </TableCell>
-      <TableCell className={cn('text-fg-subtle min-w-[180px] text-sm font-medium')}>
+      <TableCell className={cn('text-fg-subtle min-w-[180px] text-label-medium-plus font-medium')}>
         <TimeDisplayHoverCard date={new Date(environment.updatedAt)}>
           {new Date(environment.updatedAt).toLocaleDateString('en-US', {
             year: 'numeric',

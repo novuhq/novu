@@ -63,8 +63,8 @@ function SignupFlow({ token, status }: { token: string; status: Extract<WhatsApp
     return (
       <Card>
         <div className="flex flex-col gap-2">
-          <h1 className="text-fg-base text-paragraph-md font-semibold">WhatsApp signup is not available</h1>
-          <p className="text-fg-muted text-paragraph-xs leading-5">
+          <h1 className="text-fg-base text-paragraph-large font-semibold">WhatsApp signup is not available</h1>
+          <p className="text-fg-muted text-paragraph-xsmall leading-5">
             Embedded Signup is not configured on this deployment. Return to your terminal — the CLI will guide you
             through an alternative setup.
           </p>
@@ -76,11 +76,11 @@ function SignupFlow({ token, status }: { token: string; status: Extract<WhatsApp
   return (
     <Card>
       <div className="flex flex-col gap-2">
-        <p className="text-fg-muted text-label-xs uppercase tracking-wide">Connect WhatsApp Business</p>
-        <h1 className="text-fg-base text-paragraph-md font-medium leading-snug">
+        <p className="text-fg-muted text-label-xsmall-plus uppercase tracking-wide">Connect WhatsApp Business</p>
+        <h1 className="text-fg-base text-paragraph-large-plus leading-snug">
           Finish setup for <span className="font-semibold">{status.agentName}</span>
         </h1>
-        <p className="text-fg-muted text-paragraph-xs leading-5">
+        <p className="text-fg-muted text-paragraph-xsmall leading-5">
           Log in with Facebook to share your WhatsApp Business account with Novu — we save the credentials and register
           the webhook automatically. Keep your terminal open: the CLI resumes as soon as signup completes.
         </p>
@@ -109,7 +109,9 @@ function SignupFlow({ token, status }: { token: string; status: Extract<WhatsApp
         />
       </div>
 
-      {errorMessage ? <p className="text-error-base text-label-xs mt-3 text-center leading-4">{errorMessage}</p> : null}
+      {errorMessage ? (
+        <p className="text-error-base text-label-xsmall-plus mt-3 text-center leading-4">{errorMessage}</p>
+      ) : null}
     </Card>
   );
 }
@@ -123,8 +125,8 @@ function SuccessCard({ displayPhoneNumber }: { displayPhoneNumber?: string }) {
         <div className="bg-success-base/10 text-success-base flex size-12 items-center justify-center rounded-full">
           <RiCheckLine className="size-6" />
         </div>
-        <h1 className="text-fg-base text-paragraph-md font-semibold">WhatsApp signup complete</h1>
-        <p className="text-fg-muted text-paragraph-xs leading-5">
+        <h1 className="text-fg-base text-paragraph-large font-semibold">WhatsApp signup complete</h1>
+        <p className="text-fg-muted text-paragraph-xsmall leading-5">
           Your WhatsApp Business account is connected. Return to your terminal — the CLI picks up from here and walks
           you through sending a test message.
         </p>
@@ -135,7 +137,7 @@ function SuccessCard({ displayPhoneNumber }: { displayPhoneNumber?: string }) {
           href={waMeUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="bg-fg-base text-fg-on-color hover:bg-fg-base/90 mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-10 px-3.5 text-label-sm transition"
+          className="bg-fg-base text-fg-on-color hover:bg-fg-base/90 mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-10 px-3.5 text-label-medium-plus transition"
         >
           <RiWhatsappLine className="size-4" />
           Message {displayPhoneNumber} on WhatsApp
@@ -144,7 +146,7 @@ function SuccessCard({ displayPhoneNumber }: { displayPhoneNumber?: string }) {
 
       <div className="border-base bg-subtle text-fg-subtle mt-5 flex items-center justify-center gap-2 rounded-md border p-2.5">
         <RiTerminalBoxLine className="size-4 shrink-0" />
-        <span className="text-label-xs font-medium">You can safely close this tab.</span>
+        <span className="text-label-xsmall-plus">You can safely close this tab.</span>
       </div>
     </Card>
   );
@@ -167,8 +169,8 @@ function InactiveLinkCard({ reason }: { reason: InactiveReason }) {
         <div className="bg-warning-base/10 text-warning-base flex size-12 items-center justify-center rounded-full">
           <RiTimeLine className="size-6" />
         </div>
-        <h1 className="text-fg-base text-paragraph-md font-semibold">{copy.title}</h1>
-        <p className="text-fg-muted text-paragraph-xs leading-5">{copy.description}</p>
+        <h1 className="text-fg-base text-paragraph-large font-semibold">{copy.title}</h1>
+        <p className="text-fg-muted text-paragraph-xsmall leading-5">{copy.description}</p>
       </div>
     </Card>
   );
@@ -206,7 +208,7 @@ function LoadingCard() {
     <Card>
       <div className="flex flex-col items-center gap-3 py-6">
         <div className="border-base border-t-fg-base size-7 animate-spin rounded-full border-2" aria-label="Loading" />
-        <p className="text-fg-muted text-paragraph-xs">Checking your signup link…</p>
+        <p className="text-fg-muted text-paragraph-xsmall">Checking your signup link…</p>
       </div>
     </Card>
   );

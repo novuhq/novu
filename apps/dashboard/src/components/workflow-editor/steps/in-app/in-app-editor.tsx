@@ -55,7 +55,7 @@ export const InAppEditor = ({ uiSchema }: { uiSchema: UiSchema }) => {
         </InAppTabsSection>
       )}
 
-      <div className="ml-auto flex items-center justify-between gap-2.5 pb-3 text-sm font-medium">
+      <div className="ml-auto flex items-center justify-between gap-2.5 pb-3 text-label-medium-plus">
         {disableOutputSanitization &&
           getComponentByType({
             component: disableOutputSanitization.component,

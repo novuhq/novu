@@ -64,10 +64,10 @@ export function DrawerConfirmDialog({
         <div className={cn('flex flex-col gap-3.5 px-5 pt-5', note ? 'pb-4' : 'pb-[18px]')}>
           <span className={cn('flex size-9 items-center justify-center rounded-lg', iconTileClassName)}>{icon}</span>
           <div className="flex flex-col gap-1">
-            <DialogTitle className="text-label-md text-fg-base">{title}</DialogTitle>
-            <DialogDescription className="text-paragraph-xs text-fg-subtle">{description}</DialogDescription>
+            <DialogTitle className="text-label-large-plus text-fg-base">{title}</DialogTitle>
+            <DialogDescription className="text-paragraph-xsmall text-fg-subtle">{description}</DialogDescription>
           </div>
-          {note && <p className="text-paragraph-xs text-fg-muted">{note}</p>}
+          {note && <p className="text-paragraph-xsmall text-fg-muted">{note}</p>}
         </div>
 
         <div className="border-base bg-subtle flex items-center justify-end gap-2 border-t px-4 py-3">

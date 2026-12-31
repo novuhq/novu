@@ -87,12 +87,12 @@ function UpgradeCard(props: AuditLogsUpgradeProps) {
           <RiShieldKeyholeLine className="size-5" />
         </span>
         <div className="flex items-center gap-2">
-          <h3 className="text-label-sm text-fg-base">Audit logs</h3>
+          <h3 className="text-label-medium-plus text-fg-base">Audit logs</h3>
           <Badge color="purple" size="sm" variant="lighter" className="uppercase tracking-[0.22px]">
             Enterprise
           </Badge>
         </div>
-        <p className="text-paragraph-xs text-fg-subtle w-[400px] max-w-full">{copy.description}</p>
+        <p className="text-paragraph-xsmall text-fg-subtle w-[400px] max-w-full">{copy.description}</p>
       </div>
       <div className="px-7 pb-6">
         <ul className="border-base bg-base flex flex-col rounded-10 border text-left">
@@ -103,28 +103,30 @@ function UpgradeCard(props: AuditLogsUpgradeProps) {
             >
               <RiCheckboxCircleFill className="text-success-base size-4 shrink-0" />
               <span className="flex flex-1 flex-col gap-px">
-                <span className="text-label-xs text-fg-base">{benefit.title}</span>
-                <span className="text-paragraph-xs text-fg-muted">{benefit.description}</span>
+                <span className="text-label-xsmall-plus text-fg-base">{benefit.title}</span>
+                <span className="text-paragraph-xsmall text-fg-muted">{benefit.description}</span>
               </span>
             </li>
           ))}
         </ul>
       </div>
       <div className="border-base bg-subtle flex items-center gap-2 border-t py-3 pl-5 pr-4">
-        <p className="text-paragraph-xs text-fg-muted flex flex-1 items-center gap-1">
+        <p className="text-paragraph-xsmall text-fg-muted flex flex-1 items-center gap-1">
           {isCloud ? (
             // No plan while it's read again, after the API refused the log for it; the line fades in once it's known.
             props.apiServiceLevel && (
               <span className="animate-in fade-in-0 flex items-center gap-1 duration-150 ease-out motion-reduce:animate-none">
                 <span>You’re on the</span>
-                <span className="text-label-xs text-fg-subtle">{PLAN_NAMES[props.apiServiceLevel] ?? 'Free'}</span>
+                <span className="text-label-xsmall-plus text-fg-subtle">
+                  {PLAN_NAMES[props.apiServiceLevel] ?? 'Free'}
+                </span>
                 <span>plan</span>
               </span>
             )
           ) : (
             <>
               <span>You’re on</span>
-              <span className="text-label-xs text-fg-subtle">Community Edition</span>
+              <span className="text-label-xsmall-plus text-fg-subtle">Community Edition</span>
               <span>self-hosted</span>
             </>
           )}

@@ -73,7 +73,7 @@ export function EmbeddedSignupInboundTestPanel({
   if (!businessDisplayPhone || !whatsAppUrl) {
     return (
       <div className="border-neutral-100 bg-subtle flex w-full max-w-[400px] flex-col gap-4 rounded-lg border p-3">
-        <p className="text-fg-muted text-label-xs leading-4">
+        <p className="text-fg-muted text-label-xsmall-plus leading-4">
           Send any WhatsApp message to your connected business number to confirm Novu receives it.
         </p>
       </div>
@@ -103,17 +103,17 @@ export function EmbeddedSignupInboundTestPanel({
 
       <div className="flex w-full items-center gap-2.5">
         <div className="h-px flex-1 bg-gradient-to-r from-transparent to-border-base" />
-        <span className="text-subheading-2xs text-fg-muted shrink-0">OR</span>
+        <span className="text-label-2xsmall-plus text-fg-muted shrink-0">OR</span>
         <div className="h-px flex-1 bg-gradient-to-l from-transparent to-border-base" />
       </div>
 
       <div className="flex items-start gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 pb-0.5">
-          <div className="text-fg-base text-label-xs flex items-center gap-1 font-medium">
+          <div className="text-fg-base text-label-xsmall-plus flex items-center gap-1">
             <RiSmartphoneLine className="size-4 shrink-0" />
             Setup from your phone
           </div>
-          <div className="text-fg-muted text-label-2xs flex flex-col gap-2 leading-[14px]">
+          <div className="text-fg-muted text-[10px] font-medium flex flex-col gap-2 leading-[14px]">
             <p>
               Message from <span className="text-fg-subtle font-medium">{savedPhone || 'your phone'}</span> (or) scan
               with your phone to open the chat.

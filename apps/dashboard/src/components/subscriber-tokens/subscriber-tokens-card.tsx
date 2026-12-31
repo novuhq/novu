@@ -124,7 +124,7 @@ function SubscriberTokensSettingCard({ environment }: { environment: IEnvironmen
       <Card className="w-full overflow-hidden shadow-none">
         <CardHeader>
           Signed subscriber tokens
-          <p className="text-neutral-500 mt-1 text-xs font-normal">
+          <p className="text-neutral-500 mt-1 text-label-xsmall">
             {'Only let subscribers in with a subscriber token your backend signs. '}
             <ExternalLink
               href="https://docs.novu.co/platform/inbox/prepare-for-production"
@@ -137,7 +137,7 @@ function SubscriberTokensSettingCard({ environment }: { environment: IEnvironmen
         <CardContent className="rounded-b-xl border-t bg-white p-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
-              <label htmlFor={SWITCH_ID} className="text-fg-subtle flex items-center gap-2 text-xs font-medium">
+              <label htmlFor={SWITCH_ID} className="text-fg-subtle flex items-center gap-2 text-label-xsmall-plus">
                 Require signed subscriber tokens
                 {status && <ReadinessBadge status={status} />}
               </label>

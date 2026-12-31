@@ -258,7 +258,7 @@ function AgentInstallSteps({
             </Step>
           ) : (
             <Step number={1} title="Prompt your agent to install Novu" isActive>
-              <p className="-mt-2 text-[13px] font-medium leading-[1.6] text-fg-muted">
+              <p className="-mt-2 text-paragraph-small-plus text-fg-muted">
                 Paste it into any coding agent. It asks before it changes a file.
               </p>
               <AgentPromptCard onPromptUse={onPromptUse} />

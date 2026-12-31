@@ -278,7 +278,7 @@ const TagInput = forwardRef<HTMLInputElement, TagInputProps>((props, ref) => {
                       }}
                       onSelect={() => addTag(inputValue)}
                     >
-                      <span className="text-fg-muted text-xs font-medium">Create:</span>
+                      <span className="text-fg-muted text-label-xsmall-plus font-medium">Create:</span>
                       <span className="ml-1 truncate text-xs text-fg-base">{inputValue.trim()}</span>
                     </CommandItem>
                   )}

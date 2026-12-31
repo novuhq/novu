@@ -18,11 +18,11 @@ export const OperatorSelector = React.memo(
       >
         <SelectTrigger
           size="2xs"
-          className={cn('w-fit bg-base hover:bg-subtle hover:text-fg-base text-label-xs gap-1')}
+          className={cn('w-fit bg-base hover:bg-subtle hover:text-fg-base text-label-xsmall-plus gap-1')}
         >
           <SelectValue />
         </SelectTrigger>
-        <SelectContent className={cn('min-w-18 text-label-xs max-h-48 gap-1')}>
+        <SelectContent className={cn('min-w-18 text-label-xsmall-plus max-h-48 gap-1')}>
           {toSelectOptions(options, false)}
         </SelectContent>
       </Select>

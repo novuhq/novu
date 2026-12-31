@@ -26,15 +26,15 @@ export function DomainsPaywallBanner() {
             <div className="mb-[50px]">
               <DomainsIllustrationSvg />
             </div>
-            <h2 className="text-neutral-900 text-label-md">Domains</h2>
-            <p className="text-fg-muted text-label-xs mb-3 max-w-[300px]">
+            <h2 className="text-neutral-900 text-label-large-plus">Domains</h2>
+            <p className="text-fg-muted text-label-xsmall-plus mb-3 max-w-[300px]">
               Receive emails on your domain and route them to agents or webhooks.
             </p>
           </div>
         </div>
 
         <div className="flex flex-col items-center gap-1">
-          <p className="text-fg-muted text-label-xs mb-3 text-center">
+          <p className="text-fg-muted text-label-xsmall-plus mb-3 text-center">
             {tierLabel
               ? `To create domains, upgrade to the ${tierLabel} plan.`
               : 'To create domains, upgrade your plan.'}

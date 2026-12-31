@@ -19,7 +19,7 @@ export function AlertRecipientsSelect({ control }: AlertRecipientsSelectProps) {
 
   return (
     <div className="flex items-center rounded-4 bg-base p-2 shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
-      <div className="flex flex-1 items-center gap-px text-label-xs text-fg-subtle">
+      <div className="flex flex-1 items-center gap-px text-label-xsmall-plus text-fg-subtle">
         Send to
         <InfoTooltip content="Only admins notifies organization owners and admins. All members notifies everyone in the organization." />
       </div>

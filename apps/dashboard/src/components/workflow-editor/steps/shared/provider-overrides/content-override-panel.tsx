@@ -187,7 +187,7 @@ export function ContentOverridePanel({
                 className="border-base bg-base hover:bg-subtle flex h-7 items-center gap-px border-r pl-1.5 pr-[5px] transition-colors"
                 onClick={handleJumpToFirstError}
               >
-                <span className="text-code-xs text-error-base tabular-nums">{totalErrorCount}</span>
+                <span className="text-code-label-xsmall-plus text-error-base tabular-nums">{totalErrorCount}</span>
                 <RiErrorWarningFill className="text-error-base size-3.5" />
               </button>
             </TooltipTrigger>
@@ -199,7 +199,7 @@ export function ContentOverridePanel({
         {overrideSource && (
           <button
             type="button"
-            className="border-base bg-base text-label-xs text-fg-base hover:bg-subtle flex h-7 items-center gap-1 border-r pl-1.5 pr-2 transition-colors disabled:opacity-50"
+            className="border-base bg-base text-label-xsmall-plus text-fg-base hover:bg-subtle flex h-7 items-center gap-1 border-r pl-1.5 pr-2 transition-colors disabled:opacity-50"
             onClick={() => setPendingResetSource(overrideSource)}
             disabled={isReadOnly}
           >

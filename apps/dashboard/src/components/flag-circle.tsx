@@ -79,7 +79,7 @@ export function StackedFlagCircles({ locales, maxVisible = 4, size = 'md', class
       {locales.length > maxVisible && (
         <div
           className={cn(
-            'flex items-center justify-center rounded-full border-2 border-white bg-neutral-100 text-xs font-medium text-neutral-700',
+            'flex items-center justify-center rounded-full border-2 border-white bg-neutral-100 text-label-xsmall-plus text-neutral-700',
             sizeClasses[size]
           )}
           style={{

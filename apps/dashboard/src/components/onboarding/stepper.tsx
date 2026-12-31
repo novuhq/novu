@@ -23,7 +23,7 @@ export function Stepper({ currentStep, totalSteps }: StepperProps) {
           />
         ))}
       </div>
-      <span className="text-fg-subtle text-xs font-medium leading-4">
+      <span className="text-fg-subtle text-label-xsmall-plus leading-4">
         {currentStep}/{totalSteps}
       </span>
     </div>

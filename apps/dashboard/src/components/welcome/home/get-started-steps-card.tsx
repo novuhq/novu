@@ -29,11 +29,13 @@ function StepRow({ step, index, isFirst, isLast, isLoading, onAction, onPromptCo
 
       <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-4 gap-y-2 py-2.5">
         <div className="flex min-w-[220px] max-w-[480px] flex-1 flex-col">
-          <h3 className={cn('text-label-sm leading-5', isCompleted ? 'text-fg-muted' : 'text-fg-base')}>
+          <h3 className={cn('text-label-medium-plus leading-5', isCompleted ? 'text-fg-muted' : 'text-fg-base')}>
             {step.title}
             {isCompleted ? <span className="sr-only"> (done)</span> : null}
           </h3>
-          {isCompleted ? null : <p className="text-fg-muted text-paragraph-xs mt-1 leading-4">{step.description}</p>}
+          {isCompleted ? null : (
+            <p className="text-fg-muted text-paragraph-xsmall mt-1 leading-4">{step.description}</p>
+          )}
         </div>
 
         {hasActions ? (
@@ -76,11 +78,11 @@ export function GetStartedStepsCard({
   return (
     <div className="bg-subtle flex flex-col rounded-[10px] p-1">
       <div className="flex items-center justify-between px-2 py-1.5">
-        <span className="text-fg-muted text-code-xs font-code font-medium uppercase leading-4 tracking-wider">
+        <span className="text-fg-muted text-code-label-xsmall-plus font-code uppercase leading-4 tracking-wider">
           Set things up
         </span>
         {isLoading ? null : (
-          <span className="text-fg-muted text-paragraph-xs">
+          <span className="text-fg-muted text-paragraph-xsmall">
             {countCompletedSteps(steps)} of {steps.length}
           </span>
         )}
@@ -107,7 +109,7 @@ export function GetStartedStepsCard({
           <button
             type="button"
             onClick={onLearnMore}
-            className="text-fg-subtle hover:text-fg-base text-paragraph-xs cursor-pointer underline underline-offset-2 transition-colors"
+            className="text-fg-subtle hover:text-fg-base text-paragraph-xsmall cursor-pointer underline underline-offset-2 transition-colors"
           >
             Learn more in docs
           </button>

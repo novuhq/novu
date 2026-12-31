@@ -79,8 +79,10 @@ export const TranslationOnboardingPage = () => {
         {/* Header Section */}
         <EmptyTranslationsIllustration />
         <div className="flex flex-col gap-1">
-          <h2 className="text-fg-base text-base font-medium">No translations yet. Let&apos;s set things up</h2>
-          <p className="text-fg-muted text-xs font-medium">Start localizing your notifications in just a few steps.</p>
+          <h2 className="text-fg-base text-label-large-plus">No translations yet. Let&apos;s set things up</h2>
+          <p className="text-fg-muted text-label-xsmall-plus">
+            Start localizing your notifications in just a few steps.
+          </p>
         </div>
 
         <div className="flex flex-col items-start">
@@ -95,7 +97,7 @@ export const TranslationOnboardingPage = () => {
                 rightContent={
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-fg-subtle text-xs font-medium">Default language</span>
+                      <span className="text-fg-subtle text-label-xsmall-plus">Default language</span>
                     </div>
                     <FormField
                       control={form.control}
@@ -143,7 +145,7 @@ export const TranslationOnboardingPage = () => {
                 rightContent={
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-fg-subtle text-xs font-medium">Target languages</span>
+                      <span className="text-fg-subtle text-label-xsmall-plus">Target languages</span>
                     </div>
                     <FormField
                       control={form.control}

@@ -123,10 +123,10 @@ export const SubscriberActivityList = ({
                 <RouteFill className={cn('text-feature size-3.5 min-w-3.5')} />
               )}
               <div className="flex w-full flex-col gap-0.5">
-                <TruncatedText className={cn('text-label-xs', { 'text-fg-muted': !activity.template })}>
+                <TruncatedText className={cn('text-label-xsmall-plus', { 'text-fg-muted': !activity.template })}>
                   {activity.template?.name ?? 'Deleted workflow'}
                 </TruncatedText>
-                <TruncatedText className="text-paragraph-2xs text-fg-muted">
+                <TruncatedText className="text-[10px] leading-3.5 font-normal text-fg-muted">
                   {activity.template?.triggers.map((trigger) => trigger.identifier).join(', ')}
                 </TruncatedText>
               </div>
@@ -153,7 +153,7 @@ export const SubscriberActivityList = ({
             <div className={cn('flex w-40 items-center px-3 py-2', { 'opacity-50': !activity.template })}>
               <TimeDisplayHoverCard
                 date={new Date(activity.createdAt)}
-                className="text-label-xs text-fg-muted flex w-full justify-end"
+                className="text-label-xsmall-plus text-fg-muted flex w-full justify-end"
               >
                 {formatDateSimple(activity.createdAt, {
                   year: 'numeric',

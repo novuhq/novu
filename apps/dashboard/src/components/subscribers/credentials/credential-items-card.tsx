@@ -46,7 +46,7 @@ export function CredentialItemsCard<Item>({
     <div className="bg-subtle flex w-full flex-col gap-1.5 rounded-lg p-1.5">
       <div className="flex min-h-7 items-center gap-1.5 px-0.5">
         <ProviderIcon providerId={providerId} providerDisplayName={displayName} className="size-5 shrink-0" />
-        <span className="text-label-xs truncate font-medium text-fg-base">{displayName}</span>
+        <span className="text-label-xsmall-plus truncate text-fg-base">{displayName}</span>
         {(canRevealValues || addControl) && (
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {canRevealValues && (

@@ -188,27 +188,27 @@ function ConnectClaimContent({ token }: { token: string | null }) {
           <img src="/images/novu-logo-dark.svg" className="w-24" alt="Novu" />
 
           <div className="flex w-full flex-col items-center gap-3">
-            <h1 className="text-label-sm text-fg-base text-center font-medium tracking-[-0.084px]">
+            <h1 className="text-label-medium-plus text-fg-base text-center tracking-[-0.084px]">
               Keep the agent you just built
             </h1>
-            <p className="text-label-xs text-fg-subtle text-center">
+            <p className="text-label-xsmall-plus text-fg-subtle text-center">
               We'll move your agent, its connected channel, and your conversation into your new Development environment.
               The agent picks the conversation back up right where it left off.
             </p>
           </div>
 
           {reason ? (
-            <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xs">
+            <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xsmall-plus">
               <span>{reason}</span>
             </div>
           ) : setupError ? (
             <div className="flex w-full flex-col gap-3">
-              <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xs">
+              <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xsmall-plus">
                 <span>{setupError}</span>
               </div>
               <button
                 type="button"
-                className="text-label-xs text-fg-base w-full rounded-lg border border-base px-3 py-2 font-medium"
+                className="text-label-xsmall-plus text-fg-base w-full rounded-lg border border-base px-3 py-2"
                 onClick={() => {
                   setEnvironmentSetupError(null);
                   setIsEnvironmentReady(false);
@@ -219,7 +219,7 @@ function ConnectClaimContent({ token }: { token: string | null }) {
             </div>
           ) : didClaim ? (
             <div className="flex w-full flex-col gap-3">
-              <div className="flex w-full items-start gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-label-xs text-green-700">
+              <div className="flex w-full items-start gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-label-xsmall-plus text-green-700">
                 <RiCheckLine className="mt-0.5 size-4 shrink-0" />
                 <span>
                   Your agent is connected to your account. Head back to your chat: the agent is ready to continue.
@@ -238,19 +238,19 @@ function ConnectClaimContent({ token }: { token: string | null }) {
             </div>
           ) : claimError ? (
             <div className="flex w-full flex-col gap-3">
-              <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xs">
+              <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xsmall-plus">
                 <span>{claimError}</span>
               </div>
               <button
                 type="button"
-                className="text-label-xs text-fg-base w-full rounded-lg border border-base px-3 py-2 font-medium"
+                className="text-label-xsmall-plus text-fg-base w-full rounded-lg border border-base px-3 py-2"
                 onClick={handleRetry}
               >
                 Try again
               </button>
             </div>
           ) : (
-            <div className="text-fg-subtle flex w-full items-center justify-center gap-2 p-3 text-label-xs">
+            <div className="text-fg-subtle flex w-full items-center justify-center gap-2 p-3 text-label-xsmall-plus">
               <RiLoader4Line className="size-4 shrink-0 animate-spin" />
               <span>Setting up your agent…</span>
             </div>

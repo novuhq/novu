@@ -130,7 +130,7 @@ export const TopicActivity = ({ topicKey }: { topicKey: string }) => {
             onActivitySelect={handleActivitySelect}
             emptyFiltersDescription="Subscribers in this topic haven't received any notifications yet. Once a workflow is triggered for this topic, you'll see their notification history and delivery details here."
           />
-          <span className="text-paragraph-2xs text-fg-muted border-border-soft mt-auto border-t p-3 text-center">
+          <span className="text-[10px] leading-3.5 font-normal text-fg-muted border-border-soft mt-auto border-t p-3 text-center">
             To view more detailed activity, View{' '}
             <Link
               className="underline"

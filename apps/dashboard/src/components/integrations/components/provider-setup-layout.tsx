@@ -20,11 +20,11 @@ export type ProviderSetupMode = 'quick' | 'manual';
 export function SetupEnvironment({ environment }: { environment?: IEnvironment }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-label-xs text-fg-base min-w-0 flex-1">Environment</span>
+      <span className="text-label-xsmall-plus text-fg-base min-w-0 flex-1">Environment</span>
       {environment && (
         <span
           className={cn(
-            'bg-base text-label-xs text-fg-base flex h-7 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg pl-1.5 pr-2.5',
+            'bg-base text-label-xsmall-plus text-fg-base flex h-7 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg pl-1.5 pr-2.5',
             CARD_SHADOW
           )}
         >
@@ -55,7 +55,7 @@ export function SetupCard({
 }) {
   return (
     <section className="bg-subtle border-neutral-100 flex flex-col gap-0.5 rounded-[10px] border p-1">
-      <div className="text-code-xs font-code flex items-start px-2 py-1.5 uppercase tracking-[-0.24px]">
+      <div className="text-code-label-xsmall-plus font-code flex items-start px-2 py-1.5 uppercase tracking-[-0.24px]">
         <span className="text-fg-subtle flex-1">{title}</span>
         {duration && <span className="text-fg-muted shrink-0">{duration}</span>}
       </div>
@@ -130,7 +130,7 @@ export function SetupSegmentedControl<T extends string>({
           key={option.value}
           value={option.value}
           className={cn(
-            'text-fg-subtle hover:text-fg-base flex h-7 items-center justify-center whitespace-nowrap rounded-md px-2 text-[13px] font-medium leading-[1.1] transition-colors disabled:cursor-not-allowed',
+            'text-fg-subtle hover:text-fg-base flex h-7 items-center justify-center whitespace-nowrap rounded-md px-2 text-label-small-plus font-medium transition-colors disabled:cursor-not-allowed',
             'data-[state=checked]:bg-base data-[state=checked]:text-fg-base',
             'data-[state=checked]:shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]',
             'focus-visible:ring-neutral-950 outline-none focus-visible:ring-2'
@@ -149,7 +149,7 @@ export function SetupTip({ children }: { children: ReactNode }) {
     <div className="px-5 pb-2">
       <div className="bg-subtle border-neutral-100 flex items-stretch gap-3 rounded-lg border px-3 py-2.5">
         <span className="w-1 shrink-0 rounded-full bg-neutral-500" aria-hidden="true" />
-        <p className="text-label-xs text-fg-subtle">
+        <p className="text-label-xsmall-plus text-fg-subtle">
           <span className="text-fg-base">Tip:</span> {children}
         </p>
       </div>
@@ -164,7 +164,7 @@ export function SetupDocsLink({ href }: { href: string }) {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-label-xs text-fg-subtle hover:text-fg-base inline-flex items-center gap-1.5 underline"
+        className="text-label-xsmall-plus text-fg-subtle hover:text-fg-base inline-flex items-center gap-1.5 underline"
       >
         Learn more in docs
         <RiShareBoxLine className="size-3" />
@@ -180,8 +180,8 @@ export function AdvancedSettings({ children }: { children: ReactNode }) {
       <div className={cn('bg-base overflow-hidden rounded-md', CARD_SHADOW)}>
         <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-label-sm text-fg-base">Advanced settings</span>
-            <span className="text-paragraph-xs text-fg-muted">Name, identifier and advanced settings.</span>
+            <span className="text-label-medium-plus text-fg-base">Advanced settings</span>
+            <span className="text-paragraph-xsmall text-fg-muted">Name, identifier and advanced settings.</span>
           </span>
           <RiArrowDownSLine className="text-fg-subtle size-4 shrink-0 transition-transform group-data-[state=open]/advanced:rotate-180" />
         </CollapsibleTrigger>
@@ -213,10 +213,10 @@ export function SettingsSection({
       className="bg-subtle border-neutral-100 group/section rounded-[10px] border p-1"
     >
       <div className="flex items-center gap-3">
-        <CollapsibleTrigger className="text-code-xs font-code text-fg-subtle flex flex-1 items-center gap-2 px-2 py-1.5 text-left uppercase tracking-[-0.24px]">
+        <CollapsibleTrigger className="text-code-label-xsmall-plus font-code text-fg-subtle flex flex-1 items-center gap-2 px-2 py-1.5 text-left uppercase tracking-[-0.24px]">
           <span className="flex-1">{title}</span>
           {summary && (
-            <span className="text-paragraph-xs text-fg-muted min-w-0 truncate font-sans normal-case tracking-normal group-data-[state=open]/section:hidden">
+            <span className="text-paragraph-xsmall text-fg-muted min-w-0 truncate font-sans normal-case tracking-normal group-data-[state=open]/section:hidden">
               {summary}
             </span>
           )}
@@ -262,7 +262,7 @@ export function ProviderSetupFooter({
       <button
         type="button"
         onClick={onPickDifferentProvider}
-        className="text-label-xs text-fg-subtle hover:text-fg-base flex-1 text-left underline"
+        className="text-label-xsmall-plus text-fg-subtle hover:text-fg-base flex-1 text-left underline"
       >
         Pick a different provider
       </button>

@@ -30,7 +30,7 @@ interface PlansRowProps {
 
 function PlanFeature({ text }: { text: string }) {
   return (
-    <li className="flex items-center gap-2 text-label-xs text-fg-subtle">
+    <li className="flex items-center gap-2 text-label-xsmall-plus text-fg-subtle">
       <Check className="h-3 w-3" />
       <span>{text}</span>
     </li>
@@ -56,7 +56,7 @@ function PlanHeader({ planKey, planConfig, currentPlan, isOnTrial }: PlanHeaderP
   return (
     <div className="flex items-center justify-between w-full">
       <div className="flex items-center gap-2">
-        <h3 className="text-label-sm">{planName}</h3>
+        <h3 className="text-label-medium-plus">{planName}</h3>
         {showRecommended && (
           <Badge variant="lighter" color="orange" size="sm" className="rounded-md">
             RECOMMENDED
@@ -85,7 +85,7 @@ function PlanPricing({ planKey, planConfig }: PlanPricingProps) {
       <div className="flex items-baseline gap-1">
         <span className="text-2xl font-semibold leading-8">{planConfig.price}</span>
       </div>
-      <span className="text-label-xs text-fg-muted">{subtitle}</span>
+      <span className="text-label-xsmall-plus text-fg-muted">{subtitle}</span>
     </>
   );
 }

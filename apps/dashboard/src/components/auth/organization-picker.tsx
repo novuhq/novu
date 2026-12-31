@@ -214,7 +214,7 @@ function OrganizationAvatar({ imageUrl, name, className }: OrganizationAvatarPro
   return (
     <Avatar className={cn('size-8 rounded-full', className)}>
       {imageUrl ? <AvatarImage src={imageUrl} alt={name} /> : null}
-      <AvatarFallback className="bg-linear-to-br from-primary-base via-primary-base to-error-base text-fg-on-color text-xs font-medium">
+      <AvatarFallback className="bg-linear-to-br from-primary-base via-primary-base to-error-base text-fg-on-color text-label-xsmall-plus font-medium">
         {getInitials(name)}
       </AvatarFallback>
     </Avatar>
@@ -247,7 +247,9 @@ function OrganizationRow({ membership, onSelect, isBusy, busyId }: OrganizationR
       )}
     >
       <OrganizationAvatar imageUrl={membership.organization.imageUrl} name={membership.organization.name} />
-      <span className="text-label-sm text-fg-base min-w-0 flex-1 truncate">{membership.organization.name}</span>
+      <span className="text-label-medium-plus text-fg-base min-w-0 flex-1 truncate">
+        {membership.organization.name}
+      </span>
       {isCurrentlySelecting ? (
         <RiLoader4Line className="text-fg-subtle size-4 shrink-0 animate-spin" />
       ) : (
@@ -284,11 +286,11 @@ function OrganizationSuggestionRow({
     >
       <OrganizationAvatar imageUrl={organization.imageUrl} name={organization.name} />
       <div className="min-w-0 flex-1">
-        <p className="text-label-sm text-fg-base truncate">{organization.name}</p>
-        <p className="text-label-xs text-fg-subtle">Suggested for your verified email domain</p>
+        <p className="text-label-medium-plus text-fg-base truncate">{organization.name}</p>
+        <p className="text-label-xsmall-plus text-fg-subtle">Suggested for your verified email domain</p>
       </div>
       {isAccepted ? (
-        <span className="text-label-xs text-fg-subtle shrink-0">Request sent</span>
+        <span className="text-label-xsmall-plus text-fg-subtle shrink-0">Request sent</span>
       ) : (
         <Button
           type="button"
@@ -352,7 +354,7 @@ function OrganizationListView({
             <div className="flex flex-col">
               {suggestions.length > 0 ? (
                 <div className="flex flex-col">
-                  <p className="text-label-xs text-fg-subtle px-2.5 pt-2.5 pb-1">Suggested organizations</p>
+                  <p className="text-label-xsmall-plus text-fg-subtle px-2.5 pt-2.5 pb-1">Suggested organizations</p>
                   <AnimatePresence initial={false} mode="popLayout">
                     {suggestions.map((suggestion) => (
                       <OrganizationSuggestionRow
@@ -383,7 +385,7 @@ function OrganizationListView({
               {isLoadingMore ? (
                 <div className="border-base flex items-center justify-center gap-2 border-t py-3" aria-live="polite">
                   <RiLoader4Line className="text-fg-subtle size-4 animate-spin" />
-                  <span className="text-label-xs text-fg-subtle">Loading more organizations…</span>
+                  <span className="text-label-xsmall-plus text-fg-subtle">Loading more organizations…</span>
                 </div>
               ) : null}
             </div>
@@ -402,7 +404,7 @@ function OrganizationListView({
             <span className="border-base flex size-8 items-center justify-center rounded-full border border-dashed">
               <RiAddCircleLine className="text-fg-subtle size-4" />
             </span>
-            <span className="text-label-sm text-fg-subtle flex-1">Create organization</span>
+            <span className="text-label-medium-plus text-fg-subtle flex-1">Create organization</span>
           </button>
         </div>
         <HelpAndExitLinks exitLabel="Sign out" onExit={() => void onSignOut()} disabled={isBusy} />
@@ -431,7 +433,7 @@ function LegacyOrganizationRow({ membership, onSelect, isBusy, busyId }: Organiz
       )}
     >
       <OrganizationAvatar imageUrl={membership.organization.imageUrl} name={membership.organization.name} />
-      <span className="text-label-sm text-fg-base min-w-0 flex-1 truncate font-medium">
+      <span className="text-label-medium-plus text-fg-base min-w-0 flex-1 truncate">
         {membership.organization.name}
       </span>
       {isCurrentlySelecting ? (
@@ -462,11 +464,11 @@ function LegacyOrganizationSuggestionRow({
     >
       <OrganizationAvatar imageUrl={organization.imageUrl} name={organization.name} />
       <div className="min-w-0 flex-1">
-        <p className="text-label-sm text-fg-base truncate font-medium">{organization.name}</p>
-        <p className="text-label-xs text-fg-subtle">Suggested for your verified email domain</p>
+        <p className="text-label-medium-plus text-fg-base truncate">{organization.name}</p>
+        <p className="text-label-xsmall-plus text-fg-subtle">Suggested for your verified email domain</p>
       </div>
       {isAccepted ? (
-        <span className="text-label-xs text-fg-subtle shrink-0">Request sent</span>
+        <span className="text-label-xsmall-plus text-fg-subtle shrink-0">Request sent</span>
       ) : (
         <Button
           type="button"
@@ -508,8 +510,8 @@ function LegacyOrganizationListView({
   return (
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="text-label-md text-fg-base font-medium">Choose an organization</h1>
-        <p className="text-label-sm text-fg-subtle">to continue to {productLabel}</p>
+        <h1 className="text-label-large-plus text-fg-base">Choose an organization</h1>
+        <p className="text-label-medium-plus text-fg-subtle">to continue to {productLabel}</p>
       </div>
 
       <div className="flex min-h-0 flex-col">
@@ -518,7 +520,7 @@ function LegacyOrganizationListView({
           <div className="flex flex-col pr-2">
             {suggestions.length > 0 ? (
               <div className="flex flex-col">
-                <p className="text-label-xs text-fg-subtle px-1 pb-1 font-medium">Suggested organizations</p>
+                <p className="text-label-xsmall-plus text-fg-subtle px-1 pb-1">Suggested organizations</p>
                 <AnimatePresence initial={false} mode="popLayout">
                   {suggestions.map((suggestion) => (
                     <LegacyOrganizationSuggestionRow
@@ -549,7 +551,7 @@ function LegacyOrganizationListView({
             {isLoadingMore ? (
               <div className="border-base flex items-center justify-center gap-2 border-t py-3" aria-live="polite">
                 <RiLoader4Line className="text-fg-subtle size-4 animate-spin" />
-                <span className="text-label-xs text-fg-subtle">Loading more organizations…</span>
+                <span className="text-label-xsmall-plus text-fg-subtle">Loading more organizations…</span>
               </div>
             ) : null}
           </div>
@@ -568,7 +570,7 @@ function LegacyOrganizationListView({
           <span className="border-base flex size-8 items-center justify-center rounded-full border border-dashed">
             <RiAddCircleLine className="text-fg-subtle size-4" />
           </span>
-          <span className="text-label-sm text-fg-subtle flex-1 font-medium">Create organization</span>
+          <span className="text-label-medium-plus text-fg-subtle flex-1">Create organization</span>
         </button>
       </div>
     </div>
@@ -585,7 +587,7 @@ type CreateOrganizationViewProps = {
 
 const CREATE_FORM_CLASS =
   "flex w-full max-w-[350px] flex-col gap-8 self-center [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]";
-const CREATE_FIELD_INPUT_CLASS = 'text-paragraph-sm h-[34px] pl-0.5';
+const CREATE_FIELD_INPUT_CLASS = 'text-paragraph-medium h-[34px] pl-0.5';
 // The form fades in over the spinner it replaces.
 const FORM_FADE_IN = 'animate-in fade-in-0 duration-300 ease-out motion-reduce:animate-none';
 
@@ -596,12 +598,12 @@ function SignedInHeader({ title }: { title: string }) {
   return (
     <div className="flex flex-col gap-1">
       {email ? (
-        <p className="text-label-xs text-fg-subtle">
+        <p className="text-label-xsmall-plus text-fg-subtle">
           <span className="text-fg-muted">Signed in as </span>
           {email}
         </p>
       ) : null}
-      <h1 className="text-label-lg tracking-[-0.27px] text-fg-base">{title}</h1>
+      <h1 className="text-label-xlarge-plus tracking-[-0.27px] text-fg-base">{title}</h1>
     </div>
   );
 }
@@ -614,7 +616,7 @@ type HelpAndExitLinksProps = {
 
 function HelpAndExitLinks({ exitLabel, onExit, disabled }: HelpAndExitLinksProps) {
   return (
-    <div className="text-label-xs flex items-center justify-center gap-2">
+    <div className="text-label-xsmall-plus flex items-center justify-center gap-2">
       <p className="text-fg-subtle">
         Need help?{' '}
         <a href={`mailto:${SUPPORT_EMAIL}`} className="text-fg-base hover:underline">
@@ -735,19 +737,19 @@ function CreateOrganizationView({
   return (
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h1 className="text-label-md text-fg-base font-medium">Create Organization</h1>
-        <p className="text-label-sm text-fg-subtle">Set up your {productLabel} workspace.</p>
+        <h1 className="text-label-large-plus text-fg-base">Create Organization</h1>
+        <p className="text-label-medium-plus text-fg-subtle">Set up your {productLabel} workspace.</p>
       </div>
 
       {shouldShowRegionSelector ? (
         <div className="flex items-center gap-2">
-          <span className="text-label-xs text-fg-base font-medium">Region:</span>
+          <span className="text-label-xsmall-plus text-fg-base">Region:</span>
           <RegionSelector />
         </div>
       ) : null}
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={nameId} className="text-label-xs text-fg-base font-medium">
+        <label htmlFor={nameId} className="text-label-xsmall-plus text-fg-base">
           Name
         </label>
         <Input
@@ -764,7 +766,7 @@ function CreateOrganizationView({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={slugId} className="text-label-xs text-fg-base font-medium">
+        <label htmlFor={slugId} className="text-label-xsmall-plus text-fg-base">
           URL friendly identifier
         </label>
         <Input
@@ -861,7 +863,7 @@ function CreateOrganizationWithDomainView({
 
       <div className="flex flex-col gap-7">
         <div className="flex flex-col gap-1">
-          <label htmlFor={nameId} className="text-label-xs text-fg-subtle">
+          <label htmlFor={nameId} className="text-label-xsmall-plus text-fg-subtle">
             Organization name
           </label>
           <Input
@@ -881,7 +883,7 @@ function CreateOrganizationWithDomainView({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor={domainId} className="text-label-xs text-fg-subtle">
+          <label htmlFor={domainId} className="text-label-xsmall-plus text-fg-subtle">
             Organization domain URL
           </label>
           <Input
@@ -906,7 +908,7 @@ function CreateOrganizationWithDomainView({
             maxLength={253}
           />
           {showDomainError ? (
-            <p id={domainErrorId} className="text-label-xs text-error-base">
+            <p id={domainErrorId} className="text-label-xsmall-plus text-error-base">
               Enter a domain like acme.com, or leave it empty.
             </p>
           ) : null}
@@ -1302,7 +1304,7 @@ type OtherRegionsNoteProps = {
 /** Says that organizations of other regions are left out while a CLI sign-in waits, and why. */
 function OtherRegionsNote({ count, onShowAll }: OtherRegionsNoteProps) {
   return (
-    <div className="border-base text-fg-subtle text-label-xs mb-4 flex w-full flex-col gap-1 rounded-lg border border-dashed p-3">
+    <div className="border-base text-fg-subtle text-label-xsmall-plus mb-4 flex w-full flex-col gap-1 rounded-lg border border-dashed p-3">
       <span>
         {count === 1
           ? '1 organization in another region is hidden.'

@@ -277,7 +277,7 @@ function CliAuthContent() {
           <CliAuthHeader callerDisplayName={callerDisplayName} />
 
           <div className="flex w-full flex-col items-center gap-3">
-            <h1 className="text-label-sm text-fg-base text-center font-medium tracking-[-0.084px]">
+            <h1 className="text-label-medium-plus text-fg-base text-center tracking-[-0.084px]">
               {callerDisplayName} would like to access your
               <br />
               account and be able to:
@@ -286,12 +286,12 @@ function CliAuthContent() {
           </div>
 
           {reason ? (
-            <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xs">
+            <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xsmall-plus">
               <RiLockLine className="mt-0.5 size-4 shrink-0" />
               <span>{reason}</span>
             </div>
           ) : (
-            <div className="text-fg-subtle w-full rounded-lg border border-base bg-neutral-alpha-50 p-3 text-label-xs">
+            <div className="text-fg-subtle w-full rounded-lg border border-base bg-neutral-alpha-50 p-3 text-label-xsmall-plus">
               {isConnect
                 ? 'New here? Finish sign-up and create your organization first: you will return here to authorize the CLI. Keep your terminal open while you complete this step.'
                 : 'Keep your terminal open while you authorize. If you just signed up, create or select an organization first: you will return here afterward.'}
@@ -308,7 +308,7 @@ function CliAuthContent() {
                 transition={{ duration: 0.2, ease: 'easeOut' }}
                 className="w-full overflow-hidden"
               >
-                <div className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-label-xs text-green-700">
+                <div className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-label-xsmall-plus text-green-700">
                   <motion.span
                     initial={{ scale: 0.6, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
@@ -358,7 +358,7 @@ function CliAuthContent() {
           </AnimatePresence>
 
           {signedInEmail ? (
-            <p className="text-label-xs text-fg-subtle text-center">
+            <p className="text-label-xsmall-plus text-fg-subtle text-center">
               <span className="text-fg-muted">Signed in as </span>
               {signedInEmail}
               <span className="mx-1 text-fg-muted">·</span>
@@ -381,7 +381,7 @@ function CliAuthHeader({ callerDisplayName }: { callerDisplayName: string }) {
   return (
     <div className="flex items-center gap-2">
       <RiCommandLine className="text-fg-subtle size-8" />
-      <span className="text-label-md text-fg-base font-medium">{callerDisplayName}</span>
+      <span className="text-label-large-plus text-fg-base">{callerDisplayName}</span>
     </div>
   );
 }
@@ -459,7 +459,7 @@ function ScopeList({ caller }: { caller: CliCaller }) {
 
 function ScopeText({ parts }: { parts: ScopePart[] }) {
   return (
-    <span className="text-label-xs text-fg-subtle font-medium">
+    <span className="text-label-xsmall-plus text-fg-subtle">
       {parts.map((part) => (
         <ScopeTextPart key={part.text} part={part} />
       ))}

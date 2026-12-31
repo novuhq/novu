@@ -185,7 +185,7 @@ function AgentScopeTabs({
         disabled={disabled}
         onClick={() => onChange('create')}
         className={cn(
-          'flex items-center gap-1.5 rounded-[4px] px-2 py-1 text-label-xs font-medium transition-colors',
+          'flex items-center gap-1.5 rounded-[4px] px-2 py-1 text-label-xsmall-plus transition-colors',
           'disabled:cursor-not-allowed disabled:opacity-50',
           scope === 'create'
             ? 'bg-base text-fg-base shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
@@ -200,7 +200,7 @@ function AgentScopeTabs({
         disabled={disabled}
         onClick={() => onChange('existing')}
         className={cn(
-          'flex items-center gap-1.5 rounded-[4px] px-2 py-1 text-label-xs font-medium transition-colors',
+          'flex items-center gap-1.5 rounded-[4px] px-2 py-1 text-label-xsmall-plus transition-colors',
           'disabled:cursor-not-allowed disabled:opacity-50',
           scope === 'existing'
             ? 'bg-base text-fg-base shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
@@ -329,7 +329,7 @@ export function ConnectAgentForm({
         rightContent={
           <div className="flex w-full flex-col gap-2.5">
             <div className="flex items-center gap-1">
-              <span className="text-fg-base text-label-xs font-medium">Connector Integration</span>
+              <span className="text-fg-base text-label-xsmall-plus">Connector Integration</span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="text-fg-muted ml-0.5 inline-flex cursor-default items-center">
@@ -351,7 +351,7 @@ export function ConnectAgentForm({
               onRequestSetupCredentials={onRequestSetupCredentials}
             />
             {isClaudeSelected && (
-              <p className="text-fg-muted text-label-xs font-normal leading-4 flex items-center gap-1">
+              <p className="text-fg-muted text-label-xsmall leading-4 flex items-center gap-1">
                 <RiInformation2Line className="size-3.5" aria-hidden /> Novu hosts the loop on Anthropic Managed Agents.
               </p>
             )}
@@ -612,7 +612,7 @@ function renderRightColumn({
         disabled={disabled}
       />
       {isClaudeSelected && templateSelection.kind !== 'existing' && (
-        <p className="text-fg-muted text-label-xs font-normal leading-4 flex items-center gap-1">
+        <p className="text-fg-muted text-label-xsmall leading-4 flex items-center gap-1">
           <RiInformation2Line className="size-3.5" aria-hidden /> Sent to Claude as the system prompt.
         </p>
       )}
@@ -793,14 +793,14 @@ function PromptModeContent({
     <>
       {header && (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-fg-base text-label-xs font-medium leading-4">{header.label}</span>
+          <span className="text-fg-base text-label-xsmall-plus leading-4">{header.label}</span>
           {!aiGeneration.isGenerating && (
             <button
               type="button"
               onClick={() => aiGeneration.onModeChange(header.toggleTo)}
               disabled={disabled}
               className={cn(
-                'text-fg-subtle hover:text-fg-base text-label-xs inline-flex items-center gap-0.5 font-medium leading-4',
+                'text-fg-subtle hover:text-fg-base text-label-xsmall-plus inline-flex items-center gap-0.5 leading-4',
                 'disabled:cursor-not-allowed disabled:opacity-50'
               )}
             >

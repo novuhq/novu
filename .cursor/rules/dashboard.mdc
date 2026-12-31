@@ -73,3 +73,25 @@ apps/dashboard/src/ee/           # Enterprise-only features
 - Use React Router v6 `<Link>` and `useNavigate` — do not use `window.location` for in-app navigation.
 
 **Canonical example:** @apps/dashboard/src/components/environments/edit-environment-sheet.tsx
+
+## Text styles
+
+Text styles have the same names as the Novu 1000 Figma library: `Label/xsmall-plus` is `text-label-xsmall-plus`. The list is `texts` in `apps/dashboard/tailwind.config.ts`.
+
+| Use | Class |
+| --- | --- |
+| Labels, buttons, table cells | `text-label-*` |
+| Body text that wraps | `text-paragraph-*` |
+| Section titles | `text-heading-h1` to `text-heading-h3` |
+| Large titles | `text-display-h1` to `text-display-h4` |
+| Code and IDs | `text-code-label-*`, `text-code-paragraph-*` |
+
+| Size | `xlarge` | `large` | `medium` | `small` | `xsmall` | `2xsmall` |
+| --- | --- | --- | --- | --- | --- | --- |
+| px | 18 | 16 | 14 | 13 | 12 | 11 |
+
+- `-plus` is medium weight and the plain name is regular. Do not add `font-medium` or `font-normal`, except to override the weight of a component you pass `className` to.
+- Code styles come in `xsmall` and `2xsmall` only.
+- Some line heights and letter spacing differ from Figma so existing screens keep their layout.
+- Figma has no 10px style. Older labels use `text-[10px]`; use `2xsmall` in new code.
+- `text-xs` and `text-sm` without a weight still exist in older code. Do not use them in new code.

@@ -22,7 +22,7 @@ function AgentsPill({ children, className }: AgentsPillProps) {
   return (
     <span
       className={cn(
-        'border-base bg-subtle text-fg-base inline-flex items-center gap-1 rounded border px-1 py-0.5 text-label-sm font-medium',
+        'border-base bg-subtle text-fg-base inline-flex items-center gap-1 rounded border px-1 py-0.5 text-label-medium-plus',
         className
       )}
     >
@@ -49,16 +49,16 @@ export function AgentsEmptyTeaser({ cta }: AgentsEmptyTeaserProps) {
 
         <div className="flex w-full max-w-[700px] flex-col items-start gap-3 self-start">
           <div className="flex flex-col gap-1 text-left">
-            <p className="text-fg-base text-[16px] font-medium leading-6 tracking-[-0.176px]">
+            <p className="text-fg-base text-label-large-plus leading-6 tracking-[-0.176px]">
               Connect your agent. Everywhere your customers are.
             </p>
-            <p className="text-fg-muted text-[14px] font-medium leading-5 tracking-[-0.084px]">
+            <p className="text-fg-muted text-label-medium-plus leading-5 tracking-[-0.084px]">
               A unified API to connect AI SDK/Langchain/Claude managed agents to any channel
             </p>
           </div>
 
           <ul className="flex flex-col gap-1.5 py-3">
-            <li className="text-fg-subtle flex items-start gap-1.5 text-[14px] font-medium leading-5 tracking-[-0.084px]">
+            <li className="text-fg-subtle flex items-start gap-1.5 text-label-medium-plus leading-5 tracking-[-0.084px]">
               <RiCheckLine className="text-success mt-0.5 size-3 shrink-0" aria-hidden />
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
                 <span>Talk to your users across</span>
@@ -81,7 +81,7 @@ export function AgentsEmptyTeaser({ cta }: AgentsEmptyTeaserProps) {
             {AGENTS_TEASER_BULLETS.map((bullet) => (
               <li
                 key={bullet}
-                className="text-fg-subtle flex items-start gap-1.5 text-[14px] font-medium leading-5 tracking-[-0.084px]"
+                className="text-fg-subtle flex items-start gap-1.5 text-label-medium-plus leading-5 tracking-[-0.084px]"
               >
                 <RiCheckLine className="text-success mt-0.5 size-3 shrink-0" aria-hidden />
                 <span className="min-w-0 flex-1">{bullet}</span>

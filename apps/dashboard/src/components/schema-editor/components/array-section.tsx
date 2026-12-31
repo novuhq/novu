@@ -127,7 +127,7 @@ export const ArraySection = memo<ArraySectionProps>(function ArraySection({
   return (
     <div className={cn('p-1', getMarginClassPx(indentationLevel + 1))}>
       <div className="mb-1 flex items-center space-x-2">
-        <Label className="text-xs font-medium text-neutral-700">Array Item Type:</Label>
+        <Label className="text-label-xsmall-plus font-medium text-neutral-700">Array Item Type:</Label>
         <PropertyTypeSelector
           definitionPath={itemSchemaObjectPath}
           control={control}

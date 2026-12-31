@@ -3,13 +3,13 @@ import * as React from 'react';
 import { cn } from '../../utils/ui';
 
 const KEY_CAP =
-  'h-[18px] min-w-[18px] shrink-0 justify-center rounded-6 border border-base bg-base px-[5px] text-label-2xs text-fg-subtle';
+  'h-[18px] min-w-[18px] shrink-0 justify-center rounded-6 border border-base bg-base px-[5px] text-[10px] leading-3.5 font-medium text-fg-subtle';
 
 const kbdVariants = cva('flex items-center whitespace-nowrap', {
   variants: {
     variant: {
       default:
-        'h-5 gap-0.5 rounded bg-bg-white-0 px-1.5 text-subheading-xs text-fg-muted ring-1 ring-inset ring-border-base',
+        'h-5 gap-0.5 rounded bg-bg-white-0 px-1.5 text-label-xsmall-plus tracking-[0.03em] text-fg-muted ring-1 ring-inset ring-border-base',
       raised: `${KEY_CAP} border-b-[1.5px]`,
       flat: KEY_CAP,
     },

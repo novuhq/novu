@@ -125,7 +125,7 @@ const SCALE_TAGS: EmptyStateTag[] = [
 const ColoredTag = ({ label, icon: Icon, className, rotate }: EmptyStateTag) => (
   <span
     className={cn(
-      'inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-label-xs leading-4',
+      'inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-label-xsmall-plus leading-4',
       className,
       rotate
     )}
@@ -138,7 +138,7 @@ const ColoredTag = ({ label, icon: Icon, className, rotate }: EmptyStateTag) => 
 const NeutralTag = ({ label, icon: Icon, rotate }: EmptyStateTag) => (
   <span
     className={cn(
-      'inline-flex items-center gap-1 rounded border border-base bg-subtle px-1 py-0.5 text-label-xs leading-4 text-fg-base',
+      'inline-flex items-center gap-1 rounded border border-base bg-subtle px-1 py-0.5 text-label-xsmall-plus leading-4 text-fg-base',
       rotate
     )}
   >
@@ -150,7 +150,7 @@ const NeutralTag = ({ label, icon: Icon, rotate }: EmptyStateTag) => (
 const EmptyListRow = ({ children }: { children: ReactNode }) => (
   <div className="flex min-h-6 items-center gap-1.5">
     <CheckIcon className="size-3 shrink-0 text-fg-muted" />
-    <div className="flex flex-wrap items-center gap-1 text-label-xs text-fg-subtle">{children}</div>
+    <div className="flex flex-wrap items-center gap-1 text-label-xsmall-plus text-fg-subtle">{children}</div>
   </div>
 );
 
@@ -184,8 +184,8 @@ const WorkflowListEmptyDev = () => {
 
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <p className="text-fg-base text-label-md font-medium">Send transactional notifications with Workflows</p>
-            <p className="text-fg-muted max-w-[500px] text-label-sm font-medium">
+            <p className="text-fg-base text-label-large-plus">Send transactional notifications with Workflows</p>
+            <p className="text-fg-muted max-w-[500px] text-label-medium-plus">
               Trigger product events, orchestrate delivery across channels, and optionally connect notifications to your
               agents for follow-up conversations.
             </p>
@@ -211,7 +211,7 @@ const WorkflowListEmptyDev = () => {
             </EmptyListRow>
             <EmptyListRow>
               <span>Embed</span>
-              <span className="border-base bg-subtle text-fg-base inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-label-xs leading-4">
+              <span className="border-base bg-subtle text-fg-base inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-label-xsmall-plus leading-4">
                 <LogoCircle className="size-4 shrink-0" />
                 {'<Inbox />'}
               </span>

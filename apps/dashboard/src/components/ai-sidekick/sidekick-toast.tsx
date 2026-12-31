@@ -52,7 +52,7 @@ export function SidekickToast({
               <>
                 <div className="flex flex-1 items-center gap-1.5">
                   <RiLoader3Line className="size-5 shrink-0 animate-spin text-fg-muted" />
-                  <Shimmer className="text-label-xs">Drafting the best practices.</Shimmer>
+                  <Shimmer className="text-label-xsmall-plus">Drafting the best practices.</Shimmer>
                 </div>
                 {onCancel && (
                   <div className="flex items-center gap-2">
@@ -67,7 +67,7 @@ export function SidekickToast({
               <>
                 <div className="flex items-center gap-2 overflow-hidden">
                   <RiEyeLine className="size-3.5 shrink-0 text-fg-muted" />
-                  <span className="text-label-xs text-fg-subtle truncate">
+                  <span className="text-label-xsmall-plus text-fg-subtle truncate">
                     Reviewing changes. Discard will revert them.
                   </span>
                 </div>

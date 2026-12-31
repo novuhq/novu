@@ -136,7 +136,7 @@ export function AuthSideBanner({ variant }: AuthSideBannerProps) {
               </div>
               <div className="inline-flex justify-start gap-1">
                 <CircleCheck className="h-3 w-3" color="#99a0ad" />
-                <div className="text-xs font-normal leading-none text-fg-muted">
+                <div className="text-label-xsmall leading-none text-fg-muted">
                   Takes 30 seconds. No credit card required.
                 </div>
               </div>
@@ -170,7 +170,7 @@ export function AuthSideBanner({ variant }: AuthSideBannerProps) {
 
 function BannerPill({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-base bg-subtle px-1 py-0.5 align-middle text-xs font-medium text-neutral-700">
+    <span className="inline-flex items-center gap-1 rounded border border-base bg-subtle px-1 py-0.5 align-middle text-label-xsmall-plus text-neutral-700">
       {icon}
       {children}
     </span>
@@ -203,7 +203,7 @@ function AgentsSideBanner() {
             </div>
             <div className="inline-flex justify-start gap-1">
               <CircleCheck className="h-3 w-3" color="#99a0ad" />
-              <div className="text-xs font-normal leading-none text-fg-muted">
+              <div className="text-label-xsmall leading-none text-fg-muted">
                 Takes 30 seconds. No credit card required.
               </div>
             </div>

@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverPortal, PopoverTrigger } from '@/compon
 import TruncatedText from '@/components/truncated-text';
 import { cn } from '@/utils/ui';
 
-const textClassName = 'text-fg-subtle text-xs font-medium px-2';
+const textClassName = 'text-fg-subtle text-label-xsmall-plus px-2';
 
 export const NumbersPicker = <T extends string | number>({
   numbers,

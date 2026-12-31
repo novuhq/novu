@@ -91,7 +91,7 @@ function BridgeUrlSection({ agent, canWrite, isUpdatePending, onUpdate, readOnly
   return (
     <>
       <div className="flex h-8 items-center justify-between gap-2 px-1.5">
-        <span className="text-fg-muted text-label-xs font-medium shrink-0 flex items-center gap-0.5">
+        <span className="text-fg-muted text-label-xsmall-plus shrink-0 flex items-center gap-0.5">
           Bridge URL
           {!displayUrl && (
             <Tooltip>
@@ -157,7 +157,7 @@ function BridgeUrlSection({ agent, canWrite, isUpdatePending, onUpdate, readOnly
                 whileHover={canWrite ? { x: 2 } : {}}
                 whileTap={canWrite ? { scale: 0.98 } : {}}
                 className={cn(
-                  'text-fg-subtle flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xs font-medium transition-colors',
+                  'text-fg-subtle flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xsmall-plus transition-colors',
                   canWrite && 'hover:text-fg-base cursor-pointer',
                   !canWrite && 'cursor-default'
                 )}
@@ -357,7 +357,7 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
         </DetailsSidebarRow>
 
         <div className="flex h-8 items-center justify-between gap-2 px-1.5">
-          <span className="text-fg-muted text-label-xs font-medium shrink-0">Name</span>
+          <span className="text-fg-muted text-label-xsmall-plus shrink-0">Name</span>
           <div className="relative flex h-8 min-w-0 flex-1 items-center justify-end">
             <AnimatePresence mode="wait">
               {isEditingName && canEditFields ? (
@@ -428,7 +428,7 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
                   whileHover={canEditFields ? { x: 2 } : {}}
                   whileTap={canEditFields ? { scale: 0.98 } : {}}
                   className={cn(
-                    'text-fg-subtle flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xs font-medium transition-colors',
+                    'text-fg-subtle flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xsmall-plus transition-colors',
                     canEditFields && 'hover:text-fg-base cursor-pointer',
                     !canEditFields && 'cursor-default'
                   )}
@@ -443,14 +443,14 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
         </div>
 
         <DetailsSidebarRow label="Agent ID">
-          <TruncatedText className="text-fg-subtle font-code block max-w-[24ch] text-label-xs font-normal tracking-tight">
+          <TruncatedText className="text-fg-subtle font-code block max-w-[24ch] text-label-xsmall font-normal tracking-tight">
             {agent.identifier}
           </TruncatedText>
         </DetailsSidebarRow>
 
         <DetailsSidebarRow label="Created on">
           <TimeDisplayHoverCard date={agent.createdAt}>
-            <span className="text-fg-subtle font-code text-label-xs tracking-tight">
+            <span className="text-fg-subtle font-code text-label-xsmall-plus tracking-tight">
               {formatLongDate(agent.createdAt)}
             </span>
           </TimeDisplayHoverCard>
@@ -485,14 +485,14 @@ export function AgentSidebarWidget({ agent }: AgentSidebarWidgetProps) {
         )}
       </DetailsSidebarCard>
 
-      <p className="text-label-xs font-medium border-b border-neutral-100 pb-3">
+      <p className="text-label-xsmall-plus border-b border-neutral-100 pb-3">
         <span className="text-fg-muted">Last updated </span>
         <span className="text-fg-subtle">{formatDistanceToNow(new Date(agent.updatedAt), { addSuffix: true })}</span>
       </p>
 
       {viewActivityHref && (
         <div className="flex flex-col items-start gap-2 py-3">
-          <span className="text-fg-muted text-label-xs font-medium">Quick actions</span>
+          <span className="text-fg-muted text-label-xsmall-plus">Quick actions</span>
           <div className="flex flex-wrap items-start gap-2">
             <Link to={viewActivityHref}>
               <Button variant="secondary" mode="outline" size="2xs" leadingIcon={RiBarChartBoxLine}>

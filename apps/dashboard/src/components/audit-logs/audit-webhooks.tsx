@@ -165,7 +165,7 @@ function AuditWebhooksPage({
     <div className="flex min-h-full flex-col gap-3 p-2.5">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-0.5">
-          <div className="text-label-sm flex items-center gap-1.5">
+          <div className="text-label-medium-plus flex items-center gap-1.5">
             <Link
               to={backTo}
               className="text-fg-subtle hover:text-fg-base flex items-center gap-1 transition-colors duration-150"
@@ -176,7 +176,7 @@ function AuditWebhooksPage({
             <span className="text-fg-muted">/</span>
             <span className="text-fg-base">Webhooks</span>
           </div>
-          <p className="text-paragraph-xs text-fg-muted">
+          <p className="text-paragraph-xsmall text-fg-muted">
             Only for audit events, across your organization. Separate from your <EnvironmentWebhooksLink />, which send
             each environment's notification events, such as message delivered.{' '}
             <a href={AUDIT_WEBHOOKS_DOCS_URL} target="_blank" rel="noopener noreferrer" className={INLINE_LINK_CLASS}>
@@ -261,8 +261,8 @@ function AuditWebhookPortal({ token, path }: { token: AuditWebhookPortalToken; p
 function PortalError({ message, onRetry }: { message?: string; onRetry: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-      <p className="text-label-sm text-fg-base">Couldn’t open audit webhooks</p>
-      {message && <p className="text-paragraph-xs text-fg-muted">{message}</p>}
+      <p className="text-label-medium-plus text-fg-base">Couldn’t open audit webhooks</p>
+      {message && <p className="text-paragraph-xsmall text-fg-muted">{message}</p>}
       <Button variant="secondary" mode="outline" size="xs" onClick={onRetry}>
         Try again
       </Button>
@@ -285,8 +285,8 @@ function SetUpAuditWebhooks({
         <RiWebhookLine className="size-5" />
       </span>
       <div className="flex max-w-[340px] flex-col gap-1">
-        <h3 className="text-label-md text-fg-base">Audit log webhooks</h3>
-        <p className="text-paragraph-sm text-fg-muted">
+        <h3 className="text-label-large-plus text-fg-base">Audit log webhooks</h3>
+        <p className="text-paragraph-medium text-fg-muted">
           Send each audit event to Splunk, Datadog or your own URL. Separate from your <EnvironmentWebhooksLink />,
           which send each environment's notification events, such as message delivered.
         </p>
@@ -301,7 +301,7 @@ function SetUpAuditWebhooks({
       >
         Set up webhooks
       </Button>
-      {error && <p className="text-paragraph-xs text-error-base">{error}</p>}
+      {error && <p className="text-paragraph-xsmall text-error-base">{error}</p>}
     </div>
   );
 }

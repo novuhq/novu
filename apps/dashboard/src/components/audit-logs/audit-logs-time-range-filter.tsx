@@ -32,7 +32,7 @@ const TRIGGER_CLASS_NAME = cn(
 );
 
 const FIELD_CLASS_NAME = cn(
-  'h-8 rounded-lg border border-base bg-base px-2 font-mono text-label-xs text-fg-base shadow-xs',
+  'h-8 rounded-lg border border-base bg-base px-2 font-mono text-label-xsmall-plus text-fg-base shadow-xs',
   'outline-none transition duration-200 ease-out focus:ring-[3px] focus:ring-border-base/50',
   // The calendar below picks days, so the fields don't open the browser's own picker.
   '[&::-webkit-calendar-picker-indicator]:hidden'
@@ -156,7 +156,7 @@ export function AuditLogsTimeRangeFilter({ value, onChange, className }: AuditLo
                 type="button"
                 onClick={() => choose({ dateRange: preset.value, from: '', to: '' })}
                 className={cn(
-                  'flex h-8 w-full shrink-0 items-center gap-1.5 rounded-lg px-2 text-left text-label-xs font-medium',
+                  'flex h-8 w-full shrink-0 items-center gap-1.5 rounded-lg px-2 text-left text-label-xsmall-plus',
                   'transition-colors duration-200 ease-out',
                   isSelected ? 'bg-subtle text-fg-base' : 'text-fg-subtle hover:bg-subtle'
                 )}
@@ -212,7 +212,7 @@ export function AuditLogsTimeRangeFilter({ value, onChange, className }: AuditLo
 
           <div className="flex items-center justify-end gap-2 border-t border-base px-3 py-2.5">
             {/* Where the retention limit matters: the calendar stops there. */}
-            <span className="mr-auto text-paragraph-xs text-fg-muted">
+            <span className="mr-auto text-paragraph-xsmall text-fg-muted">
               Up to {AUDIT_EVENT_RETENTION_MONTHS} months back
             </span>
             <Button type="button" variant="secondary" mode="outline" size="2xs" onClick={() => setOpen(false)}>
@@ -241,7 +241,7 @@ type TimeRangeFieldProps = {
 function TimeRangeField({ label, date, time, minDate, maxDate, onDateChange, onTimeChange }: TimeRangeFieldProps) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-8 shrink-0 text-label-xs font-medium text-fg-subtle">{label}</span>
+      <span className="w-8 shrink-0 text-label-xsmall-plus text-fg-subtle">{label}</span>
       <input
         type="date"
         aria-label={`${label} date`}

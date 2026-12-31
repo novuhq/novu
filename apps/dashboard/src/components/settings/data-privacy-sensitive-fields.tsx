@@ -45,7 +45,7 @@ const NO_MOTION = { duration: 0 } as const;
 
 /** Word chips and the new-word input share this shape. */
 const WORD_CHIP_CLASS = cn(
-  'bg-subtle font-code text-code-xs text-fg-base h-5.5 rounded-[5px] font-normal tracking-normal',
+  'bg-subtle font-code text-code-label-xsmall text-fg-base h-5.5 rounded-[5px] tracking-normal',
   CARD_SHADOW
 );
 
@@ -83,7 +83,7 @@ function HowMatchingWorks() {
 function UsedBySection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-label-xs text-fg-base">{title}</span>
+      <span className="text-label-xsmall-plus text-fg-base">{title}</span>
       {children}
     </div>
   );
@@ -381,7 +381,9 @@ export function DataPrivacySensitiveFields({
 
   return (
     <>
-      <span className="font-code text-code-xs text-fg-subtle px-1 pb-1 pt-3 uppercase">Sensitive fields</span>
+      <span className="font-code text-code-label-xsmall-plus text-fg-subtle px-1 pb-1 pt-3 uppercase">
+        Sensitive fields
+      </span>
       <div
         ref={cardRef}
         className={cn('bg-base flex flex-col gap-3 rounded-md px-4 py-3.5', COPILOT_RAISED_SURFACE_SHADOW)}
@@ -389,7 +391,7 @@ export function DataPrivacySensitiveFields({
         <div className="flex flex-col">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-0.5">
-              <span className="text-label-xs text-fg-base">Matched by name</span>
+              <span className="text-label-xsmall-plus text-fg-base">Matched by name</span>
               <HowMatchingWorks />
             </span>
             <span className="ml-auto flex items-center gap-1">
@@ -400,7 +402,7 @@ export function DataPrivacySensitiveFields({
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: shouldReduceMotion ? 0 : 0.15 }}
-                  className="text-paragraph-xs text-fg-subtle leading-[1.4]"
+                  className="text-paragraph-xsmall text-fg-subtle leading-[1.4]"
                 >
                   {usage}
                 </motion.span>
@@ -408,7 +410,7 @@ export function DataPrivacySensitiveFields({
               <WhatUsesTheList />
             </span>
           </div>
-          <p className="text-paragraph-xs text-fg-subtle leading-[1.4]">Matches whole words in field names.</p>
+          <p className="text-paragraph-xsmall text-fg-subtle leading-[1.4]">Matches whole words in field names.</p>
         </div>
         {/*
           Words slide relative to the list, not the page: when the list loses a row at the bottom of the page, the page's

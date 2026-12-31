@@ -8,7 +8,7 @@ export function LogsDetailError() {
           <RiErrorWarningLine className="text-fg-error h-6 w-6" />
         </div>
         <div>
-          <h3 className="text-neutral-900 text-sm font-medium">Unable to load log details</h3>
+          <h3 className="text-neutral-900 text-label-medium-plus">Unable to load log details</h3>
           <p className="text-fg-subtle text-xs">There was an error loading the details for this log entry.</p>
         </div>
       </div>

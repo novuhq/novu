@@ -28,7 +28,7 @@ function SubscriberAvatar() {
 function Pill({ icon, children, rotate = 0 }: { icon?: React.ReactNode; children: React.ReactNode; rotate?: number }) {
   return (
     <span
-      className="inline-flex items-center gap-1 rounded border border-base bg-subtle px-1 py-0.5 align-middle text-xs font-medium text-neutral-700"
+      className="inline-flex items-center gap-1 rounded border border-base bg-subtle px-1 py-0.5 align-middle text-label-xsmall-plus text-neutral-700"
       style={rotate ? { transform: `rotate(${rotate}deg)` } : undefined}
     >
       {icon}
@@ -40,7 +40,7 @@ function Pill({ icon, children, rotate = 0 }: { icon?: React.ReactNode; children
 /** Bullets shown under the agent illustration on the Conversations onboarding screens. */
 export function AgentPreviewFeatureList() {
   return (
-    <div className="flex flex-col gap-1 px-4 text-xs font-medium text-fg-subtle">
+    <div className="flex flex-col gap-1 px-4 text-label-xsmall-plus text-fg-subtle">
       <div className="flex min-h-6 items-center gap-1.5">
         <RiCheckLine className="size-3 shrink-0 text-fg-muted" />
         <span className="flex flex-wrap items-center gap-1">

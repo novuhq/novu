@@ -14,7 +14,7 @@ export const CatchAllRoute = () => {
       <div className="flex h-screen items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <RiLoader4Line className="text-primary-base size-8 animate-spin" />
-          <div className="text-fg-subtle text-label-sm">Loading environment...</div>
+          <div className="text-fg-subtle text-label-medium-plus">Loading environment...</div>
         </div>
       </div>
     );

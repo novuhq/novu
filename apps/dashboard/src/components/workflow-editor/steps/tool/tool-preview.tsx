@@ -81,7 +81,7 @@ export const ToolPreviewMini = ({ isPreviewPending, previewData }: ToolPreviewPr
           <div className="flex w-full flex-col gap-1">
             <div className="flex items-center gap-1">
               <span className="text-fg-base text-xs font-bold">Tool</span>
-              <span className="text-label-2xs text-fg-subtle bg-neutral-alpha-100 flex h-4 items-center rounded-sm px-1 opacity-70">
+              <span className="text-[10px] leading-3.5 font-medium text-fg-subtle bg-neutral-alpha-100 flex h-4 items-center rounded-sm px-1 opacity-70">
                 TOOL
               </span>
             </div>
@@ -153,9 +153,13 @@ export const ToolPreview = ({ isPreviewPending, previewData }: ToolPreviewProps)
       case 'default':
         return (
           <>
-            <span className="text-fg-subtle text-label-2xs font-medium uppercase tracking-wide">Default content</span>
+            <span className="text-fg-subtle text-[10px] leading-3.5 font-medium uppercase tracking-wide">
+              Default content
+            </span>
             {renderDefaultPanel()}
-            <div className="text-fg-muted text-label-2xs min-h-4 shrink-0">{getDefaultHintText()}</div>
+            <div className="text-fg-muted text-[10px] leading-3.5 font-medium min-h-4 shrink-0">
+              {getDefaultHintText()}
+            </div>
           </>
         );
       case 'webhook-provider': {

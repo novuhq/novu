@@ -12,7 +12,7 @@ export function FilterItem({ filter }: FilterItemProps) {
         <div className="flex items-baseline justify-between gap-2">
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="cursor-help text-xs font-medium">{filter.label}</span>
+              <span className="cursor-help text-label-xsmall-plus">{filter.label}</span>
             </TooltipTrigger>
             <TooltipContent side="right" className="font-mono text-[10px]">
               {filter.example}

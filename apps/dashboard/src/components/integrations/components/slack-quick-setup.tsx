@@ -79,7 +79,7 @@ export function SlackQuickSetup({
           isCreated ? null : (
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <label htmlFor={appNameFieldId} className="text-label-xs text-fg-subtle">
+                <label htmlFor={appNameFieldId} className="text-label-xsmall-plus text-fg-subtle">
                   App name <span className="text-primary-base">*</span>
                 </label>
                 <Input
@@ -93,7 +93,11 @@ export function SlackQuickSetup({
                   onChange={(event) => setAppName(event.target.value)}
                   onKeyDown={createOnEnter}
                 />
-                <p className={hasSlackInName ? 'text-label-xs text-error-base' : 'text-paragraph-xs text-fg-muted'}>
+                <p
+                  className={
+                    hasSlackInName ? 'text-label-xsmall-plus text-error-base' : 'text-paragraph-xsmall text-fg-muted'
+                  }
+                >
                   {hasSlackInName
                     ? 'Slack doesn’t allow the word “Slack” in app names.'
                     : 'What your subscribers see in Slack when it sends them a message.'}
@@ -102,7 +106,7 @@ export function SlackQuickSetup({
               <SetupButton href={SLACK_APPS_URL}>Slack App Configuration Token</SetupButton>
               <div className="flex items-end gap-2">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <label htmlFor={fieldId} className="text-label-xs text-fg-subtle">
+                  <label htmlFor={fieldId} className="text-label-xsmall-plus text-fg-subtle">
                     App Configuration Token <span className="text-primary-base">*</span>
                   </label>
                   <SecretInput

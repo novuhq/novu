@@ -372,7 +372,7 @@ const ChangeIndicator = ({ count, isLoading, variant = 'inline' }: ChangeIndicat
         transition={{ duration: 0.2, ease: [0.4, 0.0, 0.2, 1] }}
         className={variant === 'inline' ? 'ml-1' : ''}
       >
-        <Badge variant="lighter" color="purple" size="sm" className="text-subheading-2xs h-4 min-w-4 p-0">
+        <Badge variant="lighter" color="purple" size="sm" className="text-label-2xsmall-plus h-4 min-w-4 p-0">
           {safeCount}
         </Badge>
       </motion.div>

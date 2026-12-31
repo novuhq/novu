@@ -203,7 +203,7 @@ export function AuditLogsFilters({
         <button
           type="button"
           onClick={onReset}
-          className="text-fg-muted hover:text-fg-subtle text-label-xs px-1 transition-colors duration-200 ease-out"
+          className="text-fg-muted hover:text-fg-subtle text-label-xsmall-plus px-1 transition-colors duration-200 ease-out"
         >
           Reset
         </button>

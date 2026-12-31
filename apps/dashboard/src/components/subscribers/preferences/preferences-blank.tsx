@@ -17,8 +17,8 @@ export function PreferencesBlank() {
         <PreferencesBlankIllustration />
       </div>
       <div className="flex flex-col items-center justify-center gap-3 text-center">
-        <p className="text-label-md">No preferences to manage - yet!</p>
-        <p className="text-paragraph-sm text-fg-muted w-3/4">
+        <p className="text-label-large-plus">No preferences to manage - yet!</p>
+        <p className="text-paragraph-medium text-fg-muted w-3/4">
           Preferences will appear as you build workflows and start sending notifications.
         </p>
       </div>
@@ -36,7 +36,7 @@ export function PreferencesBlank() {
         <span className="flex items-center gap-1 p-1.5">
           <RiBookMarkedLine className="size-4 text-fg-subtle" />
           <Link
-            className="text-label-sm text-fg-subtle underline"
+            className="text-label-medium-plus text-fg-subtle underline"
             to="https://docs.novu.co/platform/concepts/preferences"
             target="_blank"
           >

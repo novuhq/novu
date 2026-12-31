@@ -10,8 +10,10 @@ export function AccessDeniedPage() {
         </div>
 
         <div className="flex flex-col items-center gap-1 text-center">
-          <h2 className="text-fg-base text-label-md">You don’t have access to this page</h2>
-          <p className="text-fg-muted text-label-xs max-w-[367px]">Ask an owner or admin to change your role.</p>
+          <h2 className="text-fg-base text-label-large-plus">You don’t have access to this page</h2>
+          <p className="text-fg-muted text-label-xsmall-plus max-w-[367px]">
+            Ask an owner or admin to change your role.
+          </p>
         </div>
 
         <Button

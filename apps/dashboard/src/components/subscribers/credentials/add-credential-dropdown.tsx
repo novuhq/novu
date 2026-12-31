@@ -25,7 +25,7 @@ const menuContentClassName = cn(
 
 const menuItemClassName = cn(
   'relative flex w-full cursor-pointer select-none items-center gap-1 rounded-lg px-1.5 py-1',
-  'text-label-xs font-medium leading-4 text-fg-subtle outline-hidden transition-colors',
+  'text-label-xsmall-plus leading-4 text-fg-subtle outline-hidden transition-colors',
   'focus:bg-subtle data-[highlighted]:bg-subtle',
   'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
   '[&>svg]:size-3.5'
@@ -124,7 +124,7 @@ export function AddCredentialDropdown({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" withPortal={false} className={menuContentClassName}>
-        <span className="text-subheading-2xs uppercase text-fg-muted px-1 py-1">Add credentials</span>
+        <span className="text-label-2xsmall-plus uppercase text-fg-muted px-1 py-1">Add credentials</span>
         {options.map((option) => {
           const Icon = option.icon;
 

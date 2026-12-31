@@ -137,11 +137,11 @@ function ConfirmDeleteStep({
           <RiDeleteBin2Line className="size-[18px]" />
         </span>
         <div className="flex flex-col gap-1">
-          <DialogTitle className="text-label-md text-fg-base">
+          <DialogTitle className="text-label-large-plus text-fg-base">
             Delete {integration.name}
             {environmentName ? ` from ${environmentName}` : ''}?
           </DialogTitle>
-          <DialogDescription className="text-paragraph-xs text-fg-subtle">
+          <DialogDescription className="text-paragraph-xsmall text-fg-subtle">
             It’s removed from {environmentName || 'this environment'} only. Other environments keep their own setup.
             This can’t be undone.
           </DialogDescription>
@@ -149,10 +149,12 @@ function ConfirmDeleteStep({
 
         {impacts.length > 0 && (
           <div className="bg-subtle flex flex-col gap-0.5 rounded-[10px] p-1">
-            <span className="text-code-xs text-fg-subtle font-code px-1.5 py-1 uppercase">What happens</span>
+            <span className="text-code-label-xsmall-plus text-fg-subtle font-code px-1.5 py-1 uppercase">
+              What happens
+            </span>
             <ul className={cn('bg-base flex flex-col gap-2.5 rounded-md p-3', CARD_SHADOW)}>
               {impacts.map(({ icon: Icon, text, tone }) => (
-                <li key={text} className="text-paragraph-sm text-fg-subtle flex items-center gap-2">
+                <li key={text} className="text-paragraph-medium text-fg-subtle flex items-center gap-2">
                   <Icon
                     className={cn('size-4 shrink-0', tone === 'warning' ? 'text-warning-base' : 'text-fg-subtle')}
                   />
@@ -164,7 +166,7 @@ function ConfirmDeleteStep({
         )}
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={fieldId} className="text-label-xs text-fg-subtle">
+          <label htmlFor={fieldId} className="text-label-xsmall-plus text-fg-subtle">
             Type <span className="text-fg-base">{integration.name}</span> to confirm
           </label>
           <Input
@@ -227,15 +229,15 @@ function PickPrimaryStep({
           <RiStarFill className="size-[18px]" />
         </span>
         <div className="flex flex-col gap-1">
-          <DialogTitle className="text-label-md text-fg-base">Pick a new primary {noun} provider</DialogTitle>
-          <DialogDescription className="text-paragraph-xs text-fg-subtle">
+          <DialogTitle className="text-label-large-plus text-fg-base">Pick a new primary {noun} provider</DialogTitle>
+          <DialogDescription className="text-paragraph-xsmall text-fg-subtle">
             {integration.name} is your primary for {channelLabel}
             {environmentName ? ` in ${environmentName}` : ''}. Choose which provider sends {noun} once it’s deleted.
           </DialogDescription>
         </div>
 
         <div className="bg-subtle flex flex-col gap-0.5 rounded-[10px] p-1">
-          <span className="text-code-xs text-fg-subtle font-code px-1.5 py-1 uppercase">
+          <span className="text-code-label-xsmall-plus text-fg-subtle font-code px-1.5 py-1 uppercase">
             {channelLabel} providers{environmentName ? ` in ${environmentName}` : ''}
           </span>
           <RadioGroup
@@ -317,11 +319,11 @@ function PrimaryOption({
         />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-label-sm text-fg-base truncate">{integration.name}</span>
-        <span className="text-code-xs text-fg-muted font-code truncate">{integration.identifier}</span>
+        <span className="text-label-medium-plus text-fg-base truncate">{integration.name}</span>
+        <span className="text-code-label-xsmall-plus text-fg-muted font-code truncate">{integration.identifier}</span>
       </span>
       {isPaused && (
-        <span className="text-paragraph-xs text-fg-muted shrink-0">
+        <span className="text-paragraph-xsmall text-fg-muted shrink-0">
           Paused{environmentName ? ` in ${environmentName}` : ''}
         </span>
       )}

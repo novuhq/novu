@@ -50,8 +50,8 @@ export function UsageLimitsDrawer({ view }: UsageLimitsDrawerProps) {
     >
       <SheetHeader className="flex-row items-start justify-between space-y-0 border-b border-base bg-subtle px-3 pt-3.5 pb-[13px]">
         <div className="flex flex-col gap-0.5">
-          <SheetTitle className="text-label-md font-medium text-fg-base">Usage limits</SheetTitle>
-          <SheetDescription className="text-label-xs text-fg-muted">
+          <SheetTitle className="text-label-large-plus font-medium text-fg-base">Usage limits</SheetTitle>
+          <SheetDescription className="text-label-xsmall-plus text-fg-muted">
             Set monthly limits for on-demand usage. Resets based on your billing cycle.
           </SheetDescription>
         </div>

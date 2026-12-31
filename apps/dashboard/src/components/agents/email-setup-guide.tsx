@@ -145,7 +145,7 @@ export function EmailSetupGuide({
         }
         rightContent={
           <div className="flex w-full flex-col gap-1.5">
-            <div className="text-fg-base text-label-xs flex items-center gap-1 font-medium leading-4">
+            <div className="text-fg-base text-label-xsmall-plus flex items-center gap-1 leading-4">
               <span>Send emails via</span>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -161,9 +161,7 @@ export function EmailSetupGuide({
             <OutboundProviderSelect selectedId={outboundId || undefined} onSelect={onOutboundSelect} hideLabel />
             <div className="flex items-center gap-1">
               <RiInformation2Line className="text-fg-muted size-3.5" aria-hidden />
-              <span className="text-fg-muted text-label-xs font-normal leading-4">
-                You can setup other providers later.{' '}
-              </span>
+              <span className="text-fg-muted text-label-xsmall leading-4">You can setup other providers later. </span>
             </div>
           </div>
         }

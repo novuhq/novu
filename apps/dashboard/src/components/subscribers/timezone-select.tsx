@@ -39,11 +39,11 @@ export function TimezoneSelect(props: TimezoneSelectProps) {
               <RiTimeLine className="size-4 text-fg-muted" />
             </div>
             {value ? (
-              <TruncatedText className="text-foreground w-full min-w-0 flex-1 text-xs font-normal text-fg-base">
+              <TruncatedText className="text-foreground w-full min-w-0 flex-1 text-label-xsmall font-normal text-fg-base">
                 {parseTimezone(value)?.label ?? value}
               </TruncatedText>
             ) : (
-              <TruncatedText className="w-full min-w-0 flex-1 text-xs font-normal text-fg-muted">
+              <TruncatedText className="w-full min-w-0 flex-1 text-label-xsmall font-normal text-fg-muted">
                 Search timezone...
               </TruncatedText>
             )}

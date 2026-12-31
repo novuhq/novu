@@ -28,7 +28,7 @@ export function HelpIcon({ hasError, errorMessage, helpText, contentWidth = 'w-[
           {/* Error content (shown above info when present) */}
           {hasError && errorMessage && (
             <>
-              <div className="text-label-xs mb-1 font-medium text-red-600">{errorMessage}</div>
+              <div className="text-label-xsmall-plus mb-1 text-red-600">{errorMessage}</div>
               {helpText && <div className="mb-1.5 border-t border-neutral-200" />}
             </>
           )}
@@ -42,14 +42,14 @@ export function HelpIcon({ hasError, errorMessage, helpText, contentWidth = 'w-[
                       💡 TIP
                     </Badge>
                   </div>
-                  <div className="text-label-xs mt-1 text-fg-subtle">{helpText.description}</div>
+                  <div className="text-label-xsmall-plus mt-1 text-fg-subtle">{helpText.description}</div>
                 </div>
               </div>
               <div className="mt-1 space-y-1 pl-1.5">
                 {helpText.examples.map((example, idx) => (
                   <div key={idx} className="flex items-start gap-1.5">
                     <div className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-neutral-400" />
-                    <div className="text-label-xs text-fg-subtle">{example}</div>
+                    <div className="text-label-xsmall-plus text-fg-subtle">{example}</div>
                   </div>
                 ))}
               </div>

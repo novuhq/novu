@@ -264,7 +264,7 @@ function InboxNotification({
     <div className="flex w-full items-start gap-2.5 px-3 py-2.5 leading-[1.1]">
       {avatar}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="whitespace-nowrap text-xs font-medium text-[#18181b]">{title}</span>
+        <span className="whitespace-nowrap text-label-xsmall-plus text-[#18181b]">{title}</span>
         <span className="text-[11px] text-[#52525b]">{body}</span>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -287,7 +287,7 @@ function NotificationsScene() {
                 alt=""
                 className="size-[18px] rounded-full shadow-[0_1px_2px_0_#0000001f,0_0_0_1px_#00000014]"
               />
-              <span className="text-xs font-medium leading-[1.1] text-[#18181b]">Acme</span>
+              <span className="text-label-xsmall-plus leading-[1.1] text-[#18181b]">Acme</span>
             </div>
             <Skeleton className="w-7" />
             <Skeleton className="w-9" />
@@ -311,7 +311,7 @@ function NotificationsScene() {
           )}
         >
           <div className="flex w-full items-center justify-between border-b border-[#e4e4e7] px-3 py-2.5 leading-[1.1]">
-            <span className="text-xs font-medium text-[#18181b]">Inbox</span>
+            <span className="text-label-xsmall-plus text-[#18181b]">Inbox</span>
             <span className="text-[11px] text-[#71717a]">Mark all as read</span>
           </div>
           <InboxNotification
@@ -348,7 +348,7 @@ function AgentsScene() {
         <div className={cn('absolute left-[92px] top-0 w-[300px] overflow-hidden rounded-xl bg-white', WINDOW_SHADOW)}>
           <div className="flex w-full items-center gap-1.5 border-b border-[#e4e4e7] px-3 py-2.5">
             <img src={`${ASSETS}/whatsapp.svg`} alt="" className="size-3.5 shrink-0" />
-            <span className="text-xs font-medium leading-[1.1] text-[#18181b]">Acme Support</span>
+            <span className="text-label-xsmall-plus leading-[1.1] text-[#18181b]">Acme Support</span>
           </div>
           <div className="flex w-full flex-col gap-2 px-3 pb-10 pt-3">
             <Skeleton className="w-[140px]" />
@@ -359,13 +359,13 @@ function AgentsScene() {
         <div className={cn('absolute left-0 top-16 w-[320px] overflow-hidden rounded-xl bg-white', FLYOUT_SHADOW)}>
           <div className="flex w-full items-center gap-1.5 border-b border-[#e4e4e7] px-3 py-2.5">
             <img src={`${PROVIDERS}/slack.svg`} alt="" className="size-3.5 shrink-0" />
-            <span className="text-xs font-medium leading-[1.1] text-[#18181b]"># support</span>
+            <span className="text-label-xsmall-plus leading-[1.1] text-[#18181b]"># support</span>
           </div>
           <div className="flex w-full items-start gap-2.5 px-3 py-2.5">
             <Avatar src={`${ASSETS}/avatar-matthew.png`} />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5 leading-[1.1]">
               <div className="flex items-center gap-1.5 whitespace-nowrap">
-                <span className="text-xs font-medium text-[#18181b]">Matthew</span>
+                <span className="text-label-xsmall-plus text-[#18181b]">Matthew</span>
                 <span className="text-[11px] text-[#71717a]">10:41</span>
               </div>
               <span className="text-xs text-[#52525b]">Where is order 4821? It was due yesterday.</span>
@@ -375,7 +375,7 @@ function AgentsScene() {
             <NovuAvatar />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <div className="flex items-center gap-1.5 whitespace-nowrap leading-[1.1]">
-                <span className="text-xs font-medium text-[#18181b]">Acme Agent</span>
+                <span className="text-label-xsmall-plus text-[#18181b]">Acme Agent</span>
                 <span className="rounded bg-[#fafafa] px-1 py-px text-[11px] text-[#52525b]">APP</span>
                 <span className="text-[11px] text-[#71717a]">10:41</span>
               </div>
@@ -417,7 +417,7 @@ function PathCard({ scene, title, description, providers, cta, onClick, isDisabl
     >
       {scene}
       <div className="flex w-full flex-col gap-1 px-5 pb-[18px] pt-[18px]">
-        <span className="text-base font-medium leading-[1.1] text-[#18181b]">{title}</span>
+        <span className="text-label-large-plus leading-[1.1] text-[#18181b]">{title}</span>
         <span className="text-[13px] leading-[1.6] text-[#71717a]">{description}</span>
       </div>
       <div className="flex w-full items-center justify-between border-t border-[#18181b0f] px-4 py-3">
@@ -431,7 +431,7 @@ function PathCard({ scene, title, description, providers, cta, onClick, isDisabl
             </span>
           ))}
         </div>
-        <span className="flex items-center gap-1 text-[13px] font-medium leading-[1.1] text-[#52525b] transition-colors group-hover:text-[#18181b]">
+        <span className="flex items-center gap-1 text-label-small-plus text-[#52525b] transition-colors group-hover:text-[#18181b]">
           {cta}
           <RiArrowRightLine className="size-3.5 transition-transform group-hover:translate-x-0.5" />
         </span>

@@ -122,7 +122,7 @@ const CommandItem = React.forwardRef<
       ref={forwardedRef}
       className={cn(
         'flex items-center justify-between gap-3 rounded-8',
-        'cursor-pointer text-paragraph-sm',
+        'cursor-pointer text-paragraph-medium',
         'transition-colors duration-200',
         'data-[selected=true]:bg-neutral-100',
         'data-[disabled=true]:opacity-50 data-[disabled=true]:cursor-not-allowed',
@@ -178,7 +178,7 @@ const CommandFooterKeyBox = React.forwardRef<HTMLDivElement, React.HTMLAttribute
         ref={forwardedRef}
         className={cn(
           'flex size-5 items-center justify-center rounded-6 bg-subtle text-fg-muted',
-          'ring-1 ring-inset ring-border-base text-label-2xs font-mono',
+          'ring-1 ring-inset ring-border-base text-[10px] leading-3.5 font-medium font-mono',
           className
         )}
         {...rest}
