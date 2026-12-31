@@ -88,7 +88,7 @@ export function OrganizationSettings() {
       <div className="rounded-lg border border-neutral-200 bg-white p-4">
         <div className="mb-3 flex items-center gap-2">
           <RiOrganizationChart className="size-5 text-fg-subtle" />
-          <h3 className="text-sm font-medium text-fg-base">Organization Name</h3>
+          <h3 className="text-label-medium-plus text-fg-base">Organization Name</h3>
         </div>
 
         {isEditingName ? (
@@ -133,7 +133,7 @@ export function OrganizationSettings() {
         ) : (
           <div className="flex items-center justify-between">
             <div className="flex flex-col">
-              <span className="text-sm font-medium text-fg-base">{currentOrgData.name}</span>
+              <span className="text-label-medium-plus text-fg-base">{currentOrgData.name}</span>
               <span className="text-xs text-fg-subtle">Slug: {currentOrgData.slug}</span>
             </div>
             {canEditSettings && (

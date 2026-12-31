@@ -4,7 +4,7 @@ export function ConnectedBadge() {
       <span className="flex size-4 items-center justify-center rounded-full bg-success-lighter">
         <span className="bg-success-base size-1.5 rounded-full" />
       </span>
-      <span className="text-success-base text-label-xs font-medium leading-4">Connected</span>
+      <span className="text-success-base text-label-xsmall-plus leading-4">Connected</span>
     </span>
   );
 }

@@ -62,7 +62,7 @@ export const VercelIntegrationPage = () => {
               </h1>
             </CardHeader>
             <CardContent className="h-fit rounded-b-xl border-t bg-neutral-50 bg-white p-4">
-              <p className="text-neutral-500 mb-6 mt-1 text-xs font-normal">
+              <p className="text-neutral-500 mb-6 mt-1 text-label-xsmall">
                 Choose the projects to link with your organizations. This action will perform a sync of the projects
                 with your Novu environments as their bridge url.
               </p>
@@ -95,7 +95,7 @@ export const VercelIntegrationPage = () => {
             </h1>
           </CardHeader>
           <CardContent className="h-fit rounded-b-xl border-t bg-neutral-50 bg-white p-4">
-            <p className="text-neutral-500 mb-6 mt-1 text-xs font-normal">
+            <p className="text-neutral-500 mb-6 mt-1 text-label-xsmall">
               Choose the projects to link with your organizations. This action will perform a sync of the projects with
               your Novu environments as their bridge url.
             </p>

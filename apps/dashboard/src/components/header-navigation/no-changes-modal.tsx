@@ -43,8 +43,8 @@ export function NoChangesModal({ isOpen, onClose }: NoChangesModalProps) {
         </div>
 
         <div className="">
-          <h2 className="text-label-sm text-fg-subtle">No changes to publish</h2>
-          <p className="text-fg-muted text-paragraph-xs mt-1">
+          <h2 className="text-label-medium-plus text-fg-subtle">No changes to publish</h2>
+          <p className="text-fg-muted text-paragraph-xsmall mt-1">
             You're all caught up! There are no workflows or layouts pending for publishing right now.
           </p>
         </div>

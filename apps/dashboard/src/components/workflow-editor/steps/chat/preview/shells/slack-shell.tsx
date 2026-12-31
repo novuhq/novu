@@ -35,7 +35,7 @@ function SlackPreviewFrame({ children, variant = 'default' }: SlackPreviewFrameP
             <span className="mr-1.25 rounded-xs bg-[rgba(29,28,29,0.06)] px-0.75 py-px text-[10px] font-bold leading-[12.5px] text-[#454447]">
               APP
             </span>
-            <span className="text-xs font-normal leading-[17.6px] text-[#616061]">12:45</span>
+            <span className="text-label-xsmall leading-[17.6px] text-[#616061]">12:45</span>
           </div>
           {children}
         </div>
@@ -47,7 +47,7 @@ function SlackPreviewFrame({ children, variant = 'default' }: SlackPreviewFrameP
           style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
         >
           <div className="flex w-full items-center justify-between px-2 py-1">
-            <span className="text-label-xs text-fg-disabled font-medium">Jot something down</span>
+            <span className="text-label-xsmall-plus text-fg-disabled">Jot something down</span>
             <img
               src="/images/chat-preview-send-fill.svg"
               alt=""

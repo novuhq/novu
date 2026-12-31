@@ -72,7 +72,7 @@ export function AuditLogsTable({
         <TableHeader>
           <TableRow>
             {COLUMNS.map((column) => (
-              <TableHead key={column} className="text-fg-subtle text-label-xs h-9 px-3 font-medium">
+              <TableHead key={column} className="text-fg-subtle text-label-xsmall-plus h-9 px-3 font-medium">
                 {column}
               </TableHead>
             ))}
@@ -151,8 +151,8 @@ function AuditLogRow({
     >
       <TableCell className={cn(CELL, 'whitespace-nowrap')}>
         <AuditTimeHoverCard date={occurredAt}>
-          <span className="text-paragraph-xs text-fg-subtle">{DATE_FORMAT.format(occurredAt)}</span>
-          <span className="text-fg-muted font-code text-label-xs ml-2 tracking-[-0.24px]">
+          <span className="text-paragraph-xsmall text-fg-subtle">{DATE_FORMAT.format(occurredAt)}</span>
+          <span className="text-fg-muted font-code text-label-xsmall-plus ml-2 tracking-[-0.24px]">
             {TIME_FORMAT.format(occurredAt)}
           </span>
         </AuditTimeHoverCard>
@@ -183,12 +183,12 @@ function AuditLogRow({
         {event.ip ? (
           // Gives way, like the Resource cell, down to any IPv4 address in full; a cut IPv6 address shows on hover.
           <div className="grid min-w-[108px] grid-cols-[minmax(0,max-content)] justify-start">
-            <TruncatedText className="text-fg-subtle font-code text-label-xs tracking-[-0.24px]">
+            <TruncatedText className="text-fg-subtle font-code text-label-xsmall-plus tracking-[-0.24px]">
               {event.ip}
             </TruncatedText>
           </div>
         ) : (
-          <span className="text-fg-muted text-paragraph-xs">—</span>
+          <span className="text-fg-muted text-paragraph-xsmall">—</span>
         )}
       </TableCell>
     </TableRow>

@@ -90,7 +90,7 @@ export function SSOSignIn() {
       <h2 className="mb-6 text-center text-xl font-semibold">Sign In with SSO</h2>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
-          <label htmlFor={ssoEmailId} className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor={ssoEmailId} className="mb-1 block text-label-medium-plus text-neutral-700">
             Work Email
           </label>
           <Input

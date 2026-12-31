@@ -101,7 +101,7 @@ export function AgentAccessRuleSheet({ agent, open, onOpenChange, readOnly }: Ag
     <NonModalSheet open={open} onOpenChange={close} className="w-full sm:max-w-[600px]">
       <header className="flex h-12 w-full shrink-0 items-center gap-2.5 border-b py-4 pl-3 pr-12">
         <RiShieldUserLine className="size-4" />
-        <SheetTitle className="text-sm font-medium">{SUBSCRIBER_ACCESS_MODE_SETTING_LABEL}</SheetTitle>
+        <SheetTitle className="text-label-medium-plus font-medium">{SUBSCRIBER_ACCESS_MODE_SETTING_LABEL}</SheetTitle>
       </header>
       <VisuallyHidden>
         <SheetDescription>{SUBSCRIBER_ACCESS_MODES.rule.description}</SheetDescription>

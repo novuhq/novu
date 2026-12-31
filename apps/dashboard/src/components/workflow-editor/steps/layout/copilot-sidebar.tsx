@@ -151,7 +151,7 @@ function TabbedExpandedPanel({
           <TabsTrigger value="copilot" size="xs" variant="regular">
             <span className="flex items-center gap-1">
               <BroomSparkle className="size-3" />
-              <span className="text-label-sm">Novu Copilot</span>
+              <span className="text-label-medium-plus">Novu Copilot</span>
               <Badge variant="lighter" color="gray" className="ml-1">
                 BETA
               </Badge>
@@ -160,7 +160,7 @@ function TabbedExpandedPanel({
           <TabsTrigger value="preview" size="xs" variant="regular">
             <span className="flex items-center gap-1">
               <RiCodeBlock className="size-3" />
-              <span className="text-label-sm">Preview sandbox</span>
+              <span className="text-label-medium-plus">Preview sandbox</span>
             </span>
           </TabsTrigger>
         </TabsList>
@@ -203,7 +203,7 @@ function CopilotOnlyExpandedPanel({
             <BroomSparkle className="size-3" isAnimating={isGenerating} />
           </div>
           <span
-            className="text-label-sm font-medium"
+            className="text-label-medium-plus"
             style={{
               background: 'linear-gradient(90deg, #939292 0%, #646464 100%)',
               WebkitBackgroundClip: 'text',

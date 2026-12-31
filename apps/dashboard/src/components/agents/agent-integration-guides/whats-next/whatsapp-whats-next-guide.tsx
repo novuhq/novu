@@ -56,7 +56,7 @@ function RecapToggleRow({ count, isExpanded, onToggle }: { count: number; isExpa
         onClick={onToggle}
         className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 self-start transition-colors"
       >
-        <span className="text-label-xs font-medium">
+        <span className="text-label-xsmall-plus">
           {isExpanded ? 'Hide instructions' : `Show all ${count} instructions`}
         </span>
         <RiExpandUpDownLine className="size-4" />
@@ -87,7 +87,7 @@ function ProductionReadyFooter({ ready }: { ready: boolean }) {
 
   return (
     <div className="py-4 pl-8">
-      <p className="text-fg-muted text-label-xs font-medium leading-4">{message}</p>
+      <p className="text-fg-muted text-label-xsmall-plus leading-4">{message}</p>
     </div>
   );
 }
@@ -249,7 +249,7 @@ export function WhatsAppWhatsNextGuide({ agent, integrationLink, justConnected =
             onClick={() => {
               void handleConfirmPermanentToken();
             }}
-            className="text-fg-subtle hover:text-fg-base disabled:text-fg-disabled self-start text-label-xs font-medium leading-4 transition-colors disabled:cursor-not-allowed"
+            className="text-fg-subtle hover:text-fg-base disabled:text-fg-disabled self-start text-label-xsmall-plus leading-4 transition-colors disabled:cursor-not-allowed"
           >
             I&apos;ve already set a permanent token
           </button>

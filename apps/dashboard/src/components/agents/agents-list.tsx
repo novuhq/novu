@@ -521,7 +521,7 @@ export function AgentsList() {
         </div>
 
         {listQuery.isError ? (
-          <div className="text-error-base text-label-sm">Could not load agents. Try again later.</div>
+          <div className="text-error-base text-label-medium-plus">Could not load agents. Try again later.</div>
         ) : null}
 
         {showNoResults ? (

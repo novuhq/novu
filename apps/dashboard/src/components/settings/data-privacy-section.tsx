@@ -130,12 +130,12 @@ function SettingRow({
     <div className={cn('flex items-start gap-4 px-4 py-3.5', className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-1">
-          <label htmlFor={switchId} className="text-label-sm text-fg-base">
+          <label htmlFor={switchId} className="text-label-medium-plus text-fg-base">
             {title}
           </label>
           {info}
         </span>
-        <span className="text-paragraph-xs text-fg-subtle leading-[1.4]">{description}</span>
+        <span className="text-paragraph-xsmall text-fg-subtle leading-[1.4]">{description}</span>
       </div>
       <div className="flex h-5 shrink-0 items-center">
         <OwnersAndAdminsOnly>
@@ -184,7 +184,7 @@ function HideOptionRow({
       </OwnersAndAdminsOnly>
       <label htmlFor={checkboxId} className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className={cn(DATA_PRIVACY_LABEL_13, 'text-fg-base')}>{title}</span>
-        <span className="text-paragraph-xs text-fg-subtle leading-[1.6]">{description}</span>
+        <span className="text-paragraph-xsmall text-fg-subtle leading-[1.6]">{description}</span>
       </label>
       {children}
     </div>
@@ -247,8 +247,10 @@ function HideOptions({
                 className="rounded-6 hover:bg-subtle focus:bg-subtle data-[state=checked]:bg-subtle px-2.5 py-2 [&>span:first-child]:hidden"
               >
                 <span className="flex flex-col gap-0.5">
-                  <span className="text-label-xs text-fg-base">{PAYLOAD_FIELDS_OPTIONS[value].label}</span>
-                  <span className="text-paragraph-xs text-fg-subtle">{PAYLOAD_FIELDS_OPTIONS[value].description}</span>
+                  <span className="text-label-xsmall-plus text-fg-base">{PAYLOAD_FIELDS_OPTIONS[value].label}</span>
+                  <span className="text-paragraph-xsmall text-fg-subtle">
+                    {PAYLOAD_FIELDS_OPTIONS[value].description}
+                  </span>
                 </span>
               </SelectItem>
             ))}
@@ -461,13 +463,13 @@ export function DataPrivacySection() {
     <div id={DATA_PRIVACY_SETTINGS_ANCHOR} ref={sectionRef} className="scroll-mt-4">
       <div className="border-neutral-0 bg-subtle flex flex-col gap-0.5 rounded-[10px] border p-1">
         <div className="flex items-center gap-2 px-1 py-1">
-          <span className="font-code text-code-xs text-fg-subtle uppercase">Data privacy</span>
+          <span className="font-code text-code-label-xsmall-plus text-fg-subtle uppercase">Data privacy</span>
           <Badge color="purple" variant="lighter" size="md" className="rounded-md pr-1.5">
             <BadgeIcon as={RiTerminalFill} />
             Production
           </Badge>
           {gate.state === 'open' && (
-            <LinkButtonRoot asChild variant="black" size="sm" className="text-label-xs ml-auto gap-0.5">
+            <LinkButtonRoot asChild variant="black" size="sm" className="text-label-xsmall-plus ml-auto gap-0.5">
               <a href={DATA_PRIVACY_DOCS_URL} target="_blank" rel="noopener noreferrer">
                 Learn more
                 <RiArrowRightUpLine className="text-fg-subtle size-3 shrink-0 opacity-75" />

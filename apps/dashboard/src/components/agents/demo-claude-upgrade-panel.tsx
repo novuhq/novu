@@ -274,10 +274,10 @@ export function DemoClaudeUpgradePanel({ agent, open, onOpenChange }: DemoClaude
         <div className="bg-subtle flex flex-col gap-3 p-4">
           <div className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <DialogTitle className="text-fg-base text-[16px] font-medium leading-6 tracking-[-0.176px]">
+              <DialogTitle className="text-fg-base text-label-large-plus font-medium leading-6 tracking-[-0.176px]">
                 Migrate agent to your Anthropic account
               </DialogTitle>
-              <DialogDescription className="text-fg-muted text-label-xs leading-4">
+              <DialogDescription className="text-fg-muted text-label-xsmall-plus leading-4">
                 Novu will replace this agent and create a new agent in your account and route future messages to it.{' '}
                 <a
                   href={AGENTS_DOCS_OVERVIEW_URL}
@@ -302,7 +302,7 @@ export function DemoClaudeUpgradePanel({ agent, open, onOpenChange }: DemoClaude
 
         <div className="bg-base flex max-h-[70vh] flex-col gap-5 overflow-y-auto p-4 min-h-[200px]">
           <div className="flex flex-col gap-2">
-            <span className="text-fg-base text-label-xs font-medium">Anthropic integration</span>
+            <span className="text-fg-base text-label-xsmall-plus">Anthropic integration</span>
             {isLoadingIntegrations ? <Skeleton className="h-8 w-full rounded-md" /> : null}
 
             {!isLoadingIntegrations && ANTHROPIC_CONNECTOR ? (

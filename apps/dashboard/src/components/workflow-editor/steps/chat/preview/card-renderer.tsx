@@ -19,7 +19,7 @@ import { renderInlineMarkdown } from './inline-markdown';
 const TEXT_TYPOGRAPHY_CLASSES: Record<NonNullable<CardElementTextElement['style']>, string> = {
   plain: 'text-[15px] font-normal leading-[22px] text-[#1d1c1d]',
   bold: 'text-[15px] font-bold leading-[22px] text-[#1d1c1d]',
-  muted: 'text-[13px] font-normal leading-[18px] text-[#616061]',
+  muted: 'text-label-small leading-[18px] text-[#616061]',
 };
 
 const BUTTON_STYLE_CLASSES: Record<NonNullable<CardElementLinkButtonElement['style']>, string> = {
@@ -200,7 +200,7 @@ export const CardRenderer = ({ card, className }: { card: CardElement; className
   return (
     <div className={cn('flex w-full flex-col', className)}>
       {card.title && <p className="leading-5.5 m-0 mb-1 text-[15px] font-black text-[#1d1c1d]">{card.title}</p>}
-      {card.subtitle && <p className="leading-4.5 m-0 my-1 text-[13px] font-normal text-[#616061]">{card.subtitle}</p>}
+      {card.subtitle && <p className="leading-4.5 m-0 my-1 text-label-small text-[#616061]">{card.subtitle}</p>}
       {card.imageUrl && <MessageImage src={card.imageUrl} alt={card.title ?? ''} />}
       {card.children.map((child, index) => (
         <MessageChild key={index} child={child} />

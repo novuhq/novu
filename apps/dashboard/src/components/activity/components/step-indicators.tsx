@@ -77,7 +77,7 @@ export function StepIndicators({ jobs, size = 'md' }: StepIndicatorsProps) {
           {hasRemainingJobs && (
             <div
               className={cn(
-                '-ml-2 flex items-center justify-center rounded-full px-1 text-xs font-medium',
+                '-ml-2 flex items-center justify-center rounded-full px-1 text-label-xsmall-plus',
                 remainingSizeClasses[size],
                 STATUS_STYLES[remainingJobsStatus]
               )}

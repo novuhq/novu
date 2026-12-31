@@ -29,7 +29,7 @@ export function ExistingAgentFields({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-px">
-          <label htmlFor={agentIdInputId} className="text-fg-base text-label-xs font-medium">
+          <label htmlFor={agentIdInputId} className="text-fg-base text-label-xsmall-plus">
             Claude Agent ID
           </label>
           <Tooltip>
@@ -45,7 +45,7 @@ export function ExistingAgentFields({
               href={CLAUDE_AGENT_ID_HREF}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xs font-medium"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xsmall-plus"
             >
               Get Agent ID
               <RiArrowRightUpLine className="size-3.5" aria-hidden />
@@ -65,7 +65,7 @@ export function ExistingAgentFields({
           aria-describedby={errors.externalAgentId ? `${agentIdInputId}-error` : undefined}
         />
         {errors.externalAgentId ? (
-          <p id={`${agentIdInputId}-error`} className="text-error-base text-label-xs" role="alert">
+          <p id={`${agentIdInputId}-error`} className="text-error-base text-label-xsmall-plus" role="alert">
             {errors.externalAgentId}
           </p>
         ) : null}
@@ -73,7 +73,7 @@ export function ExistingAgentFields({
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-px">
-          <label htmlFor={environmentIdInputId} className="text-fg-base text-label-xs font-medium">
+          <label htmlFor={environmentIdInputId} className="text-fg-base text-label-xsmall-plus">
             Claude Environment ID <span className="text-fg-muted">(Optional)</span>
           </label>
           <Tooltip>
@@ -89,7 +89,7 @@ export function ExistingAgentFields({
               href={CLAUDE_ENVIRONMENT_ID_HREF}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xs font-medium"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xsmall-plus"
             >
               Get Environment ID
               <RiArrowRightUpLine className="size-3.5" aria-hidden />
@@ -109,7 +109,7 @@ export function ExistingAgentFields({
           aria-describedby={errors.externalEnvironmentId ? `${environmentIdInputId}-error` : undefined}
         />
         {errors.externalEnvironmentId ? (
-          <p id={`${environmentIdInputId}-error`} className="text-error-base text-label-xs" role="alert">
+          <p id={`${environmentIdInputId}-error`} className="text-error-base text-label-xsmall-plus" role="alert">
             {errors.externalEnvironmentId}
           </p>
         ) : null}

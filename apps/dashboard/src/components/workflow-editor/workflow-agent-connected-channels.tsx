@@ -81,7 +81,7 @@ export function WorkflowAgentConnectedChannels({ agentIdentifier }: WorkflowAgen
 
   if (!agentIdentifier) {
     return (
-      <p className="text-fg-muted px-3 py-4 text-label-xs leading-4">
+      <p className="text-fg-muted px-3 py-4 text-label-xsmall-plus leading-4">
         Select an agent to preview its connected channels.
       </p>
     );
@@ -99,21 +99,25 @@ export function WorkflowAgentConnectedChannels({ agentIdentifier }: WorkflowAgen
 
   if (integrationsQuery.isError) {
     return (
-      <p className="text-error-base px-3 py-4 text-label-xs leading-4">
+      <p className="text-error-base px-3 py-4 text-label-xsmall-plus leading-4">
         Could not load connected channels for this agent.
       </p>
     );
   }
 
   if (grouped.length === 0) {
-    return <p className="text-fg-muted px-3 py-4 text-label-xs leading-4">This agent has no connected channels yet.</p>;
+    return (
+      <p className="text-fg-muted px-3 py-4 text-label-xsmall-plus leading-4">
+        This agent has no connected channels yet.
+      </p>
+    );
   }
 
   return (
     <div className="flex flex-col gap-4 px-3 py-4">
       {grouped.map(({ channel, items }) => (
         <div key={channel} className="flex flex-col gap-3">
-          <p className="text-fg-muted text-label-xs font-medium leading-4">{CHANNEL_TYPE_TO_STRING[channel]}</p>
+          <p className="text-fg-muted text-label-xsmall-plus leading-4">{CHANNEL_TYPE_TO_STRING[channel]}</p>
           {items.map((link) => {
             const integration = link.integration;
             const providerMeta = novuProviders.find((provider) => provider.id === integration.providerId);
@@ -131,16 +135,14 @@ export function WorkflowAgentConnectedChannels({ agentIdentifier }: WorkflowAgen
                     providerDisplayName={channelDisplayName}
                     className="size-4 shrink-0"
                   />
-                  <span className="text-fg-subtle text-label-xs truncate font-medium leading-4">
-                    {channelDisplayName}
-                  </span>
+                  <span className="text-fg-subtle text-label-xsmall-plus truncate leading-4">{channelDisplayName}</span>
                 </div>
                 {isConnected ? (
-                  <span className="text-fg-muted font-code max-w-[150px] truncate text-label-xs tracking-tight">
+                  <span className="text-fg-muted font-code max-w-[150px] truncate text-label-xsmall-plus tracking-tight">
                     {getIntegrationSecondaryLabel(link)}
                   </span>
                 ) : (
-                  <span className="text-warning-base flex shrink-0 items-center gap-0.5 text-label-2xs font-medium">
+                  <span className="text-warning-base flex shrink-0 items-center gap-0.5 text-[10px] leading-3.5 font-medium">
                     <RiErrorWarningFill className="size-3" />
                     Not set up
                   </span>

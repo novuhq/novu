@@ -751,17 +751,29 @@ export function IntegrationSettings({
 
   const replaceCredentialsAction = !canReplaceCredentials ? undefined : isReplacingCredentials ? (
     <>
-      <LinkButton type="button" variant="gray" size="sm" className="text-label-xs" onClick={cancelReplacingCredentials}>
+      <LinkButton
+        type="button"
+        variant="gray"
+        size="sm"
+        className="text-label-xsmall-plus"
+        onClick={cancelReplacingCredentials}
+      >
         Cancel
       </LinkButton>
       {canVerifyCredentials &&
         (isCheckingCredentials ? (
-          <output className="text-label-xs text-fg-disabled inline-flex items-center gap-1">
+          <output className="text-label-xsmall-plus text-fg-disabled inline-flex items-center gap-1">
             <VerifyingIndicator />
             {isSavingVerifiedCredentials ? 'Saving…' : 'Verifying…'}
           </output>
         ) : (
-          <LinkButton type="button" variant="black" size="sm" className="text-label-xs" onClick={onVerifyCredentials}>
+          <LinkButton
+            type="button"
+            variant="black"
+            size="sm"
+            className="text-label-xsmall-plus"
+            onClick={onVerifyCredentials}
+          >
             Verify
           </LinkButton>
         ))}
@@ -771,7 +783,7 @@ export function IntegrationSettings({
       type="button"
       variant="black"
       size="sm"
-      className="text-label-xs"
+      className="text-label-xsmall-plus"
       leadingIcon={RiRefreshLine}
       onClick={startReplacingCredentials}
     >

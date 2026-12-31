@@ -103,7 +103,11 @@ function OverrideSourceItem({
   const isInvalid = !!invalidSourcePaths?.has(getOverridePath(source));
   const canSelectDirectly = !supportsOverrides || option.hasOverride;
   const isDimmed = supportsOverrides && !option.hasOverride;
-  const detailNode = detail ? <span className="text-code-2xs text-fg-muted shrink-0 truncate">{detail}</span> : null;
+  const detailNode = detail ? (
+    <span className="text-[10px] leading-[15px] tracking-[-0.0125em] font-normal font-code text-fg-muted shrink-0 truncate">
+      {detail}
+    </span>
+  ) : null;
 
   return (
     <CommandItem
@@ -113,7 +117,9 @@ function OverrideSourceItem({
       onSelect={() => onPick(source, canSelectDirectly)}
     >
       {icon}
-      <span className={cn('text-label-xs truncate', isDimmed ? dimmedLabelClassName : 'text-fg-base')}>{label}</span>
+      <span className={cn('text-label-xsmall-plus truncate', isDimmed ? dimmedLabelClassName : 'text-fg-base')}>
+        {label}
+      </span>
       {!isDetailTrailing && detailNode}
       {isInvalid && <RiErrorWarningFill className="text-error-base size-3 shrink-0" />}
       {!option.isConnected && option.hasOverride && (
@@ -125,7 +131,7 @@ function OverrideSourceItem({
       {canAddOverrides && !option.hasOverride && (
         <span
           aria-hidden
-          className="border-base bg-base text-label-2xs text-fg-subtle hidden shrink-0 items-center gap-0.5 rounded border py-px pl-1 pr-1.5 group-data-[selected=true]:inline-flex"
+          className="border-base bg-base text-[10px] leading-3.5 font-medium text-fg-subtle hidden shrink-0 items-center gap-0.5 rounded border py-px pl-1 pr-1.5 group-data-[selected=true]:inline-flex"
         >
           <RiAddLine className="size-3" />
           Override
@@ -184,9 +190,9 @@ function ContentSourceTriggerLabel({
   if (selectedSource === DEFAULT_CONTENT_SOURCE) {
     return (
       <>
-        <span className="text-label-xs text-fg-subtle truncate">{DEFAULT_CONTENT_LABEL}</span>
+        <span className="text-label-xsmall-plus text-fg-subtle truncate">{DEFAULT_CONTENT_LABEL}</span>
         {overrideCount > 0 && (
-          <span className="border-base bg-base text-label-2xs text-fg-subtle shrink-0 rounded border px-1.5 py-0.5">
+          <span className="border-base bg-base text-[10px] leading-3.5 font-medium text-fg-subtle shrink-0 rounded border px-1.5 py-0.5">
             {overrideCount === 1 ? '1 override' : `${overrideCount} overrides`}
           </span>
         )}
@@ -201,12 +207,12 @@ function ContentSourceTriggerLabel({
       <ProviderIcon providerId={selectedSource.providerId} providerDisplayName={providerName} className="size-3.5" />
       {isGrouped ? (
         <>
-          <span className="text-label-xs text-fg-muted truncate">{providerName}</span>
+          <span className="text-label-xsmall-plus text-fg-muted truncate">{providerName}</span>
           <RiArrowRightSLine className="text-fg-muted size-3 shrink-0" />
-          <span className="text-label-xs text-fg-base truncate">{ownerLabel}</span>
+          <span className="text-label-xsmall-plus text-fg-base truncate">{ownerLabel}</span>
         </>
       ) : (
-        <span className="text-label-xs text-fg-base truncate">{providerName}</span>
+        <span className="text-label-xsmall-plus text-fg-base truncate">{providerName}</span>
       )}
       {hasError && <RiErrorWarningFill className="text-error-base size-3 shrink-0" />}
     </>
@@ -300,7 +306,7 @@ export function ContentSourceSelector({
                 value={query}
                 onValueChange={setQuery}
                 placeholder="Search integrations"
-                className="text-paragraph-xs text-fg-base placeholder:text-fg-muted w-full bg-transparent outline-none"
+                className="text-paragraph-xsmall text-fg-base placeholder:text-fg-muted w-full bg-transparent outline-none"
               />
             </div>
           )}
@@ -311,7 +317,7 @@ export function ContentSourceSelector({
                 className={cn(MENU_ROW_CLASS, 'pl-1')}
                 onSelect={() => select(DEFAULT_CONTENT_SOURCE)}
               >
-                <span className="text-label-xs text-fg-base flex-1">{DEFAULT_CONTENT_LABEL}</span>
+                <span className="text-label-xsmall-plus text-fg-base flex-1">{DEFAULT_CONTENT_LABEL}</span>
                 {selectedSource === DEFAULT_CONTENT_SOURCE && (
                   <RiCheckLine className="text-fg-subtle size-3.5 shrink-0" />
                 )}
@@ -321,11 +327,11 @@ export function ContentSourceSelector({
             {providers.length > 0 && (
               <>
                 {!isFiltering && SEPARATOR}
-                <div className="text-subheading-2xs text-fg-muted pb-0.5 pl-1.5 pt-1 uppercase">
+                <div className="text-label-2xsmall-plus text-fg-muted pb-0.5 pl-1.5 pt-1 uppercase">
                   {supportsOverrides ? 'Overrides' : 'Providers'}
                 </div>
                 {visibleProviders.length === 0 && (
-                  <div className="text-paragraph-xs text-fg-muted px-1.5 py-2">No integrations match "{query}"</div>
+                  <div className="text-paragraph-xsmall text-fg-muted px-1.5 py-2">No integrations match "{query}"</div>
                 )}
                 {visibleProviders.map(({ provider, showAllIntegrationsRow }) => {
                   const icon = (
@@ -357,11 +363,11 @@ export function ContentSourceSelector({
                     <Fragment key={provider.providerId}>
                       <div className="flex min-h-7 items-center gap-1.5 px-1.5 py-1">
                         {icon}
-                        <span className="text-label-xs text-fg-base min-w-0 flex-1 truncate">
+                        <span className="text-label-xsmall-plus text-fg-base min-w-0 flex-1 truncate">
                           {provider.displayName}
                         </span>
                         {showNoSchemaBadge && <NoSchemaBadge />}
-                        <span className="text-paragraph-xs text-fg-muted shrink-0">
+                        <span className="text-paragraph-xsmall text-fg-muted shrink-0">
                           {provider.integrations.length === 1
                             ? '1 integration'
                             : `${provider.integrations.length} integrations`}
@@ -409,7 +415,7 @@ export function ContentSourceSelector({
                 handleOpenChange(false);
               }}
             >
-              <span className="text-label-xs text-fg-subtle flex-1">Manage integrations</span>
+              <span className="text-label-xsmall-plus text-fg-subtle flex-1">Manage integrations</span>
               <RiExternalLinkLine className="text-fg-muted size-3 shrink-0" />
             </CommandItem>
           </CommandList>

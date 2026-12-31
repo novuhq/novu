@@ -268,9 +268,9 @@ function ChangeGroupHeaderRow({
 
       <Icon className="size-3.5 shrink-0 text-fg-subtle" />
 
-      <span className="shrink-0 text-[13px] font-medium leading-5 text-fg-base">{group.label}</span>
+      <span className="shrink-0 text-label-small-plus leading-5 text-fg-base">{group.label}</span>
 
-      <span className="shrink-0 text-[13px] font-medium leading-5 text-fg-muted">
+      <span className="shrink-0 text-label-small-plus leading-5 text-fg-muted">
         {selectedCount} of {total}
       </span>
 
@@ -348,7 +348,7 @@ function groupIcon(resourceType: string): IconType {
 function RequiredByList({ resources, onFocus }: { resources: RequiredByResource[]; onFocus: (id: string) => void }) {
   if (resources.length === 0) {
     return (
-      <p className="px-1.5 py-1 text-label-xs text-fg-subtle">
+      <p className="px-1.5 py-1 text-label-xsmall-plus text-fg-subtle">
         This stays selected because another selected change needs it.
       </p>
     );
@@ -356,7 +356,7 @@ function RequiredByList({ resources, onFocus }: { resources: RequiredByResource[
 
   return (
     <div className="flex flex-col">
-      <p className="px-1.5 pb-0.5 pt-1 text-label-xs text-fg-muted">Required by</p>
+      <p className="px-1.5 pb-0.5 pt-1 text-label-xsmall-plus text-fg-muted">Required by</p>
       <div className="flex max-h-36 flex-col overflow-y-auto">
         {resources.map((resource) => {
           const Icon = groupIcon(resource.resourceType);
@@ -453,7 +453,7 @@ function ResourceTreeRow({
 
       <span
         className={cn(
-          'min-w-0 flex-1 truncate text-[13px] font-medium leading-5',
+          'min-w-0 flex-1 truncate text-label-small-plus leading-5',
           selected ? 'text-fg-base' : 'text-fg-muted'
         )}
       >

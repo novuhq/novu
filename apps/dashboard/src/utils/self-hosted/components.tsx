@@ -65,7 +65,7 @@ export function SignIn() {
       <h2 className="mb-6 text-center text-xl font-semibold">Sign In</h2>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
-          <label htmlFor="email" className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor="email" className="mb-1 block text-label-medium-plus text-neutral-700">
             Email
           </label>
           <Input
@@ -79,7 +79,7 @@ export function SignIn() {
           />
         </div>
         <div>
-          <label htmlFor="password" className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor="password" className="mb-1 block text-label-medium-plus text-neutral-700">
             Password
           </label>
           <Input
@@ -224,7 +224,7 @@ export function SignUp() {
       <h2 className="mb-6 text-center text-xl font-semibold">Create Account</h2>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="firstName" className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor="firstName" className="mb-1 block text-label-medium-plus text-neutral-700">
             First Name <span className="text-red-600">*</span>
           </label>
           <Input
@@ -238,7 +238,7 @@ export function SignUp() {
           />
         </div>
         <div>
-          <label htmlFor="lastName" className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor="lastName" className="mb-1 block text-label-medium-plus text-neutral-700">
             Last Name
           </label>
           <Input
@@ -251,7 +251,7 @@ export function SignUp() {
           />
         </div>
         <div>
-          <label htmlFor="email" className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor="email" className="mb-1 block text-label-medium-plus text-neutral-700">
             Email <span className="text-red-600">*</span>
           </label>
           <Input
@@ -265,7 +265,7 @@ export function SignUp() {
           />
         </div>
         <div>
-          <label htmlFor="password" className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor="password" className="mb-1 block text-label-medium-plus text-neutral-700">
             Password <span className="text-red-600">*</span>
           </label>
           <Input
@@ -287,7 +287,7 @@ export function SignUp() {
           </p>
         </div>
         <div>
-          <label htmlFor="organizationName" className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor="organizationName" className="mb-1 block text-label-medium-plus text-neutral-700">
             Organization Name <span className="text-red-600">*</span>
           </label>
           <Input

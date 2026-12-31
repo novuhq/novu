@@ -79,7 +79,7 @@ export function OrganizationList() {
       {isCreateFormOpen && (
         <form onSubmit={handleCreateOrganization} className="space-y-3 rounded border-neutral-200 p-4">
           <div>
-            <label htmlFor="orgName" className="mb-1 block text-sm font-medium">
+            <label htmlFor="orgName" className="mb-1 block text-label-medium-plus">
               Organization Name
             </label>
             <Input

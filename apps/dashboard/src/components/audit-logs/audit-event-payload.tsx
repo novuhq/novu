@@ -36,7 +36,7 @@ export function AuditEventPayload({ payload }: { payload: string }) {
 
 function PayloadLines({ lines }: { lines: PayloadLine[] }) {
   return (
-    <div className="font-code text-label-xs tracking-[-0.24px]">
+    <div className="font-code text-label-xsmall-plus tracking-[-0.24px]">
       {lines.map((line) => (
         <div key={line.number} className="relative flex gap-3 px-3">
           {line.isChange && (

@@ -46,8 +46,8 @@ export function WorkflowCard({
         </div>
 
         <div className="mt-4">
-          <h3 className="text-label-sm text-fg-base mb-1 truncate">{name}</h3>
-          <p className="text-paragraph-xs text-fg-subtle truncate">{description}</p>
+          <h3 className="text-label-medium-plus text-fg-base mb-1 truncate">{name}</h3>
+          <p className="text-paragraph-xsmall text-fg-subtle truncate">{description}</p>
         </div>
       </CardContent>
     </Card>

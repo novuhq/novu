@@ -37,8 +37,8 @@ export function ConnectionSuccessFooter({
           <CompletedStepIndicator />
         </span>
         <div className="flex flex-col gap-0.5">
-          <p className="text-fg-base text-label-sm font-medium leading-5">{title}</p>
-          <p className="text-fg-muted text-label-xs leading-4">{description}</p>
+          <p className="text-fg-base text-label-medium-plus leading-5">{title}</p>
+          <p className="text-fg-muted text-label-xsmall-plus leading-4">{description}</p>
         </div>
       </div>
       <Button

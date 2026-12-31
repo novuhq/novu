@@ -219,18 +219,18 @@ function PublishModalHeader({ environment }: { environment: IEnvironment }) {
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 items-center gap-2">
           <DialogTitle className="sr-only">Publish changes to {environment?.name}</DialogTitle>
-          <h2 className="shrink-0 text-label-md text-fg-base">Publish changes to</h2>
+          <h2 className="shrink-0 text-label-large-plus text-fg-base">Publish changes to</h2>
           {environment?.name && (
             <span className="inline-flex min-w-0 max-w-[200px] items-center gap-1.5 rounded bg-feature-lighter py-0.5 pl-0.5 pr-1">
               <span className="flex size-4 shrink-0 items-center justify-center rounded-sm bg-feature-lighter p-[3px] text-feature-base">
                 <RiTerminalFill className="size-2.5" />
               </span>
-              <span className="truncate text-label-xs text-feature-base">{environment.name}</span>
+              <span className="truncate text-label-xsmall-plus text-feature-base">{environment.name}</span>
             </span>
           )}
         </div>
         <DialogDescription className="sr-only">{description}</DialogDescription>
-        <p className="text-paragraph-xs text-fg-muted">{description}</p>
+        <p className="text-paragraph-xsmall text-fg-muted">{description}</p>
       </div>
 
       <DialogClose asChild>

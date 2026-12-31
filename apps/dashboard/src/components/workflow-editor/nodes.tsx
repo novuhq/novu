@@ -640,7 +640,7 @@ export const AddNode = (props: NodeProps<NodeType>) => {
         }}
       >
         <RiInsertRowTop className="size-3.5 text-fg-muted" />
-        <span className="text-label-xs text-fg-muted">Drop here</span>
+        <span className="text-label-xsmall-plus text-fg-muted">Drop here</span>
       </div>
       {!isIntersecting && !isReadOnly && (
         <AddStepMenu visible className="-mt-1" onMenuItemClick={(selection) => addNode(data.index, selection)} />

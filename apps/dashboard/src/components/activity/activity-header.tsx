@@ -116,7 +116,7 @@ export const ActivityHeader = ({
     >
       <div className="flex items-center gap-1.5">
         <RiRouteFill className="h-3 w-3" />
-        <span className="text-fg-base text-sm font-medium">Workflow run</span>
+        <span className="text-fg-base text-label-medium-plus">Workflow run</span>
       </div>
 
       <div className="flex items-center gap-1.5">

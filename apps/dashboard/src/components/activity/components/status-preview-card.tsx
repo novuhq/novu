@@ -94,7 +94,7 @@ export function StatusPreviewCard({ jobs }: StatusPreviewCardProps) {
                 <div className="min-w-0 flex-1 space-y-1">
                   {/* Step Name and Status */}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-fg-base text-sm font-medium leading-tight">
+                    <span className="text-fg-base text-label-medium-plus leading-tight">
                       {STEP_TYPE_LABELS[job.type!] || job.type}
                     </span>
                     {job.createdAt && (

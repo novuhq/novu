@@ -19,8 +19,8 @@ export function WorkflowAgentAssignmentEmptyState() {
       <img src={EMPTY_STATE_ILLUSTRATION} alt="" width={246} height={104} className="h-[104px] w-[246px] shrink-0" />
 
       <div className="flex max-w-[400px] flex-col items-center gap-1 text-center">
-        <p className="text-fg-subtle text-label-xs">Setup agent to handle replies</p>
-        <p className="text-fg-muted text-label-xs leading-4">
+        <p className="text-fg-subtle text-label-xsmall-plus">Setup agent to handle replies</p>
+        <p className="text-fg-muted text-label-xsmall-plus leading-4">
           Once an agent is added to Novu, its channels
           <br />
           and reply-to address show up here.
@@ -43,7 +43,7 @@ export function WorkflowAgentAssignmentEmptyState() {
           href={AGENTS_DOCS_HOME_URL}
           target="_blank"
           rel="noreferrer noopener"
-          className="text-fg-subtle text-label-xs hover:text-fg-base flex items-center gap-1 py-1.5 underline transition-colors"
+          className="text-fg-subtle text-label-xsmall-plus hover:text-fg-base flex items-center gap-1 py-1.5 underline transition-colors"
         >
           <RiBookMarkedLine className="size-4 shrink-0" aria-hidden />
           Learn more

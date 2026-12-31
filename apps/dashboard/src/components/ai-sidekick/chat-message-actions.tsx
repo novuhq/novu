@@ -28,7 +28,9 @@ export function ChatMessageActions({
         transition={{ duration: 0.2 }}
         className="flex flex-col items-start gap-1.5 py-1.5"
       >
-        <span className="text-label-xs text-fg-muted">Suggestions are ready. You can discard them if needed.</span>
+        <span className="text-label-xsmall-plus text-fg-muted">
+          Suggestions are ready. You can discard them if needed.
+        </span>
         <div className="flex items-center gap-1">
           <Button
             variant="secondary"

@@ -7,8 +7,8 @@ export function WelcomeHeading({ subtitle = "Let's get this setup." }: { subtitl
 
   return (
     <div className="flex items-center px-2 py-2">
-      <h1 className="text-fg-base text-label-lg text-nowrap leading-6">{title}</h1>
-      <span className="text-fg-muted text-label-lg ml-1 text-nowrap font-normal">{subtitle}</span>
+      <h1 className="text-fg-base text-label-xlarge-plus text-nowrap leading-6">{title}</h1>
+      <span className="text-fg-muted text-label-xlarge ml-1 text-nowrap">{subtitle}</span>
     </div>
   );
 }

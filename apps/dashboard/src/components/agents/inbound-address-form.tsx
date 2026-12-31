@@ -89,7 +89,7 @@ export function InboundAddressForm({
           <input
             type="text"
             aria-label="Inbound email local part"
-            className="text-fg-subtle text-label-xs h-full w-[120px] bg-transparent px-2 font-medium outline-none"
+            className="text-fg-subtle text-label-xsmall-plus h-full w-[120px] bg-transparent px-2 outline-none"
             placeholder="agent"
             value={localPart}
             disabled={isDisabled}
@@ -99,7 +99,7 @@ export function InboundAddressForm({
             }}
           />
         </div>
-        <span className="text-fg-muted text-label-xs font-medium">@</span>
+        <span className="text-fg-muted text-label-xsmall-plus">@</span>
         <Popover open={domainOpen} onOpenChange={setDomainOpen}>
           <PopoverTrigger asChild>
             <button
@@ -112,9 +112,9 @@ export function InboundAddressForm({
               )}
             >
               {domainName ? (
-                <span className="text-fg-subtle text-label-xs font-medium leading-4">{domainName}</span>
+                <span className="text-fg-subtle text-label-xsmall-plus leading-4">{domainName}</span>
               ) : (
-                <span className="text-fg-muted text-label-xs font-medium leading-4">Select domain...</span>
+                <span className="text-fg-muted text-label-xsmall-plus leading-4">Select domain...</span>
               )}
               <RiExpandUpDownLine className="text-fg-muted size-3 shrink-0" />
             </button>
@@ -127,15 +127,15 @@ export function InboundAddressForm({
                   size="xs"
                   inputRootClassName="min-w-0 flex-1 rounded-none border-none bg-transparent shadow-none divide-none before:ring-0 has-[input:focus]:shadow-none has-[input:focus]:ring-0 focus-within:shadow-none focus-within:ring-0"
                   inputWrapperClassName="h-4 min-h-4 bg-transparent px-0 py-0 hover:[&:not(&:has(input:focus))]:bg-transparent has-[input:disabled]:bg-transparent"
-                  className="text-fg-subtle text-label-xs leading-4 placeholder:text-fg-subtle h-4 min-h-4 py-0"
+                  className="text-fg-subtle text-label-xsmall-plus leading-4 placeholder:text-fg-subtle h-4 min-h-4 py-0"
                 />
                 <RiSearchLine className="text-fg-muted size-3 shrink-0" />
               </div>
               <CommandList className="max-h-[200px] p-1">
-                <CommandEmpty className="text-fg-muted text-label-xs py-4">No domains found.</CommandEmpty>
+                <CommandEmpty className="text-fg-muted text-label-xsmall-plus py-4">No domains found.</CommandEmpty>
                 <CommandGroup
                   heading="Domains"
-                  className="**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1"
+                  className="**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xsmall-plus **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1"
                 >
                   {verifiedDomains.map((d) => (
                     <CommandItem
@@ -150,7 +150,7 @@ export function InboundAddressForm({
                         d.name === domainName && 'bg-neutral-100'
                       )}
                     >
-                      <span className="text-fg-subtle text-label-xs flex-1 font-medium leading-4">{d.name}</span>
+                      <span className="text-fg-subtle text-label-xsmall-plus flex-1 leading-4">{d.name}</span>
                     </CommandItem>
                   ))}
                   <CommandItem
@@ -168,7 +168,7 @@ export function InboundAddressForm({
                     }}
                     className="flex items-center gap-2 rounded-md p-1"
                   >
-                    <span className="text-fg-subtle text-label-xs flex-1 font-medium leading-4">Add custom domain</span>
+                    <span className="text-fg-subtle text-label-xsmall-plus flex-1 leading-4">Add custom domain</span>
                     <RiAddLine className="text-fg-muted size-3 shrink-0" />
                   </CommandItem>
                 </CommandGroup>
@@ -184,11 +184,11 @@ export function InboundAddressForm({
           onClick={handleAdd}
         >
           <RiAddLine className="text-fg-muted size-3.5" />
-          <span className="text-fg-subtle text-label-xs font-medium">Add</span>
+          <span className="text-fg-subtle text-label-xsmall-plus">Add</span>
         </button>
       </div>
       {localPart.includes('+') && (
-        <p className="text-warning text-label-xs leading-4">
+        <p className="text-warning text-label-xsmall-plus leading-4">
           Avoid <code className="font-medium">+</code> in inbound addresses — it is reserved for Novu reply tokens.
         </p>
       )}

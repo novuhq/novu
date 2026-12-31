@@ -53,7 +53,7 @@ export function PayloadImportEditor({
   return (
     <div className="flex h-full flex-col">
       <div className="mb-2 flex flex-row items-center justify-between gap-2">
-        <h3 className="text-label-xs w-full">Import schema from JSON object</h3>
+        <h3 className="text-label-xsmall-plus w-full">Import schema from JSON object</h3>
         <Button variant="secondary" mode="ghost" size="2xs" leadingIcon={RiCloseLine} onClick={onBack}>
           Discard
         </Button>

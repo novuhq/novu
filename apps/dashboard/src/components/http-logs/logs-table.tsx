@@ -202,7 +202,7 @@ export function RequestsTable({ onLogClick }: RequestsTableProps) {
                     <p className="text-fg-subtle mb-2">No requests found matching your filters</p>
                     <button
                       onClick={handleClearFilters}
-                      className="text-fg-base hover:text-fg-subtle text-sm font-medium underline"
+                      className="text-fg-base hover:text-fg-subtle text-label-medium-plus underline"
                     >
                       Clear filters
                     </button>

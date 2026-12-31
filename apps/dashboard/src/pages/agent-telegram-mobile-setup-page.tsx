@@ -46,7 +46,7 @@ function LoadingCard() {
     <Card>
       <div className="flex flex-col items-center gap-3 py-6">
         <div className="border-base border-t-fg-base size-7 animate-spin rounded-full border-2" aria-label="Loading" />
-        <p className="text-fg-muted text-paragraph-xs">Checking your setup link…</p>
+        <p className="text-fg-muted text-paragraph-xsmall">Checking your setup link…</p>
       </div>
     </Card>
   );
@@ -95,21 +95,21 @@ function SetupForm({ token, agentName }: SetupFormProps) {
   return (
     <Card>
       <div className="flex flex-col gap-1">
-        <p className="text-fg-muted text-label-xs uppercase tracking-wide">Connect Telegram bot</p>
-        <h1 className="text-fg-base text-paragraph-md font-medium leading-snug">
+        <p className="text-fg-muted text-label-xsmall-plus uppercase tracking-wide">Connect Telegram bot</p>
+        <h1 className="text-fg-base text-paragraph-large-plus leading-snug">
           Finish setup for <span className="text-fg-base font-semibold">{agentName}</span>
         </h1>
-        <p className="text-fg-muted text-paragraph-xs leading-5">
+        <p className="text-fg-muted text-paragraph-xsmall leading-5">
           Agents reach you through a Telegram bot that only you control. Create it with BotFather, then paste the
           confirmation message here: we&apos;ll detect the bot token and connect the webhook automatically.
         </p>
       </div>
 
       <div className="mt-5 flex flex-col gap-2">
-        <label htmlFor="bot-message" className="text-label-xs text-fg-base font-medium">
+        <label htmlFor="bot-message" className="text-label-xsmall-plus text-fg-base">
           BotFather confirmation message
         </label>
-        <ol className="text-fg-muted text-label-xs ml-4 list-decimal space-y-1 leading-4">
+        <ol className="text-fg-muted text-label-xsmall-plus ml-4 list-decimal space-y-1 leading-4">
           <li>
             Open{' '}
             <a
@@ -146,7 +146,7 @@ function SetupForm({ token, agentName }: SetupFormProps) {
       {errorMessage && (
         <div className="border-error-base bg-error-base/5 text-error-base mt-4 flex items-start gap-2 rounded-md border p-2.5">
           <RiErrorWarningLine className="mt-0.5 size-4 shrink-0" />
-          <p className="text-paragraph-xs leading-5">{errorMessage}</p>
+          <p className="text-paragraph-xsmall leading-5">{errorMessage}</p>
         </div>
       )}
 
@@ -178,7 +178,7 @@ function ParseStatus({ draft, parsedToken, parsedUsername }: ParseStatusProps) {
 
   if (!parsedToken) {
     return (
-      <div className="text-fg-muted text-label-xs flex items-start gap-1.5 leading-4">
+      <div className="text-fg-muted text-label-xsmall-plus flex items-start gap-1.5 leading-4">
         <RiAlertLine className="text-warning-base mt-0.5 size-3.5 shrink-0" />
         <span>We couldn&apos;t find a bot token yet. Paste the entire message: it starts with &quot;Done!&quot;.</span>
       </div>
@@ -186,7 +186,7 @@ function ParseStatus({ draft, parsedToken, parsedUsername }: ParseStatusProps) {
   }
 
   return (
-    <div className="text-success-base text-label-xs flex items-start gap-1.5 leading-4">
+    <div className="text-success-base text-label-xsmall-plus flex items-start gap-1.5 leading-4">
       <RiCheckLine className="mt-0.5 size-3.5 shrink-0" />
       <span>
         Token detected
@@ -220,8 +220,8 @@ function SuccessCard({
         <div className="bg-success-base/10 text-success-base flex size-12 items-center justify-center rounded-full">
           <RiCheckLine className="size-6" />
         </div>
-        <h1 className="text-fg-base text-paragraph-md font-semibold">@{botUsername} is connected</h1>
-        <p className="text-fg-muted text-paragraph-xs leading-5">
+        <h1 className="text-fg-base text-paragraph-large font-semibold">@{botUsername} is connected</h1>
+        <p className="text-fg-muted text-paragraph-xsmall leading-5">
           Your Telegram bot is now wired up to <span className="text-fg-base font-medium">{agentName}</span>.
           {hasStartLink
             ? ' Open the link below in Telegram to link this chat and send your first test message.'
@@ -233,13 +233,13 @@ function SuccessCard({
         href={telegramUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="bg-fg-base text-fg-on-color hover:bg-fg-base/90 mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-10 px-3.5 text-label-sm transition"
+        className="bg-fg-base text-fg-on-color hover:bg-fg-base/90 mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-10 px-3.5 text-label-medium-plus transition"
       >
         <RiSendPlaneLine className="size-4" />
         {hasStartLink ? 'Connect & test' : `Open @${botUsername}`}
       </a>
 
-      <p className="text-fg-muted text-label-xs mt-3 text-center">You can safely close this tab.</p>
+      <p className="text-fg-muted text-label-xsmall-plus mt-3 text-center">You can safely close this tab.</p>
     </Card>
   );
 }
@@ -255,8 +255,8 @@ function InactiveLinkCard({ reason }: { reason: InactiveReason }) {
         <div className="bg-warning-base/10 text-warning-base flex size-12 items-center justify-center rounded-full">
           <RiTimeLine className="size-6" />
         </div>
-        <h1 className="text-fg-base text-paragraph-md font-semibold">{copy.title}</h1>
-        <p className="text-fg-muted text-paragraph-xs leading-5">{copy.description}</p>
+        <h1 className="text-fg-base text-paragraph-large font-semibold">{copy.title}</h1>
+        <p className="text-fg-muted text-paragraph-xsmall leading-5">{copy.description}</p>
       </div>
     </Card>
   );

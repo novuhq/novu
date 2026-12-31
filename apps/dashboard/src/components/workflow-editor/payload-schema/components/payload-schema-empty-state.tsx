@@ -24,11 +24,11 @@ export function PayloadSchemaEmptyState({
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-neutral-200 bg-neutral-50 bg-white p-4 text-center">
       <div className="mb-6 space-y-2">
-        <h3 className="text-fg-subtle text-label-xs">
+        <h3 className="text-fg-subtle text-label-xsmall-plus">
           {isNewSchemaScenario ? 'Schema not added yet' : 'Your schema starts here'}
         </h3>
 
-        <p className="text-fg-muted text-paragraph-xs max-w-md">
+        <p className="text-fg-muted text-paragraph-xsmall max-w-md">
           {isNewSchemaScenario ? (
             "A payload schema hasn't been defined for this workflow yet. You can create one manually or import from recent payloads."
           ) : (
@@ -56,13 +56,13 @@ export function PayloadSchemaEmptyState({
         </div>
 
         {isNewSchemaScenario && (
-          <LinkButton className="text-label-xs" underline onClick={onImportSchema} disabled={disabled}>
+          <LinkButton className="text-label-xsmall-plus" underline onClick={onImportSchema} disabled={disabled}>
             Import schema from recent payload
           </LinkButton>
         )}
 
         {!isNewSchemaScenario && (
-          <LinkButton className="text-label-xs" underline onClick={onImportFromJson} disabled={disabled}>
+          <LinkButton className="text-label-xsmall-plus" underline onClick={onImportFromJson} disabled={disabled}>
             Import from JSON object
           </LinkButton>
         )}

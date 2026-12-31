@@ -143,10 +143,10 @@ function CredentialsTestSendRow({
 
   return (
     <div className="border-base flex flex-col gap-2 border-t pt-3">
-      <p className="text-label-xs text-fg-muted">{DESCRIPTIONS[kind]?.(providerName)} Nothing is saved.</p>
+      <p className="text-label-xsmall-plus text-fg-muted">{DESCRIPTIONS[kind]?.(providerName)} Nothing is saved.</p>
       {needsPhone && (
         <div className="flex flex-col gap-1">
-          <label htmlFor={phoneInputId} className="text-label-xs text-fg-subtle">
+          <label htmlFor={phoneInputId} className="text-label-xsmall-plus text-fg-subtle">
             Your phone number
           </label>
           <InputRoot size="xs" hasError={phone.trim() !== '' && !isPhoneValid} className="max-w-60">
@@ -168,7 +168,7 @@ function CredentialsTestSendRow({
               />
             </InputWrapper>
           </InputRoot>
-          <p className="text-paragraph-xs text-fg-muted">
+          <p className="text-paragraph-xsmall text-fg-muted">
             With the country code, like +14155550123. {PHONE_NOTES[kind]}
           </p>
         </div>
@@ -191,19 +191,19 @@ function CredentialsTestSendRow({
         )}
       </div>
       {result && (
-        <p className="text-paragraph-xs text-fg-subtle flex items-start gap-1" aria-live="polite">
+        <p className="text-paragraph-xsmall text-fg-subtle flex items-start gap-1" aria-live="polite">
           <RiCheckboxCircleFill className="text-success mt-0.5 size-3.5 shrink-0" />
           {describeSent(kind, result)}
         </p>
       )}
       {result?.note && (
-        <p className="text-paragraph-xs text-fg-muted flex items-start gap-1 break-words" aria-live="polite">
+        <p className="text-paragraph-xsmall text-fg-muted flex items-start gap-1 break-words" aria-live="polite">
           <RiInformationFill className="mt-0.5 size-3.5 shrink-0" />
           <span className="min-w-0">{result.note}</span>
         </p>
       )}
       {failure && (
-        <p className="text-paragraph-xs text-error-base flex items-start gap-1 break-words" role="alert">
+        <p className="text-paragraph-xsmall text-error-base flex items-start gap-1 break-words" role="alert">
           <RiErrorWarningFill className="mt-0.5 size-3.5 shrink-0" />
           <span className="min-w-0">{failure}</span>
         </p>

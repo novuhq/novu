@@ -72,7 +72,7 @@ function HiddenCredentialCard({ provider, count, children }: HiddenCredentialCar
             providerDisplayName={provider.displayName}
             className="size-5 shrink-0"
           />
-          <span className="text-label-xs text-fg-base truncate font-medium">{provider.displayName}</span>
+          <span className="text-label-xsmall-plus text-fg-base truncate">{provider.displayName}</span>
           {count !== undefined && (
             <Badge variant="lighter" color="gray" size="sm" className="ml-auto shrink-0">
               {count}

@@ -128,7 +128,7 @@ export const SubscriberActivity = ({ subscriberId }: { subscriberId: string }) =
           onClearFilters={handleClearFilters}
           onActivitySelect={handleActivitySelect}
         />
-        <span className="text-paragraph-2xs text-fg-muted border-border-soft mt-auto shrink-0 border-t p-3 text-center">
+        <span className="text-[10px] leading-3.5 font-normal text-fg-muted border-border-soft mt-auto shrink-0 border-t p-3 text-center">
           To view more detailed activity, View{' '}
           <Link
             className="underline"

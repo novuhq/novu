@@ -333,16 +333,16 @@ export function AgentDetailsPage() {
       />
       <DashboardLayout headerStartItems={headerStartItems}>
         {isNotFound ? (
-          <div className="text-fg-muted text-label-sm max-w-3xl px-4 py-6 md:px-6">
+          <div className="text-fg-muted text-label-medium-plus max-w-3xl px-4 py-6 md:px-6">
             <p>This agent does not exist or was removed.</p>
-            <Link to={agentsListPath} className="text-primary-base mt-3 inline-block text-label-sm font-medium">
+            <Link to={agentsListPath} className="text-primary-base mt-3 inline-block text-label-medium-plus">
               Back to agents
             </Link>
           </div>
         ) : null}
 
         {error && !isNotFound ? (
-          <div className="text-error-base text-label-sm max-w-3xl px-4 py-6 md:px-6">
+          <div className="text-error-base text-label-medium-plus max-w-3xl px-4 py-6 md:px-6">
             Could not load this agent. Try again later.
           </div>
         ) : null}

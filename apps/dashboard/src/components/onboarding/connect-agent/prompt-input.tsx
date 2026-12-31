@@ -83,7 +83,7 @@ export const PromptInput = forwardRef<HTMLTextAreaElement, PromptInputProps>(
             maxLength={PROMPT_MAX_LENGTH}
             placeholder={placeholder}
             className={cn(
-              'text-paragraph-xs text-fg-base placeholder:text-fg-muted min-h-[98px] w-full resize-none rounded-lg bg-transparent p-3 outline-hidden',
+              'text-paragraph-xsmall text-fg-base placeholder:text-fg-muted min-h-[98px] w-full resize-none rounded-lg bg-transparent p-3 outline-hidden',
               'disabled:text-fg-base disabled:placeholder:text-fg-disabled disabled:cursor-default'
             )}
             aria-invalid={Boolean(errorMessage) || undefined}
@@ -91,14 +91,14 @@ export const PromptInput = forwardRef<HTMLTextAreaElement, PromptInputProps>(
         </div>
 
         {errorMessage && (
-          <p className="text-error-base text-label-xs flex items-center gap-1">
+          <p className="text-error-base text-label-xsmall-plus flex items-center gap-1">
             <RiInformation2Line className="size-3.5" aria-hidden />
             {errorMessage}
           </p>
         )}
 
         {!isGenerating && helperText && (
-          <p className="text-fg-muted text-label-xs font-normal flex items-center gap-1 leading-4">
+          <p className="text-fg-muted text-label-xsmall flex items-center gap-1 leading-4">
             <RiInformation2Line className="size-3.5" aria-hidden />
             {helperText}
           </p>

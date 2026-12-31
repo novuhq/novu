@@ -70,10 +70,12 @@ export function TopicSubscriberItem({ topicKey, subscription, readOnly = false }
                 <HiddenValue />
               ) : (
                 <div className="flex flex-col items-start overflow-hidden">
-                  <span className="text-label-xs text-fg-base truncate font-medium">{subscriberTitle}</span>
+                  <span className="text-label-xsmall-plus text-fg-base truncate">{subscriberTitle}</span>
                   {subscription.subscriber.email && (
                     <div className="flex">
-                      <span className="text-label-2xs truncate text-neutral-500">{subscription.subscriber.email}</span>
+                      <span className="text-[10px] leading-3.5 font-medium truncate text-neutral-500">
+                        {subscription.subscriber.email}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -84,7 +86,7 @@ export function TopicSubscriberItem({ topicKey, subscription, readOnly = false }
               {subscription.subscriber.subscriberId}
             </TruncatedText>
 
-            <div className="text-label-xs text-fg-subtle justify-self-end px-2">
+            <div className="text-label-xsmall-plus text-fg-subtle justify-self-end px-2">
               {subscription.createdAt && (
                 <TimeDisplayHoverCard date={subscription.createdAt} className="text-[10px]">
                   {format(new Date(subscription.createdAt), 'MMM d, yyyy')}

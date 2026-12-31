@@ -9,8 +9,8 @@ export const ContextListBlank = () => {
     <div className="flex h-full w-full flex-col items-center justify-center gap-6">
       <EmptyContextsIllustration />
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="text-fg-subtle text-label-md block font-medium">Organize with contexts</span>
-        <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
+        <span className="text-fg-subtle text-label-large-plus block">Organize with contexts</span>
+        <p className="text-fg-muted text-paragraph-medium max-w-[60ch]">
           Create a context (tenant / app / workspace) to scope Inbox feeds per context, reuse chat credentials, and
           drive conditional content.
         </p>

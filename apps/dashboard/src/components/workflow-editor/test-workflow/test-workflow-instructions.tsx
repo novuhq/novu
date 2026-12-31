@@ -249,8 +249,8 @@ export function TestWorkflowInstructions({ isOpen, onClose, workflow, to, payloa
     <Sheet open={isOpen} onOpenChange={onClose}>
       <SheetContent className="flex w-full max-w-2xl flex-col">
         <SheetHeader className="shrink-0 space-y-initial px-6 py-4">
-          <SheetTitle className="text-label-lg">Trigger workflow from your application</SheetTitle>
-          <SheetDescription className="text-paragraph-xs text-fg-muted mt-1 block">
+          <SheetTitle className="text-label-xlarge-plus">Trigger workflow from your application</SheetTitle>
+          <SheetDescription className="text-paragraph-xsmall text-fg-muted mt-1 block">
             It's time to integrate the workflow with your application.{' '}
             <ExternalLink href="https://docs.novu.co/platform/concepts/workflows">Learn more</ExternalLink>
           </SheetDescription>

@@ -156,8 +156,8 @@ export function WebhooksPage() {
                 <div className="mb-[50px]">
                   <EmptyStateSvg />
                 </div>
-                <h2 className="text-neutral-900 text-label-md">Enable Webhooks for This Environment</h2>
-                <p className="text-fg-muted text-label-xs mb-3 max-w-[300px]">
+                <h2 className="text-neutral-900 text-label-large-plus">Enable Webhooks for This Environment</h2>
+                <p className="text-fg-muted text-label-xsmall-plus mb-3 max-w-[300px]">
                   Once enabled, you'll be able to configure webhook endpoints, monitor events, and view delivery logs
                   for this environment.
                 </p>
@@ -176,7 +176,7 @@ export function WebhooksPage() {
                 Enable Webhooks
               </Button>
               {mutationError && (
-                <p className="text-label-xs text-red-500">
+                <p className="text-label-xsmall-plus text-red-500">
                   Error enabling webhooks: {mutationError.message || 'An unknown error occurred.'}
                 </p>
               )}

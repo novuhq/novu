@@ -51,8 +51,8 @@ export function AgentSetupModal({ isOpen, onClose, onSetupClick }: AgentSetupMod
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <h2 className="text-label-sm font-medium text-fg-base">Agent published to production</h2>
-            <p className="text-label-xs font-medium text-fg-muted">
+            <h2 className="text-label-medium-plus text-fg-base">Agent published to production</h2>
+            <p className="text-label-xsmall-plus text-fg-muted">
               Your agent is live in production, but not active yet. Complete the setup by configuring integrations and
               adding an inbound domain to start sending and receiving messages.
             </p>
@@ -68,13 +68,13 @@ export function AgentSetupModal({ isOpen, onClose, onSetupClick }: AgentSetupMod
                   <RiCheckboxCircleFill className="size-[9px] text-success-base" />
                 </div>
               </div>
-              <span className="text-label-xs font-medium text-success-base">What was published</span>
+              <span className="text-label-xsmall-plus text-success-base">What was published</span>
             </div>
             <div className="flex flex-col gap-2 pl-8">
               {PUBLISHED_ITEMS.map((item) => (
                 <div key={item} className="flex items-center gap-2">
                   <RiCheckLine className="text-fg-subtle size-3 shrink-0" />
-                  <span className="text-label-xs font-medium text-fg-subtle">{item}</span>
+                  <span className="text-label-xsmall-plus text-fg-subtle">{item}</span>
                 </div>
               ))}
             </div>
@@ -87,13 +87,13 @@ export function AgentSetupModal({ isOpen, onClose, onSetupClick }: AgentSetupMod
                   <RiAlertFill className="text-warning-base size-[9px]" />
                 </div>
               </div>
-              <span className="text-label-xs font-medium text-warning-base">What is missing</span>
+              <span className="text-label-xsmall-plus text-warning-base">What is missing</span>
             </div>
             <div className="flex flex-col gap-2 pl-8">
               {MISSING_ITEMS.map((item) => (
                 <div key={item} className="flex items-center gap-2">
                   <RiCloseLine className="text-fg-subtle size-3 shrink-0" />
-                  <span className="text-label-xs font-medium text-fg-subtle">{item}</span>
+                  <span className="text-label-xsmall-plus text-fg-subtle">{item}</span>
                 </div>
               ))}
             </div>
@@ -106,7 +106,7 @@ export function AgentSetupModal({ isOpen, onClose, onSetupClick }: AgentSetupMod
             href={AGENTS_DOCS_SETUP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-label-xs text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 font-medium underline transition-colors"
+            className="text-label-xsmall-plus text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 underline transition-colors"
           >
             <RiBookMarkedLine className="size-5" />
             View docs

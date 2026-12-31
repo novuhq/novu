@@ -30,7 +30,7 @@ interface SubscriptionOverviewProps {
 const SubscriptionPreferencesHeader = () => {
   return (
     <header className="border-neutral-200 flex h-12 w-full shrink-0 flex-row items-center gap-3 border-b px-3 py-4">
-      <div className="flex flex-1 items-center gap-1 overflow-hidden text-sm font-medium">
+      <div className="flex flex-1 items-center gap-1 overflow-hidden text-label-medium-plus">
         <RiMindMap className="size-5 p-0.5" />
         <TruncatedText className="flex-1 pr-10">Subscription preferences</TruncatedText>
       </div>
@@ -82,7 +82,7 @@ export const SubscriptionPreferences = ({
             </motion.div>
           </div>
           <div className="flex flex-col gap-2 px-3 py-2 border-b border-neutral-200">
-            <span className="text-xs font-medium">Preference rules</span>
+            <span className="text-label-xsmall-plus">Preference rules</span>
           </div>
           <div className="flex flex-col gap-2 p-3">
             <div className="flex justify-between">
@@ -104,7 +104,7 @@ export const SubscriptionPreferences = ({
           </div>
         </div>
         <div className="flex shrink-0 flex-col gap-2 border-t border-neutral-200 p-3">
-          <span className="text-xs font-medium text-fg-muted">Quick actions</span>
+          <span className="text-label-xsmall-plus text-fg-muted">Quick actions</span>
           <div className="flex gap-2">
             <Button variant="secondary" size="2xs" mode="outline" leadingIcon={RiDiscussLine} disabled>
               View topic
@@ -123,7 +123,7 @@ export const SubscriptionPreferences = ({
       <div className="flex h-full flex-col">
         <SubscriptionPreferencesHeader />
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
-          <span className="text-fg-subtle text-sm font-medium">Couldn't load subscription preferences</span>
+          <span className="text-fg-subtle text-label-medium-plus">Couldn't load subscription preferences</span>
           <span className="text-fg-muted text-xs">Close the panel and try again.</span>
         </div>
       </div>
@@ -135,7 +135,7 @@ export const SubscriptionPreferences = ({
       <div className="flex h-full flex-col">
         <SubscriptionPreferencesHeader />
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
-          <span className="text-fg-subtle text-sm font-medium">Subscription not found</span>
+          <span className="text-fg-subtle text-label-medium-plus">Subscription not found</span>
           <span className="text-fg-muted text-xs">
             It may have been removed, or it is no longer available in this environment.
           </span>
@@ -163,7 +163,7 @@ export const SubscriptionPreferences = ({
             </motion.div>
           </div>
           <div className="flex flex-col gap-2 px-3 py-2 border-b border-neutral-200">
-            <span className="text-xs font-medium">Preference rules</span>
+            <span className="text-label-xsmall-plus">Preference rules</span>
           </div>
           <div className="flex flex-col gap-2 p-3 overflow-auto">
             {subscription.preferences?.length ? (
@@ -176,7 +176,7 @@ export const SubscriptionPreferences = ({
           </div>
         </div>
         <div className="flex shrink-0 flex-col gap-2 border-t border-neutral-200 p-3">
-          <span className="text-xs font-medium text-fg-muted">Quick actions</span>
+          <span className="text-label-xsmall-plus text-fg-muted">Quick actions</span>
           <div className="flex gap-2">
             <Button
               variant="secondary"

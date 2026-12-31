@@ -53,7 +53,7 @@ export function GeneratedWebhookSecret({
 export function WebhookSecretHeader({ value, description }: { value: string; description: string }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-paragraph-xs text-fg-subtle">{description}</p>
+      <p className="text-paragraph-xsmall text-fg-subtle">{description}</p>
       <ReadOnlyValue label="Header name" value={WEBHOOK_SECRET_HEADER} />
       <ReadOnlyValue label="Header value" value={value} />
     </div>
@@ -65,7 +65,7 @@ function ReadOnlyValue({ label, value }: { label: string; value: string }) {
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-label-xs text-fg-subtle">
+      <label htmlFor={id} className="text-label-xsmall-plus text-fg-subtle">
         {label}
       </label>
       <Input

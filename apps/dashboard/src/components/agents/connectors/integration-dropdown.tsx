@@ -15,7 +15,7 @@ import { getClaudeManagedAgentIntegrations } from './claude-managed-integrations
 import type { ConnectorOption } from './connector-options';
 
 const GROUP_HEADING_CLASSNAME =
-  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
+  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xsmall-plus **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
 
 export type IntegrationDropdownStatus = 'idle' | 'valid' | 'missing';
 
@@ -138,7 +138,7 @@ export function IntegrationDropdown({
         >
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             {connector.icon}
-            <span className="text-fg-base text-label-xs shrink-0 font-medium leading-4">{connector.label}</span>
+            <span className="text-fg-base text-label-xsmall-plus shrink-0 leading-4">{connector.label}</span>
             {renderTriggerSecondary()}
           </div>
           <TriggerGlyph status={status} showBadge={showStatusBadge} />
@@ -152,7 +152,7 @@ export function IntegrationDropdown({
       >
         <Command shouldFilter={false} loop className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <CommandList className="min-h-0 flex-1 overflow-y-auto p-1">
-            <CommandEmpty className="text-fg-muted text-label-xs py-4">{emptyLabel}</CommandEmpty>
+            <CommandEmpty className="text-fg-muted text-label-xsmall-plus py-4">{emptyLabel}</CommandEmpty>
             <CommandGroup className="p-0">
               <CommandItem
                 value={`__setup-${connector.id}`}
@@ -163,7 +163,7 @@ export function IntegrationDropdown({
                 className="flex cursor-pointer items-center gap-1.5 rounded-md p-1"
               >
                 {connector.icon}
-                <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                <span className="text-fg-subtle text-label-xsmall-plus min-w-0 flex-1 truncate leading-4">
                   {setupItemLabel}
                 </span>
                 <RiAddLine className="text-fg-muted size-3.5 shrink-0" aria-hidden />
@@ -200,10 +200,10 @@ export function IntegrationDropdown({
                           )}
                         >
                           {connector.icon}
-                          <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                          <span className="text-fg-subtle text-label-xsmall-plus min-w-0 flex-1 truncate leading-4">
                             {integration.name}
                           </span>
-                          <span className="text-fg-muted text-label-xs shrink-0 truncate font-mono">
+                          <span className="text-fg-muted text-label-xsmall-plus shrink-0 truncate font-mono">
                             {integration.identifier}
                           </span>
                         </div>

@@ -23,7 +23,7 @@ export function getOverviewFieldLabel(overviewField: OverviewField): string {
 export const CREDENTIAL_CARD_CLASS = 'group/credential bg-base flex flex-col gap-2 rounded-md p-1.5 shadow-xs';
 export const CREDENTIAL_FIELD_LABEL_CLASS = 'text-2xs text-fg-muted px-0.5';
 export const CREDENTIAL_FIELD_BOX_CLASS =
-  'flex h-7 items-center rounded-lg px-2 text-paragraph-xs font-mono text-fg-subtle';
+  'flex h-7 items-center rounded-lg px-2 text-paragraph-xsmall font-mono text-fg-subtle';
 
 /** Reveal copy/edit/delete on credential item hover; edit-mode actions stay visible. */
 export const CREDENTIAL_HOVER_ACTIONS_CLASS =

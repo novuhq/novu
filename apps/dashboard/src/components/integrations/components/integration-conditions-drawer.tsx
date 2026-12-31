@@ -31,7 +31,7 @@ import {
 } from '../utils/integration-conditions';
 import { IntegrationConditionValueInput } from './integration-condition-value-input';
 
-const SIDEPANEL_ACTION_ROW_CLASS = 'flex h-12 w-full justify-start gap-1.5 rounded-none px-3 text-xs font-medium';
+const SIDEPANEL_ACTION_ROW_CLASS = 'flex h-12 w-full justify-start gap-1.5 rounded-none px-3 text-label-xsmall-plus';
 
 type IntegrationConditionsDrawerProps = {
   control: Control<IntegrationFormData>;
@@ -126,12 +126,12 @@ export function IntegrationConditionsDrawer({
           onClick={() => handleOpenChange(true)}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-label-sm text-fg-base">Integration conditions</span>
-            <span className="text-paragraph-xs text-fg-subtle">
+            <span className="text-label-medium-plus text-fg-base">Integration conditions</span>
+            <span className="text-paragraph-xsmall text-fg-subtle">
               Use {providerName || 'this integration'} only when the conditions match.
             </span>
           </span>
-          <span className="text-label-xs text-fg-subtle group-hover/conditions:text-fg-base flex shrink-0 items-center gap-1">
+          <span className="text-label-xsmall-plus text-fg-subtle group-hover/conditions:text-fg-base flex shrink-0 items-center gap-1">
             {formatConditionsCount(conditionsCount)}
             <RiArrowRightSLine className="size-5" />
           </span>
@@ -154,7 +154,7 @@ export function IntegrationConditionsDrawer({
       <NonModalSheet open={isOpen} onOpenChange={handleOpenChange} className="w-full sm:max-w-[600px]">
         <header className="flex h-12 w-full shrink-0 items-center gap-2.5 border-b py-4 pl-3 pr-12">
           <RiGuideFill className="size-4" />
-          <SheetTitle className="text-sm font-medium">Integration conditions</SheetTitle>
+          <SheetTitle className="text-label-medium-plus font-medium">Integration conditions</SheetTitle>
         </header>
         <VisuallyHidden>
           <SheetDescription>

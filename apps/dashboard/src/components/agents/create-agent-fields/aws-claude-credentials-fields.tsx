@@ -4,11 +4,7 @@ import { RiArrowRightUpLine, RiEyeLine, RiEyeOffLine, RiInformation2Line } from 
 import { Input } from '@/components/primitives/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/primitives/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/primitives/tooltip';
-import {
-  AWS_CLAUDE_API_KEYS_HREF,
-  AWS_CLAUDE_SETUP_HREF,
-  type CreateAgentFormErrors,
-} from './types';
+import { AWS_CLAUDE_API_KEYS_HREF, AWS_CLAUDE_SETUP_HREF, type CreateAgentFormErrors } from './types';
 
 type AwsClaudeCredentialsFieldsProps = {
   region: string;
@@ -40,7 +36,7 @@ export function AwsClaudeCredentialsFields({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <label htmlFor={regionId} className="text-fg-subtle text-label-xs font-medium">
+        <label htmlFor={regionId} className="text-fg-subtle text-label-xsmall-plus">
           AWS Region
         </label>
         <Select value={region || undefined} onValueChange={onRegionChange} disabled={disabled}>
@@ -56,7 +52,7 @@ export function AwsClaudeCredentialsFields({
           </SelectContent>
         </Select>
         {errors.region ? (
-          <p className="text-error-base text-label-xs" role="alert">
+          <p className="text-error-base text-label-xsmall-plus" role="alert">
             {errors.region}
           </p>
         ) : null}
@@ -64,7 +60,7 @@ export function AwsClaudeCredentialsFields({
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-px">
-          <label htmlFor={workspaceIdInputId} className="text-fg-subtle text-label-xs font-medium">
+          <label htmlFor={workspaceIdInputId} className="text-fg-subtle text-label-xsmall-plus">
             Workspace ID
           </label>
           <Tooltip>
@@ -86,7 +82,7 @@ export function AwsClaudeCredentialsFields({
               href={AWS_CLAUDE_SETUP_HREF}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xs font-medium"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xsmall-plus"
             >
               Find Workspace ID
               <RiArrowRightUpLine className="size-3.5" aria-hidden />
@@ -104,7 +100,7 @@ export function AwsClaudeCredentialsFields({
           hasError={Boolean(errors.externalWorkspaceId)}
         />
         {errors.externalWorkspaceId ? (
-          <p className="text-error-base text-label-xs" role="alert">
+          <p className="text-error-base text-label-xsmall-plus" role="alert">
             {errors.externalWorkspaceId}
           </p>
         ) : null}
@@ -112,7 +108,7 @@ export function AwsClaudeCredentialsFields({
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-px">
-          <label htmlFor={apiKeyId} className="text-fg-subtle text-label-xs font-medium">
+          <label htmlFor={apiKeyId} className="text-fg-subtle text-label-xsmall-plus">
             AWS API Key
           </label>
           <div className="ml-auto">
@@ -120,7 +116,7 @@ export function AwsClaudeCredentialsFields({
               href={AWS_CLAUDE_API_KEYS_HREF}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xs font-medium"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xsmall-plus"
             >
               Generate API Key
               <RiArrowRightUpLine className="size-3.5" aria-hidden />
@@ -148,7 +144,7 @@ export function AwsClaudeCredentialsFields({
           }
         />
         {errors.apiKey ? (
-          <p className="text-error-base text-label-xs" role="alert">
+          <p className="text-error-base text-label-xsmall-plus" role="alert">
             {errors.apiKey}
           </p>
         ) : null}

@@ -42,7 +42,7 @@ export function RecentConversationsSection({ agent }: RecentConversationsSection
         {IS_CLOUD && conversationsPath ? (
           <Link
             to={conversationsPath}
-            className="text-fg-subtle hover:text-fg-base text-label-xs flex items-center gap-0.5 rounded-lg p-0 font-medium transition-colors"
+            className="text-fg-subtle hover:text-fg-base text-label-xsmall-plus flex items-center gap-0.5 rounded-lg p-0 transition-colors"
           >
             View all
             <RiArrowRightLine className="size-4" />
@@ -89,7 +89,7 @@ function RecentConversationsContent({ agent, onSelectConversation }: RecentConve
   if (isError) {
     return (
       <div className="flex flex-1 items-center justify-center px-4 text-center">
-        <p className="text-fg-muted text-label-xs max-w-[320px] font-medium leading-4">
+        <p className="text-fg-muted text-label-xsmall-plus max-w-[320px] leading-4">
           We couldn't load recent conversations. Please try again in a moment.
         </p>
       </div>
@@ -99,7 +99,7 @@ function RecentConversationsContent({ agent, onSelectConversation }: RecentConve
   if (conversations.length === 0) {
     return (
       <div className="flex flex-1 items-center justify-center px-4 text-center">
-        <p className="text-fg-muted text-label-xs max-w-[320px] font-medium leading-4">
+        <p className="text-fg-muted text-label-xsmall-plus max-w-[320px] leading-4">
           No conversations yet. Once this agent starts replying to messages, they'll show up here.
         </p>
       </div>

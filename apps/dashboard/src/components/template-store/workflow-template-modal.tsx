@@ -298,7 +298,7 @@ export function WorkflowTemplateModal(props: WorkflowTemplateModalProps) {
             {!selectedTemplate ? (
               <div className="p-3">
                 <div className="mb-1.5 flex items-center justify-between">
-                  <h2 className="text-label-md">{getHeaderText()}</h2>
+                  <h2 className="text-label-large-plus">{getHeaderText()}</h2>
                 </div>
 
                 <ScrollArea className="h-[520px]">

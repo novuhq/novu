@@ -133,7 +133,7 @@ function ProgressRow({ row, workflows }: { row: AgentProgressRow; workflows: Age
       <RowStatus status={row.status} />
       <span
         className={cn(
-          'min-w-0 truncate text-[13px] font-medium leading-[1.1]',
+          'min-w-0 truncate text-label-small-plus',
           row.hint && 'shrink-0',
           row.status === 'pending' && 'text-fg-muted',
           row.status === 'stalled' && 'text-[#18181b]',

@@ -50,7 +50,7 @@ function StepCard({
       <div className="flex w-full items-center gap-2.5 p-2.5">
         {typeof icon === 'string' ? <img src={`${ASSETS}/${icon}`} alt="" className="size-7 shrink-0" /> : icon}
         <div className="flex min-w-0 flex-1 flex-col gap-px whitespace-nowrap">
-          <span className="text-[13px] font-medium leading-[1.1] text-[#18181b]">{title}</span>
+          <span className="text-label-small-plus text-[#18181b]">{title}</span>
           {subtitle}
         </div>
       </div>
@@ -75,7 +75,7 @@ function WaitPill({ label, detail }: { label: string; detail?: string }) {
   return (
     <div className={cn('-mb-[3px] flex items-center gap-2 rounded-2xl bg-white py-[5px] pl-1.5 pr-3', CARD_SHADOW)}>
       <img src={`${ASSETS}/channel-delay.svg`} alt="" className="size-[22px] shrink-0" />
-      <span className="text-[13px] font-medium leading-[1.1] text-[#18181b]">{label}</span>
+      <span className="text-label-small-plus text-[#18181b]">{label}</span>
       {detail ? <span className="text-[13px] leading-[1.1] text-[#71717a]">{detail}</span> : null}
     </div>
   );
@@ -105,7 +105,7 @@ function DemoWorkflow() {
         subtitle={<span className="text-xs leading-[1.6] text-[#71717a]">Follow-up message</span>}
       >
         <div className="w-full px-1.5 pb-1.5">
-          <div className="w-full truncate rounded-lg bg-[#fafafa] px-2.5 pb-[9px] pt-2 text-xs font-medium leading-[1.1] text-[#18181b]">
+          <div className="w-full truncate rounded-lg bg-[#fafafa] px-2.5 pb-[9px] pt-2 text-label-xsmall-plus leading-[1.1] text-[#18181b]">
             You have an unread message
           </div>
         </div>
@@ -203,7 +203,7 @@ function InboxPreview({
     <div className="flex h-[480px] w-[375px] flex-col overflow-hidden rounded-lg border border-base bg-white [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]">
       <div className="flex w-full items-center justify-between bg-subtle px-4 pb-2 pt-3">
         <div className="flex items-center gap-0.5">
-          <span className="text-base font-medium leading-6 tracking-[-0.011em] text-fg-base">Inbox</span>
+          <span className="text-label-large-plus leading-6 tracking-[-0.011em] text-fg-base">Inbox</span>
           <RiArrowDownSFill className="size-5 text-fg-base" />
         </div>
         <div className="flex h-5 items-center gap-3 text-fg-subtle">
@@ -211,12 +211,12 @@ function InboxPreview({
           <RiSettingsLine className="size-5" />
         </div>
       </div>
-      <div className="flex w-full items-center gap-6 border-b border-base bg-subtle px-4 py-2 text-sm font-medium leading-5 tracking-[-0.006em]">
+      <div className="flex w-full items-center gap-6 border-b border-base bg-subtle px-4 py-2 text-label-medium-plus leading-5 tracking-[-0.006em]">
         <span className="relative flex items-center gap-1 text-fg-base">
           All
           {delivered ? (
             <span className="flex h-4 items-center justify-center overflow-hidden rounded-full bg-[#fb3748] p-0.5">
-              <span className="w-3 text-center text-[11px] font-medium leading-3 tracking-[0.02em] text-white">1</span>
+              <span className="w-3 text-center text-label-2xsmall-plus leading-3 tracking-[0.02em] text-white">1</span>
             </span>
           ) : null}
           <img
@@ -237,7 +237,7 @@ function InboxPreview({
             alt=""
             className="size-4 animate-spin [animation-duration:3s] motion-reduce:animate-none"
           />
-          <p className="mt-2 text-sm font-medium leading-5 tracking-[-0.006em] text-fg-base">
+          <p className="mt-2 text-label-medium-plus leading-5 tracking-[-0.006em] text-fg-base">
             Listening for your first notification
           </p>
           <p className="mt-1.5 text-xs leading-4 text-fg-subtle">It shows up here the moment you send it.</p>
@@ -257,7 +257,7 @@ function DeliveredNotification({ title, body }: { title: string; body?: string }
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex items-start justify-between gap-1.5">
-            <span className="line-clamp-2 min-w-0 text-sm font-medium leading-5 tracking-[-0.006em] text-fg-base">
+            <span className="line-clamp-2 min-w-0 text-label-medium-plus leading-5 tracking-[-0.006em] text-fg-base">
               {title}
             </span>
             <span className="flex h-5 shrink-0 items-center px-1">
@@ -265,9 +265,7 @@ function DeliveredNotification({ title, body }: { title: string; body?: string }
             </span>
           </div>
           {body ? (
-            <p className="line-clamp-3 break-words text-[13px] font-medium leading-[1.6] text-neutral-500 opacity-90">
-              {body}
-            </p>
+            <p className="line-clamp-3 break-words text-paragraph-small-plus text-neutral-500 opacity-90">{body}</p>
           ) : null}
         </div>
         <span className="text-xs leading-4 text-neutral-500 opacity-50">Just now</span>
@@ -285,16 +283,18 @@ function DemoNotification() {
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium leading-5 tracking-[-0.006em] text-fg-base">Welcome to Acme, Sam</span>
+            <span className="text-label-medium-plus leading-5 tracking-[-0.006em] text-fg-base">
+              Welcome to Acme, Sam
+            </span>
             <span className="flex items-center px-1">
               <img src={`${ASSETS}/unread.svg`} alt="" className="size-1.5" />
             </span>
           </div>
-          <p className="text-[13px] font-medium leading-[1.6] text-neutral-500 opacity-90">
+          <p className="text-paragraph-small-plus text-neutral-500 opacity-90">
             Your organization is ready. Invite your team to start working together.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-sm font-medium leading-5 tracking-[-0.006em]">
+        <div className="flex items-center gap-2 text-label-medium-plus leading-5 tracking-[-0.006em]">
           <span
             className="rounded-md border border-[#ffffff1f] px-3 py-1 text-white shadow-[0_0_0_0.5px_#347868]"
             style={{

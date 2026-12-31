@@ -80,12 +80,12 @@ function ZeroStateCard({
         </div>
       </div>
       <div className="flex flex-col items-start gap-2.5 p-5">
-        <span className="border-base text-label-sm text-fg-subtle flex items-center gap-1 rounded-md border py-[3px] pl-1.5 pr-2">
+        <span className="border-base text-label-medium-plus text-fg-subtle flex items-center gap-1 rounded-md border py-[3px] pl-1.5 pr-2">
           <TagIcon className="size-3.5" />
           {tag}
         </span>
-        <h3 className="text-label-md text-fg-base">{title}</h3>
-        <p className="text-paragraph-sm text-fg-muted">{description}</p>
+        <h3 className="text-label-large-plus text-fg-base">{title}</h3>
+        <p className="text-paragraph-medium text-fg-muted">{description}</p>
         <div className="flex flex-wrap items-center gap-1.5 pt-1.5">{actions}</div>
       </div>
     </div>
@@ -146,7 +146,7 @@ function InboxCard({ isHmacEnabled }: { isHmacEnabled?: boolean }) {
           <button
             type="button"
             onClick={copyPrompt}
-            className="text-label-xs flex h-7 items-center justify-center rounded-md bg-neutral-950 bg-[linear-gradient(180deg,rgba(255,255,255,0.16)_0%,rgba(255,255,255,0)_100%)] px-3 text-white shadow-[0_1px_2px_0_rgba(27,28,29,0.48),0_0_0_1px_#242628]"
+            className="text-label-xsmall-plus flex h-7 items-center justify-center rounded-md bg-neutral-950 bg-[linear-gradient(180deg,rgba(255,255,255,0.16)_0%,rgba(255,255,255,0)_100%)] px-3 text-white shadow-[0_1px_2px_0_rgba(27,28,29,0.48),0_0_0_1px_#242628]"
           >
             {isCopied ? 'Copied!' : 'Copy prompt'}
           </button>
@@ -154,7 +154,7 @@ function InboxCard({ isHmacEnabled }: { isHmacEnabled?: boolean }) {
             href={buildCursorPromptLink(prompt)}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-label-xs text-fg-subtle flex h-7 items-center gap-1 rounded-md bg-white px-2 shadow-[0_1px_3px_0_rgba(24,24,27,0.12),0_0_0_1px_hsl(var(--border-base))]"
+            className="text-label-xsmall-plus text-fg-subtle flex h-7 items-center gap-1 rounded-md bg-white px-2 shadow-[0_1px_3px_0_rgba(24,24,27,0.12),0_0_0_1px_hsl(var(--border-base))]"
           >
             <img src="/images/cursor-icon.svg" alt="" className="size-4" />
             Open in Cursor
@@ -232,7 +232,7 @@ function InboxIllustration() {
         </div>
         <div className="border-base flex gap-5 border-b pl-3.5 pt-3">
           <span className="flex flex-col gap-2">
-            <span className="text-label-sm text-fg-base flex items-center gap-[5px]">
+            <span className="text-label-medium-plus text-fg-base flex items-center gap-[5px]">
               All
               <span className="bg-error-base flex size-4 items-center justify-center rounded-full text-[10px] leading-3 text-white">
                 1
@@ -240,27 +240,27 @@ function InboxIllustration() {
             </span>
             <span className="bg-[#dd2450] h-0.5" />
           </span>
-          <span className="text-label-sm text-fg-subtle pb-2.5">Alerts</span>
-          <span className="text-label-sm text-fg-subtle pb-2.5">Newsletter</span>
+          <span className="text-label-medium-plus text-fg-subtle pb-2.5">Alerts</span>
+          <span className="text-label-medium-plus text-fg-subtle pb-2.5">Newsletter</span>
         </div>
         <div className="bg-subtle flex gap-2.5 rounded-b-[10px] p-3.5 pb-24">
           <span className="border-base flex size-7 shrink-0 items-center justify-center rounded-full border bg-white text-sm">
             🎉
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-            <span className="text-label-sm text-fg-base">Looks good, doesn’t it?</span>
-            <span className="text-paragraph-sm text-fg-subtle">
+            <span className="text-label-medium-plus text-fg-base">Looks good, doesn’t it?</span>
+            <span className="text-paragraph-medium text-fg-subtle">
               Now imagine this inside your app. Next: embed the inbox with 2 lines of code.
             </span>
             <span className="flex gap-2 pb-1 pt-2">
-              <span className="bg-[#dd2450] flex h-7 items-center rounded-md bg-[linear-gradient(180deg,rgba(255,255,255,0.16)_0%,rgba(255,255,255,0)_100%)] px-2 text-[13px] font-medium leading-[1.1] text-white shadow-[0_1px_2px_0_rgba(184,30,66,0.4),0_0_0_1px_#b81e42]">
+              <span className="bg-[#dd2450] flex h-7 items-center rounded-md bg-[linear-gradient(180deg,rgba(255,255,255,0.16)_0%,rgba(255,255,255,0)_100%)] px-2 text-label-small-plus text-white shadow-[0_1px_2px_0_rgba(184,30,66,0.4),0_0_0_1px_#b81e42]">
                 Implement &lt;Inbox /&gt;
               </span>
-              <span className="flex h-7 items-center rounded-md bg-white px-2 text-[13px] font-medium leading-[1.1] text-[#18181b] shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.08)]">
+              <span className="flex h-7 items-center rounded-md bg-white px-2 text-label-small-plus text-[#18181b] shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.08)]">
                 Read docs
               </span>
             </span>
-            <span className="text-paragraph-xs text-fg-muted">Today at 9:42 AM</span>
+            <span className="text-paragraph-xsmall text-fg-muted">Today at 9:42 AM</span>
           </div>
           <span className="bg-[#dd2450] mt-1.5 size-1.5 shrink-0 rounded-full" />
         </div>
@@ -377,7 +377,7 @@ function ChannelsIllustration() {
           <span
             key={label}
             className={cn(
-              'text-label-xs text-fg-subtle absolute flex items-center gap-1 rounded-md bg-white py-1 pl-1.5 pr-2',
+              'text-label-xsmall-plus text-fg-subtle absolute flex items-center gap-1 rounded-md bg-white py-1 pl-1.5 pr-2',
               CARD_SHADOW,
               className
             )}
@@ -393,7 +393,7 @@ function ChannelsIllustration() {
       })}
       <span
         className={cn(
-          'bg-[#dd2450] text-label-sm absolute left-[302px] top-[24px] rotate-3 rounded-[10px] rounded-bl-[2px] px-3 py-1.5 text-white',
+          'bg-[#dd2450] text-label-medium-plus absolute left-[302px] top-[24px] rotate-3 rounded-[10px] rounded-bl-[2px] px-3 py-1.5 text-white',
           CARD_SHADOW
         )}
       >

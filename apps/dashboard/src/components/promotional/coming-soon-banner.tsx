@@ -193,7 +193,7 @@ function ThankYouMessage() {
         🙏
       </motion.span>
       <div className="space-y-1">
-        <p className="text-fg-base text-sm font-medium">Thank you for your feedback!</p>
+        <p className="text-fg-base text-label-medium-plus">Thank you for your feedback!</p>
       </div>
     </motion.div>
   );

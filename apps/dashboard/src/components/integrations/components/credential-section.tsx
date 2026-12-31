@@ -73,7 +73,7 @@ function FormLabel({
         href={link.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-label-xs text-fg-muted hover:text-fg-subtle inline-flex shrink-0 items-center gap-1"
+        className="text-label-xsmall-plus text-fg-muted hover:text-fg-subtle inline-flex shrink-0 items-center gap-1"
       >
         {link.label}
         <RiArrowRightUpLine className="size-3.5" />
@@ -437,7 +437,7 @@ function PushResources({
             <div key={resource.key} className="grid grid-cols-[150px_1fr] items-center gap-3">
               <label
                 htmlFor={inputId}
-                className="text-fg-subtle font-medium inline-flex items-center gap-1 text-xs whitespace-nowrap"
+                className="text-fg-subtle inline-flex items-center gap-1 text-label-xsmall-plus whitespace-nowrap"
               >
                 {resource.label}
               </label>

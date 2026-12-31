@@ -300,12 +300,12 @@ export const StepResolverNotPublished = ({ workflowId, stepId }: StepResolverNot
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-1.5">
                     <FileCode2 className="size-[14px] shrink-0 text-fg-subtle" strokeWidth={1.5} />
-                    <span className="text-label-sm text-fg-subtle">Resolve this step from your code</span>
+                    <span className="text-label-medium-plus text-fg-subtle">Resolve this step from your code</span>
                     <Badge variant="lighter" color="gray" size="sm">
                       BETA
                     </Badge>
                   </div>
-                  <p className="text-label-xs text-fg-muted">
+                  <p className="text-label-xsmall-plus text-fg-muted">
                     Instead of defining content in the editor, your application generates the output for this step.
                   </p>
                 </div>
@@ -313,7 +313,7 @@ export const StepResolverNotPublished = ({ workflowId, stepId }: StepResolverNot
                   {FEATURE_BULLETS.map((bullet) => (
                     <li key={bullet} className="flex items-center gap-1">
                       <RiCheckLine className="size-3 shrink-0 text-fg-subtle" />
-                      <span className="text-label-xs text-fg-subtle">{bullet}</span>
+                      <span className="text-label-xsmall-plus text-fg-subtle">{bullet}</span>
                     </li>
                   ))}
                 </ul>
@@ -343,12 +343,12 @@ export const StepResolverNotPublished = ({ workflowId, stepId }: StepResolverNot
               style={{ background: 'linear-gradient(to bottom, transparent, #e4e4e7 32px, #e4e4e7 75%, transparent)' }}
             />
             <div className="absolute left-[22px] top-8 z-10 flex size-5 items-center justify-center rounded-full bg-neutral-100 shadow-[0px_0px_0px_1px_white,0px_0px_0px_2px_#e4e4e7]">
-              <span className="text-label-xs text-fg-base">1</span>
+              <span className="text-label-xsmall-plus text-fg-base">1</span>
             </div>
             <div className="flex max-w-[560px] flex-col gap-6 pb-8 pl-8 pt-8">
               <div className="flex flex-col gap-1.5">
-                <p className="text-label-sm text-fg-base">Publish your step handler</p>
-                <p className="text-label-xs text-fg-muted">
+                <p className="text-label-medium-plus text-fg-base">Publish your step handler</p>
+                <p className="text-label-xsmall-plus text-fg-muted">
                   Run this from your project root. The CLI scaffolds{' '}
                   <code className="rounded bg-neutral-100 px-1 py-0.5 font-mono text-[10px] text-fg-subtle">
                     novu/{workflowId}/{stepId}.step.tsx
@@ -381,10 +381,10 @@ export const StepResolverNotPublished = ({ workflowId, stepId }: StepResolverNot
           <div className="flex gap-2 pb-8 pl-[26px]">
             <RiLoaderLine className="mt-0.5 size-4 shrink-0 animate-spin text-[#dd2476]" />
             <div className="flex flex-col gap-1.5">
-              <span className="text-label-sm bg-gradient-to-r from-[#dd2476] to-[#ff512f] bg-clip-text text-transparent">
+              <span className="text-label-medium-plus bg-gradient-to-r from-[#dd2476] to-[#ff512f] bg-clip-text text-transparent">
                 Waiting for first deployment…
               </span>
-              <p className="text-label-xs text-fg-muted">
+              <p className="text-label-xsmall-plus text-fg-muted">
                 Run the command above from your project to publish this step.
                 <br />
                 Once deployed, you'll be able to preview and trigger notifications here.

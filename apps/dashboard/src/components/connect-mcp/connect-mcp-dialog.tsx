@@ -38,7 +38,7 @@ type ConnectMcpAction = 'select-client' | 'install-skills' | 'install-server' | 
 function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="bg-subtle flex flex-col rounded-[10px] p-1">
-      <h3 className="text-fg-muted text-code-xs font-code px-2 py-1.5 font-medium uppercase leading-4 tracking-wider">
+      <h3 className="text-fg-muted text-code-label-xsmall-plus font-code px-2 py-1.5 uppercase leading-4 tracking-wider">
         {label}
       </h3>
       <div className={cn('bg-base rounded-md', CARD_SHADOW)}>{children}</div>
@@ -89,7 +89,7 @@ function StepAlternative({
 }) {
   return (
     <Collapsible className="flex flex-col gap-2">
-      <CollapsibleTrigger className="text-fg-subtle hover:text-fg-base text-label-xs group flex w-fit cursor-pointer items-center gap-0.5 transition-colors">
+      <CollapsibleTrigger className="text-fg-subtle hover:text-fg-base text-label-xsmall-plus group flex w-fit cursor-pointer items-center gap-0.5 transition-colors">
         {alternative.label}
         <RiArrowDownSLine className="size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
       </CollapsibleTrigger>
@@ -128,12 +128,12 @@ function ClientStep({
       <div className="flex min-w-0 flex-1 flex-col gap-3 py-2.5">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-[200px] flex-1 flex-col">
-            <h4 className="text-fg-base text-label-sm leading-5">
+            <h4 className="text-fg-base text-label-medium-plus leading-5">
               {step.title}{' '}
-              {isOptional ? <span className="text-fg-muted text-paragraph-xs ml-0.5">(optional)</span> : null}
+              {isOptional ? <span className="text-fg-muted text-paragraph-xsmall ml-0.5">(optional)</span> : null}
             </h4>
             {step.description ? (
-              <p className="text-fg-muted text-paragraph-xs mt-1 leading-4">{step.description}</p>
+              <p className="text-fg-muted text-paragraph-xsmall mt-1 leading-4">{step.description}</p>
             ) : null}
           </div>
           {step.install ? <InstallButton install={step.install} onInstall={onInstall} /> : action}
@@ -226,8 +226,8 @@ export function ConnectMcpDialog({ open, onOpenChange, source }: ConnectMcpDialo
             <img src="/images/novu.svg" alt="" className="size-6" />
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <DialogTitle className="text-fg-base text-label-sm tracking-normal">Connect Novu MCP</DialogTitle>
-            <DialogDescription className="text-fg-muted text-paragraph-xs">
+            <DialogTitle className="text-fg-base text-label-medium-plus tracking-normal">Connect Novu MCP</DialogTitle>
+            <DialogDescription className="text-fg-muted text-paragraph-xsmall">
               Let your coding agent create and edit your workflows for you.
             </DialogDescription>
           </div>
@@ -240,7 +240,7 @@ export function ConnectMcpDialog({ open, onOpenChange, source }: ConnectMcpDialo
                 <SegmentedControlTrigger
                   key={client.id}
                   value={client.id}
-                  className="text-label-xs focus-visible:ring-neutral-950 cursor-pointer px-2 focus-visible:ring-1"
+                  className="text-label-xsmall-plus focus-visible:ring-neutral-950 cursor-pointer px-2 focus-visible:ring-1"
                 >
                   <ClientIcon client={client} />
                   {client.label}
@@ -264,7 +264,7 @@ export function ConnectMcpDialog({ open, onOpenChange, source }: ConnectMcpDialo
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => track('open-docs')}
-            className="text-fg-subtle hover:text-fg-base text-paragraph-xs flex items-center gap-2 underline underline-offset-2 transition-colors"
+            className="text-fg-subtle hover:text-fg-base text-paragraph-xsmall flex items-center gap-2 underline underline-offset-2 transition-colors"
           >
             <RiBookMarkedLine className="size-3.5 shrink-0" aria-hidden />
             Learn more in docs

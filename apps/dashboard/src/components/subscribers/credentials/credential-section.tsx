@@ -86,11 +86,11 @@ export function CredentialSection({ group, subscriberId, readOnly, actions }: Cr
   return (
     <section className="flex flex-col gap-1 p-2.5">
       <div className="flex h-6 items-center justify-between -mx-2.5 px-2.5 py-1 bg-subtle">
-        <span className="text-subheading-2xs uppercase text-fg-muted">{group.label}</span>
+        <span className="text-label-2xsmall-plus uppercase text-fg-muted">{group.label}</span>
         {showPicker ? <AddIntegrationPicker rows={pickerRows} channelLabel={group.label} onSelect={revealRow} /> : null}
       </div>
       {showEmptyHint ? (
-        <span className="text-label-xs py-2.5 text-fg-muted">No credentials set</span>
+        <span className="text-label-xsmall-plus py-2.5 text-fg-muted">No credentials set</span>
       ) : (
         <div className="flex flex-col gap-2">
           {visibleRows.map((row) => {

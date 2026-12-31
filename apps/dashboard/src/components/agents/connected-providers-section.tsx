@@ -74,7 +74,7 @@ function ProviderCard({ link, to }: { link: AgentIntegrationLink; to: string }) 
         )}
       </div>
       <span className="flex items-center gap-1">
-        <span className="text-fg-base text-label-xs min-w-0 truncate font-medium leading-4">{displayName}</span>
+        <span className="text-fg-base text-label-xsmall-plus min-w-0 truncate leading-4">{displayName}</span>
         {exceedsPlan && <ExceedsPlanIndicator resource="channel" variant="icon" />}
       </span>
     </Link>
@@ -90,7 +90,7 @@ function AddChannelCardContent() {
         </div>
       </div>
       <div className="flex items-center gap-1">
-        <span className="text-fg-subtle text-label-xs flex-1 font-medium leading-4">Add new channel</span>
+        <span className="text-fg-subtle text-label-xsmall-plus flex-1 leading-4">Add new channel</span>
         <RiArrowRightSLine className="text-fg-subtle size-4 shrink-0" />
       </div>
     </>
@@ -163,7 +163,7 @@ export function ConnectedProvidersSection({ agent }: ConnectedProvidersSectionPr
         </span>
         <Link
           to={integrationsTabPath}
-          className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 rounded-lg text-label-xs font-medium transition-colors p-0"
+          className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 rounded-lg text-label-xsmall-plus transition-colors p-0"
         >
           Manage channels
           <RiArrowRightLine className="size-4" />

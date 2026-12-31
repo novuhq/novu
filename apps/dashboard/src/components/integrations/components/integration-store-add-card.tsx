@@ -20,8 +20,10 @@ export function IntegrationStoreAddCard({ provider }: { provider: IProviderConfi
         <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-[19px]" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-label-sm text-fg-base truncate">{provider.displayName}</span>
-        <span className="text-label-xs text-fg-subtle truncate opacity-85">{CHANNEL_LABELS[provider.channel]}</span>
+        <span className="text-label-medium-plus text-fg-base truncate">{provider.displayName}</span>
+        <span className="text-label-xsmall-plus text-fg-subtle truncate opacity-85">
+          {CHANNEL_LABELS[provider.channel]}
+        </span>
       </div>
       <PermissionButton
         permission={PermissionsEnum.INTEGRATION_WRITE}

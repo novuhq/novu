@@ -102,7 +102,7 @@ export const CreateEnvironmentButton = (props: CreateEnvironmentButtonProps) => 
 
       <SheetContent onOpenAutoFocus={(e) => e.preventDefault()}>
         <SheetHeader className="py-3.5 px-3">
-          <SheetTitle className="text-label-sm font-medium flex items-center gap-2">
+          <SheetTitle className="text-label-medium-plus font-medium flex items-center gap-2">
             <RiDatabase2Line /> Create live environment
           </SheetTitle>
         </SheetHeader>

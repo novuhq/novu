@@ -97,7 +97,7 @@ export function UpgradeCTATooltip({
                 e.stopPropagation();
                 handleUpgradeClick();
               }}
-              className="flex items-center gap-1 text-xs font-medium text-neutral-900 hover:underline"
+              className="flex items-center gap-1 text-label-xsmall-plus text-neutral-900 hover:underline"
             >
               {ctaLabel} <RiExternalLinkLine className="h-3 w-3" />
             </button>

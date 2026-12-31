@@ -77,7 +77,7 @@ export const UserMessage = ({
         </div>
       )}
       <div className="flex justify-end bg-neutral-100 rounded-lg p-2 max-w-full self-end">
-        <span className="text-label-xs text-fg-subtle">{text}</span>
+        <span className="text-label-xsmall-plus text-fg-subtle">{text}</span>
       </div>
     </Message>
   );

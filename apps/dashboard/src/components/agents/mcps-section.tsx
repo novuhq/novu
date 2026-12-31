@@ -48,14 +48,14 @@ function SectionShell({
         </span>
         {isManagedExternally ? (
           <div className="flex items-center gap-2">
-            <span className="text-fg-muted text-label-xs font-normal">Managed externally</span>
-            <span className="text-fg-muted text-label-xs">·</span>
+            <span className="text-fg-muted text-label-xsmall">Managed externally</span>
+            <span className="text-fg-muted text-label-xsmall-plus">·</span>
             {consoleUrl ? (
               <a
                 href={consoleUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 rounded-lg p-0 text-label-xs font-medium transition-colors"
+                className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 rounded-lg p-0 text-label-xsmall-plus transition-colors"
               >
                 View in Claude
                 <RiArrowRightUpLine className="size-4" />
@@ -186,9 +186,9 @@ export function McpsSection({ agent }: McpsSectionProps) {
             ))}
           </div>
         ) : isError ? (
-          <div className="text-fg-muted text-label-xs p-3">Could not load MCP servers. Try again later.</div>
+          <div className="text-fg-muted text-label-xsmall-plus p-3">Could not load MCP servers. Try again later.</div>
         ) : enabledServers.length === 0 ? (
-          <div className="text-fg-muted text-label-xs p-3 h-11">No MCP servers connected yet.</div>
+          <div className="text-fg-muted text-label-xsmall-plus p-3 h-11">No MCP servers connected yet.</div>
         ) : (
           <ul className="flex flex-col">
             {enabledServers.map((enablement) => {
@@ -208,9 +208,7 @@ export function McpsSection({ agent }: McpsSectionProps) {
                   aria-busy={isRowPending || isRowVaultOpening || undefined}
                 >
                   <McpIcon mcpId={catalog?.id ?? enablement.mcpId} />
-                  <span className="text-fg-subtle text-label-sm min-w-0 flex-1 truncate font-medium">
-                    {displayName}
-                  </span>
+                  <span className="text-fg-subtle text-label-medium-plus min-w-0 flex-1 truncate">{displayName}</span>
                   {isProviderManaged ? (
                     <div className="flex shrink-0 items-center gap-0.5">
                       <Button

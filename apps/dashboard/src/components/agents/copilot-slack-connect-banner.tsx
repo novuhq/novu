@@ -95,17 +95,17 @@ function CopilotSlackConnectBannerInner({ organizationId, onDismiss }: CopilotSl
     >
       <div className="flex w-full items-center gap-1">
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          <span className="text-fg-subtle text-label-xs font-medium leading-4">Ask Copilot from</span>
+          <span className="text-fg-subtle text-label-xsmall-plus leading-4">Ask Copilot from</span>
           <span className="flex items-center gap-1">
             <img src={slackIcon} alt="" className="size-3.5 shrink-0" />
-            <span className="text-fg-subtle text-label-xs font-medium leading-4">Slack</span>
+            <span className="text-fg-subtle text-label-xsmall-plus leading-4">Slack</span>
           </span>
         </div>
         <button
           type="button"
           onClick={connectWorkspace}
           disabled={isConnecting}
-          className="cursor-pointer text-fg-base text-label-xs font-medium leading-4 transition-opacity hover:opacity-80 disabled:opacity-50"
+          className="cursor-pointer text-fg-base text-label-xsmall-plus leading-4 transition-opacity hover:opacity-80 disabled:opacity-50"
         >
           {isConnecting ? 'Connecting…' : 'Connect Slack'}
         </button>

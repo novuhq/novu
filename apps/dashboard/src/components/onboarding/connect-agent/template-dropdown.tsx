@@ -28,7 +28,7 @@ type TemplateDropdownProps = {
 };
 
 const GROUP_HEADING_CLASSNAME =
-  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
+  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xsmall-plus **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
 
 function getTriggerLabel(selection: TemplateSelection): string {
   if (selection.kind === 'template') return selection.template.name;
@@ -62,7 +62,7 @@ export function TemplateDropdown({
         >
           <div className="flex min-w-0 items-center gap-1">
             <BotIcon className="text-feature size-4 shrink-0" />
-            <span className="text-fg-base text-label-xs truncate font-medium leading-4">{triggerLabel}</span>
+            <span className="text-fg-base text-label-xsmall-plus truncate leading-4">{triggerLabel}</span>
           </div>
           <RiExpandUpDownLine className="text-fg-muted size-3 shrink-0" />
         </button>
@@ -70,7 +70,7 @@ export function TemplateDropdown({
       <PopoverContent align="start" className="w-[320px] p-0">
         <Command>
           <CommandList className="max-h-[320px] p-1">
-            <CommandEmpty className="text-fg-muted text-label-xs py-4">No templates found.</CommandEmpty>
+            <CommandEmpty className="text-fg-muted text-label-xsmall-plus py-4">No templates found.</CommandEmpty>
 
             <CommandGroup className={GROUP_HEADING_CLASSNAME}>
               {AGENT_TEMPLATES.map((template) => {
@@ -85,7 +85,7 @@ export function TemplateDropdown({
                   >
                     <div className="flex w-full min-w-0 items-center gap-1">
                       <BotIcon className="text-feature size-4 shrink-0" />
-                      <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                      <span className="text-fg-subtle text-label-xsmall-plus min-w-0 flex-1 truncate leading-4">
                         {template.name}
                       </span>
                     </div>
@@ -106,7 +106,7 @@ export function TemplateDropdown({
                 )}
               >
                 <RiFileCodeLine className="size-4 text-fg-subtle" />
-                <span className="text-fg-subtle text-label-xs font-medium leading-4">Start from scratch</span>
+                <span className="text-fg-subtle text-label-xsmall-plus leading-4">Start from scratch</span>
               </CommandItem>
 
               {showExistingOption && (
@@ -119,7 +119,7 @@ export function TemplateDropdown({
                   )}
                 >
                   {existingOptionIcon}
-                  <span className="text-fg-subtle text-label-xs font-medium leading-4">Use an existing agent</span>
+                  <span className="text-fg-subtle text-label-xsmall-plus leading-4">Use an existing agent</span>
                 </CommandItem>
               )}
             </CommandGroup>

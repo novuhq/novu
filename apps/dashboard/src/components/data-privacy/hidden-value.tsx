@@ -23,7 +23,7 @@ export function HiddenValue({ icon = true, background = true, className }: Hidde
       <TooltipTrigger asChild>
         <span
           className={cn(
-            'text-neutral-500 font-code text-code-xs inline-flex shrink-0 items-center gap-0.5 tracking-[-0.02em]',
+            'text-neutral-500 font-code text-code-label-xsmall-plus inline-flex shrink-0 items-center gap-0.5 tracking-[-0.02em]',
             background && 'bg-subtle rounded-4 px-1',
             className
           )}

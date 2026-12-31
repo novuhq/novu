@@ -3,7 +3,7 @@ import { cn } from './ui';
 
 export const inboxButtonVariants = cva(
   cn(
-    'inline-flex gap-4 items-center justify-center whitespace-nowrap text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 after:absolute after:content-[""] before:content-[""] before:absolute [&_svg]:pointer-events-none [&_svg]:shrink-0',
+    'inline-flex gap-4 items-center justify-center whitespace-nowrap text-label-xsmall-plus transition-colors disabled:pointer-events-none disabled:opacity-50 after:absolute after:content-[""] before:content-[""] before:absolute [&_svg]:pointer-events-none [&_svg]:shrink-0',
     `focus-visible:outline-hidden focus-visible:ring-2 focus-visible:rounded-md focus-visible:ring-ring focus-visible:ring-offset-2`
   ),
   {

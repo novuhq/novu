@@ -143,13 +143,13 @@ export function AddProviderPicker({
               <section key={channel} className="flex flex-col gap-2.5">
                 <div className="flex items-center gap-2">
                   <ChannelSectionIcon channel={channel} size="sm" />
-                  <h3 className="text-label-sm text-fg-base">{CHANNEL_LABELS[channel]}</h3>
-                  <span className="text-paragraph-sm text-fg-muted">{providers.length}</span>
+                  <h3 className="text-label-medium-plus text-fg-base">{CHANNEL_LABELS[channel]}</h3>
+                  <span className="text-paragraph-medium text-fg-muted">{providers.length}</span>
                   {isPreview && providers.length > shownProviders.length && (
                     <button
                       type="button"
                       onClick={() => setChannelFilter(channel)}
-                      className="text-label-xs text-fg-base hover:text-fg-subtle ml-auto flex items-center gap-0.5 transition-colors"
+                      className="text-label-xsmall-plus text-fg-base hover:text-fg-subtle ml-auto flex items-center gap-0.5 transition-colors"
                     >
                       Show all {providers.length}
                       <RiArrowRightSLine className="size-3.5" />
@@ -176,7 +176,7 @@ export function AddProviderPicker({
             />
           )}
           {!isSearching && sections.length === 0 && (
-            <div className="text-paragraph-sm text-fg-muted flex min-h-[200px] items-center justify-center text-center">
+            <div className="text-paragraph-medium text-fg-muted flex min-h-[200px] items-center justify-center text-center">
               No providers available
             </div>
           )}
@@ -208,7 +208,7 @@ export function AddProviderPicker({
 function PickerFooter({ onRequestProvider }: { onRequestProvider: () => void }) {
   return (
     <div className="bg-subtle border-base flex items-center gap-2 border-t px-5 py-3">
-      <p className="text-label-xs flex min-w-0 flex-1 items-center gap-1 whitespace-nowrap">
+      <p className="text-label-xsmall-plus flex min-w-0 flex-1 items-center gap-1 whitespace-nowrap">
         <span className="text-fg-subtle">Can’t find yours?</span>
         <button type="button" onClick={onRequestProvider} className="text-primary-base hover:underline">
           Request a provider
@@ -245,8 +245,8 @@ function NoProvidersMatch({
       <span className={cn('bg-base text-fg-base flex size-10 items-center justify-center rounded-[10px]', CARD_SHADOW)}>
         <RiSearch2Line className="size-[18px]" />
       </span>
-      <h3 className="text-label-md text-fg-base mt-1.5 max-w-full truncate">No providers match “{query}”</h3>
-      <p className="text-paragraph-sm text-fg-subtle w-[380px] max-w-full">
+      <h3 className="text-label-large-plus text-fg-base mt-1.5 max-w-full truncate">No providers match “{query}”</h3>
+      <p className="text-paragraph-medium text-fg-subtle w-[380px] max-w-full">
         Check the spelling or browse by channel. Still missing? Ask us to add it.
       </p>
       <div className="flex max-w-full items-start gap-2 pt-3">
@@ -280,8 +280,8 @@ function NoProvidersMatch({
           <RiArrowRightSLine className="text-fg-muted size-4" />
         </span>
         <span className="flex flex-col gap-0.5">
-          <span className="text-label-sm text-fg-base">Use an HTTP Request step</span>
-          <span className="text-paragraph-xs text-fg-muted">
+          <span className="text-label-medium-plus text-fg-base">Use an HTTP Request step</span>
+          <span className="text-paragraph-xsmall text-fg-muted">
             Call any API from a workflow with your own URL, headers and body. For logic in code, use a Custom step.
           </span>
         </span>
@@ -305,7 +305,7 @@ function ChannelChip({
       aria-pressed={isActive}
       onClick={onClick}
       className={cn(
-        'text-label-sm flex h-7 items-center gap-1.5 rounded-full px-2.5 transition-shadow',
+        'text-label-medium-plus flex h-7 items-center gap-1.5 rounded-full px-2.5 transition-shadow',
         isActive
           ? 'bg-neutral-950 text-fg-on-color'
           : cn('bg-base text-fg-subtle hover:text-fg-base', CARD_SHADOW, CARD_HOVER_SHADOW),
@@ -335,7 +335,7 @@ function ProviderCard({ provider, onClick }: { provider: IProviderConfig; onClic
         <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-[19px]" />
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
-        <span className="text-label-sm text-fg-base truncate">{provider.displayName}</span>
+        <span className="text-label-medium-plus text-fg-base truncate">{provider.displayName}</span>
         <ProviderDeprecatedBadge provider={provider} className="shrink-0" />
       </span>
     </button>

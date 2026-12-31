@@ -121,12 +121,17 @@ export function IntegrationStoreCard({ integration, provider, onClick }: Integra
 
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className={cn('text-label-sm truncate', status === 'inactive' ? 'text-fg-subtle' : 'text-fg-base')}>
+              <span
+                className={cn(
+                  'text-label-medium-plus truncate',
+                  status === 'inactive' ? 'text-fg-subtle' : 'text-fg-base'
+                )}
+              >
                 {integration.name}
               </span>
               <IntegrationTitleTags integration={integration} provider={provider} />
             </div>
-            <span className="text-label-xs text-fg-subtle truncate opacity-85">
+            <span className="text-label-xsmall-plus text-fg-subtle truncate opacity-85">
               {CHANNEL_LABELS[channel]} · {provider.displayName}
             </span>
           </div>
@@ -172,15 +177,17 @@ function CardFooter({
     <div className="bg-subtle border-base mt-auto flex h-10 items-center justify-between gap-2 border-t pl-3 pr-2.5">
       <div className="flex min-w-0 items-center gap-1.5">
         <StatusDot tone={check?.tone ?? STATUS_TONE[status]} />
-        <span className="text-label-xs text-fg-subtle truncate">{label}</span>
+        <span className="text-label-xsmall-plus text-fg-subtle truncate">{label}</span>
       </div>
       {status === 'inactive' ? (
         // Paused keeps the "Updated …" meta on the right, quieter, in place of an action.
-        updatedLabel && <span className="text-label-xs text-fg-subtle shrink-0 opacity-70">{updatedLabel}</span>
+        updatedLabel && (
+          <span className="text-label-xsmall-plus text-fg-subtle shrink-0 opacity-70">{updatedLabel}</span>
+        )
       ) : (
         <span
           className={cn(
-            'text-label-xs text-fg-base flex shrink-0 items-center gap-0.5',
+            'text-label-xsmall-plus text-fg-base flex shrink-0 items-center gap-0.5',
             // "Finish setup" is the fix, so it always shows; "Manage" only on hover.
             status === 'active' &&
               'opacity-0 transition-opacity group-focus-visible:opacity-100 group-hover:opacity-100'

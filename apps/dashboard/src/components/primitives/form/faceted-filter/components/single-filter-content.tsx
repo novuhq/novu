@@ -101,7 +101,7 @@ export function SingleFilterContent({
                 <div className="flex items-center gap-2">
                   <RadioGroupItem value={option.value} id={option.value} disabled={isDisabled} />
                   <Label
-                    className={cn('text-xs font-medium', isDisabled && 'cursor-default')}
+                    className={cn('text-label-xsmall-plus font-medium', isDisabled && 'cursor-default')}
                     htmlFor={option.value}
                     disabled={isDisabled}
                   >

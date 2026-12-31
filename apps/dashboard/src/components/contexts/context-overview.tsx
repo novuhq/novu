@@ -55,7 +55,7 @@ const ContextNotFound = () => {
     <div className="mt-[100px] flex h-full w-full flex-col items-center justify-center gap-6">
       <div className="flex flex-col items-center gap-2 text-center">
         <h3 className="text-lg font-semibold">Context Not Found</h3>
-        <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
+        <p className="text-fg-muted text-paragraph-medium max-w-[60ch]">
           The context you are looking for does not exist or has been deleted.
         </p>
       </div>

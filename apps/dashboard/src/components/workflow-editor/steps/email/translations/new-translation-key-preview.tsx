@@ -16,7 +16,7 @@ export function NewTranslationKeyPreview({
   return (
     <VariablePreview className="min-w-[300px]">
       <VariablePreview.Content>
-        <div className="text-fg-subtle text-paragraph-2xs font-medium leading-normal">
+        <div className="text-fg-subtle text-[10px] font-medium leading-normal">
           <Badge variant="lighter" color="orange" size="sm" className="mb-2">
             💡 TIP
           </Badge>

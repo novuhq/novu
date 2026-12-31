@@ -49,8 +49,8 @@ export function AgentsProductionEmptyState() {
 
         <div className="flex flex-col items-center gap-6">
           <div className="flex flex-col items-center gap-2 text-center">
-            <p className="text-label-md font-medium text-fg-base">No agents in production</p>
-            <p className="text-paragraph-sm max-w-[500px] text-fg-muted">
+            <p className="text-label-large-plus text-fg-base">No agents in production</p>
+            <p className="text-paragraph-medium max-w-[500px] text-fg-muted">
               To promote agents to production: switch to Development, click &apos;Publish changes&apos;, then follow the
               setup instructions.
             </p>
@@ -62,7 +62,7 @@ export function AgentsProductionEmptyState() {
               target="_blank"
               rel="noreferrer"
               className={cn(
-                'text-label-sm flex items-center gap-1 rounded-lg p-1.5 text-fg-subtle underline',
+                'text-label-medium-plus flex items-center gap-1 rounded-lg p-1.5 text-fg-subtle underline',
                 'transition-colors hover:text-fg-base'
               )}
             >

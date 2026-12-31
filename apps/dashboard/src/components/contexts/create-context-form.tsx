@@ -224,7 +224,7 @@ export const CreateContextForm = (props: CreateContextFormProps) => {
             </span>
             <Link
               to="https://docs.novu.co/platform/workflow/advanced-features/contexts"
-              className="text-xs font-medium text-fg-subtle underline"
+              className="text-label-xsmall-plus text-fg-subtle underline"
               target="_blank"
             >
               Learn more

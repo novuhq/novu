@@ -73,7 +73,7 @@ export function TranslationToggleSection({
     <div className={cn('flex w-full min-w-0 flex-col gap-1.5', className)}>
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="text-label-xs text-fg-base">Enable Translations</span>
+          <span className="text-label-xsmall-plus text-fg-base">Enable Translations</span>
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="inline-flex cursor-help shrink-0">

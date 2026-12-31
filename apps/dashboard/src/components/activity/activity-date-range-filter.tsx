@@ -155,7 +155,7 @@ export function ActivityDateRangeFilter({
           className="h-7 max-w-[260px] border-neutral-200 bg-white px-1.5 text-fg-subtle ring-0"
         >
           <CalendarIcon className="size-4 shrink-0" />
-          <span className="truncate text-xs font-normal">{formatTrigger(value)}</span>
+          <span className="truncate text-label-xsmall">{formatTrigger(value)}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -167,7 +167,7 @@ export function ActivityDateRangeFilter({
             {presetOptions.map((option) => {
               const isSelected = value.kind === 'preset' && value.preset === option.value;
               const rowClassName = cn(
-                'flex h-8 w-full items-center gap-2 rounded-lg px-3 text-left text-label-xs font-medium',
+                'flex h-8 w-full items-center gap-2 rounded-lg px-3 text-left text-label-xsmall-plus',
                 isSelected ? 'bg-subtle text-fg-base' : 'text-fg-subtle hover:bg-subtle',
                 option.disabled && 'text-fg-disabled hover:bg-transparent'
               );
@@ -217,14 +217,14 @@ export function ActivityDateRangeFilter({
           />
 
           <div className="flex min-h-12 items-center gap-2 border-t border-base p-2">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-label-xs font-medium text-fg-subtle">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-label-xsmall-plus text-fg-subtle">
               <span>{draftRange?.from ? format(draftRange.from, 'MMM dd, yyyy') : 'Start date'}</span>
               <input
                 aria-label="Start time"
                 value={startTime}
                 onChange={(event) => setStartTime(event.target.value)}
                 placeholder="00:00"
-                className="h-7 w-[54px] rounded-md border border-base bg-base px-1.5 font-mono text-label-xs text-fg-base outline-none focus:ring-2 focus:ring-primary-alpha-10"
+                className="h-7 w-[54px] rounded-md border border-base bg-base px-1.5 font-mono text-label-xsmall-plus text-fg-base outline-none focus:ring-2 focus:ring-primary-alpha-10"
               />
               <span className="text-fg-muted">→</span>
               <span>{draftRange?.to ? format(draftRange.to, 'MMM dd, yyyy') : 'End date'}</span>
@@ -233,7 +233,7 @@ export function ActivityDateRangeFilter({
                 value={endTime}
                 onChange={(event) => setEndTime(event.target.value)}
                 placeholder="23:59"
-                className="h-7 w-[54px] rounded-md border border-base bg-base px-1.5 font-mono text-label-xs text-fg-base outline-none focus:ring-2 focus:ring-primary-alpha-10"
+                className="h-7 w-[54px] rounded-md border border-base bg-base px-1.5 font-mono text-label-xsmall-plus text-fg-base outline-none focus:ring-2 focus:ring-primary-alpha-10"
               />
               <span className="text-fg-muted">{timeZoneLabel}</span>
             </div>

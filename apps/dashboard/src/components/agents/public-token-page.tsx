@@ -46,7 +46,7 @@ function PoweredByNovu() {
       href="https://novu.co"
       target="_blank"
       rel="noopener noreferrer"
-      className="text-fg-muted hover:text-fg-base mt-8 inline-flex items-center gap-2 text-label-xs transition"
+      className="text-fg-muted hover:text-fg-base mt-8 inline-flex items-center gap-2 text-label-xsmall-plus transition"
       aria-label="Powered by Novu"
     >
       <span>Powered by</span>

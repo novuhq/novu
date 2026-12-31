@@ -136,7 +136,7 @@ function CopilotFollowUps({
 }) {
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="text-label-xs text-fg-subtle">Follow up…</p>
+      <p className="text-label-xsmall-plus text-fg-subtle">Follow up…</p>
       {followUps.map((followUp, index) => {
         const Icon = followUp.url ? RiArrowRightUpLine : RiArrowRightSLine;
 
@@ -146,7 +146,7 @@ function CopilotFollowUps({
             type="button"
             title={followUp.text}
             onClick={() => onFollowUp(followUp, index)}
-            className="flex max-w-full items-center gap-1.5 rounded-full border border-base bg-base px-2.5 py-[5px] text-left text-label-xs text-fg-base outline-none transition-colors hover:bg-subtle focus-visible:ring-1 focus-visible:ring-neutral-950"
+            className="flex max-w-full items-center gap-1.5 rounded-full border border-base bg-base px-2.5 py-[5px] text-left text-label-xsmall-plus text-fg-base outline-none transition-colors hover:bg-subtle focus-visible:ring-1 focus-visible:ring-neutral-950"
           >
             <Icon className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
             <span className="truncate">{followUp.text}</span>

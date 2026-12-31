@@ -38,7 +38,7 @@ function StatusLine({ status }: { status: SetupStatus }) {
   return (
     <div
       className={cn(
-        'flex items-center gap-1 text-[13px] font-medium leading-5 tracking-[-0.006em]',
+        'flex items-center gap-1 text-label-small-plus leading-5 tracking-[-0.006em]',
         status.tone === 'connected' ? 'text-[#1fc16b]' : 'text-[#52525b]'
       )}
     >
@@ -66,7 +66,7 @@ const SETUP_METHODS: { method: SetupMethod; label: string }[] = [
 ];
 
 export function MethodSwitch({ method, onChange }: { method: SetupMethod; onChange: (method: SetupMethod) => void }) {
-  const item = 'w-[158.5px] rounded-md px-3 py-1.5 text-center text-[13px] font-medium leading-[1.1] whitespace-nowrap';
+  const item = 'w-[158.5px] rounded-md px-3 py-1.5 text-center text-label-small-plus whitespace-nowrap';
 
   return (
     <div className="flex items-start gap-px self-start rounded-[7px] bg-[#f4f4f5] p-px">
@@ -113,7 +113,7 @@ function StepNumber({ children, isActive }: { children: ReactNode; isActive: boo
         isActive ? 'text-fg-base' : 'text-fg-muted'
       )}
     >
-      <span className="w-4 text-center text-xs font-medium leading-4">{children}</span>
+      <span className="w-4 text-center text-label-xsmall-plus leading-4">{children}</span>
     </span>
   );
 }
@@ -163,7 +163,7 @@ export function Step({
         <div className="flex flex-col gap-1">
           <h2
             className={cn(
-              'text-sm font-medium leading-5 tracking-[-0.006em]',
+              'text-label-medium-plus leading-5 tracking-[-0.006em]',
               isDone ? 'text-fg-base' : isActive ? 'text-[#18181b]' : 'text-[#52525b]'
             )}
           >
@@ -191,7 +191,7 @@ export function SkipSetup({ onSkip }: { onSkip: () => void }) {
     <div className="flex items-center gap-3 self-start overflow-hidden rounded-lg border border-neutral-100 bg-subtle py-1.5 pl-2 pr-1.5">
       <span aria-hidden className="h-[22px] w-1 rounded-full bg-neutral-500" />
       <div className="flex items-center gap-6">
-        <span className="whitespace-nowrap text-xs font-medium leading-4 text-fg-base">Not the right time?</span>
+        <span className="whitespace-nowrap text-label-xsmall-plus leading-4 text-fg-base">Not the right time?</span>
         <button
           type="button"
           onClick={onSkip}
@@ -200,7 +200,7 @@ export function SkipSetup({ onSkip }: { onSkip: () => void }) {
             FOCUS_RING
           )}
         >
-          <span className="whitespace-nowrap px-1 text-xs font-medium leading-4">Skip setup</span>
+          <span className="whitespace-nowrap px-1 text-label-xsmall-plus leading-4">Skip setup</span>
           <RiArrowRightSLine className="size-4" />
         </button>
       </div>

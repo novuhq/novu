@@ -193,7 +193,7 @@ export function WelcomeBanner({
           className={`inline-flex items-center gap-1 rounded-[4px] py-0.5 pl-[3px] pr-[5px] ${badgeBackgroundClassName} ${badgeColorClassName}`}
         >
           <BadgeIcon className="size-3.5" aria-hidden />
-          <span className="font-code text-code-xs font-medium uppercase leading-4 tracking-wider">{badgeLabel}</span>
+          <span className="font-code text-code-label-xsmall-plus uppercase leading-4 tracking-wider">{badgeLabel}</span>
         </span>
 
         <Button variant="secondary" mode="outline" size="2xs" trailingIcon={RiArrowRightSLine} onClick={onCtaClick}>
@@ -202,8 +202,8 @@ export function WelcomeBanner({
       </div>
 
       <div className="mt-3 flex flex-col gap-1">
-        <p className="text-fg-base text-label-sm font-medium leading-5">{title}</p>
-        <p className="text-fg-muted text-paragraph-xs leading-4">
+        <p className="text-fg-base text-label-medium-plus leading-5">{title}</p>
+        <p className="text-fg-muted text-paragraph-xsmall leading-4">
           {description}
           {learnMore ? (
             <>

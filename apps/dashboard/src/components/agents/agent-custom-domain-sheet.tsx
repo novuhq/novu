@@ -363,15 +363,15 @@ export function AgentCustomDomainSheet({
 
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <span className="text-fg-muted text-label-xs font-medium uppercase tracking-wide">Domain</span>
-                  <span className="text-fg-base text-label-sm truncate font-medium">{selectedDomain.name}</span>
+                  <span className="text-fg-muted text-label-xsmall-plus uppercase tracking-wide">Domain</span>
+                  <span className="text-fg-base text-label-medium-plus truncate">{selectedDomain.name}</span>
                 </div>
                 <StatusBadge verified={isSelectedVerified} />
               </div>
 
               {isSelectedVerified ? (
                 <div className="flex flex-col gap-5">
-                  <div className="text-success-base flex items-center gap-2 text-paragraph-sm">
+                  <div className="text-success-base flex items-center gap-2 text-paragraph-medium">
                     <RiCheckboxCircleFill className="size-5 shrink-0" aria-hidden />
                     <span>
                       <span className="font-medium">{selectedDomain.name}</span> is verified and ready to receive mail.
@@ -416,7 +416,7 @@ export function AgentCustomDomainSheet({
                     ) : null}
                   </div>
 
-                  <div className="text-fg-muted flex items-center gap-2 text-paragraph-xs leading-4">
+                  <div className="text-fg-muted flex items-center gap-2 text-paragraph-xsmall leading-4">
                     <LoadingIndicator size="sm" />
                     <span>Checking automatically. Once the MX record is detected, your domain is ready to use.</span>
                   </div>
@@ -466,7 +466,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="text-fg-muted hover:text-fg-subtle -ml-1 inline-flex items-center gap-0.5 self-start text-label-xs font-medium transition-colors"
+      className="text-fg-muted hover:text-fg-subtle -ml-1 inline-flex items-center gap-0.5 self-start text-label-xsmall-plus transition-colors"
     >
       <RiArrowLeftSLine className="size-4" aria-hidden />
       All domains
@@ -485,8 +485,8 @@ function DomainListView({ domains, configuredAddresses, onSelectDomain, onAddDom
   if (domains.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 py-10 text-center">
-        <span className="text-fg-base text-label-sm font-medium">No custom domains yet</span>
-        <span className="text-fg-muted text-paragraph-xs max-w-[320px]">
+        <span className="text-fg-base text-label-medium-plus">No custom domains yet</span>
+        <span className="text-fg-muted text-paragraph-xsmall max-w-[320px]">
           Add a domain to receive email on your own address and route it to this agent.
         </span>
         <Button type="button" size="sm" leadingIcon={RiAddLine} onClick={onAddDomain} className="mt-1">
@@ -510,13 +510,13 @@ function DomainListView({ domains, configuredAddresses, onSelectDomain, onAddDom
             className="border-base bg-base hover:border-neutral-950 flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left shadow-xs transition-colors"
           >
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-fg-base text-label-sm truncate font-medium">{domain.name}</span>
+              <span className="text-fg-base text-label-medium-plus truncate">{domain.name}</span>
               {addresses.length > 0 ? (
-                <span className="text-fg-muted truncate font-code text-code-xs">
+                <span className="text-fg-muted truncate font-code text-code-label-xsmall-plus">
                   {addresses.map((address) => formatAddress(address.address, domain.name)).join(', ')}
                 </span>
               ) : (
-                <span className="text-fg-muted text-label-xs">
+                <span className="text-fg-muted text-label-xsmall-plus">
                   {verified ? 'No addresses yet' : 'Finish DNS setup to use'}
                 </span>
               )}
@@ -589,7 +589,7 @@ function DomainAddressStep({ domain, existingAddresses, onAdd }: DomainAddressSt
           <input
             type="text"
             aria-label="Inbound email local part"
-            className="text-fg-subtle text-label-sm h-full min-w-0 flex-1 bg-transparent px-3 font-medium outline-none"
+            className="text-fg-subtle text-label-medium-plus h-full min-w-0 flex-1 bg-transparent px-3 outline-none"
             placeholder="support"
             value={localPart}
             onChange={(event) => setLocalPart(event.target.value.replace(/\s/g, ''))}
@@ -599,16 +599,16 @@ function DomainAddressStep({ domain, existingAddresses, onAdd }: DomainAddressSt
               }
             }}
           />
-          <span className="text-fg-muted shrink-0 px-3 text-label-sm">@{domain.name}</span>
+          <span className="text-fg-muted shrink-0 px-3 text-label-medium-plus">@{domain.name}</span>
         </div>
       ) : (
-        <div className="border-base bg-subtle text-fg-subtle flex h-9 items-center rounded-lg border px-3 font-code text-code-xs">
+        <div className="border-base bg-subtle text-fg-subtle flex h-9 items-center rounded-lg border px-3 font-code text-code-label-xsmall-plus">
           *@{domain.name}
         </div>
       )}
 
       {isDuplicate ? (
-        <p className="text-warning-base text-label-xs">This address is already connected to this agent.</p>
+        <p className="text-warning-base text-label-xsmall-plus">This address is already connected to this agent.</p>
       ) : null}
 
       <Button
@@ -624,12 +624,12 @@ function DomainAddressStep({ domain, existingAddresses, onAdd }: DomainAddressSt
 
       {existingAddresses.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <span className="text-fg-muted text-label-xs font-medium uppercase tracking-wide">Connected addresses</span>
+          <span className="text-fg-muted text-label-xsmall-plus uppercase tracking-wide">Connected addresses</span>
           <div className="flex flex-wrap gap-1.5">
             {existingAddresses.map((address) => (
               <span
                 key={`${address.address}-${address.domainId}`}
-                className="text-fg-subtle bg-subtle rounded-md px-2 py-1 font-code text-code-xs"
+                className="text-fg-subtle bg-subtle rounded-md px-2 py-1 font-code text-code-label-xsmall-plus"
               >
                 {formatAddress(address.address, domain.name)}
               </span>
@@ -659,8 +659,8 @@ function AddressModeCard({ title, description, selected, onSelect }: AddressMode
         selected ? 'border-neutral-950 bg-subtle' : 'border-base hover:border-neutral-950'
       )}
     >
-      <span className="text-fg-base text-label-sm font-medium">{title}</span>
-      <span className="text-fg-muted text-label-xs leading-4">{description}</span>
+      <span className="text-fg-base text-label-medium-plus">{title}</span>
+      <span className="text-fg-muted text-label-xsmall-plus leading-4">{description}</span>
     </button>
   );
 }

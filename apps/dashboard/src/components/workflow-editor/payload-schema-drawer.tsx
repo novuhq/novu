@@ -211,8 +211,10 @@ export function PayloadSchemaDrawer({
           <FormProvider {...payloadSchemaForm}>
             <FormRoot className="flex h-full flex-col">
               <SheetHeader className="space-y-1 px-3 py-4">
-                <SheetTitle className="text-label-lg flex items-center gap-2">Manage workflow schema</SheetTitle>
-                <SheetDescription className="text-paragraph-xs mt-0">
+                <SheetTitle className="text-label-xlarge-plus flex items-center gap-2">
+                  Manage workflow schema
+                </SheetTitle>
+                <SheetDescription className="text-paragraph-xsmall mt-0">
                   Manage workflow schema for reliable notifications.{' '}
                   <ExternalLink href="https://docs.novu.co/platform/workflow/configure-workflow#payload-schema">
                     Learn more
@@ -225,10 +227,10 @@ export function PayloadSchemaDrawer({
                   {!isImportMode && (
                     <>
                       <div className="mb-2 flex flex-row items-center justify-between gap-2">
-                        <h3 className="text-label-xs w-full">Payload schema</h3>
+                        <h3 className="text-label-xsmall-plus w-full">Payload schema</h3>
                       </div>
                       <div className="rounded-4 border mb-2 flex items-center justify-between border-neutral-100 bg-white p-1.5">
-                        <div className="text-fg-base text-label-xs flex items-center gap-1">
+                        <div className="text-fg-base text-label-xsmall-plus flex items-center gap-1">
                           <RiShieldCheckLine className="text-fg-base size-3" />
                           Enforce schema validation
                           <Tooltip>

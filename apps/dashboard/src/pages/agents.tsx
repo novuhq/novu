@@ -240,10 +240,10 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
         <div className="bg-subtle flex flex-col gap-3 p-4">
           <div className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <DialogTitle className="text-fg-base text-[16px] font-medium leading-6 tracking-tight">
+              <DialogTitle className="text-fg-base text-label-large-plus font-medium leading-6 tracking-tight">
                 Request early access
               </DialogTitle>
-              <DialogDescription className="text-fg-muted text-label-xs leading-4">
+              <DialogDescription className="text-fg-muted text-label-xsmall-plus leading-4">
                 Tell us about your use case and we&apos;ll reach out when your account is enabled.
               </DialogDescription>
             </div>
@@ -259,7 +259,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
           <div className="border-base bg-base border-y">
             <div className="flex flex-col gap-5 p-4">
               <div className="flex flex-col gap-1">
-                <label htmlFor={agentRunFieldId} className="text-fg-base text-label-xs font-medium">
+                <label htmlFor={agentRunFieldId} className="text-fg-base text-label-xsmall-plus">
                   How does your agent run today?
                 </label>
                 <Select value={agentRun} onValueChange={(v) => setAgentRun(v as AgentRunValue)}>
@@ -268,7 +268,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
                   </SelectTrigger>
                   <SelectContent>
                     {AGENT_RUN_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value} className="text-label-xs">
+                      <SelectItem key={opt.value} value={opt.value} className="text-label-xsmall-plus">
                         {opt.label}
                       </SelectItem>
                     ))}
@@ -277,7 +277,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
               </div>
 
               <div className="flex flex-col gap-1">
-                <span className="text-fg-base text-label-xs font-medium" id={providersLabelId}>
+                <span className="text-fg-base text-label-xsmall-plus" id={providersLabelId}>
                   What providers do you plan to use?
                 </span>
                 <Popover open={providerMenuOpen} onOpenChange={setProviderMenuOpen} modal={false}>
@@ -292,7 +292,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
                       aria-labelledby={providersLabelId}
                     >
                       {selectedProvidersOrdered.length === 0 && (
-                        <span className="text-fg-muted px-1 py-0.5 text-label-xs">Select providers</span>
+                        <span className="text-fg-muted px-1 py-0.5 text-label-xsmall-plus">Select providers</span>
                       )}
                       {selectedProvidersOrdered.map((p) => (
                         <TagRoot
@@ -309,7 +309,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
                           >
                             {p.icon}
                           </TagIcon>
-                          <span className="text-label-xs font-medium leading-4">{p.label}</span>
+                          <span className="text-label-xsmall-plus leading-4">{p.label}</span>
                           <DismissButton
                             className="mx-0 -mr-px ml-0.5 size-4 shrink-0"
                             onClick={(ev) => {
@@ -338,7 +338,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
                             key={p.id}
                             type="button"
                             className={cn(
-                              'hover:bg-subtle flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-label-xs',
+                              'hover:bg-subtle flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-label-xsmall-plus',
                               isSelected && 'bg-subtle'
                             )}
                             onClick={() => toggleProvider(p.id)}
@@ -357,7 +357,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
                   </PopoverContent>
                 </Popover>
                 {formErrors.providers ? (
-                  <p className="text-error-base text-label-xs" role="alert">
+                  <p className="text-error-base text-label-xsmall-plus" role="alert">
                     {formErrors.providers}
                   </p>
                 ) : null}
@@ -366,7 +366,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
               <Separator variant="line" />
 
               <div className="flex flex-col gap-1">
-                <label htmlFor={descriptionFieldId} className="text-fg-base text-label-xs font-medium">
+                <label htmlFor={descriptionFieldId} className="text-fg-base text-label-xsmall-plus">
                   What does your agent do?
                 </label>
                 <Textarea
@@ -384,7 +384,7 @@ function AgentsEarlyAccessDialog({ open, onOpenChange }: AgentsEarlyAccessDialog
                   aria-invalid={formErrors.description ? true : undefined}
                 />
                 {formErrors.description ? (
-                  <p className="text-error-base text-label-xs" role="alert">
+                  <p className="text-error-base text-label-xsmall-plus" role="alert">
                     {formErrors.description}
                   </p>
                 ) : null}

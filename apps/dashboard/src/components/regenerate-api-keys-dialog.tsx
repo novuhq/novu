@@ -82,7 +82,7 @@ export const RegenerateApiKeysDialog = ({
           </div>
 
           <div className="w-full space-y-2">
-            <label htmlFor="environment-confirmation" className="text-neutral-700 text-sm font-medium">
+            <label htmlFor="environment-confirmation" className="text-neutral-700 text-label-medium-plus">
               Type <span className="font-semibold">{environment.name}</span> to confirm
             </label>
             <Input

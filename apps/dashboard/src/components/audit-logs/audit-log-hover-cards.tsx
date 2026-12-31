@@ -96,7 +96,7 @@ function CardHead({
         <AuditName
           name={title}
           goneLabel={goneLabel}
-          className="text-label-sm text-fg-base truncate tracking-[-0.084px]"
+          className="text-label-medium-plus text-fg-base truncate tracking-[-0.084px]"
         />
         {subtitle}
       </div>
@@ -121,9 +121,12 @@ function CardRows({ rows }: { rows: CardRow[] }) {
     <dl className="border-neutral-100 flex flex-col border-t py-1">
       {rows.map((row) => (
         <div key={row.label} className="flex items-start justify-between gap-3 px-3 py-[5px]">
-          <dt className="text-paragraph-xs text-fg-subtle shrink-0">{row.label}</dt>
+          <dt className="text-paragraph-xsmall text-fg-subtle shrink-0">{row.label}</dt>
           <dd
-            className={cn('text-label-xs min-w-0 truncate text-right', row.isMuted ? 'text-fg-muted' : 'text-fg-base')}
+            className={cn(
+              'text-label-xsmall-plus min-w-0 truncate text-right',
+              row.isMuted ? 'text-fg-muted' : 'text-fg-base'
+            )}
           >
             {row.value}
           </dd>
@@ -342,7 +345,9 @@ export function AuditActorHoverCard({
         media={card.media}
         title={card.title}
         goneLabel={card.goneLabel}
-        subtitle={card.subtitle && <span className="text-paragraph-xs text-fg-subtle truncate">{card.subtitle}</span>}
+        subtitle={
+          card.subtitle && <span className="text-paragraph-xsmall text-fg-subtle truncate">{card.subtitle}</span>
+        }
       />
       <CardRows rows={card.rows} />
       <CardActions>
@@ -431,7 +436,9 @@ function ResourceCardBody({
         title={auditResourceName(resource)}
         goneLabel={auditResourceGoneLabelOf(resource)}
         subtitle={
-          <span className="text-paragraph-xs text-fg-subtle truncate">{formatAuditResourceType(resource.type)}</span>
+          <span className="text-paragraph-xsmall text-fg-subtle truncate">
+            {formatAuditResourceType(resource.type)}
+          </span>
         }
       />
       <CardRows rows={rows} />
@@ -448,7 +455,7 @@ function SummaryLoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <span className="text-fg-muted font-normal">Couldn’t load</span>
-      <LinkButtonRoot variant="gray" size="sm" underline className="text-label-xs" onClick={onRetry}>
+      <LinkButtonRoot variant="gray" size="sm" underline className="text-label-xsmall-plus" onClick={onRetry}>
         Try again
       </LinkButtonRoot>
     </span>
@@ -506,7 +513,7 @@ export function AuditTimeHoverCard({ date, children }: { date: Date; children: R
   return (
     <AuditHoverCard trigger={children}>
       <div className="bg-subtle flex items-start px-3 pb-2 pt-2.5">
-        <span className="text-label-xs text-fg-base">{day}</span>
+        <span className="text-label-xsmall-plus text-fg-base">{day}</span>
       </div>
       <CardRows
         rows={[

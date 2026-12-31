@@ -707,10 +707,10 @@ export function CreateAgentDialog({
         <div className="bg-subtle flex flex-col gap-3 p-4">
           <div className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <DialogTitle className="text-fg-base text-[16px] font-medium leading-6 tracking-[-0.176px]">
+              <DialogTitle className="text-fg-base text-label-large-plus font-medium leading-6 tracking-[-0.176px]">
                 Add agent
               </DialogTitle>
-              <DialogDescription className="text-fg-muted text-label-xs leading-4">
+              <DialogDescription className="text-fg-muted text-label-xsmall-plus leading-4">
                 Give your agent a unified way to communicate with your users.{' '}
                 <a
                   href={DOCS_AGENTS_LEARN_MORE_HREF}
@@ -736,7 +736,7 @@ export function CreateAgentDialog({
         <form onSubmit={handleSubmit} className="min-w-0">
           <div className="bg-base flex min-w-0 max-h-[70vh] flex-col gap-5 overflow-y-auto p-4">
             <div className="flex flex-col gap-2">
-              <span className="text-fg-base text-label-xs font-medium">Where do you want your agent?</span>
+              <span className="text-fg-base text-label-xsmall-plus">Where do you want your agent?</span>
               <ConnectorIntegrationDropdown
                 selectedConnectorId={connectorId}
                 selectedIntegrationId={selectedIntegrationId}
@@ -791,10 +791,10 @@ export function CreateAgentDialog({
                 onValueChange={(v) => handleGenerationModeChange(v === 'existing' ? 'existing' : 'prompt')}
               >
                 <SegmentedControlList className="rounded-[5px] bg-neutral-100 p-1" floatingBgClassName="rounded-[1px]">
-                  <SegmentedControlTrigger value="create" className="text-label-xs" disabled={isSubmitBusy}>
+                  <SegmentedControlTrigger value="create" className="text-label-xsmall-plus" disabled={isSubmitBusy}>
                     Create new agent
                   </SegmentedControlTrigger>
-                  <SegmentedControlTrigger value="existing" className="text-label-xs" disabled={isSubmitBusy}>
+                  <SegmentedControlTrigger value="existing" className="text-label-xsmall-plus" disabled={isSubmitBusy}>
                     Connect existing agent
                   </SegmentedControlTrigger>
                 </SegmentedControlList>
@@ -821,13 +821,13 @@ export function CreateAgentDialog({
                 <div className="flex flex-col gap-2.5">
                   {promptHeader && (
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-fg-base text-label-xs font-medium leading-4">{promptHeader.label}</span>
+                      <span className="text-fg-base text-label-xsmall-plus leading-4">{promptHeader.label}</span>
                       {!isSubmitBusy && (
                         <button
                           type="button"
                           onClick={() => handleGenerationModeChange(promptHeader.toggleTo)}
                           className={cn(
-                            'text-fg-subtle hover:text-fg-base text-label-xs inline-flex items-center gap-0.5 font-medium leading-4',
+                            'text-fg-subtle hover:text-fg-base text-label-xsmall-plus inline-flex items-center gap-0.5 leading-4',
                             'disabled:cursor-not-allowed disabled:opacity-50'
                           )}
                         >

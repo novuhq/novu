@@ -59,7 +59,7 @@ function SidebarSection({
     <div className="flex flex-col rounded-[10px] p-1">
       <div className="flex items-center gap-1 px-2 py-1.5">
         <TitleIcon className="text-fg-muted size-4" aria-hidden />
-        <span className="text-fg-muted text-code-xs font-code font-medium uppercase leading-4 tracking-wider">
+        <span className="text-fg-muted text-code-label-xsmall-plus font-code uppercase leading-4 tracking-wider">
           {title}
         </span>
       </div>
@@ -79,7 +79,7 @@ function SidebarSection({
                 className="hover:bg-subtle focus-visible:bg-subtle focus-visible:ring-neutral-950 group flex w-full items-center gap-2 rounded-md px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2"
               >
                 <Icon className="text-fg-subtle size-4 shrink-0" aria-hidden />
-                <span className="text-fg-subtle text-label-sm flex-1 truncate font-medium">{link.label}</span>
+                <span className="text-fg-subtle text-label-medium-plus flex-1 truncate">{link.label}</span>
                 <RiArrowRightUpLine
                   className="text-fg-muted size-4 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                   aria-hidden

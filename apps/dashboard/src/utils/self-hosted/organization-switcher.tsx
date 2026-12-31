@@ -22,7 +22,7 @@ function OrganizationSwitcherComponent() {
   return (
     <div className="relative flex w-full items-center justify-start gap-2 rounded-lg px-1.5 py-1.5">
       <OrganizationAvatar shining={false} />
-      <span className="min-w-0 flex-1 truncate text-left text-sm font-medium text-fg-base">{organization.name}</span>
+      <span className="min-w-0 flex-1 truncate text-left text-label-medium-plus text-fg-base">{organization.name}</span>
     </div>
   );
 }

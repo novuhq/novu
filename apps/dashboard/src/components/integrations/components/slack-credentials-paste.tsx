@@ -178,8 +178,8 @@ export function SlackCredentialsPaste({ control, setValue, isReadOnly }: SlackCr
             <RiClipboardLine className="size-5" />
           </span>
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-fg-base text-label-xs font-medium leading-4">Skip the back and forth.</p>
-            <p className="text-fg-subtle text-label-xs leading-4">
+            <p className="text-fg-base text-label-xsmall-plus leading-4">Skip the back and forth.</p>
+            <p className="text-fg-subtle text-label-xsmall-plus leading-4">
               Copy your credentials block from Slack and paste it in the first input below, we&apos;ll auto-fill the
               fields.
             </p>
@@ -284,14 +284,14 @@ function OutcomeHeadline({ tone, outcome }: { tone: OutcomeTone; outcome: ApplyO
 
   if (tone === 'info') {
     return (
-      <p className="text-fg-base text-label-xs font-medium">
+      <p className="text-fg-base text-label-xsmall-plus">
         Couldn&apos;t recognize a Slack credentials block in the pasted text. Fill the fields below manually.
       </p>
     );
   }
 
   return (
-    <p className="text-fg-base text-label-xs font-medium">
+    <p className="text-fg-base text-label-xsmall-plus">
       Filled {outcome.filled.length} of {SLACK_FIELDS.length} fields
       {formatOverwrittenSuffix(outcome.overwritten.length)}.
     </p>
@@ -323,13 +323,13 @@ function PasteOutcomeSummary({ outcome, onDismiss }: { outcome: ApplyOutcome; on
         <OutcomeHeadline tone={tone} outcome={outcome} />
 
         {showStillEmpty && (
-          <p className="text-fg-muted text-label-xs">
+          <p className="text-fg-muted text-label-xsmall-plus">
             Still empty: {stillMissing.map(getSlackFieldDisplayName).join(', ')}.
           </p>
         )}
 
         {outcome.invalid.length > 0 && (
-          <p className="text-warning-base text-label-xs">
+          <p className="text-warning-base text-label-xsmall-plus">
             Double-check format: {outcome.invalid.map(getSlackFieldDisplayName).join(', ')}.
           </p>
         )}
@@ -360,8 +360,8 @@ function MaskedFieldsHeadline({ outcome }: { outcome: ApplyOutcome }) {
 
   return (
     <>
-      <p className="text-fg-base text-label-xs font-medium">{headline}</p>
-      <p className="text-fg-subtle text-label-xs leading-4">
+      <p className="text-fg-base text-label-xsmall-plus">{headline}</p>
+      <p className="text-fg-subtle text-label-xsmall-plus leading-4">
         In Slack, click <span className="text-fg-base font-medium">Show</span> next to {formatList(maskedNames)} to
         reveal {isSingular ? 'it' : 'them'}, then paste again.
       </p>

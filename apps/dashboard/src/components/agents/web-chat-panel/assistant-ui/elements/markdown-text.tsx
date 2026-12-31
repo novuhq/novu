@@ -46,7 +46,7 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({ components }) => {
   return (
     <MarkdownTextPrimitive
       remarkPlugins={[remarkGfm]}
-      className="aui-md text-paragraph-sm text-fg-base leading-5"
+      className="aui-md text-paragraph-medium text-fg-base leading-5"
       components={markdownComponents}
       defer
     />
@@ -97,7 +97,7 @@ const defaultComponents = memoizeMarkdownComponents({
     <h3 className={cn('mt-4 mb-1.5 scroll-m-20 text-base font-semibold first:mt-0 last:mb-0', className)} {...props} />
   ),
   h4: ({ className, ...props }) => (
-    <h4 className={cn('mt-3.5 mb-1 scroll-m-20 text-base font-medium first:mt-0 last:mb-0', className)} {...props} />
+    <h4 className={cn('mt-3.5 mb-1 scroll-m-20 text-label-large-plus first:mt-0 last:mb-0', className)} {...props} />
   ),
   p: ({ className, ...props }) => <p className={cn('my-3 leading-5 first:mt-0 last:mb-0', className)} {...props} />,
   a: ({ className, ...props }) => (

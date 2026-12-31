@@ -79,10 +79,10 @@ export function ProviderRequestDialog({ open, onOpenChange, defaultProviderName 
       >
         <div className="bg-subtle flex items-start gap-2 p-4">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <DialogTitle className="text-fg-base text-[16px] font-medium leading-6 tracking-tight">
+            <DialogTitle className="text-fg-base text-label-large-plus font-medium leading-6 tracking-tight">
               Request a provider
             </DialogTitle>
-            <DialogDescription className="text-fg-muted text-label-xs leading-4">
+            <DialogDescription className="text-fg-muted text-label-xsmall-plus leading-4">
               Tell us which provider you need and we&apos;ll let you know when it&apos;s in the store.
             </DialogDescription>
           </div>
@@ -96,7 +96,7 @@ export function ProviderRequestDialog({ open, onOpenChange, defaultProviderName 
         <form onSubmit={handleSubmit}>
           <div className="border-base bg-base flex flex-col gap-5 border-y p-4">
             <div className="flex flex-col gap-1">
-              <label htmlFor={nameFieldId} className="text-fg-base text-label-xs font-medium">
+              <label htmlFor={nameFieldId} className="text-fg-base text-label-xsmall-plus">
                 Provider
               </label>
               <Input
@@ -113,14 +113,14 @@ export function ProviderRequestDialog({ open, onOpenChange, defaultProviderName 
                 aria-invalid={nameError ? true : undefined}
               />
               {nameError && (
-                <p className="text-error-base text-label-xs" role="alert">
+                <p className="text-error-base text-label-xsmall-plus" role="alert">
                   {nameError}
                 </p>
               )}
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor={useCaseFieldId} className="text-fg-base text-label-xs font-medium">
+              <label htmlFor={useCaseFieldId} className="text-fg-base text-label-xsmall-plus">
                 What would you send with it? <span className="text-fg-muted font-normal">(optional)</span>
               </label>
               <Textarea

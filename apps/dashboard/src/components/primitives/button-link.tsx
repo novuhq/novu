@@ -59,11 +59,11 @@ export const linkButtonVariants = tv({
     },
     size: {
       md: {
-        root: 'h-5 gap-1 text-paragraph-sm',
+        root: 'h-5 gap-1 text-paragraph-medium',
         icon: 'size-5',
       },
       sm: {
-        root: 'h-4 gap-1 text-paragraph-xs',
+        root: 'h-4 gap-1 text-paragraph-xsmall',
         icon: 'size-4',
       },
     },

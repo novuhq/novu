@@ -69,7 +69,7 @@ export function OnDemandLimitStepper({ ref, value, onChange, onBlur, ...inputPro
       <InputWrapper className="justify-center gap-1 px-3.5">
         {/* The hidden mirror sizes the grid cell to the text, so value and suffix center as one group. */}
         <span className="inline-grid min-w-0">
-          <span aria-hidden className="invisible col-start-1 row-start-1 whitespace-pre text-label-xs">
+          <span aria-hidden className="invisible col-start-1 row-start-1 whitespace-pre text-label-xsmall-plus">
             {displayValue || ON_DEMAND_LIMIT_PLACEHOLDER}
           </span>
           <InputPure
@@ -87,10 +87,10 @@ export function OnDemandLimitStepper({ ref, value, onChange, onBlur, ...inputPro
               const digits = event.target.value.replace(/\D/g, '');
               onChange(digits === '' ? null : Math.min(Number(digits), MAX_ON_DEMAND_LIMIT));
             }}
-            className="col-start-1 row-start-1 h-8 w-0 min-w-full text-center text-label-xs mask-none"
+            className="col-start-1 row-start-1 h-8 w-0 min-w-full text-center text-label-xsmall-plus mask-none"
           />
         </span>
-        <InlineAffix className="whitespace-nowrap text-label-xs text-fg-muted">runs / month</InlineAffix>
+        <InlineAffix className="whitespace-nowrap text-label-xsmall-plus text-fg-muted">runs / month</InlineAffix>
       </InputWrapper>
       <StepButton
         icon={RiAddFill}

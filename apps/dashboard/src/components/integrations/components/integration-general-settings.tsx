@@ -62,10 +62,10 @@ function ToggleRow({
   return (
     <FormItem className="flex items-center gap-2 space-y-0 py-1">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <FormLabel htmlFor={htmlFor} className="text-label-sm text-fg-base">
+        <FormLabel htmlFor={htmlFor} className="text-label-medium-plus text-fg-base">
           {title}
         </FormLabel>
-        <p className="text-paragraph-xs text-fg-subtle">{description}</p>
+        <p className="text-paragraph-xsmall text-fg-subtle">{description}</p>
       </div>
       {control}
     </FormItem>
@@ -193,7 +193,7 @@ export function GeneralSettings({
     />
   );
 
-  const labelClassName = isManage ? 'text-label-xs text-fg-base' : 'text-xs';
+  const labelClassName = isManage ? 'text-label-xsmall-plus text-fg-base' : 'text-xs';
 
   const nameField = (
     <FormField

@@ -24,7 +24,7 @@ type HelpRowProps = {
 };
 
 const SELECTED_TEXT = 'group-data-[selected=true]/help-row:text-fg-base';
-const ITEM_LABEL = 'text-[13px] font-medium leading-5 tracking-[-0.078px]';
+const ITEM_LABEL = 'text-label-small-plus leading-5 tracking-[-0.078px]';
 
 const ROW_STYLES: Record<HelpRowKind, { row: string; label: string }> = {
   item: {
@@ -41,7 +41,7 @@ const ROW_STYLES: Record<HelpRowKind, { row: string; label: string }> = {
   },
   action: {
     row: 'gap-3 border border-transparent py-1.5 pl-1.5 pr-2.5 active:border-strong data-[selected=true]:border-base data-[selected=true]:bg-base data-[selected=true]:shadow-xs',
-    label: 'text-label-sm tracking-[-0.084px]',
+    label: 'text-label-medium-plus tracking-[-0.084px]',
   },
 };
 
@@ -109,7 +109,7 @@ export function HelpRow({ value, icon, label, description, kind = 'item', onSele
       <HelpRowLeading kind={kind} icon={icon} />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className={cn('truncate text-fg-subtle transition-colors', SELECTED_TEXT, styles.label)}>{label}</span>
-        {description ? <span className="truncate text-paragraph-xs text-fg-muted">{description}</span> : null}
+        {description ? <span className="truncate text-paragraph-xsmall text-fg-muted">{description}</span> : null}
       </span>
       <HelpRowTrailing kind={kind} />
       <Kbd variant="raised" aria-hidden className="hidden rounded-4 px-1 group-data-[selected=true]/help-row:flex">

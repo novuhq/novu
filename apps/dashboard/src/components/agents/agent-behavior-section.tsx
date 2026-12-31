@@ -300,7 +300,7 @@ function ToggleRow({
   return (
     <div className="flex items-center justify-between gap-2 py-1">
       <div className="flex flex-1 items-center gap-1">
-        <span className="text-fg-subtle text-label-sm font-medium">{label}</span>
+        <span className="text-fg-subtle text-label-medium-plus">{label}</span>
         <HelpTooltipIndicator text={tooltip} size="5" />
       </div>
       {children}
@@ -328,11 +328,11 @@ function ResolvedEmojiPicker({ currentEmoji, emojiList, unicodeMap, disabled, on
           className="border-base bg-base flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-[3px] shadow-xs disabled:opacity-50"
         >
           {currentEmoji === null ? (
-            <span className="text-fg-muted text-label-sm leading-5">Off</span>
+            <span className="text-fg-muted text-label-medium-plus leading-5">Off</span>
           ) : displayUnicode ? (
-            <span className="text-label-sm leading-5">{displayUnicode}</span>
+            <span className="text-label-medium-plus leading-5">{displayUnicode}</span>
           ) : (
-            <span className="text-fg-muted text-label-sm leading-5">{currentEmoji}</span>
+            <span className="text-fg-muted text-label-medium-plus leading-5">{currentEmoji}</span>
           )}
           <RiExpandUpDownLine className="text-fg-muted size-3" />
         </button>

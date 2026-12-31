@@ -37,9 +37,9 @@ export function WebChatConversationList({
 
   return (
     <nav aria-label="Conversations" className="flex flex-col gap-2 overflow-hidden px-1 pt-2">
-      <p className="text-label-xs text-fg-muted px-2 font-medium">Conversations</p>
+      <p className="text-label-xsmall-plus text-fg-muted px-2">Conversations</p>
       {failed && visible.length === 0 ? (
-        <p className="text-paragraph-xs text-fg-muted px-2">Could not load conversations</p>
+        <p className="text-paragraph-xsmall text-fg-muted px-2">Could not load conversations</p>
       ) : null}
       {visible.length > 0 ? (
         <ul className="flex flex-col">
@@ -53,12 +53,12 @@ export function WebChatConversationList({
                   'hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none'
                 )}
               >
-                <span className="text-label-xs text-fg-base min-w-0 flex-1 truncate font-medium">
+                <span className="text-label-xsmall-plus text-fg-base min-w-0 flex-1 truncate">
                   {conversation.title}
                 </span>
                 <time
                   dateTime={conversation.lastActivityAt}
-                  className="text-paragraph-xs text-fg-muted shrink-0 tabular-nums"
+                  className="text-paragraph-xsmall text-fg-muted shrink-0 tabular-nums"
                 >
                   {relativeTime(conversation.lastActivityAt)}
                 </time>
@@ -76,7 +76,7 @@ export function WebChatBackToChatsButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="text-label-xs text-fg-subtle hover:text-fg-base hover:bg-subtle inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-medium"
+      className="text-label-xsmall-plus text-fg-subtle hover:text-fg-base hover:bg-subtle inline-flex items-center gap-1 rounded-md px-1.5 py-1"
     >
       <RiArrowLeftLine className="size-3.5" aria-hidden />
       Conversations

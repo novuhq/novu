@@ -64,9 +64,9 @@ export function DemoQuotaBanner({ quota, onUpgrade }: DemoQuotaBannerProps) {
           <RiInformationLine className="text-fg-muted mt-0.5 size-4 shrink-0" aria-hidden="true" />
         )}
         <div className="flex flex-col gap-1">
-          <span className="text-fg-base text-label-sm font-medium">{title}</span>
-          <span className="text-fg-subtle text-paragraph-xs">{description}</span>
-          <span className="text-fg-muted text-paragraph-xs">{helperText}</span>
+          <span className="text-fg-base text-label-medium-plus">{title}</span>
+          <span className="text-fg-subtle text-paragraph-xsmall">{description}</span>
+          <span className="text-fg-muted text-paragraph-xsmall">{helperText}</span>
         </div>
       </div>
       <div>

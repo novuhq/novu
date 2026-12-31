@@ -50,14 +50,14 @@ function WhatsAppSetupGuideWithHeader({
       <span className="flex size-4 items-center justify-center rounded-full bg-success-lighter">
         <span className="bg-success-base size-1.5 rounded-full" />
       </span>
-      <span className="text-success-base text-label-xs font-medium leading-4">Connected</span>
+      <span className="text-success-base text-label-xsmall-plus leading-4">Connected</span>
     </span>
   ) : (
     <span className="bg-error-lighter flex items-center gap-1 rounded-md px-1 py-0.5">
       <span className="bg-error-lighter flex size-4 items-center justify-center rounded-full">
         <span className="bg-error-base size-1.5 rounded-full" />
       </span>
-      <span className="text-error-base text-label-xs font-medium leading-4">Action needed</span>
+      <span className="text-error-base text-label-xsmall-plus leading-4">Action needed</span>
     </span>
   );
 
@@ -201,7 +201,7 @@ export function WhatsAppAgentIntegrationGuide({
         </p>
       </AgentIntegrationGuideSection>
       <div className="flex flex-col gap-3">
-        <p className="text-fg-base text-label-sm font-medium">Steps</p>
+        <p className="text-fg-base text-label-medium-plus">Steps</p>
         <AgentIntegrationGuideStep
           step={1}
           title="Create a Meta app and get credentials"

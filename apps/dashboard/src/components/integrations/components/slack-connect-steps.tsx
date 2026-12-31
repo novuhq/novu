@@ -43,7 +43,7 @@ export function SlackInstallTestButton({
       <div className="flex flex-col gap-1.5">
         <SetupButton disabled>{ADD_TO_SLACK_LABEL}</SetupButton>
         {integrationIdentifier && !isInCurrentEnvironment && (
-          <p className="text-fg-muted text-label-xs">
+          <p className="text-fg-muted text-label-xsmall-plus">
             Switch the dashboard to the integration’s environment to test it.
           </p>
         )}
@@ -134,7 +134,7 @@ export function SlackTestStepContent({
 
   if (isSkipped) {
     return (
-      <p className="text-paragraph-xs text-fg-muted">
+      <p className="text-paragraph-xsmall text-fg-muted">
         Skipped.{' '}
         <button
           type="button"
@@ -166,7 +166,7 @@ export function SlackTestStepContent({
       {!isSent && (
         <button
           type="button"
-          className="text-label-xs text-fg-muted hover:text-fg-subtle self-start"
+          className="text-label-xsmall-plus text-fg-muted hover:text-fg-subtle self-start"
           onClick={() => onSkippedChange(true)}
         >
           Skip this step

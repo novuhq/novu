@@ -44,15 +44,15 @@ function HiddenSubscriberCard({ subscriber }: { subscriber: ActivitySubscriber }
             {[subscriber.firstName, subscriber.lastName].some(isHiddenValue) ? (
               <HiddenValue />
             ) : (
-              <span className="text-fg-base text-label-xs truncate">{getSubscriberFullName(subscriber)}</span>
+              <span className="text-fg-base text-label-xsmall-plus truncate">{getSubscriberFullName(subscriber)}</span>
             )}
             {isHiddenValue(subscriber.email) ? (
               <HiddenValue />
             ) : (
-              <span className="text-fg-subtle text-label-xs truncate">{subscriber.email}</span>
+              <span className="text-fg-subtle text-label-xsmall-plus truncate">{subscriber.email}</span>
             )}
           </div>
-          <span className="text-fg-muted text-label-2xs truncate font-medium" title={subscriber.subscriberId}>
+          <span className="text-fg-muted text-[10px] leading-3.5 truncate font-medium" title={subscriber.subscriberId}>
             {subscriber.subscriberId}
           </span>
         </div>

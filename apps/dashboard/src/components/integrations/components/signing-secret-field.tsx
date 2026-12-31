@@ -89,7 +89,7 @@ export function SigningSecretField({
                 {value ? 'Generate a new one' : 'Generate a secret'}
               </SetupButton>
               {value && (
-                <span className="text-paragraph-xs text-fg-muted">
+                <span className="text-paragraph-xsmall text-fg-muted">
                   Copy it to your server to check Novu’s signature.
                 </span>
               )}

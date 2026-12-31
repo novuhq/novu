@@ -128,7 +128,7 @@ export function AnalyticsCard({
             <div className="analytics-card-trend shrink-0">
               <div className="flex items-center gap-1 px-1">
                 <trendColors.icon className={cn('size-2', trendColors.text)} />
-                <span className={cn('text-subheading-2xs uppercase', trendColors.text)}>
+                <span className={cn('text-label-2xsmall-plus uppercase', trendColors.text)}>
                   {formatPercentage(Math.abs(percentageChange))}%
                 </span>
               </div>
@@ -136,11 +136,11 @@ export function AnalyticsCard({
           )}
         </div>
 
-        <div className="text-title-h5 text-fg-base font-semibold">
+        <div className="text-display-h4 text-fg-base font-semibold">
           <AnimatedNumber value={value} isLoading={isLoading} />
         </div>
 
-        {description && <div className="text-paragraph-xs text-fg-muted">{description}</div>}
+        {description && <div className="text-paragraph-xsmall text-fg-muted">{description}</div>}
       </div>
     </div>
   );

@@ -133,14 +133,14 @@ export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: Cle
       {/* Badges and Integrations Section */}
       <Protect permission={PermissionsEnum.ORG_SETTINGS_READ}>
         <div>
-          <h1 className="text-label-sm text-fg-base mb-2">Branding & Integrations</h1>
+          <h1 className="text-label-medium-plus text-fg-base mb-2">Branding & Integrations</h1>
 
           <div className="flex flex-col gap-7">
             {/* Remove branding setting */}
             <div className="flex flex-col border-t border-neutral-100 pt-4 pl-1">
               <div className="flex items-center justify-between py-1">
                 <div className="flex items-center gap-1">
-                  <span className="text-label-sm text-fg-base">Remove Novu branding</span>
+                  <span className="text-label-medium-plus text-fg-base">Remove Novu branding</span>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <RiInformation2Line className="size-4 text-fg-muted cursor-help" />
@@ -173,7 +173,7 @@ export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: Cle
                   isReadOnly={isLoadingSettings || isUpdating}
                 />
               </div>
-              <p className="text-paragraph-sm text-fg-muted mb-1">
+              <p className="text-paragraph-medium text-fg-muted mb-1">
                 When enabled, removes Novu branding from your notifications and agent messages.
               </p>
             </div>
@@ -190,21 +190,21 @@ export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: Cle
 
       {/* Organization Settings Section */}
       <div>
-        <h1 className="text-label-sm text-fg-base mb-3">Organization Settings</h1>
+        <h1 className="text-label-medium-plus text-fg-base mb-3">Organization Settings</h1>
         {EE_AUTH_PROVIDER === 'clerk' ? (
           <>
             {canShowSecurityTab ? (
               <div className="mb-4 flex gap-4 border-b border-neutral-100">
                 <button
                   type="button"
-                  className={`text-label-sm border-b px-0 pb-2 ${getOrganizationProfileTabClass(activeTab === 'general')}`}
+                  className={`text-label-medium-plus border-b px-0 pb-2 ${getOrganizationProfileTabClass(activeTab === 'general')}`}
                   onClick={() => handleOrganizationProfileTabChange('general')}
                 >
                   General
                 </button>
                 <button
                   type="button"
-                  className={`text-label-sm border-b px-0 pb-2 ${getOrganizationProfileTabClass(activeTab === 'security')}`}
+                  className={`text-label-medium-plus border-b px-0 pb-2 ${getOrganizationProfileTabClass(activeTab === 'security')}`}
                   onClick={() => handleOrganizationProfileTabChange('security')}
                 >
                   Security

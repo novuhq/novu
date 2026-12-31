@@ -97,8 +97,8 @@ export const TestWorkflowLogsSidebar = (props: TestWorkflowLogsSidebarProps) => 
                       <RiCheckboxCircleFill className="text-success size-5" />
                     </div>
                     <div>
-                      <div className="text-success text-label-xs">You have triggered the workflow!</div>
-                      <div className="text-fg-subtle text-label-xs">
+                      <div className="text-success text-label-xsmall-plus">You have triggered the workflow!</div>
+                      <div className="text-fg-subtle text-label-xsmall-plus">
                         Now integrate the workflow in your application.
                       </div>
                     </div>

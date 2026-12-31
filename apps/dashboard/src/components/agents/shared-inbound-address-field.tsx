@@ -9,7 +9,7 @@ type SharedInboundAddressFieldProps = {
 export function SharedInboundAddressField({ sharedInboundAddress }: SharedInboundAddressFieldProps) {
   return (
     <div className="flex w-fit max-w-full flex-col gap-1.5">
-      <div className="text-fg-base text-label-xs flex items-center gap-1 font-medium leading-4">
+      <div className="text-fg-base text-label-xsmall-plus flex items-center gap-1 leading-4">
         <span>Agent email address</span>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -25,7 +25,7 @@ export function SharedInboundAddressField({ sharedInboundAddress }: SharedInboun
 
       <CopyableEmailAddress email={sharedInboundAddress} />
 
-      <p className="text-fg-muted text-paragraph-xs flex items-start gap-1 leading-4">
+      <p className="text-fg-muted text-paragraph-xsmall flex items-start gap-1 leading-4">
         <RiInformation2Line className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         <span>Custom domain and providers can be setup later.</span>
       </p>

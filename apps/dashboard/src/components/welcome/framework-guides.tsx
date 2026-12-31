@@ -47,7 +47,7 @@ function StepNumber({ index }: { index: number }) {
       className="absolute -left-[47px] flex h-7 w-7 items-center justify-center rounded-full border border-neutral-200 p-[2px]"
     >
       <div className="flex h-full w-full items-center justify-center rounded-full bg-neutral-100">
-        <span className="text-sm font-medium text-fg-base">{index + 1}</span>
+        <span className="text-label-medium-plus text-fg-base">{index + 1}</span>
       </div>
     </motion.div>
   );
@@ -64,7 +64,7 @@ function StepContent({
 }) {
   return (
     <div className="flex w-[344px] max-w-md flex-col gap-3">
-      <span className="text-sm font-medium">{title}</span>
+      <span className="text-label-medium-plus">{title}</span>
       <p className="text-fg-muted text-xs">{description}</p>
       {tip && <InlineToast variant="tip" title={tip.title} description={tip.description} />}
     </div>
@@ -163,7 +163,7 @@ function StepButton({
         <div className="flex items-center gap-2">
           <button
             onClick={handleCopy}
-            className="relative flex flex-row justify-center items-center gap-1 w-[126px] h-7 text-white font-medium text-xs leading-4"
+            className="relative flex flex-row justify-center items-center gap-1 w-[126px] h-7 text-white text-label-xsmall-plus leading-4"
             style={{
               boxSizing: 'border-box',
               padding: '6px 4px 6px 6px',
@@ -202,7 +202,7 @@ function StepButton({
             onClick={() =>
               track(TelemetryEvent.AI_PROMPT_COPIED, { framework: frameworkName, method: 'cursor-deeplink' })
             }
-            className="flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 h-7 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:border-neutral-300"
+            className="flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 h-7 text-label-xsmall-plus text-neutral-700 transition-colors hover:bg-neutral-50 hover:border-neutral-300"
           >
             <img src="/images/cursor-icon.svg" alt="Cursor" className="size-3.5" />
             Open in Cursor

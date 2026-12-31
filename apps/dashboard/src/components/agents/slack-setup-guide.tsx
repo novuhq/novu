@@ -138,7 +138,7 @@ function ManifestControls({
       <a href={createSlackAppUrl} target="_blank" rel="noopener noreferrer">
         <Button variant="secondary" mode="outline" size="xs" className="text-fg-subtle gap-1 px-2 py-1.5" type="button">
           <ProviderIcon providerId={ChatProviderIdEnum.Slack} providerDisplayName="Slack" className="size-4 shrink-0" />
-          <span className="text-label-xs font-medium">Create slack app</span>
+          <span className="text-label-xsmall-plus">Create slack app</span>
           <RiArrowRightUpLine className="size-3" />
         </Button>
       </a>
@@ -149,7 +149,7 @@ function ManifestControls({
         onClick={onToggle}
       >
         <RiArrowDownSLine className={cn('size-3.5 transition-transform duration-200', showManifest && 'rotate-180')} />
-        <span className="text-label-xs font-medium">{showManifest ? 'Hide manifest' : 'Show manifest'}</span>
+        <span className="text-label-xsmall-plus">{showManifest ? 'Hide manifest' : 'Show manifest'}</span>
       </button>
     </div>
   );
@@ -189,7 +189,7 @@ function RequestUrlDisclosure({ url }: { url: string }) {
         aria-expanded={show}
       >
         <RiArrowDownSLine className={cn('size-3.5 transition-transform duration-200', show && 'rotate-180')} />
-        <span className="text-label-xs font-medium">
+        <span className="text-label-xsmall-plus">
           {show ? 'Hide request URL' : 'Using your own Slack app? Show request URL'}
         </span>
       </button>
@@ -264,7 +264,7 @@ function QuickSetupStep({
             disabled={!configToken.trim() || mutation.isPending}
             className={cn(
               'flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5',
-              'text-fg-subtle text-label-xs font-medium',
+              'text-fg-subtle text-label-xsmall-plus',
               'transition duration-200 ease-out',
               'hover:bg-subtle hover:text-fg-base',
               'disabled:pointer-events-none disabled:text-fg-disabled'
@@ -432,7 +432,7 @@ export function SlackSetupGuide({
         <>
           <SetupButton disabled>{`Install ${agent.name} ↗`}</SetupButton>
           {!isCredentialsSaved && (
-            <p className="text-fg-muted text-label-xs">Complete step {completePrerequisiteStepIndex} first.</p>
+            <p className="text-fg-muted text-label-xsmall-plus">Complete step {completePrerequisiteStepIndex} first.</p>
           )}
         </>
       )}

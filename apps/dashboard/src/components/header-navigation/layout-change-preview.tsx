@@ -42,11 +42,11 @@ export function LayoutContentCompare({
             className="w-auto gap-px rounded-[7px] bg-neutral-100 p-px"
             floatingBgClassName="inset-y-px"
           >
-            <SegmentedControlTrigger value="preview" className="gap-1.5 px-2 text-label-xs">
+            <SegmentedControlTrigger value="preview" className="gap-1.5 px-2 text-label-xsmall-plus">
               <RiEyeLine className="size-[15px]" />
               Preview
             </SegmentedControlTrigger>
-            <SegmentedControlTrigger value="html" className="gap-1.5 px-2 text-label-xs">
+            <SegmentedControlTrigger value="html" className="gap-1.5 px-2 text-label-xsmall-plus">
               <RiCodeSSlashLine className="size-[15px]" />
               HTML
             </SegmentedControlTrigger>
@@ -296,7 +296,7 @@ function LayoutPreviewPane({
 function PaneMessage({ children }: { children: string }) {
   return (
     <div className="flex min-h-24 min-w-0 flex-1 items-center justify-center self-stretch rounded-md border border-base bg-base p-3">
-      <span className="text-center text-paragraph-xs text-fg-muted">{children}</span>
+      <span className="text-center text-paragraph-xsmall text-fg-muted">{children}</span>
     </div>
   );
 }

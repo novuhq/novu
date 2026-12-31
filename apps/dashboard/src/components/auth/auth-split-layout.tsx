@@ -175,7 +175,7 @@ export function AuthSplitLayout({ children, story, showFooterLinks = true }: Aut
                   href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs font-medium leading-4 text-fg-muted underline hover:text-fg-subtle"
+                  className="text-label-xsmall-plus leading-4 text-fg-muted underline hover:text-fg-subtle"
                 >
                   {link.label}
                 </a>

@@ -35,8 +35,8 @@ export function IntegrationEmptyChannel({ channel }: { channel: ChannelTypeEnum 
         <EmptyChannelArt providers={content.providers} />
 
         <div className="relative flex min-w-0 flex-col gap-1.5 py-6 pl-6 md:pl-0">
-          <h3 className="text-label-md text-fg-base">{content.title}</h3>
-          <p className="text-paragraph-xs text-fg-subtle max-w-[440px]">{content.description}</p>
+          <h3 className="text-label-large-plus text-fg-base">{content.title}</h3>
+          <p className="text-paragraph-xsmall text-fg-subtle max-w-[440px]">{content.description}</p>
           <div className="flex flex-wrap items-start gap-2 pt-1.5">
             <PermissionButton
               permission={PermissionsEnum.INTEGRATION_WRITE}

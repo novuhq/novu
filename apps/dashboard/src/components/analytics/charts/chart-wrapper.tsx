@@ -68,9 +68,9 @@ export function ChartWrapper<T extends ChartDataPoint = ChartDataPoint>({
           </CardTitle>
           <div className="flex items-center gap-3">
             {showCountBlock && (
-              <div className="text-title-h5 font-semibold text-fg-subtle tabular-nums shrink-0 text-right">
+              <div className="text-display-h4 font-semibold text-fg-subtle tabular-nums shrink-0 text-right">
                 <span>{count.toLocaleString()}</span>
-                <span className="text-label-sm text-fg-muted font-normal ml-0.5">{countLabel}</span>
+                <span className="text-label-medium text-fg-muted ml-0.5">{countLabel}</span>
               </div>
             )}
             {headerExtra}
@@ -80,14 +80,14 @@ export function ChartWrapper<T extends ChartDataPoint = ChartDataPoint>({
       <CardContent className="p-2.5 pt-1.5 flex flex-col gap-1.5 flex-1 min-h-0 overflow-visible">
         <div className="flex flex-col flex-1 min-h-0 overflow-visible" style={{ minHeight: contentMinHeight }}>
           {isLoading ? (
-            loadingSkeleton ?? (
+            (loadingSkeleton ?? (
               <FlickeringGridPlaceholder
                 className="w-full"
                 minHeight={contentMinHeight}
                 topFadeHeight={40}
                 bottomFadeHeight={32}
               />
-            )
+            ))
           ) : error ? (
             <div className="flex-1 min-h-0 w-full flex items-center justify-center">
               <div className="text-sm text-fg-muted">{errorMessage}</div>

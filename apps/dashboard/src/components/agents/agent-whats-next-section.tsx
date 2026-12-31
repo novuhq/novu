@@ -82,7 +82,7 @@ function ConfigureChannelButton({
       )}
     >
       <CircleDashed className="text-fg-subtle size-4 shrink-0" />
-      <span className="text-fg-subtle text-label-xs flex min-w-0 flex-1 items-center gap-1 px-1 font-medium">
+      <span className="text-fg-subtle text-label-xsmall-plus flex min-w-0 flex-1 items-center gap-1 px-1">
         <span className="shrink-0">Setup</span>
         <span className="bg-subtle border-base/50 flex min-w-0 shrink items-center gap-1 rounded border px-1 py-0.5">
           <ProviderIcon
@@ -184,7 +184,7 @@ function ChannelList({
           onClick={handleToggle}
           className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 self-start transition-colors"
         >
-          <span className="text-label-xs font-medium">{isExpanded ? 'Show less' : `Show all (${links.length})`}</span>
+          <span className="text-label-xsmall-plus">{isExpanded ? 'Show less' : `Show all (${links.length})`}</span>
           <RiArrowRightSLine className={cn('size-4 transition-transform', isExpanded && '-rotate-90')} />
         </button>
       ) : null}

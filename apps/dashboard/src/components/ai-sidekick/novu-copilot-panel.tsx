@@ -49,7 +49,7 @@ export function NovuCopilotPanel({ hideHeader }: { hideHeader?: boolean }) {
               <BroomSparkle className="size-3" isAnimating={isGenerating} />
             </div>
             <span
-              className="text-label-sm font-medium"
+              className="text-label-medium-plus"
               style={{
                 background: 'linear-gradient(90deg, #939292 0%, #646464 100%)',
                 WebkitBackgroundClip: 'text',

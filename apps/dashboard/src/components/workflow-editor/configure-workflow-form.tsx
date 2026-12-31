@@ -131,9 +131,7 @@ function WorkflowAgentAssignmentSummary({ agentIdentifier }: WorkflowAgentAssign
   return (
     <div className="flex min-w-0 items-center gap-1">
       <RiRobot2Line className="text-fg-muted size-4 shrink-0" />
-      <span className="text-fg-muted truncate text-label-xs font-medium">
-        {agentQuery.data?.name ?? agentIdentifier}
-      </span>
+      <span className="text-fg-muted truncate text-label-xsmall-plus">{agentQuery.data?.name ?? agentIdentifier}</span>
       {hasUnconfiguredChannel ? (
         <RiErrorWarningFill
           className="text-warning-base size-3.5 shrink-0"
@@ -351,7 +349,7 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
         exit={{ opacity: 0.1 }}
         transition={{ duration: 0.1 }}
       >
-        <SidebarHeader className="items-center border-b py-3 text-sm font-medium">
+        <SidebarHeader className="items-center border-b py-3 text-label-medium-plus font-medium">
           <div className="flex items-center gap-1">
             <RouteFill />
             <span>Configure workflow</span>
@@ -539,7 +537,7 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                               whileHover={!isReadOnly ? { x: 2 } : {}}
                               whileTap={!isReadOnly ? { scale: 0.98 } : {}}
                               className={cn(
-                                'text-fg-subtle flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xs transition-colors',
+                                'text-fg-subtle flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xsmall-plus transition-colors',
                                 !isReadOnly && 'hover:text-neutral-800 cursor-pointer',
                                 isReadOnly && 'cursor-default'
                               )}
@@ -576,7 +574,7 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                         <motion.span
                           whileHover={{ x: -2 }}
                           transition={{ duration: 0.15 }}
-                          className="text-fg-subtle text-right text-label-xs"
+                          className="text-fg-subtle text-right text-label-xsmall-plus"
                         >
                           {field.value}
                         </motion.span>
@@ -770,7 +768,7 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
               variant="secondary"
               mode="ghost"
               leadingIcon={RiSettingsLine}
-              className="flex h-12 w-full justify-start gap-1.5 rounded-none border-b border-neutral-100 px-3 text-xs font-medium"
+              className="flex h-12 w-full justify-start gap-1.5 rounded-none border-b border-neutral-100 px-3 text-label-xsmall-plus font-medium"
               type="button"
               trailingIcon={RiArrowRightSLine}
             >
@@ -783,7 +781,7 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
               variant="secondary"
               mode="ghost"
               leadingIcon={RiListView}
-              className="flex h-12 w-full justify-start gap-1.5 rounded-none border-b border-base px-3 text-xs font-medium"
+              className="flex h-12 w-full justify-start gap-1.5 rounded-none border-b border-base px-3 text-label-xsmall-plus font-medium"
               type="button"
               onClick={() => setIsPayloadSchemaDrawerOpen(true)}
               trailingIcon={RiArrowRightSLine}

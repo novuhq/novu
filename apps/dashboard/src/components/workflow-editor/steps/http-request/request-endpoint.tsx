@@ -58,7 +58,7 @@ export function RequestEndpoint() {
             variant="secondary"
             mode="ghost"
             size="2xs"
-            className="gap-1 px-1 text-xs font-medium text-fg-base"
+            className="gap-1 px-1 text-label-xsmall-plus font-medium text-fg-base"
             onClick={handleTestEndpoint}
             disabled={isTestPending || isReadOnly || !canTest}
           >

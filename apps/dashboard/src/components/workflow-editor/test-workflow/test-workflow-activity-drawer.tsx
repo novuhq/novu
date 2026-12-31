@@ -76,7 +76,9 @@ export const TestWorkflowActivityDrawer = forwardRef<HTMLDivElement, TestWorkflo
     return (
       <Sheet open={isOpen} onOpenChange={onOpenChange}>
         <SheetContent ref={forwardedRef} className="w-[490px]">
-          <SheetTitle className="text-label-sm text-fg-base border-b border-neutral-200 p-3">Workflow run</SheetTitle>
+          <SheetTitle className="text-label-medium-plus text-fg-base border-b border-neutral-200 p-3">
+            Workflow run
+          </SheetTitle>
 
           <div className="flex h-full max-h-full flex-1 flex-col overflow-auto">
             {localTransactionId ? (
@@ -100,8 +102,8 @@ export const TestWorkflowActivityDrawer = forwardRef<HTMLDivElement, TestWorkflo
                             <RiCheckboxCircleFill className="text-success size-5" />
                           </div>
                           <div>
-                            <div className="text-success text-label-xs">You have triggered the workflow!</div>
-                            <div className="text-fg-subtle text-label-xs">
+                            <div className="text-success text-label-xsmall-plus">You have triggered the workflow!</div>
+                            <div className="text-fg-subtle text-label-xsmall-plus">
                               Now integrate the workflow in your application.
                             </div>
                           </div>

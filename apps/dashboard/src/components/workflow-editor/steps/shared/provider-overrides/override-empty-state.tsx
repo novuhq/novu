@@ -13,7 +13,7 @@ const OverrideActionButton = forwardRef<HTMLButtonElement, OverrideActionButtonP
       ref={ref}
       type="button"
       className={cn(
-        'border-base bg-base text-label-2xs text-fg-base hover:bg-subtle flex items-center gap-1 rounded-[5px] border py-[3px] pl-1.5 pr-2 transition-colors',
+        'border-base bg-base text-[10px] leading-3.5 font-medium text-fg-base hover:bg-subtle flex items-center gap-1 rounded-[5px] border py-[3px] pl-1.5 pr-2 transition-colors',
         className
       )}
       {...props}
@@ -38,7 +38,7 @@ function InlineKeyInput({ onSubmit, onCancel }: { onSubmit: (key: string) => voi
         aria-label="New key name"
         value={key}
         placeholder="key_name"
-        className="text-code-2xs text-fg-base placeholder:text-fg-muted w-24 bg-transparent outline-none"
+        className="text-[10px] leading-[15px] tracking-[-0.0125em] font-normal font-code text-fg-base placeholder:text-fg-muted w-24 bg-transparent outline-none"
         onChange={(event) => setKey(event.target.value)}
         onBlur={() => {
           if (!key.trim()) {
@@ -96,7 +96,7 @@ export function OverrideEmptyState({
   return (
     <div className="border-base bg-base flex flex-col items-center gap-2.5 rounded-md border px-4 py-6">
       <RiStackLine className="text-fg-muted size-[18px]" />
-      <p className="text-paragraph-xs text-fg-subtle w-[240px] text-center">{message}</p>
+      <p className="text-paragraph-xsmall text-fg-subtle w-[240px] text-center">{message}</p>
       {canEdit && (
         <div className="flex items-start gap-1.5">
           {renderAddKey()}

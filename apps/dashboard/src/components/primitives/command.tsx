@@ -66,9 +66,9 @@ const CommandInput = React.forwardRef<React.ElementRef<typeof CommandPrimitive.I
             'placeholder:select-none placeholder:text-fg-muted placeholder:transition placeholder:duration-200 placeholder:ease-out',
             'group-hover/input-wrapper:placeholder:text-fg-subtle',
             'focus:placeholder:text-fg-subtle',
-            size === 'md' && 'h-10 text-paragraph-sm',
-            size === 'sm' && 'h-[2.35rem] text-paragraph-xs',
-            size === 'xs' && 'h-8 text-paragraph-xs',
+            size === 'md' && 'h-10 text-paragraph-medium',
+            size === 'sm' && 'h-[2.35rem] text-paragraph-xsmall',
+            size === 'xs' && 'h-8 text-paragraph-xsmall',
             className
           )}
           {...props}

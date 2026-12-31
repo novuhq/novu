@@ -135,9 +135,7 @@ function ViewAllInstructionsToggle({ expanded, onToggle }: { expanded: boolean; 
         onClick={onToggle}
         className="text-fg-subtle hover:text-fg-base flex cursor-pointer items-center gap-1 transition-colors"
       >
-        <span className="text-label-xs font-medium">
-          {expanded ? 'Hide all instructions' : 'View all instructions'}
-        </span>
+        <span className="text-label-xsmall-plus">{expanded ? 'Hide all instructions' : 'View all instructions'}</span>
         <RiExpandUpDownLine className="size-4" />
       </button>
     </div>

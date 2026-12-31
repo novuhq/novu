@@ -32,7 +32,7 @@ export const Period = ({
       >
         {PERIOD_OPTIONS.map(({ label, value }) => (
           <SelectItem key={value} value={value}>
-            <span className="text-fg-subtle text-xs font-medium">{label}</span>
+            <span className="text-fg-subtle text-label-xsmall-plus">{label}</span>
           </SelectItem>
         ))}
       </SelectContent>

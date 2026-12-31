@@ -35,7 +35,7 @@ function TelegramQrInline({ url, username }: TelegramQrInlineProps) {
       <div className="rounded bg-white p-2">
         <QRCode value={url} size={140} />
       </div>
-      <p className="text-fg-subtle text-label-xs text-center leading-4">
+      <p className="text-fg-subtle text-label-xsmall-plus text-center leading-4">
         {username ? (
           <>
             Scan to open <span className="text-fg-base font-medium">@{username}</span> in Telegram

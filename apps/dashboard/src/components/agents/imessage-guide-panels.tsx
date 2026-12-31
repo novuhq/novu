@@ -54,9 +54,9 @@ export function ManualWebhookFallback({
     <div className="border-warning-base/40 bg-warning-base/4 flex w-full flex-col gap-2 rounded-md border p-3">
       <div className="text-warning-base flex items-center gap-1.5">
         <RiErrorWarningLine className="size-4" />
-        <span className="text-label-xs font-medium">{message}</span>
+        <span className="text-label-xsmall-plus">{message}</span>
       </div>
-      <p className="text-fg-muted text-label-xs leading-4">{instructions}</p>
+      <p className="text-fg-muted text-label-xsmall-plus leading-4">{instructions}</p>
       <div className="flex items-center gap-3">
         <Button
           type="button"
@@ -71,7 +71,7 @@ export function ManualWebhookFallback({
         <button
           type="button"
           onClick={onMarkConnected}
-          className="text-fg-subtle hover:text-fg-base text-label-xs font-medium underline"
+          className="text-fg-subtle hover:text-fg-base text-label-xsmall-plus underline"
         >
           Mark as configured
         </button>
@@ -214,7 +214,7 @@ export function ConnectWebhookPanel({
         <div className="flex flex-col gap-1">
           <div className="text-success-base flex items-center gap-1.5">
             <RiCheckLine className="size-4" />
-            <span className="text-label-xs font-medium">Webhook already configured</span>
+            <span className="text-label-xsmall-plus">Webhook already configured</span>
           </div>
           {existingSecretExtra}
         </div>
@@ -235,7 +235,7 @@ export function ConnectWebhookPanel({
       ) : (
         <div className="text-success-base flex items-center gap-1.5">
           <RiCheckLine className="size-4" />
-          <span className="text-label-xs font-medium">
+          <span className="text-label-xsmall-plus">
             {manualMarkedConfigured || connectStatus.state === 'connected'
               ? 'Webhook configured: send a test message'
               : `Webhook URL ready: finish in ${providerLabel}`}
@@ -244,7 +244,7 @@ export function ConnectWebhookPanel({
       )}
 
       {connectStatus.state === 'error' ? (
-        <p className="text-error-base text-label-xs leading-4">{connectStatus.message}</p>
+        <p className="text-error-base text-label-xsmall-plus leading-4">{connectStatus.message}</p>
       ) : null}
 
       {showManualFallback && connectStatus.state === 'manual_fallback' ? (
@@ -415,17 +415,17 @@ export function SendTestMessagePanel({
         <>
           <div className="flex w-full items-center gap-2.5">
             <div className="h-px flex-1 bg-gradient-to-r from-transparent to-border-base" />
-            <span className="text-subheading-2xs text-fg-muted shrink-0">OR</span>
+            <span className="text-label-2xsmall-plus text-fg-muted shrink-0">OR</span>
             <div className="h-px flex-1 bg-gradient-to-l from-transparent to-border-base" />
           </div>
 
           <div className="flex items-start gap-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 pb-0.5">
-              <div className="text-fg-base text-label-xs flex items-center gap-1 font-medium">
+              <div className="text-fg-base text-label-xsmall-plus flex items-center gap-1">
                 <RiSmartphoneLine className="size-4 shrink-0" />
                 Text it from your phone
               </div>
-              <div className="text-fg-muted text-label-2xs flex flex-col gap-2 leading-[14px]">
+              <div className="text-fg-muted text-[10px] font-medium flex flex-col gap-2 leading-[14px]">
                 <p>
                   Message <span className="text-fg-subtle font-medium">{deepLink.phoneNumber}</span> (or) scan to open
                   the chat in Messages.

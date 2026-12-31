@@ -46,7 +46,7 @@ export const inputVariants = tv({
     ],
     input: [
       // base
-      'w-full bg-transparent bg-none text-paragraph-sm text-fg-base outline-hidden',
+      'w-full bg-transparent bg-none text-paragraph-medium text-fg-base outline-hidden',
       'transition duration-200 ease-out',
       // horizontal scroll with fade gradient
       'overflow-x-auto scrollbar-thin',
@@ -81,7 +81,7 @@ export const inputVariants = tv({
     ],
     affix: [
       // base
-      'shrink-0 bg-base text-paragraph-sm text-fg-subtle',
+      'shrink-0 bg-base text-paragraph-medium text-fg-subtle',
       'flex items-center justify-center truncate',
       'transition duration-200 ease-out',
       // placeholder state
@@ -91,7 +91,7 @@ export const inputVariants = tv({
     ],
     inlineAffix: [
       // base
-      'text-paragraph-sm text-fg-subtle',
+      'text-paragraph-medium text-fg-subtle',
       // placeholder state
       'group-has-placeholder-shown:text-fg-muted',
       // focus state
@@ -108,22 +108,22 @@ export const inputVariants = tv({
       sm: {
         root: 'rounded-lg',
         wrapper: 'gap-2 px-2.5',
-        input: 'h-[2.35rem] text-paragraph-xs',
-        affix: 'text-paragraph-xs',
-        inlineAffix: 'text-paragraph-xs',
+        input: 'h-[2.35rem] text-paragraph-xsmall',
+        affix: 'text-paragraph-xsmall',
+        inlineAffix: 'text-paragraph-xsmall',
       },
       xs: {
         root: 'rounded-lg',
         wrapper: 'gap-1.5 px-2',
-        input: 'h-8 text-paragraph-xs',
-        affix: 'text-paragraph-xs',
-        inlineAffix: 'text-paragraph-xs',
+        input: 'h-8 text-paragraph-xsmall',
+        affix: 'text-paragraph-xsmall',
+        inlineAffix: 'text-paragraph-xsmall',
         icon: 'size-4',
       },
       '2xs': {
         root: 'rounded-lg',
         wrapper: 'gap-1.5 px-2',
-        input: 'h-7 text-paragraph-xs',
+        input: 'h-7 text-paragraph-xsmall',
         icon: 'size-4',
       },
     },

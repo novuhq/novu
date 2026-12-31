@@ -169,9 +169,9 @@ function SubscriberParticipantCard({ participant }: { participant: ConversationP
           {isSubscriberProfileHidden(sub) ? (
             <HiddenValue icon={false} background={false} className="self-start" />
           ) : (
-            <span className="text-fg-base text-label-xs truncate font-medium">{displayName}</span>
+            <span className="text-fg-base text-label-xsmall-plus truncate">{displayName}</span>
           )}
-          <span className="text-fg-muted font-code text-label-xs truncate font-medium" title={subscriberId}>
+          <span className="text-fg-muted font-code text-label-xsmall-plus truncate" title={subscriberId}>
             {subscriberId}
           </span>
         </div>

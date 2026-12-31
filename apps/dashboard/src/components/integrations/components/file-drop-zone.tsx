@@ -52,7 +52,7 @@ export function FileDropZone({
 
   return (
     <>
-      <span id={labelId} className="text-label-xs text-fg-subtle">
+      <span id={labelId} className="text-label-xsmall-plus text-fg-subtle">
         {label} <span className="text-primary-base">*</span>
       </span>
       <input
@@ -100,12 +100,12 @@ export function FileDropZone({
         ) : (
           <>
             <RiUploadCloud2Line className="text-fg-muted size-5 shrink-0" />
-            <span className="text-label-xs text-fg-muted min-w-0 flex-1">{emptyText}</span>
+            <span className="text-label-xsmall-plus text-fg-muted min-w-0 flex-1">{emptyText}</span>
           </>
         )}
       </button>
       {detectedText && !error && (
-        <p className="text-paragraph-xs text-fg-subtle flex items-center gap-1" aria-live="polite">
+        <p className="text-paragraph-xsmall text-fg-subtle flex items-center gap-1" aria-live="polite">
           <RiInformationFill className="text-fg-muted size-4 shrink-0" />
           {detectedText}
         </p>

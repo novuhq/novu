@@ -71,17 +71,17 @@ export function WorkflowRunsUsageRow({ view }: WorkflowRunsUsageRowProps) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1 text-label-xs text-fg-muted">
+        <div className="flex items-center gap-1 text-label-xsmall-plus text-fg-muted">
           <RiBarChartBoxLine className="size-4" />
           <span>Workflow runs</span>
         </div>
-        <span className="text-label-xs">
+        <span className="text-label-xsmall-plus">
           <span className="text-fg-subtle">{formatNumber(usage.current)}</span>{' '}
           <span className="text-fg-muted">/ {formatNumber(usage.max)}</span>
         </span>
       </div>
       <UsageBar usage={usage} />
-      <div className="flex items-center justify-between gap-2 text-label-xs">
+      <div className="flex items-center justify-between gap-2 text-label-xsmall-plus">
         <UsageStatusLabel usage={usage} />
         <span className="text-fg-muted">
           {usage.allowanceOverride !== null
@@ -91,7 +91,12 @@ export function WorkflowRunsUsageRow({ view }: WorkflowRunsUsageRowProps) {
           {canEdit && (
             <>
               {' · '}
-              <LinkButton variant="gray" size="sm" className="text-label-xs" onClick={() => setIsDrawerRequested(true)}>
+              <LinkButton
+                variant="gray"
+                size="sm"
+                className="text-label-xsmall-plus"
+                onClick={() => setIsDrawerRequested(true)}
+              >
                 {usage.onDemandLimit !== null ? 'Edit limit' : 'Set limit'}
               </LinkButton>
             </>

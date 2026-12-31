@@ -29,7 +29,7 @@ function DefaultPreviewFrame({ children, variant = 'default' }: DefaultPreviewFr
     >
       <div className="border-neutral-100 bg-subtle flex w-full shrink-0 items-center justify-between border-b px-2.5 py-2">
         <div className="flex items-center gap-1">
-          <span className="text-fg-base text-[14px] font-medium leading-5 tracking-[-0.084px]">Novu</span>
+          <span className="text-fg-base text-label-medium-plus leading-5 tracking-[-0.084px]">Novu</span>
           <span className="text-fg-subtle rounded-[3px] bg-neutral-100 px-1 py-px text-[10px] font-normal leading-3.5 opacity-70">
             APP
           </span>

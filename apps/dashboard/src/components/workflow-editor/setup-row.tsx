@@ -44,14 +44,14 @@ export function SetupRow({ title, tooltipContent, description, className, to, sh
       <div className="relative z-10 flex w-full min-w-0 flex-col gap-1.5 pointer-events-none">
         <div className="flex w-full min-w-0 items-center gap-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="text-label-xs text-fg-base">{title}</span>
+            <span className="text-label-xsmall-plus text-fg-base">{title}</span>
             <div className="pointer-events-auto flex">
               <SetupRowInfoTooltip title={title} tooltipContent={tooltipContent} />
             </div>
           </div>
           <div className="inline-flex shrink-0 items-center">
             {showSetupLabel ? (
-              <span className="text-fg-subtle inline-flex shrink-0 items-center text-xs font-medium transition-colors duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-fg-base">
+              <span className="text-fg-subtle inline-flex shrink-0 items-center text-label-xsmall-plus transition-colors duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-fg-base">
                 Setup
               </span>
             ) : null}

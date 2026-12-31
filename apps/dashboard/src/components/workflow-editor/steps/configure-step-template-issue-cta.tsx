@@ -15,7 +15,7 @@ export const ConfigureStepTemplateIssuesContainer = (props: PropsWithChildren) =
   return (
     <SidebarContent className="gap-2">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium">Action required</span>
+        <span className="text-label-xsmall-plus">Action required</span>
         <ExternalLink
           variant="text"
           underline={false}

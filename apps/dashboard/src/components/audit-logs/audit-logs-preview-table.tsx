@@ -237,13 +237,13 @@ function ActorCell({ actor }: { actor: PreviewActor }) {
       <span className="flex min-w-0 flex-1 flex-col justify-center">
         <span
           className={cn(
-            'text-label-xs text-fg-base max-w-[150px] truncate',
+            'text-label-xsmall-plus text-fg-base max-w-[150px] truncate',
             actor.picture.kind === 'former-member' && 'line-through'
           )}
         >
           {actor.name}
         </span>
-        {actor.detail && <span className="text-fg-muted text-[11px] font-normal leading-[14px]">{actor.detail}</span>}
+        {actor.detail && <span className="text-fg-muted text-label-2xsmall leading-[14px]">{actor.detail}</span>}
       </span>
     </div>
   );
@@ -261,8 +261,10 @@ function ResourceCell({ resource }: { resource: PreviewRow['resource'] }) {
           <ResourceIcon className="text-fg-base size-3.5" />
         )}
       </span>
-      <span className="text-label-xs text-fg-base min-w-0 max-w-[260px] truncate">{resource.name}</span>
-      <span className="text-paragraph-xs text-fg-muted min-w-0 max-w-[160px] shrink-[2] truncate">{resource.type}</span>
+      <span className="text-label-xsmall-plus text-fg-base min-w-0 max-w-[260px] truncate">{resource.name}</span>
+      <span className="text-paragraph-xsmall text-fg-muted min-w-0 max-w-[160px] shrink-[2] truncate">
+        {resource.type}
+      </span>
     </div>
   );
 }
@@ -275,7 +277,7 @@ function EnvironmentCell({ environment }: { environment: PreviewRow['environment
           <RiTerminalFill className="size-[13.333px]" />
         </span>
       )}
-      <span className="text-paragraph-xs text-fg-subtle">{environment ?? '—'}</span>
+      <span className="text-paragraph-xsmall text-fg-subtle">{environment ?? '—'}</span>
     </div>
   );
 }
@@ -284,12 +286,12 @@ function PreviewRowView({ row }: { row: PreviewRow }) {
   return (
     <div className="border-neutral-100 bg-base flex h-11 items-center gap-4 border-b px-3">
       <div className="flex w-[150px] shrink-0 items-center gap-1.5 whitespace-nowrap">
-        <span className="text-paragraph-xs text-fg-subtle">{row.day}</span>
-        <span className="text-label-xs text-fg-muted font-code tracking-[-0.24px]">{row.time}</span>
+        <span className="text-paragraph-xsmall text-fg-subtle">{row.day}</span>
+        <span className="text-label-xsmall-plus text-fg-muted font-code tracking-[-0.24px]">{row.time}</span>
       </div>
       <ActorCell actor={row.actor} />
       <div className="flex w-[230px] shrink-0 items-center gap-2">
-        <span className="bg-subtle text-label-xs text-fg-subtle font-code max-w-[226px] truncate rounded-4 px-1.5 py-0.5 tracking-[-0.24px]">
+        <span className="bg-subtle text-label-xsmall-plus text-fg-subtle font-code max-w-[226px] truncate rounded-4 px-1.5 py-0.5 tracking-[-0.24px]">
           {row.event}
         </span>
       </div>
@@ -297,9 +299,9 @@ function PreviewRowView({ row }: { row: PreviewRow }) {
       <EnvironmentCell environment={row.environment} />
       <div className="flex w-[120px] shrink-0 items-center whitespace-nowrap">
         {row.ip ? (
-          <span className="text-label-xs text-fg-subtle font-code tracking-[-0.24px]">{row.ip}</span>
+          <span className="text-label-xsmall-plus text-fg-subtle font-code tracking-[-0.24px]">{row.ip}</span>
         ) : (
-          <span className="text-paragraph-xs text-fg-muted">—</span>
+          <span className="text-paragraph-xsmall text-fg-muted">—</span>
         )}
       </div>
     </div>
@@ -314,7 +316,7 @@ export function AuditLogsPreviewTable() {
   return (
     <div className="border-base bg-base overflow-hidden rounded-8 border">
       <div className="flex min-w-[1124px] flex-col">
-        <div className="border-base bg-subtle text-label-xs text-fg-subtle flex h-9 items-center gap-4 border-b px-3">
+        <div className="border-base bg-subtle text-label-xsmall-plus text-fg-subtle flex h-9 items-center gap-4 border-b px-3">
           <span className="w-[150px] shrink-0">Date</span>
           <span className="w-[200px] shrink-0">Actor</span>
           <span className="w-[230px] shrink-0">Event</span>

@@ -62,7 +62,7 @@ export const ConditionBadge = ({
     <button
       type="button"
       className={cn(
-        'absolute left-3 right-3 top-full flex h-[26px] flex-col justify-center items-start rounded-b-lg border-l border-r border-b border-base bg-linear-to-b from-neutral-50 to-white px-2 py-0.5 text-xs font-medium cursor-pointer hover:opacity-80 transition-opacity duration-200',
+        'absolute left-3 right-3 top-full flex h-[26px] flex-col justify-center items-start rounded-b-lg border-l border-r border-b border-base bg-linear-to-b from-neutral-50 to-white px-2 py-0.5 text-label-xsmall-plus cursor-pointer hover:opacity-80 transition-opacity duration-200',
         className
       )}
       onClick={handleClick}
@@ -71,7 +71,7 @@ export const ConditionBadge = ({
         <span className="text-fg-muted text-xs italic font-serif">if</span>
         <span className="bg-subtle border-base font-code inline-flex items-center gap-1 rounded-md border px-1.5 py-px font-medium">
           <Code2 className="text-feature size-3.5 min-w-3.5" />
-          <span className="text-label-xs text-neutral-500 max-w-[24ch] truncate " title={displayVariableName}>
+          <span className="text-label-xsmall-plus text-neutral-500 max-w-[24ch] truncate " title={displayVariableName}>
             {displayVariableName}
           </span>
         </span>

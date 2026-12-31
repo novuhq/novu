@@ -138,10 +138,10 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
       >
         <div className="bg-subtle flex items-start gap-2 p-4">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <DialogTitle className="text-fg-base text-[16px] font-medium leading-6 tracking-tight">
+            <DialogTitle className="text-fg-base text-label-large-plus font-medium leading-6 tracking-tight">
               Request early access
             </DialogTitle>
-            <DialogDescription className="text-fg-muted text-label-xs leading-4">
+            <DialogDescription className="text-fg-muted text-label-xsmall-plus leading-4">
               Tell us where your customer data lives and we&apos;ll reach out when data sources are enabled for your
               account.
             </DialogDescription>
@@ -156,7 +156,7 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
         <form onSubmit={handleSubmit}>
           <div className="border-base bg-base flex flex-col gap-5 border-y p-4">
             <div className="flex flex-col gap-1">
-              <span className="text-fg-base text-label-xs font-medium" id={sourcesLabelId}>
+              <span className="text-fg-base text-label-xsmall-plus" id={sourcesLabelId}>
                 Which data sources do you want to connect?
               </span>
               <Popover open={isSourceMenuOpen} onOpenChange={setIsSourceMenuOpen} modal={false}>
@@ -171,7 +171,7 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
                     aria-labelledby={sourcesLabelId}
                   >
                     {selectedSources.length === 0 && (
-                      <span className="text-fg-muted text-label-xs px-1 py-0.5">Select data sources</span>
+                      <span className="text-fg-muted text-label-xsmall-plus px-1 py-0.5">Select data sources</span>
                     )}
                     {selectedSources.map((source) => (
                       <TagRoot
@@ -188,7 +188,7 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
                         >
                           {source.icon}
                         </TagIcon>
-                        <span className="text-label-xs font-medium leading-4">{source.label}</span>
+                        <span className="text-label-xsmall-plus leading-4">{source.label}</span>
                         <DismissButton
                           type="button"
                           className="mx-0 -mr-px ml-0.5 size-4 shrink-0"
@@ -218,7 +218,7 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
                           key={source.id}
                           type="button"
                           className={cn(
-                            'hover:bg-subtle text-label-xs flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left',
+                            'hover:bg-subtle text-label-xsmall-plus flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left',
                             isSelected && 'bg-subtle'
                           )}
                           onClick={() => toggleSource(source.id)}
@@ -237,14 +237,14 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
                 </PopoverContent>
               </Popover>
               {formErrors.sources && (
-                <p className="text-error-base text-label-xs" role="alert">
+                <p className="text-error-base text-label-xsmall-plus" role="alert">
                   {formErrors.sources}
                 </p>
               )}
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor={useCaseFieldId} className="text-fg-base text-label-xs font-medium">
+              <label htmlFor={useCaseFieldId} className="text-fg-base text-label-xsmall-plus">
                 What would you use it for?
               </label>
               <Textarea
@@ -262,7 +262,7 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
                 aria-invalid={formErrors.useCase ? true : undefined}
               />
               {formErrors.useCase && (
-                <p className="text-error-base text-label-xs" role="alert">
+                <p className="text-error-base text-label-xsmall-plus" role="alert">
                   {formErrors.useCase}
                 </p>
               )}

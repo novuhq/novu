@@ -48,7 +48,7 @@ function LoadingCard() {
     <Card>
       <div className="flex flex-col items-center gap-3 py-6">
         <div className="border-base border-t-fg-base size-7 animate-spin rounded-full border-2" aria-label="Loading" />
-        <p className="text-fg-muted text-paragraph-xs">Checking your setup link…</p>
+        <p className="text-fg-muted text-paragraph-xsmall">Checking your setup link…</p>
       </div>
     </Card>
   );
@@ -88,21 +88,21 @@ function SetupForm({ token, agentName }: SetupFormProps) {
   return (
     <Card>
       <div className="flex flex-col gap-1">
-        <p className="text-fg-muted text-label-xs uppercase tracking-wide">Connect Slack</p>
-        <h1 className="text-fg-base text-paragraph-md font-medium leading-snug">
+        <p className="text-fg-muted text-label-xsmall-plus uppercase tracking-wide">Connect Slack</p>
+        <h1 className="text-fg-base text-paragraph-large-plus leading-snug">
           Finish setup for <span className="text-fg-base font-semibold">{agentName}</span>
         </h1>
-        <p className="text-fg-muted text-paragraph-xs leading-5">
+        <p className="text-fg-muted text-paragraph-xsmall leading-5">
           Paste your Slack App Configuration Token here. Novu uses it once to create the Slack app from a manifest, then
           discards it: your terminal will continue automatically.
         </p>
       </div>
 
       <div className="mt-5 flex flex-col gap-2">
-        <label htmlFor="slack-config-token" className="text-label-xs text-fg-base font-medium">
+        <label htmlFor="slack-config-token" className="text-label-xsmall-plus text-fg-base">
           Slack App Configuration Token
         </label>
-        <ol className="text-fg-muted text-label-xs ml-4 list-decimal space-y-1 leading-4">
+        <ol className="text-fg-muted text-label-xsmall-plus ml-4 list-decimal space-y-1 leading-4">
           <li>
             Open{' '}
             <a
@@ -133,7 +133,7 @@ function SetupForm({ token, agentName }: SetupFormProps) {
       {errorMessage && (
         <div className="border-error-base bg-error-base/5 text-error-base mt-4 flex items-start gap-2 rounded-md border p-2.5">
           <RiErrorWarningLine className="mt-0.5 size-4 shrink-0" />
-          <p className="text-paragraph-xs leading-5">{errorMessage}</p>
+          <p className="text-paragraph-xsmall leading-5">{errorMessage}</p>
         </div>
       )}
 
@@ -161,14 +161,14 @@ function SuccessCard({ agentName, authorizeUrl }: { agentName: string; authorize
         <div className="bg-success-base/10 text-success-base flex size-12 items-center justify-center rounded-full">
           <RiCheckLine className="size-6" />
         </div>
-        <h1 className="text-fg-base text-paragraph-md font-semibold">Slack app created</h1>
+        <h1 className="text-fg-base text-paragraph-large font-semibold">Slack app created</h1>
         {authorizeUrl ? (
-          <p className="text-fg-muted text-paragraph-xs leading-5">
+          <p className="text-fg-muted text-paragraph-xsmall leading-5">
             Install it in the workspace for <span className="text-fg-base font-medium">{agentName}</span>. The install
             link is valid for 5 minutes. Your terminal confirms as soon as Slack accepts it.
           </p>
         ) : (
-          <p className="text-fg-muted text-paragraph-xs leading-5">
+          <p className="text-fg-muted text-paragraph-xsmall leading-5">
             Your Slack app is ready for <span className="text-fg-base font-medium">{agentName}</span>. Return to your
             terminal to finish.
           </p>
@@ -181,7 +181,9 @@ function SuccessCard({ agentName, authorizeUrl }: { agentName: string; authorize
           </a>
         </Button>
       ) : null}
-      <p className="text-fg-muted text-label-xs mt-5 text-center">You can close this tab after Slack is connected.</p>
+      <p className="text-fg-muted text-label-xsmall-plus mt-5 text-center">
+        You can close this tab after Slack is connected.
+      </p>
     </Card>
   );
 }
@@ -197,8 +199,8 @@ function InactiveLinkCard({ reason }: { reason: InactiveReason }) {
         <div className="bg-warning-base/10 text-warning-base flex size-12 items-center justify-center rounded-full">
           <RiTimeLine className="size-6" />
         </div>
-        <h1 className="text-fg-base text-paragraph-md font-semibold">{copy.title}</h1>
-        <p className="text-fg-muted text-paragraph-xs leading-5">{copy.description}</p>
+        <h1 className="text-fg-base text-paragraph-large font-semibold">{copy.title}</h1>
+        <p className="text-fg-muted text-paragraph-xsmall leading-5">{copy.description}</p>
       </div>
     </Card>
   );

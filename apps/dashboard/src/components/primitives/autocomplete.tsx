@@ -248,7 +248,7 @@ export function Autocomplete<T extends AutocompleteItem>({
                     <div className="pointer-events-none shrink-0 rounded-[6px] border border-neutral-200 bg-white p-1 shadow-[0px_0px_0px_1px_rgba(24,24,27,0.02)_inset,0px_1px_4px_0px_rgba(24,24,27,0.12)]">
                       <RiArrowDownLine className="h-3 w-3 text-fg-muted" />
                     </div>
-                    <span className="text-neutral-500 ml-1.5 text-xs font-normal">Navigate</span>
+                    <span className="text-neutral-500 ml-1.5 text-label-xsmall font-normal">Navigate</span>
                   </div>
                   <div className="pointer-events-none shrink-0 rounded-[6px] border border-neutral-200 bg-white p-1 shadow-[0px_0px_0px_1px_rgba(24,24,27,0.02)_inset,0px_1px_4px_0px_rgba(24,24,27,0.12)]">
                     <EnterLineIcon className="h-3 w-3 text-fg-muted" />

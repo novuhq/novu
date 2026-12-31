@@ -49,7 +49,7 @@ export const CreateLayoutButton = ({
       <Tooltip>
         <TooltipTrigger className="cursor-not-allowed">
           <Button
-            className="text-label-xs gap-1 rounded-lg p-2"
+            className="text-label-xsmall-plus gap-1 rounded-lg p-2"
             variant="primary"
             disabled
             size="xs"
@@ -68,7 +68,7 @@ export const CreateLayoutButton = ({
       <Tooltip>
         <TooltipTrigger className="cursor-not-allowed">
           <Button
-            className="text-label-xs gap-1 rounded-lg p-2"
+            className="text-label-xsmall-plus gap-1 rounded-lg p-2"
             variant="primary"
             disabled
             size="xs"

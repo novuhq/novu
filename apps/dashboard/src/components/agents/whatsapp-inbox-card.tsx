@@ -71,7 +71,7 @@ function WhatsAppInboxCardBody({ whatsappIntegration, agent }: WhatsAppInboxCard
           {businessPhone ? (
             <CopyableEmailAddress email={businessPhone} className="min-w-0" />
           ) : (
-            <span className="text-fg-muted text-label-xs font-medium leading-4">
+            <span className="text-fg-muted text-label-xsmall-plus leading-4">
               {displayPhoneQuery.isLoading ? 'Looking up number…' : 'Phone number unavailable'}
             </span>
           )}

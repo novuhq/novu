@@ -68,7 +68,7 @@ export function MaskedSecretTextarea({
 
         return (
           <FormItem className="flex flex-col gap-1">
-            <label htmlFor={inputId} className="text-label-xs text-fg-subtle">
+            <label htmlFor={inputId} className="text-label-xsmall-plus text-fg-subtle">
               {label} <span className="text-primary-base">*</span>
             </label>
             <div className="relative">

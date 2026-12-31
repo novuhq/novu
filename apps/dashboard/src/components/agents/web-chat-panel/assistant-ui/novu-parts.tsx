@@ -61,13 +61,13 @@ function NovuCard({ data }: { data: AgentCardPart }) {
         <img src={view.imageUrl} alt={view.title ?? ''} className="border-base max-h-40 w-full border-b object-cover" />
       ) : null}
       <div className="flex flex-col gap-2 p-3">
-        {view.title ? <p className="text-label-sm text-fg-base font-medium">{view.title}</p> : null}
-        {view.subtitle ? <p className="text-paragraph-xs text-fg-muted">{view.subtitle}</p> : null}
+        {view.title ? <p className="text-label-medium-plus text-fg-base">{view.title}</p> : null}
+        {view.subtitle ? <p className="text-paragraph-xsmall text-fg-muted">{view.subtitle}</p> : null}
         {view.children.map((child, index) => {
           switch (child.type) {
             case 'text':
               return (
-                <div key={index} className="text-paragraph-sm text-fg-base leading-5">
+                <div key={index} className="text-paragraph-medium text-fg-base leading-5">
                   <TextMessagePartProvider text={child.content}>
                     <MarkdownText />
                   </TextMessagePartProvider>
@@ -91,7 +91,7 @@ function NovuCard({ data }: { data: AgentCardPart }) {
                   href={child.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-primary-base text-sm font-medium underline underline-offset-2"
+                  className="text-primary-base text-label-medium-plus underline underline-offset-2"
                 >
                   {child.label}
                 </a>

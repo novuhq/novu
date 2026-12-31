@@ -64,7 +64,7 @@ export function MobileDesktopPrompt() {
               <RiComputerLine className="size-5 text-neutral-700" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-neutral-800">Open on your computer</p>
+              <p className="text-label-medium-plus text-neutral-800">Open on your computer</p>
               <p className="truncate text-xs text-fg-muted">{desktopUrl}</p>
             </div>
             <RiArrowRightLine className="size-4 shrink-0 text-fg-muted" />

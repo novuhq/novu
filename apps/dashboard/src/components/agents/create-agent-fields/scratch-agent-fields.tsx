@@ -73,7 +73,7 @@ export function ScratchAgentFields({
             aria-describedby={errors.name ? `${nameId}-error` : undefined}
           />
           {errors.name ? (
-            <p id={`${nameId}-error`} className="text-error-base text-label-xs" role="alert">
+            <p id={`${nameId}-error`} className="text-error-base text-label-xsmall-plus" role="alert">
               {errors.name}
             </p>
           ) : null}
@@ -110,7 +110,7 @@ export function ScratchAgentFields({
             aria-describedby={errors.identifier ? `${identifierId}-error` : undefined}
           />
           {errors.identifier ? (
-            <p id={`${identifierId}-error`} className="text-error-base text-label-xs" role="alert">
+            <p id={`${identifierId}-error`} className="text-error-base text-label-xsmall-plus" role="alert">
               {errors.identifier}
             </p>
           ) : null}
@@ -119,11 +119,11 @@ export function ScratchAgentFields({
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-1">
-          <label htmlFor={instructionsId} className="text-fg-base text-label-xs font-medium">
+          <label htmlFor={instructionsId} className="text-fg-base text-label-xsmall-plus">
             {showSystemPromptHelper ? 'Instructions' : 'Description'}
           </label>
           {showSystemPromptHelper && (
-            <span className="text-fg-muted text-paragraph-xs ml-auto">(Sent to Claude as the system prompt)</span>
+            <span className="text-fg-muted text-paragraph-xsmall ml-auto">(Sent to Claude as the system prompt)</span>
           )}
         </div>
         <Textarea

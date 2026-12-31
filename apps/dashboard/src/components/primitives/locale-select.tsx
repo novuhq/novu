@@ -86,7 +86,7 @@ function SingleSelectTrigger({ value, placeholder }: { value?: string; placehold
   return (
     <div className="flex max-w-full flex-1 items-center gap-2 overflow-hidden">
       {value && <FlagCircle locale={value} size="sm" />}
-      <span className="text-xs font-normal text-fg-base">
+      <span className="text-label-xsmall font-normal text-fg-base">
         {currentLocale ? (
           <TruncatedText>
             {currentLocale.langIso} - {currentLocale.langName}
@@ -109,7 +109,7 @@ function MultiSelectTrigger({ value, placeholder }: { value?: string[]; placehol
   const totalSelectedCount = selectedLocales.length + customLocales.length;
 
   if (totalSelectedCount === 0) {
-    return <span className="text-xs font-normal text-fg-muted">{placeholder}</span>;
+    return <span className="text-label-xsmall font-normal text-fg-muted">{placeholder}</span>;
   }
 
   if (totalSelectedCount <= 4) {
@@ -118,14 +118,14 @@ function MultiSelectTrigger({ value, placeholder }: { value?: string[]; placehol
         {selectedLocales.map((locale, index) => (
           <div key={locale.langIso} className="flex shrink-0 items-center gap-1">
             <FlagCircle locale={locale.langIso} size="sm" />
-            <span className="text-xs font-normal text-fg-base">{locale.langIso}</span>
+            <span className="text-label-xsmall font-normal text-fg-base">{locale.langIso}</span>
             {index < totalSelectedCount - 1 && <span className="text-fg-muted">•</span>}
           </div>
         ))}
         {customLocales.map((locale, index) => (
           <div key={locale} className="flex shrink-0 items-center gap-1">
             <FlagCircle locale={locale} size="sm" />
-            <span className="text-xs font-normal text-fg-base">{locale}</span>
+            <span className="text-label-xsmall font-normal text-fg-base">{locale}</span>
             {selectedLocales.length + index < totalSelectedCount - 1 && <span className="text-fg-muted">•</span>}
           </div>
         ))}
@@ -140,7 +140,7 @@ function MultiSelectTrigger({ value, placeholder }: { value?: string[]; placehol
         maxVisible={10}
         size="md"
       />
-      <span className="text-xs font-normal text-fg-base">{totalSelectedCount} locales selected</span>
+      <span className="text-label-xsmall font-normal text-fg-base">{totalSelectedCount} locales selected</span>
     </div>
   );
 }

@@ -253,7 +253,7 @@ function ChangelogCard({
       onClick={() => onClick(changelog)}
     >
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className="text-fg-muted text-subheading-2xs">WHAT'S NEW</div>
+        <div className="text-fg-muted text-label-2xsmall-plus">WHAT'S NEW</div>
         <button
           onClick={(e) => onDismiss(e, changelog)}
           className="absolute right-[-8px] top-[-8px] p-1 text-neutral-500 opacity-0 transition-opacity duration-200 hover:text-neutral-900 group-hover:opacity-100 dark:hover:text-white"
@@ -270,7 +270,7 @@ function ChangelogCard({
         ) : showCaption ? (
           <ChangelogTextContent title={changelog.title} caption={changelog.caption!} />
         ) : (
-          <h5 className="text-label-sm text-fg-base mt-0 line-clamp-2 dark:text-white">{changelog.title}</h5>
+          <h5 className="text-label-medium-plus text-fg-base mt-0 line-clamp-2 dark:text-white">{changelog.title}</h5>
         )}
       </div>
     </motion.div>
@@ -288,7 +288,7 @@ function ChangelogImageContent({
 }) {
   return (
     <>
-      <h5 className="text-label-sm text-fg-base mt-0 line-clamp-1 dark:text-white">{title}</h5>
+      <h5 className="text-label-medium-plus text-fg-base mt-0 line-clamp-1 dark:text-white">{title}</h5>
       <div className="relative mt-2 h-[110px] w-full">
         <img
           src={imageUrl}
@@ -304,9 +304,9 @@ function ChangelogImageContent({
 function ChangelogTextContent({ title, caption }: { title: string; caption: string }) {
   return (
     <div className="mt-1 flex min-h-0 flex-1 flex-col gap-1.5">
-      <h5 className="text-label-sm text-fg-base line-clamp-2 dark:text-white">{title}</h5>
+      <h5 className="text-label-medium-plus text-fg-base line-clamp-2 dark:text-white">{title}</h5>
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        <p className="text-paragraph-xs text-fg-muted line-clamp-4 leading-5">{caption}</p>
+        <p className="text-paragraph-xsmall text-fg-muted line-clamp-4 leading-5">{caption}</p>
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-white to-transparent dark:from-black"

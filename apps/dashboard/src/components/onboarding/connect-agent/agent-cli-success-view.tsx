@@ -65,7 +65,7 @@ function ConnectedStatusPill({ connectedAt }: { connectedAt: string | null | und
           CONNECTED
         </span>
       </span>
-      <span className="text-fg-muted text-label-xs font-normal leading-4">
+      <span className="text-fg-muted text-label-xsmall leading-4">
         Last event received <span className="text-fg-base font-medium">{lastEvent}</span>
       </span>
     </div>
@@ -157,9 +157,9 @@ export function AgentCliSuccessView({ agent, connectedLink }: AgentCliSuccessVie
           <CompletedStepIndicator />
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-fg-base text-label-sm font-medium leading-5">Connected to</span>
+          <span className="text-fg-base text-label-medium-plus leading-5">Connected to</span>
           <ProviderIcon providerId={providerId} providerDisplayName={channelName} className="size-4 shrink-0" />
-          <span className="text-fg-base text-label-sm font-medium leading-5">{channelName}</span>
+          <span className="text-fg-base text-label-medium-plus leading-5">{channelName}</span>
         </div>
         <ConnectedStatusPill connectedAt={connectedLink.connectedAt} />
       </div>

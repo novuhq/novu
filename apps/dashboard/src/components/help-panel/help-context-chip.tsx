@@ -11,7 +11,7 @@ export function HelpContextChip({ icon: Icon, label, onRemove }: HelpContextChip
   return (
     <span className="inline-flex h-5 min-w-0 max-w-full items-center gap-1 rounded-6 border border-base bg-base py-0.5 pl-1.5 pr-1 transition-colors hover:border-strong has-[button:focus-visible]:border-strong">
       <Icon aria-hidden className="size-3 shrink-0 text-fg-subtle" />
-      <span className="truncate text-label-2xs text-fg-subtle" title={label}>
+      <span className="truncate text-[10px] leading-3.5 font-medium text-fg-subtle" title={label}>
         {label}
       </span>
       <button

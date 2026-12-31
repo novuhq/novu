@@ -8,8 +8,16 @@ import { cn } from '@/utils/ui';
  * Replace is the same height as the field.
  */
 const SIZES = {
-  md: { field: 'h-10 gap-2 rounded-10 px-3', value: 'text-label-sm', button: 'h-10 rounded-10 px-3 text-label-sm' },
-  '2xs': { field: 'h-7 gap-1.5 rounded-lg px-2', value: 'text-label-xs', button: 'h-7 rounded-lg px-2 text-label-xs' },
+  md: {
+    field: 'h-10 gap-2 rounded-10 px-3',
+    value: 'text-label-medium-plus',
+    button: 'h-10 rounded-10 px-3 text-label-medium-plus',
+  },
+  '2xs': {
+    field: 'h-7 gap-1.5 rounded-lg px-2',
+    value: 'text-label-xsmall-plus',
+    button: 'h-7 rounded-lg px-2 text-label-xsmall-plus',
+  },
 } as const;
 
 /**
@@ -84,7 +92,7 @@ export function MaskedSecretField({ id, maskedValue }: { id?: string; maskedValu
       >
         <span className={cn('text-fg-subtle truncate', SIZES.md.value)}>{maskedValue}</span>
       </div>
-      <p className="text-paragraph-xs text-fg-muted">Stored encrypted.{visibleNote}</p>
+      <p className="text-paragraph-xsmall text-fg-muted">Stored encrypted.{visibleNote}</p>
     </div>
   );
 }
@@ -99,7 +107,7 @@ export function VerifyingSecretField({ id, hint }: { id?: string; hint: string }
       >
         <span className={cn('text-fg-disabled truncate', SIZES.md.value)}>{MASKED_SECRET_FILL}</span>
       </div>
-      <p className="text-paragraph-xs text-fg-muted" aria-live="polite">
+      <p className="text-paragraph-xsmall text-fg-muted" aria-live="polite">
         {hint}
       </p>
     </div>

@@ -155,7 +155,7 @@ function InlineRouteForm({
               <span className="text-fg-muted shrink-0 text-xs">@{domainName}</span>
             </div>
             {form.address.includes('+') && (
-              <p className="text-warning text-label-xs max-w-[220px] leading-4">
+              <p className="text-warning text-label-xsmall-plus max-w-[220px] leading-4">
                 Avoid <code className="font-medium">+</code> in route addresses — it is reserved for Novu reply tokens.
               </p>
             )}
@@ -249,7 +249,7 @@ function InlineRouteForm({
           <Textarea
             value={form.dataJson}
             onChange={(e) => setForm((f) => ({ ...f, dataJson: e.target.value }))}
-            className="font-code text-code-xs min-h-[72px] resize-y"
+            className="font-code text-code-label-xsmall-plus min-h-[72px] resize-y"
             spellCheck={false}
             placeholder="{}"
           />
@@ -434,7 +434,9 @@ function RouteTestDialog({ open, onOpenChange, domainName, route, mutation }: Ro
         </DialogHeader>
 
         <div className="text-fg-subtle space-y-3 text-xs">
-          <p className="font-code text-code-xs text-neutral-900">{route ? `${route.address}@${domainName}` : ''}</p>
+          <p className="font-code text-code-label-xsmall-plus text-neutral-900">
+            {route ? `${route.address}@${domainName}` : ''}
+          </p>
 
           <div className="grid gap-2">
             <p className="text-neutral-500 text-2xs font-medium uppercase tracking-wide">From email</p>
@@ -518,8 +520,8 @@ function AddRouteTypeDialog({
             onClick={onSelectAddressRoute}
             className="hover:border-neutral-950 hover:bg-subtle rounded-lg border border-base p-3 text-left transition-colors"
           >
-            <span className="text-fg-base block text-label-sm font-medium">Address route</span>
-            <span className="text-fg-muted mt-1 block text-label-xs">
+            <span className="text-fg-base block text-label-medium-plus">Address route</span>
+            <span className="text-fg-muted mt-1 block text-label-xsmall-plus">
               Match one inbox address, like <span className="font-code">support@domain.com</span>.
             </span>
           </button>
@@ -530,15 +532,17 @@ function AddRouteTypeDialog({
             disabled={hasCatchAllRoute || isCatchAllRouteLoading}
             className="hover:border-neutral-950 hover:bg-subtle disabled:bg-subtle disabled:text-fg-disabled rounded-lg border border-base p-3 text-left transition-colors disabled:cursor-not-allowed"
           >
-            <span className="text-fg-base block text-label-sm font-medium">Wildcard route</span>
-            <span className="text-fg-muted mt-1 block text-label-xs">
+            <span className="text-fg-base block text-label-medium-plus">Wildcard route</span>
+            <span className="text-fg-muted mt-1 block text-label-xsmall-plus">
               Match every unmatched address with <span className="font-code">*@domain.com</span>.
             </span>
             {hasCatchAllRoute ? (
-              <span className="text-fg-muted mt-2 block text-label-xs">A wildcard route already exists.</span>
+              <span className="text-fg-muted mt-2 block text-label-xsmall-plus">A wildcard route already exists.</span>
             ) : null}
             {isCatchAllRouteLoading ? (
-              <span className="text-fg-muted mt-2 block text-label-xs">Checking existing wildcard route...</span>
+              <span className="text-fg-muted mt-2 block text-label-xsmall-plus">
+                Checking existing wildcard route...
+              </span>
             ) : null}
           </button>
         </div>
@@ -567,7 +571,7 @@ function WebhookForwardingBanner({ environmentSlug, webhooksEnabled }: WebhookFo
         </div>
         <Link
           to={webhooksHref}
-          className="text-neutral-900 hover:text-fg-subtle shrink-0 text-xs font-medium transition-colors"
+          className="text-neutral-900 hover:text-fg-subtle shrink-0 text-label-xsmall-plus transition-colors"
         >
           Enable Webhooks →
         </Link>
@@ -587,7 +591,7 @@ function WebhookForwardingBanner({ environmentSlug, webhooksEnabled }: WebhookFo
       </div>
       <Link
         to={webhooksHref}
-        className="text-neutral-900 hover:text-fg-subtle shrink-0 text-xs font-medium transition-colors"
+        className="text-neutral-900 hover:text-fg-subtle shrink-0 text-label-xsmall-plus transition-colors"
       >
         Configure Webhooks →
       </Link>
@@ -747,10 +751,10 @@ export const DomainRouting = forwardRef<DomainRoutingHandle, DomainRoutingProps>
           {!isEmpty && (
             <TableHeader className="shadow-none [&>tr>th]:bg-subtle [&>tr>th]:border-neutral-100 [&>tr>th]:border-y [&>tr>th:first-child]:rounded-l-lg [&>tr>th:first-child]:border-l [&>tr>th:last-child]:rounded-r-lg [&>tr>th:last-child]:border-r">
               <TableRow>
-                <TableHead className="h-8 px-3 text-label-xs">Address</TableHead>
-                <TableHead className="h-8 px-3 text-label-xs">Destination</TableHead>
-                <TableHead className="h-8 px-3 text-label-xs">Status</TableHead>
-                <TableHead className="h-8 px-3 text-label-xs w-12" />
+                <TableHead className="h-8 px-3 text-label-xsmall-plus">Address</TableHead>
+                <TableHead className="h-8 px-3 text-label-xsmall-plus">Destination</TableHead>
+                <TableHead className="h-8 px-3 text-label-xsmall-plus">Status</TableHead>
+                <TableHead className="h-8 px-3 text-label-xsmall-plus w-12" />
               </TableRow>
             </TableHeader>
           )}
@@ -809,7 +813,7 @@ export const DomainRouting = forwardRef<DomainRoutingHandle, DomainRoutingProps>
                   <div className="flex flex-col items-center gap-6">
                     <RoutingEmptyIllustration />
                     <div className="space-y-1 text-center">
-                      <p className="text-fg-subtle text-sm font-medium">No routes configured</p>
+                      <p className="text-fg-subtle text-label-medium-plus">No routes configured</p>
                       <p className="text-fg-muted text-xs">
                         Configure routes to route incoming emails to relevant agents.
                       </p>

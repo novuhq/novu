@@ -15,200 +15,73 @@ export const borderRadii = {
   sm: 'calc(var(--radius) - 4px)', // DEPRECATED
 };
 
+/**
+ * Text styles from the Novu 1000 Figma library, with the same names: `Label/xsmall-plus` is `text-label-xsmall-plus`.
+ * Sizes and weights match Figma. Line heights and letter spacing stay as the dashboard had them where Figma's would move the layout.
+ */
 export const texts = {
-  'title-h1': [
-    '3.5rem',
-    {
-      lineHeight: '4rem',
-      letterSpacing: '-0.035em',
-      fontWeight: '500',
-    },
-  ],
-  'title-h2': [
-    '3rem',
-    {
-      lineHeight: '3.5rem',
-      letterSpacing: '-0.035em',
-      fontWeight: '500',
-    },
-  ],
-  'title-h3': [
-    '2.5rem',
-    {
-      lineHeight: '3rem',
-      letterSpacing: '-0.035em',
-      fontWeight: '500',
-    },
-  ],
-  'title-h4': [
-    '2rem',
-    {
-      lineHeight: '2.5rem',
-      letterSpacing: '-0.01em',
-      fontWeight: '500',
-    },
-  ],
-  'title-h5': [
-    '1.5rem',
-    {
-      lineHeight: '2rem',
-      letterSpacing: '0em',
-      fontWeight: '500',
-    },
-  ],
-  'title-h6': [
-    '1.25rem',
-    {
-      lineHeight: '1.75rem',
-      letterSpacing: '0em',
-      fontWeight: '500',
-    },
-  ],
-  'label-xl': [
-    '1.5rem',
-    {
-      lineHeight: '2rem',
-      letterSpacing: '-0.0225em',
-      fontWeight: '500',
-    },
-  ],
-  'label-lg': [
-    '1.125rem',
-    {
-      lineHeight: '1.5rem',
-      letterSpacing: '-0.0225em',
-      fontWeight: '500',
-    },
-  ],
-  'label-md': [
-    '1rem',
-    {
-      lineHeight: '1.5rem',
-      letterSpacing: '-0.011em',
-      fontWeight: '500',
-    },
-  ],
-  'label-sm': [
-    '.875rem',
-    {
-      lineHeight: '1.25rem',
-      letterSpacing: '-0.00525em',
-      fontWeight: '500',
-    },
-  ],
-  'label-xs': [
-    '.75rem',
-    {
-      lineHeight: '1rem',
-      letterSpacing: '0em',
-      fontWeight: '500',
-    },
-  ],
-  'label-2xs': [
-    '.625rem',
-    {
-      lineHeight: '0.875rem',
-      letterSpacing: '0em',
-      fontWeight: '500',
-    },
-  ],
-  'paragraph-xl': [
-    '1.5rem',
-    {
-      lineHeight: '2rem',
-      letterSpacing: '-0.0225em',
-      fontWeight: '400',
-    },
-  ],
-  'paragraph-lg': [
-    '1.125rem',
-    {
-      lineHeight: '1.5rem',
-      letterSpacing: '-0.016875em',
-      fontWeight: '400',
-    },
-  ],
-  'paragraph-md': [
-    '1rem',
-    {
-      lineHeight: '1.5rem',
-      letterSpacing: '-0.011em',
-      fontWeight: '400',
-    },
-  ],
-  'paragraph-sm': [
-    '.875rem',
-    {
-      lineHeight: '1.25rem',
-      letterSpacing: '-0.00525em',
-      fontWeight: '400',
-    },
-  ],
-  'paragraph-xs': [
-    '.75rem',
-    {
-      lineHeight: '1rem',
-      letterSpacing: '0em',
-      fontWeight: '400',
-    },
-  ],
-  'paragraph-2xs': [
-    '0.625rem',
-    {
-      lineHeight: '0.875rem',
-      letterSpacing: '0em',
-      fontWeight: '400',
-    },
-  ],
-  'subheading-md': [
-    '1rem',
-    {
-      lineHeight: '1.5rem',
-      letterSpacing: '0.06em',
-      fontWeight: '500',
-    },
-  ],
-  'subheading-sm': [
-    '.875rem',
-    {
-      lineHeight: '1.25rem',
-      letterSpacing: '0.05em',
-      fontWeight: '500',
-    },
-  ],
-  'subheading-xs': [
-    '.75rem',
-    {
-      lineHeight: '1rem',
-      letterSpacing: '0.03em',
-      fontWeight: '500',
-    },
-  ],
-  'subheading-2xs': [
-    '.6875rem',
-    {
-      lineHeight: '.75rem',
-      letterSpacing: '0.01375em',
-      fontWeight: '500',
-    },
-  ],
-  'code-xs': [
+  'label-xlarge-plus': ['1.125rem', { lineHeight: '1.5rem', letterSpacing: '-0.0225em', fontWeight: '500' }],
+  'label-xlarge': ['1.125rem', { lineHeight: '1.5rem', letterSpacing: '-0.0225em', fontWeight: '400' }],
+  'label-large-plus': ['1rem', { lineHeight: '1.5rem', letterSpacing: '-0.011em', fontWeight: '500' }],
+  'label-large': ['1rem', { lineHeight: '1.5rem', letterSpacing: '-0.011em', fontWeight: '400' }],
+  'label-medium-plus': ['0.875rem', { lineHeight: '1.25rem', letterSpacing: '-0.00525em', fontWeight: '500' }],
+  'label-medium': ['0.875rem', { lineHeight: '1.25rem', letterSpacing: '-0.00525em', fontWeight: '400' }],
+  'label-small-plus': ['0.8125rem', { lineHeight: '1.1', letterSpacing: '0em', fontWeight: '500' }],
+  'label-small': ['0.8125rem', { lineHeight: '1.1', letterSpacing: '0em', fontWeight: '400' }],
+  'label-xsmall-plus': ['0.75rem', { lineHeight: '1rem', letterSpacing: '0em', fontWeight: '500' }],
+  'label-xsmall': ['0.75rem', { lineHeight: '1rem', letterSpacing: '0em', fontWeight: '400' }],
+  'label-2xsmall-plus': ['0.6875rem', { lineHeight: '1.1', letterSpacing: '0.01375em', fontWeight: '500' }],
+  'label-2xsmall': ['0.6875rem', { lineHeight: '1.1', letterSpacing: '0.01375em', fontWeight: '400' }],
+  'paragraph-xlarge-plus': ['1.125rem', { lineHeight: '1.5rem', letterSpacing: '-0.016875em', fontWeight: '500' }],
+  'paragraph-xlarge': ['1.125rem', { lineHeight: '1.5rem', letterSpacing: '-0.016875em', fontWeight: '400' }],
+  'paragraph-large-plus': ['1rem', { lineHeight: '1.5rem', letterSpacing: '-0.011em', fontWeight: '500' }],
+  'paragraph-large': ['1rem', { lineHeight: '1.5rem', letterSpacing: '-0.011em', fontWeight: '400' }],
+  'paragraph-medium-plus': ['0.875rem', { lineHeight: '1.25rem', letterSpacing: '-0.00525em', fontWeight: '500' }],
+  'paragraph-medium': ['0.875rem', { lineHeight: '1.25rem', letterSpacing: '-0.00525em', fontWeight: '400' }],
+  'paragraph-small-plus': ['0.8125rem', { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '500' }],
+  'paragraph-small': ['0.8125rem', { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '400' }],
+  'paragraph-xsmall-plus': ['0.75rem', { lineHeight: '1rem', letterSpacing: '0em', fontWeight: '500' }],
+  'paragraph-xsmall': ['0.75rem', { lineHeight: '1rem', letterSpacing: '0em', fontWeight: '400' }],
+  'paragraph-2xsmall-plus': ['0.6875rem', { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '500' }],
+  'paragraph-2xsmall': ['0.6875rem', { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '400' }],
+  'heading-h1': ['1.125rem', { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '500' }],
+  'heading-h2': ['1rem', { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '500' }],
+  'heading-h3': ['0.875rem', { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '500' }],
+  'display-h1': ['4rem', { lineHeight: '1.1', letterSpacing: '-0.0256em', fontWeight: '500' }],
+  'display-h2': ['3.5rem', { lineHeight: '1.1', letterSpacing: '-0.0224em', fontWeight: '500' }],
+  'display-h3': ['2.5rem', { lineHeight: '1.1', letterSpacing: '-0.016em', fontWeight: '500' }],
+  'display-h4': ['1.5rem', { lineHeight: '2rem', letterSpacing: '0em', fontWeight: '500' }],
+  'code-label-xsmall-plus': [
     '0.75rem',
-    {
-      lineHeight: '1rem',
-      letterSpacing: '-0.0125em',
-      fontWeight: '500',
-      fontFamily: 'var(--font-code)',
-    },
+    { lineHeight: '1rem', letterSpacing: '-0.0125em', fontWeight: '500', fontFamily: 'var(--font-code)' },
   ],
-  'code-2xs': [
-    '0.625rem',
-    {
-      lineHeight: '0.9375rem',
-      letterSpacing: '-0.0125em',
-      fontWeight: '400',
-      fontFamily: 'var(--font-code)',
-    },
+  'code-label-xsmall': [
+    '0.75rem',
+    { lineHeight: '1rem', letterSpacing: '-0.0125em', fontWeight: '400', fontFamily: 'var(--font-code)' },
+  ],
+  'code-label-2xsmall-plus': [
+    '0.6875rem',
+    { lineHeight: '1.1', letterSpacing: '0em', fontWeight: '500', fontFamily: 'var(--font-code)' },
+  ],
+  'code-label-2xsmall': [
+    '0.6875rem',
+    { lineHeight: '1.1', letterSpacing: '0em', fontWeight: '400', fontFamily: 'var(--font-code)' },
+  ],
+  'code-paragraph-xsmall-plus': [
+    '0.75rem',
+    { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '500', fontFamily: 'var(--font-code)' },
+  ],
+  'code-paragraph-xsmall': [
+    '0.75rem',
+    { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '400', fontFamily: 'var(--font-code)' },
+  ],
+  'code-paragraph-2xsmall-plus': [
+    '0.6875rem',
+    { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '500', fontFamily: 'var(--font-code)' },
+  ],
+  'code-paragraph-2xsmall': [
+    '0.6875rem',
+    { lineHeight: '1.6', letterSpacing: '0em', fontWeight: '400', fontFamily: 'var(--font-code)' },
   ],
 };
 

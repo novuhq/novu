@@ -40,7 +40,7 @@ function TerminalCommand({
   return (
     <div className="flex h-[120px] w-full max-w-[400px] flex-col overflow-hidden rounded-lg bg-[#0a0a0ae6] shadow-[inset_0_0_0_1px_#18181b,inset_0_0_0_1.5px_#ffffff0d]">
       <div className="flex shrink-0 items-center justify-between py-2 pl-4 pr-2">
-        <span className="text-xs font-medium leading-4 text-fg-muted">Terminal</span>
+        <span className="text-label-xsmall-plus leading-4 text-fg-muted">Terminal</span>
         <button
           type="button"
           onClick={handleCopy}
@@ -106,13 +106,13 @@ export function SendFirstNotification({ state }: { state: FirstNotificationState
           style={NEUTRAL_BUTTON_STYLE}
         >
           <img src={`${ASSETS}/notification-fill.svg`} alt="" className="size-4 shrink-0" />
-          <span className="whitespace-nowrap px-1 text-xs font-medium leading-4 text-white">
+          <span className="whitespace-nowrap px-1 text-label-xsmall-plus leading-4 text-white">
             {state.hasSent ? 'Send again' : 'Send notification'}
           </span>
         </button>
         <span
           aria-live="polite"
-          className={cn('text-xs font-medium leading-4', status?.isError ? 'text-[#fb3748]' : 'text-fg-muted')}
+          className={cn('text-label-xsmall-plus leading-4', status?.isError ? 'text-[#fb3748]' : 'text-fg-muted')}
         >
           {status?.text}
         </span>
@@ -160,7 +160,7 @@ export function DeliveredFirstNotification({
 
   return (
     <div className="flex flex-col pt-3">
-      <div className="flex flex-wrap items-center gap-1 px-0.5 py-1 text-xs font-medium leading-4">
+      <div className="flex flex-wrap items-center gap-1 px-0.5 py-1 text-label-xsmall-plus leading-4">
         <span className="flex items-center gap-1 rounded-md bg-[#1fc1671a] px-1 py-0.5 text-[#1fc16b]">
           <span aria-hidden className="flex size-4 items-center justify-center rounded-full bg-[#1fc16b1a]">
             <span className="flex size-2 items-center justify-center rounded-full bg-[#1fc16b29]">
@@ -183,10 +183,10 @@ export function DeliveredFirstNotification({
           className={cn(DARK_BUTTON, 'pl-2 pr-1.5', FOCUS_RING)}
           style={NEUTRAL_BUTTON_STYLE}
         >
-          <span className="whitespace-nowrap px-1 text-xs font-medium leading-4 text-white">Go to dashboard</span>
+          <span className="whitespace-nowrap px-1 text-label-xsmall-plus leading-4 text-white">Go to dashboard</span>
           <img src={`${ASSETS}/arrow-right-white.svg`} alt="" className="size-4 shrink-0" />
         </button>
-        <div className="flex items-center gap-2 text-xs font-medium leading-4">
+        <div className="flex items-center gap-2 text-label-xsmall-plus leading-4">
           <span className="text-fg-subtle">Next step:</span>
           <button
             type="button"

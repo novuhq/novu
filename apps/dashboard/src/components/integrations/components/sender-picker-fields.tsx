@@ -148,7 +148,7 @@ export function SenderPickerFields({
                 </SelectContent>
               </Select>
               {fieldState.error?.message && <FormMessage>{fieldState.error.message}</FormMessage>}
-              <p className="text-paragraph-xs text-fg-muted">{listHint}</p>
+              <p className="text-paragraph-xsmall text-fg-muted">{listHint}</p>
             </FormItem>
           )}
         />
@@ -159,7 +159,7 @@ export function SenderPickerFields({
           isReadOnly={isReadOnly}
         />
       )}
-      <div className={cn('text-paragraph-xs text-fg-muted flex flex-wrap gap-x-3 gap-y-1', isReadOnly && 'hidden')}>
+      <div className={cn('text-paragraph-xsmall text-fg-muted flex flex-wrap gap-x-3 gap-y-1', isReadOnly && 'hidden')}>
         {hasList && !showsList && (
           <button
             type="button"
@@ -189,7 +189,7 @@ export function Note({ tone = 'info', children }: { tone?: 'info' | 'success' | 
   return (
     <p
       className={cn(
-        'text-paragraph-xs flex items-start gap-1',
+        'text-paragraph-xsmall flex items-start gap-1',
         tone === 'warning' ? 'text-warning-base' : 'text-fg-subtle'
       )}
       aria-live="polite"

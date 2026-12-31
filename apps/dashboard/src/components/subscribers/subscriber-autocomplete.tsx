@@ -258,7 +258,7 @@ export function SubscriberAutocomplete({
               {isProfileHidden ? (
                 <HiddenValue />
               ) : (
-                <span className="text-sm font-medium">
+                <span className="text-label-medium-plus">
                   {subscriber.firstName || ''} {subscriber.lastName || ''}
                 </span>
               )}

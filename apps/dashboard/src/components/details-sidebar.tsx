@@ -42,7 +42,7 @@ export function DetailsSidebarCard({ children, className }: DetailsSidebarProps)
 export function DetailsSidebarRow({ label, children, className }: DetailsSidebarRowProps) {
   return (
     <div className={cn('flex h-8 items-center justify-between px-1.5', className)}>
-      <span className="text-fg-muted text-label-xs flex items-center gap-1 font-medium">{label}</span>
+      <span className="text-fg-muted text-label-xsmall-plus flex items-center gap-1">{label}</span>
       <div className="flex items-center gap-1.5">{children}</div>
     </div>
   );
@@ -134,7 +134,7 @@ export function ExpandableDetailsTextarea({
         onClick={toggleExpanded}
         className="group text-fg-muted hover:text-fg-subtle flex h-8 w-full cursor-pointer items-center justify-between rounded px-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-950"
       >
-        <span className="flex items-center gap-1.5 text-label-xs font-medium">
+        <span className="flex items-center gap-1.5 text-label-xsmall-plus">
           {label}
           <AnimatePresence initial={false}>
             {isPersisting ? (
@@ -144,7 +144,7 @@ export function ExpandableDetailsTextarea({
                 animate={savingAnimate}
                 exit={savingExit}
                 transition={{ duration: 0.15 }}
-                className="text-fg-muted text-label-xs font-normal italic"
+                className="text-fg-muted text-label-xsmall italic"
               >
                 Saving…
               </motion.span>

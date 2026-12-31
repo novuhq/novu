@@ -122,7 +122,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
         exit={{ opacity: 0.1 }}
         transition={{ duration: 0.1 }}
       >
-        <SidebarHeader className="items-center border-b py-3 text-sm font-medium">
+        <SidebarHeader className="items-center border-b py-3 text-label-medium-plus font-medium">
           <Link to="../" className="flex items-center">
             <CompactButton icon={RiArrowLeftSLine} variant="ghost" size="md" type="button">
               <span className="sr-only">Back</span>
@@ -137,7 +137,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
         </SidebarHeader>
 
         <SidebarContent size="md">
-          <p className="text-fg-muted text-label-xs leading-4">
+          <p className="text-fg-muted text-label-xsmall-plus leading-4">
             Send this workflow&apos;s notifications through an agent&apos;s connected channels. Replies route back to
             that agent automatically.
           </p>
@@ -145,7 +145,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
 
         <SidebarContent size="md" className={cn('gap-1.5', hasNoAgents && 'opacity-40')}>
           <div className="flex w-full items-center gap-px">
-            <span className="text-fg-subtle text-label-xs font-medium">Agent</span>
+            <span className="text-fg-subtle text-label-xsmall-plus">Agent</span>
             <Tooltip>
               <TooltipTrigger asChild>
                 <button type="button" className="text-fg-muted inline-flex size-4 items-center justify-center">
@@ -160,7 +160,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
             {canReadAgents && currentEnvironment?.slug && !hasNoAgents ? (
               <Link
                 to={buildRoute(agentRoutes.list, { environmentSlug: currentEnvironment.slug })}
-                className="text-fg-base text-label-xs ml-auto font-medium"
+                className="text-fg-base text-label-xsmall-plus ml-auto"
               >
                 Manage agents
               </Link>
@@ -173,7 +173,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
             empty={hasNoAgents}
           />
           {!canReadAgents ? (
-            <p className="text-fg-muted text-label-2xs leading-4">
+            <p className="text-fg-muted text-[10px] font-medium leading-4">
               You don&apos;t have permission to view agents. The saved assignment is preserved but cannot be changed.
             </p>
           ) : null}
@@ -198,7 +198,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
                   agentIdentifier: encodeURIComponent(agentIdentifier),
                   agentTab: 'integrations',
                 })}
-                className="text-fg-base mx-3 mb-2 flex w-fit items-center gap-1 text-label-xs font-medium"
+                className="text-fg-base mx-3 mb-2 flex w-fit items-center gap-1 text-label-xsmall-plus"
               >
                 Manage Integrations
                 <RiArrowRightSLine className="size-4" />
@@ -217,7 +217,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
             <div className="mt-auto px-3 pb-4 pt-2">
               <div className="bg-subtle border-neutral-100 flex gap-3 overflow-hidden rounded-lg border px-3 py-2.5">
                 <div className="bg-neutral-500 w-1 shrink-0 self-stretch rounded-full" />
-                <p className="text-fg-subtle text-paragraph-xs min-w-0 flex-1 leading-4">
+                <p className="text-fg-subtle text-paragraph-xsmall min-w-0 flex-1 leading-4">
                   <span className="font-medium">Note:</span> Need a different agent per notification? Set{' '}
                   <span className="font-code text-[12px] font-medium tracking-tight">agent.identifier</span> at the time
                   of trigger instead.{' '}

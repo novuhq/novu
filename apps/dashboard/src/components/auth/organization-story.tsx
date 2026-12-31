@@ -133,11 +133,11 @@ function TestimonialCard({
         transition={transition}
         className="flex h-full flex-col justify-between"
       >
-        <blockquote className="text-label-md p-5 text-fg-base">{testimonial.quote}</blockquote>
+        <blockquote className="text-label-large-plus p-5 text-fg-base">{testimonial.quote}</blockquote>
         <figcaption className="flex items-end justify-between px-5 pb-5 pt-3">
           <div className="flex flex-col gap-[1.5px]">
-            <span className="text-label-xs text-fg-base">{testimonial.name}</span>
-            <span className="text-label-2xs text-neutral-500">{testimonial.role}</span>
+            <span className="text-label-xsmall-plus text-fg-base">{testimonial.name}</span>
+            <span className="text-[10px] leading-3.5 font-medium text-neutral-500">{testimonial.role}</span>
           </div>
           <img src={testimonial.logo.src} alt={testimonial.logo.alt} className={testimonial.logo.className} />
         </figcaption>

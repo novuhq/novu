@@ -49,7 +49,7 @@ type ConfigureCredentialsSectionProps = {
 function StatusRow({ status, message }: { status: VerifyStatus; message?: string }) {
   if (status === 'idle') {
     return (
-      <span className="text-fg-muted inline-flex items-center gap-1 text-label-xs leading-4">
+      <span className="text-fg-muted inline-flex items-center gap-1 text-label-xsmall-plus leading-4">
         <RiAlertLine className="text-warning-base min-w-3.5 size-3.5" aria-hidden />
         Missing
       </span>
@@ -58,7 +58,7 @@ function StatusRow({ status, message }: { status: VerifyStatus; message?: string
 
   if (status === 'verifying') {
     return (
-      <span className="text-fg-muted inline-flex items-center gap-1 text-label-xs leading-4">
+      <span className="text-fg-muted inline-flex items-center gap-1 text-label-xsmall-plus leading-4">
         <RiLoader4Line className="text-fg-muted min-w-3.5 size-3.5 animate-spin" aria-hidden />
         Verifying…
       </span>
@@ -67,7 +67,7 @@ function StatusRow({ status, message }: { status: VerifyStatus; message?: string
 
   if (status === 'valid') {
     return (
-      <span className="text-success-base inline-flex items-center gap-1 text-label-xs leading-4">
+      <span className="text-success-base inline-flex items-center gap-1 text-label-xsmall-plus leading-4">
         <span className="bg-success-base flex min-w-3.5 size-3.5 items-center justify-center rounded-full">
           <RiCheckLine className="text-fg-on-color size-2.5" aria-hidden />
         </span>
@@ -77,7 +77,7 @@ function StatusRow({ status, message }: { status: VerifyStatus; message?: string
   }
 
   return (
-    <span className="text-error-base inline-flex items-center gap-1 text-label-xs leading-4 overflow-hidden">
+    <span className="text-error-base inline-flex items-center gap-1 text-label-xsmall-plus leading-4 overflow-hidden">
       <RiAlertLine className="text-error-base min-w-3.5 size-3.5" aria-hidden />
       <span className="truncate max-w-80" title={message || 'Invalid'}>
         {message || 'Invalid'}
@@ -137,7 +137,7 @@ export function ConfigureCredentialsSection({
       className="bg-subtle border-base flex flex-col rounded-lg border"
     >
       <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <span className="text-fg-base text-label-xs font-medium leading-4">Configure credentials</span>
+        <span className="text-fg-base text-label-xsmall-plus leading-4">Configure credentials</span>
         <div className="flex items-center gap-1.5">
           {expanded && showSaveButton ? (
             <Button
@@ -173,7 +173,7 @@ export function ConfigureCredentialsSection({
         <div className="bg-border-base h-px w-full" />
         <div id={contentId} className="flex flex-col gap-3 p-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor={integrationNameId} className="text-fg-subtle text-label-xs font-medium">
+            <label htmlFor={integrationNameId} className="text-fg-subtle text-label-xsmall-plus">
               Integration name
             </label>
             <Input
@@ -188,7 +188,7 @@ export function ConfigureCredentialsSection({
               onChange={(e) => onIntegrationNameChange(e.target.value)}
             />
             {errors.integrationName ? (
-              <p id={`${integrationNameId}-error`} className="text-error-base text-label-xs" role="alert">
+              <p id={`${integrationNameId}-error`} className="text-error-base text-label-xsmall-plus" role="alert">
                 {errors.integrationName}
               </p>
             ) : null}
@@ -224,7 +224,7 @@ export function ConfigureCredentialsSection({
           {isAwsProvider ? (
             <div className="flex items-center gap-1.5 overflow-hidden pt-1">
               <StatusRow status={status} message={statusMessage} />
-              <span className="text-fg-muted text-label-xs leading-4" aria-hidden>
+              <span className="text-fg-muted text-label-xsmall-plus leading-4" aria-hidden>
                 ·
               </span>
               <button
@@ -232,7 +232,7 @@ export function ConfigureCredentialsSection({
                 disabled={disabled || !verifyEnabled}
                 onClick={onVerify}
                 className={cn(
-                  'text-fg-muted hover:text-fg-subtle inline-flex items-center gap-0.5 text-label-xs font-medium leading-4 disabled:opacity-60'
+                  'text-fg-muted hover:text-fg-subtle inline-flex items-center gap-0.5 text-label-xsmall-plus leading-4 disabled:opacity-60'
                 )}
               >
                 Verify connection
@@ -278,71 +278,71 @@ function ClaudeCloudCredentialFields({
 
   return (
     <>
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-px">
-              <label htmlFor={apiKeyId} className="text-fg-subtle text-label-xs font-medium">
-                {providerLabel} API key
-              </label>
-            </div>
-            <Input
-              id={apiKeyId}
-              size="xs"
-              type={showSecret ? 'text' : 'password'}
-              value={apiKey}
-              onChange={(e) => onApiKeyChange(e.target.value)}
-              placeholder={`Paste the ${providerLabel} API key here…`}
-              hasError={Boolean(errors.apiKey)}
-              disabled={disabled}
-              className="font-mono"
-              inlineTrailingNode={
-                <button
-                  type="button"
-                  onClick={() => setShowSecret((prev) => !prev)}
-                  aria-label={showSecret ? 'Hide API key' : 'Show API key'}
-                >
-                  {showSecret ? <RiEyeOffLine className="text-fg-subtle" /> : <RiEyeLine className="text-fg-subtle" />}
-                </button>
-              }
-            />
-            {errors.apiKey ? (
-              <p className="text-error-base text-label-xs" role="alert">
-                {errors.apiKey}
-              </p>
-            ) : null}
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-px">
+          <label htmlFor={apiKeyId} className="text-fg-subtle text-label-xsmall-plus">
+            {providerLabel} API key
+          </label>
+        </div>
+        <Input
+          id={apiKeyId}
+          size="xs"
+          type={showSecret ? 'text' : 'password'}
+          value={apiKey}
+          onChange={(e) => onApiKeyChange(e.target.value)}
+          placeholder={`Paste the ${providerLabel} API key here…`}
+          hasError={Boolean(errors.apiKey)}
+          disabled={disabled}
+          className="font-mono"
+          inlineTrailingNode={
+            <button
+              type="button"
+              onClick={() => setShowSecret((prev) => !prev)}
+              aria-label={showSecret ? 'Hide API key' : 'Show API key'}
+            >
+              {showSecret ? <RiEyeOffLine className="text-fg-subtle" /> : <RiEyeLine className="text-fg-subtle" />}
+            </button>
+          }
+        />
+        {errors.apiKey ? (
+          <p className="text-error-base text-label-xsmall-plus" role="alert">
+            {errors.apiKey}
+          </p>
+        ) : null}
 
-            <div className="flex items-center gap-1.5 overflow-hidden pt-1">
-              <StatusRow status={status} message={statusMessage} />
-              <span className="text-fg-muted text-label-xs leading-4" aria-hidden>
-                ·
-              </span>
-              <button
-                type="button"
-                disabled={disabled || !verifyEnabled}
-                onClick={onVerify}
-                className={cn(
-                  'text-fg-muted hover:text-fg-subtle inline-flex items-center gap-0.5 text-label-xs font-medium leading-4 disabled:opacity-60'
-                )}
-              >
-                Verify connection
-                <RiRefreshLine className="min-w-3.5 size-3.5" aria-hidden />
-              </button>
-            </div>
-          </div>
+        <div className="flex items-center gap-1.5 overflow-hidden pt-1">
+          <StatusRow status={status} message={statusMessage} />
+          <span className="text-fg-muted text-label-xsmall-plus leading-4" aria-hidden>
+            ·
+          </span>
+          <button
+            type="button"
+            disabled={disabled || !verifyEnabled}
+            onClick={onVerify}
+            className={cn(
+              'text-fg-muted hover:text-fg-subtle inline-flex items-center gap-0.5 text-label-xsmall-plus leading-4 disabled:opacity-60'
+            )}
+          >
+            Verify connection
+            <RiRefreshLine className="min-w-3.5 size-3.5" aria-hidden />
+          </button>
+        </div>
+      </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor={workspaceIdInputId} className="text-fg-subtle text-label-xs font-medium">
-              Workspace ID <span className="text-fg-muted">(Optional)</span>
-            </label>
-            <Input
-              id={workspaceIdInputId}
-              size="xs"
-              value={externalWorkspaceId ?? ''}
-              onChange={(e) => onExternalWorkspaceIdChange(e.target.value)}
-              placeholder="default"
-              className="font-mono"
-              disabled={disabled}
-            />
-          </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={workspaceIdInputId} className="text-fg-subtle text-label-xsmall-plus">
+          Workspace ID <span className="text-fg-muted">(Optional)</span>
+        </label>
+        <Input
+          id={workspaceIdInputId}
+          size="xs"
+          value={externalWorkspaceId ?? ''}
+          onChange={(e) => onExternalWorkspaceIdChange(e.target.value)}
+          placeholder="default"
+          className="font-mono"
+          disabled={disabled}
+        />
+      </div>
     </>
   );
 }

@@ -60,7 +60,7 @@ export function MsTeamsQuickSetup({
           <>
             <div className="bg-subtle border-neutral-100 flex items-stretch gap-3 rounded-lg border px-3 py-2.5">
               <span className="w-1 shrink-0 rounded-full bg-neutral-500" aria-hidden="true" />
-              <p className="text-label-xs text-fg-base">
+              <p className="text-label-xsmall-plus text-fg-base">
                 What Novu does automatically: creates the App Registration and the Bot Service resource, enables the
                 Teams channel, and grants the required Graph permissions.
               </p>
@@ -77,7 +77,7 @@ export function MsTeamsQuickSetup({
                   const status = health?.[check.key] ?? 'pending';
 
                   return (
-                    <li key={check.key} className="text-label-xs flex items-center justify-between gap-3">
+                    <li key={check.key} className="text-label-xsmall-plus flex items-center justify-between gap-3">
                       <span className="text-fg-subtle">{check.label}</span>
                       <span
                         className={cn(
@@ -95,7 +95,7 @@ export function MsTeamsQuickSetup({
               </ul>
             )}
             {isStalled && (
-              <p className="text-label-xs text-error-base" role="alert">
+              <p className="text-label-xsmall-plus text-error-base" role="alert">
                 Microsoft sign-in ended and nothing was saved. If it was closed or denied, run Set Up Azure again.
               </p>
             )}

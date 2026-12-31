@@ -103,7 +103,7 @@ export function SubscriberTabs(props: SubscriberTabsProps) {
   return (
     <Tabs className="flex h-full min-h-0 w-full flex-col" value={tab} onValueChange={setTab}>
       <header className="border-neutral-200 flex h-12 w-full shrink-0 flex-row items-center gap-3 border-b px-3 py-4">
-        <div className="flex flex-1 items-center gap-1 overflow-hidden text-sm font-medium">
+        <div className="flex flex-1 items-center gap-1 overflow-hidden text-label-medium-plus">
           <RiGroup2Line className="size-5 p-0.5" />
           <TruncatedText className="flex-1">Subscriber Profile - {subscriberId}</TruncatedText>
         </div>

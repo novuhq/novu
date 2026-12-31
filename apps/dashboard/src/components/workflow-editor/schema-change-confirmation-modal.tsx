@@ -34,7 +34,7 @@ function VariableChangeSection({ title, changes, icon }: VariableChangeSectionPr
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         {icon}
-        <span className="text-fg-base text-sm font-medium">{title}</span>
+        <span className="text-fg-base text-label-medium-plus">{title}</span>
       </div>
 
       <div className="space-y-1.5">

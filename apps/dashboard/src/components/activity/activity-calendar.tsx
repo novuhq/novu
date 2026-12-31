@@ -21,7 +21,7 @@ const SIZES: Record<
     month: 'w-[288px] p-2',
     caption: 'mb-2 rounded-lg p-1.5',
     navIcon: 'size-[18px]',
-    weekday: 'w-10 py-2 text-label-xs',
+    weekday: 'w-10 py-2 text-label-xsmall-plus',
     week: 'mt-1',
     day: 'size-10',
     dayButton: 'size-10 rounded-lg',
@@ -32,7 +32,7 @@ const SIZES: Record<
     month: 'w-[224px]',
     caption: 'mb-1 rounded-md p-1',
     navIcon: 'size-4',
-    weekday: 'w-8 pb-1.5 pt-1 text-label-2xs',
+    weekday: 'w-8 pb-1.5 pt-1 text-[10px] leading-3.5 font-medium',
     week: 'mt-0.5',
     day: 'size-8',
     dayButton: 'size-8 rounded-md',
@@ -118,7 +118,7 @@ function CalendarMonthCaption({
       )}
       <span
         data-animated-caption={animatedCaption}
-        className="relative z-10 min-w-0 flex-1 text-center text-label-xs font-medium text-fg-subtle"
+        className="relative z-10 min-w-0 flex-1 text-center text-label-xsmall-plus text-fg-subtle"
       >
         {format(calendarMonth.date, 'MMMM yyyy')}
       </span>
@@ -175,7 +175,7 @@ export function ActivityCalendar({
           // The range's band fades in and out with the picked days.
           day: cn('relative p-0 text-center transition-colors duration-150 ease-out', sizes.day, defaultClassNames.day),
           day_button: cn(
-            'font-mono text-label-xs font-medium text-fg-subtle transition-colors duration-150 ease-out hover:bg-subtle',
+            'font-mono text-label-xsmall-plus font-medium text-fg-subtle transition-colors duration-150 ease-out hover:bg-subtle',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-base',
             sizes.dayButton,
             defaultClassNames.day_button

@@ -381,7 +381,7 @@ export const WorkflowRow = ({ workflow }: WorkflowRowProps) => {
         </WorkflowLinkTableCell>
 
         <WorkflowLinkTableCell
-          className="text-fg-subtle text-sm font-medium"
+          className="text-fg-subtle text-label-medium-plus font-medium"
           to={shouldRenderLink ? workflowLink : undefined}
           isExternal={isV0Workflow}
         >
@@ -390,11 +390,11 @@ export const WorkflowRow = ({ workflow }: WorkflowRowProps) => {
               {formatDateSimple(workflow.lastTriggeredAt)}
             </TimeDisplayHoverCard>
           ) : (
-            <span className="text-fg-muted text-sm font-normal">-</span>
+            <span className="text-fg-muted text-label-medium">-</span>
           )}
         </WorkflowLinkTableCell>
         <WorkflowLinkTableCell
-          className="text-fg-subtle text-sm font-medium"
+          className="text-fg-subtle text-label-medium-plus font-medium"
           to={shouldRenderLink ? workflowLink : undefined}
           isExternal={isV0Workflow}
         >

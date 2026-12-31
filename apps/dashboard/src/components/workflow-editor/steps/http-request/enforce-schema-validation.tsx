@@ -71,7 +71,7 @@ export function EnforceSchemaValidation({ onSchemaGenerated }: EnforceSchemaVali
               />
             </FormControl>
             <div className="flex items-center gap-1">
-              <span className="text-fg-subtle text-xs font-medium">Enforce schema validation</span>
+              <span className="text-fg-subtle text-label-xsmall-plus">Enforce schema validation</span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button type="button" className="flex items-center">

@@ -17,7 +17,7 @@ export function ConversationDetail({ conversationId, onClose }: ConversationDeta
   return (
     <div className="flex h-full flex-col">
       <div className="z-10 mb-4 flex h-8 shrink-0 items-center justify-between rounded-t-lg bg-subtle px-3 shadow-[0_0_0_1px_hsl(var(--neutral-alpha-200))] ">
-        <span className="text-fg-base text-label-sm font-medium">Conversation</span>
+        <span className="text-fg-base text-label-medium-plus">Conversation</span>
         <div className="flex items-center gap-0.5">
           {onClose && (
             <button

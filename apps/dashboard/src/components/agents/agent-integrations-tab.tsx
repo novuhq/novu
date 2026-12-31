@@ -149,8 +149,8 @@ type IntegrationsHubPlaceholderProps = {
 function IntegrationsHubPlaceholder({ title, description }: IntegrationsHubPlaceholderProps) {
   return (
     <div className="border-base bg-subtle/30 flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed px-6 py-16 text-center">
-      <p className="text-fg-base text-label-sm font-medium">{title}</p>
-      <p className="text-fg-muted text-label-sm mt-2 max-w-sm leading-5">{description}</p>
+      <p className="text-fg-base text-label-medium-plus">{title}</p>
+      <p className="text-fg-muted text-label-medium-plus mt-2 max-w-sm leading-5">{description}</p>
     </div>
   );
 }
@@ -432,7 +432,9 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
   if (listQuery.isError) {
     return (
       <div className="px-6 pt-4">
-        <p className="text-error-base text-label-sm">Could not load integrations for this agent. Try again later.</p>
+        <p className="text-error-base text-label-medium-plus">
+          Could not load integrations for this agent. Try again later.
+        </p>
       </div>
     );
   }
@@ -489,10 +491,10 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
             />
           )}
           <div className="bg-subtle flex flex-col gap-2 rounded p-1 py-1.5">
-            <p className="text-fg-subtle px-1 pt-1 text-label-xs font-medium leading-4">Connected channels</p>
+            <p className="text-fg-subtle px-1 pt-1 text-label-xsmall-plus leading-4">Connected channels</p>
             {isLoading ? (
               <>
-                <div className="text-fg-muted px-1 pt-1 text-label-xs font-medium leading-4">In-app</div>
+                <div className="text-fg-muted px-1 pt-1 text-label-xsmall-plus leading-4">In-app</div>
                 {[0, 1].map((key) => (
                   <div
                     key={key}
@@ -507,7 +509,7 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
               <>
                 {grouped.map(({ channel, items }) => (
                   <div key={channel} className="flex flex-col gap-2">
-                    <p className="text-fg-muted px-1 text-label-xs font-medium leading-4">
+                    <p className="text-fg-muted px-1 text-label-xsmall-plus leading-4">
                       {CONNECTED_PROVIDER_CHANNEL_LABEL[channel]}
                     </p>
                     {items.map((link) => {
@@ -537,7 +539,7 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
                               providerDisplayName={channelDisplayName}
                               className="size-4 shrink-0"
                             />
-                            <span className="text-fg-subtle text-label-sm min-w-0 truncate font-medium leading-5">
+                            <span className="text-fg-subtle text-label-medium-plus min-w-0 truncate leading-5">
                               {channelDisplayName}
                             </span>
                           </span>
@@ -589,7 +591,7 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
                       >
                         <span className="flex items-center gap-1.5">
                           <RiAddLine className="size-4 shrink-0" aria-hidden />
-                          <span className="text-label-sm leading-5">Add channel</span>
+                          <span className="text-label-medium-plus leading-5">Add channel</span>
                         </span>
                         <RiArrowRightSLine className="text-fg-muted size-4 shrink-0" aria-hidden />
                       </button>
@@ -600,7 +602,7 @@ export function AgentIntegrationsTab({ agent, integrationIdentifier }: AgentInte
             )}
           </div>
 
-          <p className="text-label-xs px-0.5 leading-4">
+          <p className="text-label-xsmall-plus px-0.5 leading-4">
             <span className="text-fg-muted">{lastUpdatedParts.prefix}</span>
             <span className="text-fg-subtle font-medium">{lastUpdatedParts.emphasis}</span>
           </p>

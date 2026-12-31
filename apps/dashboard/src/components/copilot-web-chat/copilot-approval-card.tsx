@@ -51,7 +51,7 @@ function CopilotChangeApproval({ part }: { part: AgentApprovalPart }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-base bg-subtle p-3">
-      <p className="text-xs font-medium leading-4 text-fg-base">Approve this change?</p>
+      <p className="text-label-xsmall-plus leading-4 text-fg-base">Approve this change?</p>
       <p className="text-xs leading-4 text-fg-muted">{change}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button

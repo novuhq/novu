@@ -22,9 +22,7 @@ const FileImpl: FileMessagePartComponent = ({ filename, data, mimeType, sourceTy
       className="border-base hover:bg-subtle inline-flex items-center gap-3 rounded-lg border px-3 py-2 text-sm"
     >
       <RiFileLine className="text-fg-muted size-5 shrink-0" aria-hidden />
-      <span className="text-label-sm text-fg-base min-w-0 flex-1 truncate font-medium">
-        {filename || 'Unnamed file'}
-      </span>
+      <span className="text-label-medium-plus text-fg-base min-w-0 flex-1 truncate">{filename || 'Unnamed file'}</span>
       {canDownload ? (
         <a
           href={href}

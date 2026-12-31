@@ -275,7 +275,7 @@ export class VariablePillWidget extends WidgetType {
     tooltip.setAttribute('data-state', 'closed');
 
     const innerContainer = document.createElement('div');
-    innerContainer.className = 'border-base/70 text-label-2xs rounded-sm border bg-white p-1';
+    innerContainer.className = 'border-base/70 text-[10px] leading-3.5 font-medium rounded-sm border bg-white p-1';
     tooltip.appendChild(innerContainer);
 
     tooltip.style.position = 'fixed';

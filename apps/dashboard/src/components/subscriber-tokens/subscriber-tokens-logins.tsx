@@ -34,7 +34,7 @@ export function SubscriberTokensLogins({
   return (
     <div className="mt-4 flex flex-col gap-3 border-t pt-4">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-fg-subtle text-xs font-medium">Inbox logins in {environmentName}</span>
+        <span className="text-fg-subtle text-label-xsmall-plus">Inbox logins in {environmentName}</span>
         <SegmentedControl value={String(days)} onValueChange={(value) => onDaysChange(Number(value) as WindowDays)}>
           <SegmentedControlList className="w-auto">
             {WINDOW_DAYS.map((option) => (

@@ -167,7 +167,7 @@ export function TopicOverviewForm({ topic, readOnly = false }: TopicOverviewForm
                   <span className="ml-auto">
                     <Link
                       to="https://docs.novu.co/platform/concepts/topics"
-                      className="text-xs font-medium text-fg-subtle hover:underline"
+                      className="text-label-xsmall-plus text-fg-subtle hover:underline"
                       target="_blank"
                     >
                       How it works?

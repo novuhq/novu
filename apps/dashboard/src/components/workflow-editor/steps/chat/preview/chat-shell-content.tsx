@@ -61,8 +61,8 @@ function UnsupportedPreview({ providerId }: { providerId: string }) {
         </div>
       </div>
       <div className="flex max-w-50.5 flex-col gap-1">
-        <p className="text-fg-muted text-xs font-normal leading-4 mb-2">Preview not supported</p>
-        <p className="text-fg-muted text-xs font-normal leading-4">
+        <p className="text-fg-muted text-label-xsmall leading-4 mb-2">Preview not supported</p>
+        <p className="text-fg-muted text-label-xsmall leading-4">
           Send a test to see how this message renders in <span className="text-fg-subtle">{displayName}</span>.
         </p>
       </div>
@@ -104,7 +104,7 @@ export function ChatShellContent({
   return (
     <Shell variant={variant}>
       <span
-        className={cn('text-fg-base min-h-4 text-xs font-normal min-w-0 whitespace-pre-wrap wrap-anywhere', {
+        className={cn('text-fg-base min-h-4 text-label-xsmall min-w-0 whitespace-pre-wrap wrap-anywhere', {
           'line-clamp-3': variant === 'mini',
         })}
         title={variant === 'mini' ? body : undefined}

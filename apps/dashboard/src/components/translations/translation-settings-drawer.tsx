@@ -92,9 +92,9 @@ export const TranslationSettingsDrawer = forwardRef<HTMLDivElement, TranslationS
           <SheetContent ref={combinedRef} side="right" className="w-[500px] max-w-none!">
             <div className="flex h-full flex-col">
               <header className="border-neutral-200 flex h-12 w-full flex-row items-center gap-3 border-b px-3 py-4">
-                <div className="flex flex-1 items-center gap-2 overflow-hidden text-sm font-medium">
+                <div className="flex flex-1 items-center gap-2 overflow-hidden text-label-medium-plus">
                   <RiSettings4Line className="h-4 w-4 text-fg-subtle" />
-                  <SheetTitle className="flex-1 truncate pr-10 text-sm font-medium text-fg-base">
+                  <SheetTitle className="flex-1 truncate pr-10 text-label-medium-plus font-medium text-fg-base">
                     Configure translation settings
                   </SheetTitle>
                 </div>

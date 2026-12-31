@@ -16,7 +16,7 @@ const separatorVariants = tv({
       'line-text': [
         // base
         'gap-2.5',
-        'text-subheading-2xs text-fg-muted',
+        'text-label-2xsmall-plus text-fg-muted',
         // before
         'before:h-px before:w-full before:flex-1 before:bg-border-base',
         // after
@@ -33,12 +33,12 @@ const separatorVariants = tv({
       text: [
         // base
         'px-2 py-1',
-        'text-subheading-2xs text-fg-muted',
+        'text-label-2xsmall-plus text-fg-muted',
       ],
       'solid-text': [
         // base
         'bg-subtle px-3 py-1.5 uppercase',
-        'text-subheading-2xs text-fg-muted',
+        'text-label-2xsmall-plus text-fg-muted',
       ],
     },
   },

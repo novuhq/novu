@@ -93,7 +93,7 @@ function TraceEvent({ trace }: { trace: ApiTrace }) {
               {hasHoverContent ? (
                 <HoverCard openDelay={200}>
                   <HoverCardTrigger asChild>
-                    <p className="text-label-xs font-medium text-fg-subtle whitespace-pre border-b border-dotted border-fg-subtle cursor-help">
+                    <p className="text-label-xsmall-plus text-fg-subtle whitespace-pre border-b border-dotted border-fg-subtle cursor-help">
                       {trace.title}
                     </p>
                   </HoverCardTrigger>
@@ -101,7 +101,7 @@ function TraceEvent({ trace }: { trace: ApiTrace }) {
                     <div className="space-y-2">
                       {hasMessage && (
                         <>
-                          <div className="text-xs font-medium text-fg-base">Message</div>
+                          <div className="text-label-xsmall-plus text-fg-base">Message</div>
                           <pre className="text-xs bg-neutral-50 rounded p-2 overflow-auto font-mono text-fg-subtle whitespace-pre-wrap">
                             {trace.message}
                           </pre>
@@ -109,7 +109,7 @@ function TraceEvent({ trace }: { trace: ApiTrace }) {
                       )}
                       {hasRawData && (
                         <>
-                          <div className="text-xs font-medium text-fg-base">Raw Data</div>
+                          <div className="text-label-xsmall-plus text-fg-base">Raw Data</div>
                           <pre className="text-xs bg-neutral-50 rounded p-2 overflow-auto font-mono text-fg-subtle">
                             <JsonWithHiddenValues text={formatRawData(trace.rawData ?? '')} />
                           </pre>
@@ -119,7 +119,7 @@ function TraceEvent({ trace }: { trace: ApiTrace }) {
                   </HoverCardContent>
                 </HoverCard>
               ) : (
-                <p className="text-label-xs font-medium text-fg-subtle whitespace-pre">{trace.title}</p>
+                <p className="text-label-xsmall-plus text-fg-subtle whitespace-pre">{trace.title}</p>
               )}
             </div>
           </div>

@@ -23,8 +23,8 @@ export function LegacyCopilotMigrationBanner({
       <div className="flex items-start gap-2">
         <RiSparkling2Line className="text-fg-subtle mt-0.5 size-4 shrink-0" aria-hidden />
         <div className="flex flex-col gap-0.5">
-          <span className="text-label-xs text-fg-base font-medium">Novu Copilot has a new experience</span>
-          <span className="text-label-xs text-fg-subtle">
+          <span className="text-label-xsmall-plus text-fg-base">Novu Copilot has a new experience</span>
+          <span className="text-label-xsmall-plus text-fg-subtle">
             This workflow has changes from the previous Copilot waiting for your review. Keep or discard them to switch
             to the new Copilot.
           </span>

@@ -285,13 +285,13 @@ function MemberListItem({
           {member.user.image ? (
             <img src={member.user.image} alt={member.user.name} className="h-full w-full object-cover" />
           ) : (
-            <AvatarFallback className="bg-neutral-100 text-neutral-700 text-sm font-medium">
+            <AvatarFallback className="bg-neutral-100 text-neutral-700 text-label-medium-plus font-medium">
               {getInitials(member.user.name)}
             </AvatarFallback>
           )}
         </Avatar>
         <div className="flex flex-col">
-          <span className="text-sm font-medium text-fg-base">
+          <span className="text-label-medium-plus text-fg-base">
             {member.user.name}
             {isCurrentUser && <span className="ml-1.5 text-fg-subtle">(You)</span>}
           </span>
@@ -345,17 +345,17 @@ function InvitationListItem({
     >
       <div className="flex items-center gap-3">
         <Avatar className="h-10 w-10">
-          <AvatarFallback className="bg-neutral-100 text-neutral-700 text-sm font-medium">
+          <AvatarFallback className="bg-neutral-100 text-neutral-700 text-label-medium-plus font-medium">
             {getInitials(invitation.email)}
           </AvatarFallback>
         </Avatar>
         <div className="flex flex-col">
-          <span className="text-sm font-medium text-fg-base">{invitation.email}</span>
+          <span className="text-label-medium-plus text-fg-base">{invitation.email}</span>
           <span className="text-xs text-fg-subtle">Pending invitation</span>
         </div>
       </div>
       <div className="flex items-center gap-3">
-        <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-700">
+        <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-label-xsmall-plus text-neutral-700">
           {getRoleLabel(invitation.role)}
         </span>
         {canManageMembers && (
@@ -383,7 +383,7 @@ function LeaveOrganizationSection({ isSoleOwner, onLeave }: { isSoleOwner: boole
   return (
     <div className="flex items-center justify-between gap-4 rounded-lg border border-neutral-200 bg-white p-4">
       <div className="flex flex-col">
-        <h3 className="text-sm font-medium text-fg-base">Leave organization</h3>
+        <h3 className="text-label-medium-plus text-fg-base">Leave organization</h3>
         <p className="mt-1 text-xs text-fg-subtle">
           {isSoleOwner
             ? 'You are the only owner. Make another member an Owner first.'
@@ -706,7 +706,7 @@ export function TeamMembers(_props: { appearance?: ClerkAppearanceTheme }) {
         <div className="rounded-lg border border-neutral-200 bg-white p-4">
           <div className="mb-4 flex items-center gap-2">
             <RiUserAddLine className="size-5 text-fg-subtle" />
-            <h3 className="text-sm font-medium text-fg-base">Invite new member</h3>
+            <h3 className="text-label-medium-plus text-fg-base">Invite new member</h3>
           </div>
 
           <form onSubmit={handleInvite} className="space-y-3">
@@ -773,7 +773,7 @@ export function TeamMembers(_props: { appearance?: ClerkAppearanceTheme }) {
             className="flex w-full items-center justify-between p-4 text-left transition-colors hover:bg-neutral-50"
           >
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-medium text-fg-base">
+              <h3 className="text-label-medium-plus text-fg-base">
                 Pending Invitations <span className="text-fg-subtle">({pendingInvitations.length})</span>
               </h3>
             </div>

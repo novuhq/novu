@@ -66,8 +66,8 @@ export function StepResolverEmptyPreview() {
     <div className="flex h-full flex-col items-center justify-center gap-6 pt-8">
       <EmptyPreviewIllustration />
       <div className="flex flex-col items-center gap-1">
-        <p className="text-label-xs font-medium text-fg-muted">Nothing to preview</p>
-        <p className="text-label-xs text-fg-muted">Publish your step handler to see a preview.</p>
+        <p className="text-label-xsmall-plus text-fg-muted">Nothing to preview</p>
+        <p className="text-label-xsmall-plus text-fg-muted">Publish your step handler to see a preview.</p>
       </div>
     </div>
   );

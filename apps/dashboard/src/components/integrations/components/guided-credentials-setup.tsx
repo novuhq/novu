@@ -923,7 +923,7 @@ export function GuidedCredentialsSetup({
   };
 
   const foundNote = pasted && foundFields.length > 0 && (
-    <p className="text-paragraph-xs text-fg-subtle flex items-center gap-1" aria-live="polite">
+    <p className="text-paragraph-xsmall text-fg-subtle flex items-center gap-1" aria-live="polite">
       <RiInformationFill className="text-fg-muted size-4 shrink-0" />
       Found {formatList(foundFields.flatMap((key) => pasted.labels[key] ?? []))}
     </p>
@@ -1219,7 +1219,7 @@ function CredentialFields({
             aria-expanded={isShownOpen}
             aria-controls={contentId}
             onClick={() => setIsOpen(!isShownOpen)}
-            className="text-label-xs text-fg-subtle hover:text-fg-base flex w-fit items-center gap-1"
+            className="text-label-xsmall-plus text-fg-subtle hover:text-fg-base flex w-fit items-center gap-1"
           >
             <RiArrowRightSLine className={cn('size-4 transition-transform', isShownOpen && 'rotate-90')} />
             More options
@@ -1326,7 +1326,7 @@ function ChoiceField({
       name={`credentials.${credential.key}`}
       render={({ field }) => (
         <FormItem className="flex flex-col gap-1">
-          <span id={labelId} className="text-label-xs text-fg-subtle">
+          <span id={labelId} className="text-label-xsmall-plus text-fg-subtle">
             {credential.displayName}
             {credential.required && <span className="text-primary-base"> *</span>}
           </span>
@@ -1411,8 +1411,8 @@ function TrackingToggle({
       render={({ field }) => (
         <FormItem className="flex items-center gap-2 py-1">
           <label htmlFor={switchId} className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-label-sm text-fg-base">{label}</span>
-            <span className="text-paragraph-xs text-fg-subtle">{description}</span>
+            <span className="text-label-medium-plus text-fg-base">{label}</span>
+            <span className="text-paragraph-xsmall text-fg-subtle">{description}</span>
           </label>
           <FormControl>
             <Switch

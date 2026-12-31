@@ -92,7 +92,7 @@ function ShowMoreDivider({
         type="button"
         onClick={onToggle}
         aria-expanded={isExpanded}
-        className="bg-base text-label-xs text-fg-base flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-[5px] shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_8px_0_rgba(0,0,0,0.1)]"
+        className="bg-base text-label-xsmall-plus text-fg-base flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-[5px] shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_8px_0_rgba(0,0,0,0.1)]"
       >
         {!isExpanded &&
           previews.map(({ key, provider }) => (
@@ -174,8 +174,8 @@ export function ChannelSectionHeader({ channel, count }: { channel: ChannelTypeE
   return (
     <div className="flex h-7 items-center gap-2">
       <ChannelSectionIcon channel={channel} />
-      <h2 className="text-label-sm text-fg-base">{title}</h2>
-      <span className="text-paragraph-sm text-fg-muted">{count}</span>
+      <h2 className="text-label-medium-plus text-fg-base">{title}</h2>
+      <span className="text-paragraph-medium text-fg-muted">{count}</span>
       {canAddProvider && (
         <PermissionButton
           permission={PermissionsEnum.INTEGRATION_WRITE}

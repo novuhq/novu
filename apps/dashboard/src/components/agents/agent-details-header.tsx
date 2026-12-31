@@ -62,8 +62,8 @@ export function AgentDetailsHeader({ agent, isLoading, onRequestDelete }: AgentD
             {agent.exceedsPlanLimit ? <ExceedsPlanIndicator resource="agent" /> : null}
           </div>
           <div className="flex min-w-0 items-center gap-1">
-            <span className="text-fg-muted font-mono text-label-xs leading-4 tracking-tight">Created</span>
-            <span className="ml-1 text-fg-subtle font-mono text-label-xs leading-4 tracking-tight">
+            <span className="text-fg-muted font-mono text-label-xsmall-plus leading-4 tracking-tight">Created</span>
+            <span className="ml-1 text-fg-subtle font-mono text-label-xsmall-plus leading-4 tracking-tight">
               {' '}
               {formatDateSimple(agent.createdAt)}
             </span>

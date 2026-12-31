@@ -96,8 +96,10 @@ export function PreviewStepResultsSection({
                     >
                       <div className="flex flex-1 items-center gap-2">
                         <StepIcon className="h-3 w-3 shrink-0 text-fg-disabled" />
-                        <span className="text-label-2xs text-left font-medium">{stepName}</span>
-                        {isCurrentStep && <span className="text-label-2xs text-neutral-500">(current step)</span>}
+                        <span className="text-[10px] leading-3.5 text-left font-medium">{stepName}</span>
+                        {isCurrentStep && (
+                          <span className="text-[10px] leading-3.5 font-medium text-neutral-500">(current step)</span>
+                        )}
                         <div className="border-soft mx-2 flex-1 border-t" />
                       </div>
                       <div className="flex h-4 w-4 shrink-0 items-center justify-center">

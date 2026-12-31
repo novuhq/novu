@@ -16,7 +16,7 @@ const BreadcrumbList = React.forwardRef<HTMLOListElement, React.ComponentPropsWi
     <ol
       ref={ref}
       className={cn(
-        'flex flex-nowrap items-center gap-1.5 wrap-break-word text-sm font-medium text-fg-subtle sm:gap-2.5',
+        'flex flex-nowrap items-center gap-1.5 wrap-break-word text-label-medium-plus font-medium text-fg-subtle sm:gap-2.5',
         className
       )}
       {...props}

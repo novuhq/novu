@@ -46,7 +46,7 @@ export const RuleActions = ({ path, ruleOrGroup, context, disabled }: ActionWith
                     context?.saveForm();
                   }
                 }}
-                className="text-fg-subtle text-label-xs h-7 data-disabled:pointer-events-auto"
+                className="text-fg-subtle text-label-xsmall-plus h-7 data-disabled:pointer-events-auto"
                 disabled={isDuplicateDisabled}
               >
                 <SquareTwoStack className="[&&]:size-3.5" /> Duplicate {isGroup ? `group` : `condition`}
@@ -64,7 +64,7 @@ export const RuleActions = ({ path, ruleOrGroup, context, disabled }: ActionWith
               removeRuleOrGroup(path);
               context?.saveForm();
             }}
-            className="text-error-base text-label-xs h-7"
+            className="text-error-base text-label-xsmall-plus h-7"
           >
             <Delete className="[&&]:size-3.5" />
             Delete {isGroup ? `group` : `condition`}

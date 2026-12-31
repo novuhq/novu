@@ -119,8 +119,8 @@ function StateLayout({
     <StateArea>
       <AuditLogsIllustration variant={variant} tag={tag} />
       <div className="flex w-[380px] max-w-full flex-col items-center gap-1">
-        <h3 className="text-label-sm text-fg-base tracking-[-0.084px]">{title}</h3>
-        <p className="text-paragraph-xs text-fg-muted">{description}</p>
+        <h3 className="text-label-medium-plus text-fg-base tracking-[-0.084px]">{title}</h3>
+        <p className="text-paragraph-xsmall text-fg-muted">{description}</p>
       </div>
       {action}
     </StateArea>
@@ -133,7 +133,7 @@ function StateLayout({
  */
 function StateLink({ children }: { children: React.ReactElement }) {
   return (
-    <LinkButtonRoot asChild variant="gray" size="sm" className="text-label-xs">
+    <LinkButtonRoot asChild variant="gray" size="sm" className="text-label-xsmall-plus">
       {children}
     </LinkButtonRoot>
   );
@@ -288,7 +288,7 @@ export function AuditLogsListEnd({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-3 px-10 py-5">
       <span className="bg-border-base h-px flex-1" />
-      <span className="text-paragraph-xs text-fg-muted flex items-center gap-1.5">
+      <span className="text-paragraph-xsmall text-fg-muted flex items-center gap-1.5">
         <RiHistoryLine className="text-fg-muted size-3.5" />
         {label}
       </span>

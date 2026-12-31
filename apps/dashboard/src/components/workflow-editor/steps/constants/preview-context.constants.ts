@@ -35,7 +35,7 @@ export const DEFAULT_STEP_ICON = RiCodeBlock;
 export const ACCORDION_STYLES = {
   item: 'border-b border-b-neutral-200 bg-transparent border-t-0 border-l-0 border-r-0 rounded-none p-3',
   itemLast: 'border-b border-b-neutral-200 bg-transparent border-t-0 border-l-0 border-r-0 rounded-none p-3 border-b-0',
-  trigger: 'text-label-xs',
+  trigger: 'text-label-xsmall-plus',
   jsonViewer: 'border-neutral-alpha-200 bg-base text-fg-subtle rounded-lg border border-solid',
 } as const;
 

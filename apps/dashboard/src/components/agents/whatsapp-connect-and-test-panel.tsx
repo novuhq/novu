@@ -210,14 +210,14 @@ export function ConnectAndTestPanel({
       ) : (
         <div className="text-success-base flex items-center gap-1.5">
           <RiCheckLine className="size-4" />
-          <span className="text-label-xs font-medium">
+          <span className="text-label-xsmall-plus">
             {connectStatusLabel(connectStatus.state, manualMarkedConfigured)}
           </span>
         </div>
       )}
 
       {connectStatus.state === 'error' ? (
-        <p className="text-error-base text-label-xs leading-4">{connectStatus.message}</p>
+        <p className="text-error-base text-label-xsmall-plus leading-4">{connectStatus.message}</p>
       ) : null}
 
       {showManualFallback ? (
@@ -234,8 +234,8 @@ export function ConnectAndTestPanel({
 
       {showTestPanel ? (
         <div className="border-base mt-2 flex w-full flex-col gap-2 rounded-md border p-3">
-          <p className="text-fg-base text-label-xs font-medium leading-4">Send yourself a test message</p>
-          <p className="text-fg-muted text-label-xs leading-4">
+          <p className="text-fg-base text-label-xsmall-plus leading-4">Send yourself a test message</p>
+          <p className="text-fg-muted text-label-xsmall-plus leading-4">
             We&rsquo;ll send the WhatsApp <span className="font-mono">hello_world</span> template from your business
             number to confirm everything is wired up.
           </p>
@@ -272,19 +272,19 @@ export function ConnectAndTestPanel({
             </Button>
           </div>
           {testStatus.state === 'sent' ? (
-            <p className="text-success-base text-label-xs leading-4">
+            <p className="text-success-base text-label-xsmall-plus leading-4">
               Sent — check your WhatsApp inbox. Reply to that message to confirm inbound delivery.
             </p>
           ) : null}
           {testStatus.state === 'error' ? (
             <div className="flex flex-col gap-1.5">
-              <p className="text-error-base text-label-xs leading-4">{testStatus.message}</p>
+              <p className="text-error-base text-label-xsmall-plus leading-4">{testStatus.message}</p>
               {testStatus.helpUrl ? (
                 <a
                   href={testStatus.helpUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-fg-subtle hover:text-fg-base text-label-xs inline-flex w-fit items-center gap-1 font-medium underline"
+                  className="text-fg-subtle hover:text-fg-base text-label-xsmall-plus inline-flex w-fit items-center gap-1 underline"
                 >
                   Open WhatsApp dev console
                   <RiArrowRightUpLine className="size-3" />
@@ -313,9 +313,9 @@ function ManualWebhookFallback({
     <div className="border-warning-base/40 bg-warning-base/4 flex w-full flex-col gap-2 rounded-md border p-3">
       <div className="text-warning-base flex items-center gap-1.5">
         <RiErrorWarningLine className="size-4" />
-        <span className="text-label-xs font-medium">{message}</span>
+        <span className="text-label-xsmall-plus">{message}</span>
       </div>
-      <p className="text-fg-muted text-label-xs leading-4">
+      <p className="text-fg-muted text-label-xsmall-plus leading-4">
         In your Meta app go to <strong className="text-fg-subtle">WhatsApp &gt; Configuration</strong>, paste the
         Callback URL and Verify Token below, click <strong className="text-fg-subtle">Verify and save</strong>, then
         scroll to <strong className="text-fg-subtle">Webhook fields</strong>, click{' '}

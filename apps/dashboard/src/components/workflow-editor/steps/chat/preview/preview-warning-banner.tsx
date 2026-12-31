@@ -18,7 +18,7 @@ export function PreviewWarningBanner({ message, ctaLabel, onConnect }: PreviewWa
       <span className="flex size-4 shrink-0 items-center justify-center">
         <RiAlertFill className="text-warning min-w-2.5 size-2.5" />
       </span>
-      <p className="flex flex-wrap items-center gap-1 text-[12px] font-medium leading-4 text-[#682f12]">
+      <p className="flex flex-wrap items-center gap-1 text-label-xsmall-plus leading-4 text-[#682f12]">
         <span>{message}</span>
         <button type="button" onClick={onConnect} className="underline-offset-2 hover:underline">
           {ctaLabel}

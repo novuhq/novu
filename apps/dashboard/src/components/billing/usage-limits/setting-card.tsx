@@ -48,7 +48,7 @@ export function SettingCard({ label, tooltip, description, checked, onCheckedCha
                 transition={COLLAPSE_TRANSITION}
                 className="overflow-hidden"
               >
-                <p className="pt-0.5 text-label-xs text-fg-muted">{description}</p>
+                <p className="pt-0.5 text-label-xsmall-plus text-fg-muted">{description}</p>
               </motion.div>
             )}
           </AnimatePresence>

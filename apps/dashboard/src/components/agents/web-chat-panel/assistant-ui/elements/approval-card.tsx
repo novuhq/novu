@@ -16,10 +16,10 @@ export type AlwaysAllowOption = {
 };
 
 const ghostPill =
-  'text-fg-muted hover:bg-subtle hover:text-fg-base focus-visible:ring-border-base h-8 shrink-0 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-[background-color,color,scale] duration-150 outline-none focus-visible:ring-2 active:scale-[0.96]';
+  'text-fg-muted hover:bg-subtle hover:text-fg-base focus-visible:ring-border-base h-8 shrink-0 rounded-full px-3.5 text-label-xsmall-plus whitespace-nowrap transition-[background-color,color,scale] duration-150 outline-none focus-visible:ring-2 active:scale-[0.96]';
 
 const primaryPill =
-  'bg-primary-base text-fg-on-color hover:bg-primary-darker focus-visible:ring-primary-base h-8 shrink-0 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-[background-color,scale] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.96]';
+  'bg-primary-base text-fg-on-color hover:bg-primary-darker focus-visible:ring-primary-base h-8 shrink-0 rounded-full px-3.5 text-label-xsmall-plus whitespace-nowrap transition-[background-color,scale] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.96]';
 
 export function ApprovalCard({
   state,

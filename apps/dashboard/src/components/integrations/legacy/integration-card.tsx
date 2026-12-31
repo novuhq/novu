@@ -123,7 +123,7 @@ export function IntegrationCard({
           </div>
         </div>
         <div className="flex min-h-4 max-w-full items-center gap-2">
-          <span className="text-fg-base text-label-xs truncate font-medium leading-4">{integration.name}</span>
+          <span className="text-fg-base text-label-xsmall-plus truncate leading-4">{integration.name}</span>
         </div>
       </button>
     );
@@ -147,7 +147,7 @@ export function IntegrationCard({
               className="h-full w-full"
             />
           </div>
-          <span className="text-sm font-medium">{integration.name}</span>
+          <span className="text-label-medium-plus">{integration.name}</span>
         </div>
         <div className="flex items-center gap-1">
           {integration.primary && (

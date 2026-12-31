@@ -109,7 +109,7 @@ export const ContextActivity = ({ type, id }: { type: ContextType; id: ContextId
           onClearFilters={handleClearFilters}
           onActivitySelect={handleActivitySelect}
         />
-        <span className="text-paragraph-2xs text-fg-muted border-border-soft mt-auto border-t p-3 text-center">
+        <span className="text-[10px] leading-3.5 font-normal text-fg-muted border-border-soft mt-auto border-t p-3 text-center">
           To view more detailed activity, View{' '}
           <Link
             className="underline"

@@ -34,11 +34,11 @@ function MsTeamsPath({ children }: { children: string }) {
 function StepItem({ index, title, children }: { index: number; title: string; children: ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="bg-subtle text-fg-subtle mt-px flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-medium leading-none">
+      <span className="bg-subtle text-fg-subtle mt-px flex size-5 shrink-0 items-center justify-center rounded-full text-label-2xsmall-plus leading-none">
         {index}
       </span>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="text-label-xs font-medium leading-4 text-fg-base">{title}</p>
+        <p className="text-label-xsmall-plus leading-4 text-fg-base">{title}</p>
         {children}
       </div>
     </li>
@@ -47,7 +47,7 @@ function StepItem({ index, title, children }: { index: number; title: string; ch
 
 function HandoffNote({ children }: { children: ReactNode }) {
   return (
-    <div className="bg-subtle text-fg-muted rounded-md px-2.5 py-2 text-label-xs leading-4">
+    <div className="bg-subtle text-fg-muted rounded-md px-2.5 py-2 text-label-xsmall-plus leading-4">
       <span className="text-fg-subtle font-medium">Distributing to customers? </span>
       {children}
     </div>
@@ -77,7 +77,7 @@ export function MsTeamsDistribution({ appId, agentName }: { appId?: string; agen
     <div className="flex flex-col gap-3 pt-3">
       <ol className="flex flex-col gap-3">
         <StepItem index={1} title="Download the app package">
-          <p className="text-label-xs font-normal leading-4 text-fg-muted">
+          <p className="text-label-xsmall leading-4 text-fg-muted">
             One Teams app package (multi-tenant) works in every Microsoft 365 org, including yours and your customers'.
             You upload it in your own org; for customers you share this same file.
           </p>
@@ -95,12 +95,12 @@ export function MsTeamsDistribution({ appId, agentName }: { appId?: string; agen
               Download app package
             </Button>
             {!resolvedAppId ? (
-              <p className="text-fg-muted text-label-xs mt-1.5 leading-4">
+              <p className="text-fg-muted text-label-xsmall-plus mt-1.5 leading-4">
                 The package becomes available once the Azure app credentials are saved on this integration.
               </p>
             ) : null}
           </div>
-          <p className="text-fg-muted text-label-xs leading-4">
+          <p className="text-fg-muted text-label-xsmall-plus leading-4">
             (For production) Unzip and replace <MsTeamsPath>color.png</MsTeamsPath> and{' '}
             <MsTeamsPath>outline.png</MsTeamsPath> with your icons, update the <MsTeamsPath>developer</MsTeamsPath>{' '}
             fields in <MsTeamsPath>manifest.json</MsTeamsPath>, then re-zip the three files before uploading.
@@ -108,7 +108,7 @@ export function MsTeamsDistribution({ appId, agentName }: { appId?: string; agen
         </StepItem>
 
         <StepItem index={2} title="Make the app available in the tenant">
-          <p className="text-label-xs font-normal leading-4 text-fg-muted">
+          <p className="text-label-xsmall leading-4 text-fg-muted">
             In the <MsTeamsPath>Teams admin center → Teams apps → Manage apps</MsTeamsPath>, choose{' '}
             <strong>Actions → Upload new app</strong>, upload the package, and confirm its <strong>Status</strong> reads{' '}
             <strong>Allowed</strong>. Then, in{' '}
@@ -122,7 +122,7 @@ export function MsTeamsDistribution({ appId, agentName }: { appId?: string; agen
         </StepItem>
 
         <StepItem index={3} title="Allow the app in the assigned permission policy">
-          <p className="text-label-xs font-normal leading-4 text-fg-muted">
+          <p className="text-label-xsmall leading-4 text-fg-muted">
             In <MsTeamsPath>Teams apps → Permission policies</MsTeamsPath>, open the policy assigned to your users (the{' '}
             <strong>Global (Org-wide default)</strong> policy unless you changed it) and set{' '}
             <strong>Custom apps</strong> to <strong>Allow all apps</strong>, or allowlist this app. This is the most
@@ -132,7 +132,7 @@ export function MsTeamsDistribution({ appId, agentName }: { appId?: string; agen
         </StepItem>
 
         <StepItem index={4} title="Grant admin consent for the tenant">
-          <p className="text-label-xs font-normal leading-4 text-fg-muted">
+          <p className="text-label-xsmall leading-4 text-fg-muted">
             A Microsoft 365 Global Admin opens this link once per tenant to consent the app so the bot can install for
             that tenant's users.
           </p>
@@ -144,7 +144,7 @@ export function MsTeamsDistribution({ appId, agentName }: { appId?: string; agen
         </StepItem>
 
         <StepItem index={5} title="Users connect from your app">
-          <p className="text-label-xs font-normal leading-4 text-fg-muted">
+          <p className="text-label-xsmall leading-4 text-fg-muted">
             Once the app is available and consented in a tenant, that tenant's users connect from your app (the{' '}
             <code className="bg-subtle text-fg-base rounded px-1 py-0.5 font-code text-[11px]">@novu/react</code> button
             below) and the bot installs for them automatically.
@@ -156,12 +156,12 @@ export function MsTeamsDistribution({ appId, agentName }: { appId?: string; agen
       </ol>
 
       <div className="flex flex-col gap-1.5">
-        <p className="text-fg-muted text-label-xs leading-4">
+        <p className="text-fg-muted text-label-xsmall-plus leading-4">
           Changes can take a few hours (up to 24) to propagate; users then find the app under{' '}
           <strong>Built for your org</strong> in the Teams app store.
         </p>
         <div className="flex flex-col gap-0.5">
-          <p className="text-fg-muted text-label-xs leading-4">
+          <p className="text-fg-muted text-label-xsmall-plus leading-4">
             Distributing to many customers? Publish once instead of sharing the package per tenant.
           </p>
           <ExternalLink href={TEAMS_PUBLISH_DOCS_URL} variant="documentation">

@@ -145,7 +145,7 @@ function DemoConnectorStep({
             onSelectIntegration={onSelectIntegration}
             onRequestSetupCredentials={onRequestSetupCredentials}
           />
-          <p className={cn('text-fg-muted text-label-xs flex leading-4', connectorStepCopy.hintClassName)}>
+          <p className={cn('text-fg-muted text-label-xsmall-plus flex leading-4', connectorStepCopy.hintClassName)}>
             <RiInformation2Line className={cn('shrink-0', connectorStepCopy.hintIconClassName)} aria-hidden />
             {connectorStepCopy.hint}
           </p>
@@ -260,7 +260,7 @@ export function ConnectAgentDemoForm(props: ConnectAgentDemoFormProps) {
                       animate={{ opacity: 1, maxWidth: 36, marginRight: 8 }}
                       exit={{ opacity: 0, maxWidth: 0, marginRight: 0 }}
                       transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
-                      className="text-fg-muted text-label-xs shrink-0 overflow-hidden font-medium leading-4 whitespace-nowrap"
+                      className="text-fg-muted text-label-xsmall-plus shrink-0 overflow-hidden leading-4 whitespace-nowrap"
                     >
                       Try:
                     </motion.span>

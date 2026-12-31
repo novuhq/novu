@@ -39,7 +39,7 @@ export function ActivityTableRow({ activity, isSelected, onClick, onAskCopilot, 
       <TableCell className="p-1.5">
         <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-col">
-            <span className="text-fg-base text-label-xs flex items-center gap-1">
+            <span className="text-fg-base text-label-xsmall-plus flex items-center gap-1">
               <div className="relative flex items-center justify-center gap-0.5">
                 <ActivityStatusBadge jobs={activity.jobs} />
               </div>

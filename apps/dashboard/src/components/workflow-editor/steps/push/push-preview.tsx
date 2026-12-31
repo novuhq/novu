@@ -55,7 +55,7 @@ const PushSubjectPreview = ({ subject, isPending, className, ...rest }: PushSubj
   return (
     <div className={cn('flex items-center gap-1.5 whitespace-pre-wrap', className)} {...rest}>
       <div className="flex-1">
-        <span className="line-clamp-1 min-h-4 text-xs font-medium">{subject}</span>
+        <span className="line-clamp-1 min-h-4 text-label-xsmall-plus">{subject}</span>
       </div>
       <span className="text-2xs text-neutral-500">now</span>
     </div>

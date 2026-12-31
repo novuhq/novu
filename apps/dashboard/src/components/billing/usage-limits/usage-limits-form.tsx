@@ -100,7 +100,9 @@ export function UsageLimitsForm({ view, onClose }: UsageLimitsFormProps) {
                     <div className="flex items-center justify-between gap-2">
                       <FormLabel>Workflow runs</FormLabel>
                       {onDemandCost && (
-                        <span className="text-label-xs text-fg-subtle">~Up to {onDemandCost} on-demand at limit</span>
+                        <span className="text-label-xsmall-plus text-fg-subtle">
+                          ~Up to {onDemandCost} on-demand at limit
+                        </span>
                       )}
                     </div>
                     <FormControl>
@@ -173,7 +175,7 @@ export function UsageLimitsForm({ view, onClose }: UsageLimitsFormProps) {
         <LinkButton
           variant="gray"
           size="sm"
-          className="gap-1 text-label-xs"
+          className="gap-1 text-label-xsmall-plus"
           onClick={() => setIsResetConfirmOpen(true)}
           disabled={isResetting || isSaving}
         >

@@ -42,7 +42,7 @@ export function UpdatedAgo({ lastUpdated, onRefresh, labelClassName }: UpdatedAg
 
   return (
     <div className="flex items-center gap-1.5">
-      <div className={cn('whitespace-nowrap text-xs font-medium leading-4', labelClassName)}>
+      <div className={cn('whitespace-nowrap text-label-xsmall-plus leading-4', labelClassName)}>
         <span className="text-fg-muted">Updated </span>
         <span className="text-fg-subtle">{timeAgo}</span>
       </div>

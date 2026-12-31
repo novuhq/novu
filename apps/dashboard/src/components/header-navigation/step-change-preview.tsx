@@ -146,7 +146,7 @@ function EmailStepPreview({
     previewData?.result.type === ChannelTypeEnum.EMAIL ? (previewData.result.preview as EmailRenderOutput) : undefined;
 
   if (!preview?.body) {
-    return <p className="p-3 text-paragraph-xs text-fg-muted">No preview available</p>;
+    return <p className="p-3 text-paragraph-xsmall text-fg-muted">No preview available</p>;
   }
 
   const sender = preview.from?.name || preview.from?.email;
@@ -154,8 +154,8 @@ function EmailStepPreview({
   return (
     <div className="flex flex-col">
       <div className="flex flex-col gap-0.5 border-b border-neutral-100 px-3 py-2">
-        {sender && <span className="truncate text-label-xs text-fg-muted">{sender}</span>}
-        <span className="text-label-sm text-fg-base">{preview.subject}</span>
+        {sender && <span className="truncate text-label-xsmall-plus text-fg-muted">{sender}</span>}
+        <span className="text-label-medium-plus text-fg-base">{preview.subject}</span>
       </div>
       <EmailPreviewBody body={preview.body} resourceOrigin={ResourceOriginEnum.NOVU_CLOUD} readOnlyBranding />
     </div>
@@ -165,7 +165,7 @@ function EmailStepPreview({
 function PreviewMessage({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-24 min-w-0 flex-1 items-center justify-center self-stretch rounded-md border border-base bg-base p-3">
-      <span className="text-center text-paragraph-xs text-fg-muted">{children}</span>
+      <span className="text-center text-paragraph-xsmall text-fg-muted">{children}</span>
     </div>
   );
 }

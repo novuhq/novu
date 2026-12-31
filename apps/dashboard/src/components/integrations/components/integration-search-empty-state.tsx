@@ -20,10 +20,10 @@ export function IntegrationSearchEmptyState({ query }: { query: string }) {
     <div className="flex flex-col items-center px-4 pb-10 pt-24 text-center antialiased [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]">
       <SearchEmptyArt />
 
-      <h2 className="text-fg-base pt-1.5 text-[18px] font-medium leading-6 tracking-[-0.27px]">
+      <h2 className="text-fg-base pt-1.5 text-label-xlarge-plus leading-6 tracking-[-0.27px]">
         No integrations match “{query}”
       </h2>
-      <p className="text-paragraph-xs text-fg-muted pt-1.5">
+      <p className="text-paragraph-xsmall text-fg-muted pt-1.5">
         {isToolChannelEnabled
           ? 'Try another name, or connect any service that accepts HTTP with a webhook.'
           : 'Try another name, or tell us which provider you need.'}

@@ -16,7 +16,7 @@ export function DataSourcesEmptyState() {
       <DataSourcesHero />
 
       <div className="flex flex-col items-center gap-1.5 pt-5 text-center">
-        <h2 className="text-fg-base text-[18px] font-medium leading-6 tracking-[-0.27px]">
+        <h2 className="text-fg-base text-label-xlarge-plus leading-6 tracking-[-0.27px]">
           Bring customer data into your workflows
         </h2>
         <p className="text-fg-muted text-[14px] leading-5 tracking-[-0.084px]">

@@ -44,7 +44,7 @@ export function ErrorState({ title, detail, retrying, onRetry, className, ...pro
         <button
           type="button"
           onClick={onRetry}
-          className="text-error-base hover:bg-red-alpha-10 ms-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+          className="text-error-base hover:bg-red-alpha-10 ms-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-label-xsmall-plus"
         >
           <RiRefreshLine className="size-3" />
           Retry

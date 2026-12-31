@@ -55,7 +55,9 @@ export function CopilotCanvasToastBar({
                   <span className="flex size-6 shrink-0 items-center justify-center">
                     <RiLoader4Line className="size-[18px] animate-spin text-fg-subtle" />
                   </span>
-                  <span className="truncate text-label-xs text-fg-base">Copilot is editing this workflow…</span>
+                  <span className="truncate text-label-xsmall-plus text-fg-base">
+                    Copilot is editing this workflow…
+                  </span>
                 </div>
                 <Button
                   variant="secondary"
@@ -74,7 +76,7 @@ export function CopilotCanvasToastBar({
                   <span className="flex size-6 shrink-0 items-center justify-center">
                     <ScanEye className="size-5 text-fg-subtle" strokeWidth={1.5} />
                   </span>
-                  <span className="truncate text-label-xs text-fg-base">{getReviewingLabel(changeCount)}</span>
+                  <span className="truncate text-label-xsmall-plus text-fg-base">{getReviewingLabel(changeCount)}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {onDiscard && (

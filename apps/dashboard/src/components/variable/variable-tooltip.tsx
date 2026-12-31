@@ -25,7 +25,7 @@ export function VariableTooltip({ issues, isNotInSchema, errorMessage, children 
       </TooltipTrigger>
       <TooltipPortal>
         <TooltipContent side="top" className="border-neutral-200 bg-subtle border p-0.5 shadow-sm">
-          <div className="border-base/70 text-label-2xs text-fg-muted rounded-sm border bg-white p-1">
+          <div className="border-base/70 text-[10px] leading-3.5 font-medium text-fg-muted rounded-sm border bg-white p-1">
             {issues && (
               <span className="text-error-base">
                 {issues.name}: {issues.message}

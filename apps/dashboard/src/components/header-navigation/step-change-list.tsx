@@ -125,7 +125,7 @@ function StepChangeRow({
                 className="size-6 justify-center rounded border-none bg-subtle p-1 shadow-none"
               />
             )}
-            <span className="truncate text-label-xs text-fg-base">{item.name}</span>
+            <span className="truncate text-label-xsmall-plus text-fg-base">{item.name}</span>
           </span>
           {step && (
             <span className="truncate font-code text-[10px] italic leading-[15px] tracking-[-0.2px] text-fg-disabled">
@@ -140,11 +140,11 @@ function StepChangeRow({
               className="w-auto gap-px rounded-[7px] bg-neutral-100 p-px"
               floatingBgClassName="inset-y-px"
             >
-              <SegmentedControlTrigger value="preview" className="gap-1.5 px-2 text-label-xs">
+              <SegmentedControlTrigger value="preview" className="gap-1.5 px-2 text-label-xsmall-plus">
                 <RiEyeLine className="size-[15px]" />
                 Preview
               </SegmentedControlTrigger>
-              <SegmentedControlTrigger value="json" className="gap-1.5 px-2 text-label-xs">
+              <SegmentedControlTrigger value="json" className="gap-1.5 px-2 text-label-xsmall-plus">
                 <RiCodeSSlashLine className="size-[15px]" />
                 JSON
               </SegmentedControlTrigger>
@@ -154,7 +154,7 @@ function StepChangeRow({
 
         {(item.status === 'added' || item.status === 'deleted') && <ResourceStatusBadge status={item.status} />}
         {step?.action === 'moved' && (
-          <span className="shrink-0 text-paragraph-xs text-fg-muted">{movedStepLabel(step)}</span>
+          <span className="shrink-0 text-paragraph-xsmall text-fg-muted">{movedStepLabel(step)}</span>
         )}
         {step && step.action !== 'moved' && <DiffStat stat={step.diffStat} showBars={false} />}
 

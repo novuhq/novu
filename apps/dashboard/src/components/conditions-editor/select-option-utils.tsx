@@ -24,7 +24,7 @@ export const toSelectOptions = (arr: OptionList, capitalizeLabel: boolean = true
         <SelectLabel>{group.label}</SelectLabel>
         {group.options.map((option) => (
           <SelectItem key={toSafeValue(option.value)} value={toSafeValue(option.value)} className="h-6">
-            <span className="text-fg-subtle text-label-xs font-medium">
+            <span className="text-fg-subtle text-label-xsmall-plus">
               {capitalizeLabel ? capitalize(option.label.toLocaleLowerCase()) : option.label}
             </span>
           </SelectItem>
@@ -35,7 +35,7 @@ export const toSelectOptions = (arr: OptionList, capitalizeLabel: boolean = true
 
   return (arr as BaseOption<string>[]).map((option) => (
     <SelectItem key={toSafeValue(option.value)} value={toSafeValue(option.value)} className="h-6">
-      <span className="text-fg-subtle text-label-xs font-medium">
+      <span className="text-fg-subtle text-label-xsmall-plus">
         {capitalizeLabel ? capitalize(option.label.toLocaleLowerCase()) : option.label}
       </span>
     </SelectItem>

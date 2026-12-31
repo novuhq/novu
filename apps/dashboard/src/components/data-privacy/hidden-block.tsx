@@ -20,8 +20,8 @@ export function HiddenBlock({ title = HIDDEN_BLOCK_TITLE, body = HIDDEN_BLOCK_BO
         <Lock className="text-fg-muted size-3.5" aria-hidden />
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-label-xs text-fg-base">{title}</span>
-        <span className="text-paragraph-xs text-fg-muted">{body}</span>
+        <span className="text-label-xsmall-plus text-fg-base">{title}</span>
+        <span className="text-paragraph-xsmall text-fg-muted">{body}</span>
       </div>
     </div>
   );

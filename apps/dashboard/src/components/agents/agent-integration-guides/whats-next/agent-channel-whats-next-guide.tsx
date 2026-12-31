@@ -66,7 +66,7 @@ function RecapToggleRow({ count, isExpanded, onToggle }: { count: number; isExpa
         onClick={onToggle}
         className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 self-start transition-colors"
       >
-        <span className="text-label-xs font-medium">
+        <span className="text-label-xsmall-plus">
           {isExpanded ? 'Hide instructions' : `Show all ${count} instructions`}
         </span>
         <RiExpandUpDownLine className="size-4" />

@@ -69,11 +69,11 @@ export function TablePaginationFooter({
         {totalCount !== undefined && (
           <>
             {totalCountCapped ? (
-              <span className="text-label-xs text-fg-subtle">Over 50,000</span>
+              <span className="text-label-xsmall-plus text-fg-subtle">Over 50,000</span>
             ) : (
-              <span className="text-label-xs text-fg-subtle">{totalCount?.toLocaleString()}</span>
+              <span className="text-label-xsmall-plus text-fg-subtle">{totalCount?.toLocaleString()}</span>
             )}
-            <span className="text-label-xs text-fg-muted">results</span>
+            <span className="text-label-xsmall-plus text-fg-muted">results</span>
           </>
         )}
       </div>
@@ -100,8 +100,8 @@ export function TablePaginationFooter({
             className="w-auto min-w-[80px] rounded-8 border-base bg-base px-2.5 py-1.5 shadow-xs"
           >
             <SelectValue>
-              <span className="text-label-xs text-fg-subtle">{pageSize}</span>
-              <span className="text-label-xs text-fg-muted ml-1">/ page</span>
+              <span className="text-label-xsmall-plus text-fg-subtle">{pageSize}</span>
+              <span className="text-label-xsmall-plus text-fg-muted ml-1">/ page</span>
             </SelectValue>
           </SelectTrigger>
           <SelectContent>

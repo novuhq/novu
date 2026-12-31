@@ -170,7 +170,7 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
         <div className="bg-subtle border-b border-b-neutral-100">
           <div className="flex flex-row items-center justify-between space-y-0 px-1.5 py-1">
             <div className="flex w-full items-center justify-between gap-1">
-              <span className="text-subheading-2xs text-fg-muted">SCHEMA CONFIGURATION</span>
+              <span className="text-label-2xsmall-plus text-fg-muted">SCHEMA CONFIGURATION</span>
               {isVariableInUse ? (
                 <Popover open={showUsagePopover} onOpenChange={setShowUsagePopover} modal={false}>
                   <PopoverTrigger asChild>{deleteButton}</PopoverTrigger>
@@ -297,7 +297,9 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
               <>
                 <div className="grid grid-cols-2 gap-2.5">
                   <FormItem>
-                    <FormLabel className="text-xs font-normal">{isArrayType ? 'Min Items' : 'Min Length'}</FormLabel>
+                    <FormLabel className="text-label-xsmall font-normal">
+                      {isArrayType ? 'Min Items' : 'Min Length'}
+                    </FormLabel>
                     <Controller
                       name={(isArrayType ? minItemsPath : minLengthPath) as Path<SchemaEditorFormValues>}
                       control={control}
@@ -319,7 +321,9 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
                     <FormMessage />
                   </FormItem>
                   <FormItem>
-                    <FormLabel className="text-xs font-normal">{isArrayType ? 'Max Items' : 'Max Length'}</FormLabel>
+                    <FormLabel className="text-label-xsmall font-normal">
+                      {isArrayType ? 'Max Items' : 'Max Length'}
+                    </FormLabel>
                     <Controller
                       name={(isArrayType ? maxItemsPath : maxLengthPath) as Path<SchemaEditorFormValues>}
                       control={control}
@@ -401,7 +405,7 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
               <>
                 <div className="grid grid-cols-2 gap-2.5">
                   <FormItem>
-                    <FormLabel className="text-xs font-normal">Minimum</FormLabel>
+                    <FormLabel className="text-label-xsmall font-normal">Minimum</FormLabel>
                     <Controller
                       name={minimumPath as Path<SchemaEditorFormValues>}
                       control={control}
@@ -423,7 +427,7 @@ export const SchemaPropertySettingsPopover = forwardRef<HTMLDivElement, SchemaPr
                     <FormMessage />
                   </FormItem>
                   <FormItem>
-                    <FormLabel className="text-xs font-normal">Maximum</FormLabel>
+                    <FormLabel className="text-label-xsmall font-normal">Maximum</FormLabel>
                     <Controller
                       name={maximumPath as Path<SchemaEditorFormValues>}
                       control={control}

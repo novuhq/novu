@@ -20,7 +20,7 @@ export function HelpFooterLink({ icon: Icon, children, hasIndicator, onClick }: 
         aria-hidden
         className="size-3.5 shrink-0 text-fg-muted transition-colors group-hover/footer-link:text-fg-subtle"
       />
-      <span className="text-label-xs text-fg-subtle transition-colors group-hover/footer-link:text-fg-base">
+      <span className="text-label-xsmall-plus text-fg-subtle transition-colors group-hover/footer-link:text-fg-base">
         {children}
       </span>
       {hasIndicator ? (
@@ -42,7 +42,7 @@ export function HelpKeyHint({ keys, children }: HelpKeyHintProps) {
   return (
     <span className="flex shrink-0 items-center gap-[5px]">
       <Kbd variant="raised">{keys}</Kbd>
-      <span className="text-paragraph-xs text-fg-muted">{children}</span>
+      <span className="text-paragraph-xsmall text-fg-muted">{children}</span>
     </span>
   );
 }

@@ -82,7 +82,7 @@ export function ResetPassword() {
       <h2 className="mb-6 text-center text-xl font-semibold">Reset Password</h2>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
-          <label htmlFor="newPassword" className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor="newPassword" className="mb-1 block text-label-medium-plus text-neutral-700">
             New Password
           </label>
           <Input
@@ -97,7 +97,7 @@ export function ResetPassword() {
           />
         </div>
         <div>
-          <label htmlFor="confirmPassword" className="mb-1 block text-sm font-medium text-neutral-700">
+          <label htmlFor="confirmPassword" className="mb-1 block text-label-medium-plus text-neutral-700">
             Confirm Password
           </label>
           <Input

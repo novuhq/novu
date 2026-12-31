@@ -57,13 +57,13 @@ function WorkflowListSkeleton({ limit }: WorkflowListSkeletonProps) {
           <TableCell>
             <Skeleton className="h-5 w-[7ch] rounded-full" />
           </TableCell>
-          <TableCell className="text-fg-subtle text-sm font-medium">
+          <TableCell className="text-fg-subtle text-label-medium-plus font-medium">
             <Skeleton className="h-5 w-[14ch] rounded-full" />
           </TableCell>
-          <TableCell className="text-fg-subtle text-sm font-medium">
+          <TableCell className="text-fg-subtle text-label-medium-plus font-medium">
             <Skeleton className="h-5 w-[14ch] rounded-full" />
           </TableCell>
-          <TableCell className="text-fg-subtle text-sm font-medium">
+          <TableCell className="text-fg-subtle text-label-medium-plus font-medium">
             <RiMore2Fill className="size-4 opacity-50" />
           </TableCell>
         </TableRow>

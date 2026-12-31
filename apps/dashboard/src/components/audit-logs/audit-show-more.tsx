@@ -45,7 +45,7 @@ export function MoreItems({
         }}
         aria-expanded={isOpen}
         aria-controls={regionId}
-        className="border-base text-fg-subtle hover:text-fg-base text-label-xs hover:bg-subtle flex w-full items-center justify-center gap-1 border-t px-3.5 py-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none"
+        className="border-base text-fg-subtle hover:text-fg-base text-label-xsmall-plus hover:bg-subtle flex w-full items-center justify-center gap-1 border-t px-3.5 py-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none"
       >
         <span>{isOpen ? 'Show less' : label}</span>
         <RiArrowDownSLine

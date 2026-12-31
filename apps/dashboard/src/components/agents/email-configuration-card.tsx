@@ -94,7 +94,7 @@ function DemoProviderHint() {
   return (
     <div className="bg-subtle border-neutral-100 text-fg-subtle flex items-start gap-2 rounded-md border px-2 py-1.5">
       <RiInformation2Fill className="text-away-base mt-px size-3.5 shrink-0" aria-hidden />
-      <p className="text-paragraph-xs leading-4">
+      <p className="text-paragraph-xsmall leading-4">
         The demo sender is rate-limited and intended for testing only. Connect SendGrid, Resend, or another provider to
         send at scale.
       </p>
@@ -140,8 +140,8 @@ function CardRow({
       }
     >
       <div className="flex max-w-[350px] min-w-0 flex-1 flex-col gap-1">
-        <h4 className="text-fg-subtle text-label-sm font-medium leading-5">{titleContent}</h4>
-        <p className="text-fg-muted text-paragraph-xs leading-4">{description}</p>
+        <h4 className="text-fg-subtle text-label-medium-plus leading-5">{titleContent}</h4>
+        <p className="text-fg-muted text-paragraph-xsmall leading-4">{description}</p>
       </div>
       <div className="flex w-[340px] shrink-0 flex-col gap-1.5">{children}</div>
     </div>
@@ -152,7 +152,7 @@ function ManageLink({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link
       to={to}
-      className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 self-start py-0.5 text-label-xs font-medium leading-4 transition-colors"
+      className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 self-start py-0.5 text-label-xsmall-plus leading-4 transition-colors"
     >
       <span>{children}</span>
       <RiArrowRightSLine className="size-4" aria-hidden />

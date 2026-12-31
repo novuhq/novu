@@ -116,7 +116,7 @@ export const TranslationPill: React.FC<TranslationPillProps> = ({
           ref={buttonRef}
         >
           <VariableIcon variableName={decoratorKey} hasError={hasError} context="translations" />
-          <span className="text-label-xs text-fg-subtle max-w-[24ch] truncate" title={displayTranslationKey}>
+          <span className="text-label-xsmall-plus text-fg-subtle max-w-[24ch] truncate" title={displayTranslationKey}>
             {displayTranslationKey}
           </span>
         </button>

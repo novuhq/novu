@@ -36,7 +36,7 @@ const REVIEW_ACTION_ORDER = [
 
 function Separator() {
   return (
-    <span aria-hidden className="text-label-xs text-fg-muted">
+    <span aria-hidden className="text-label-xsmall-plus text-fg-muted">
       ·
     </span>
   );
@@ -84,10 +84,10 @@ function SuggestedChanges({
     >
       <div className="flex items-center gap-1.5 px-2 py-1.5">
         <RiRouteFill aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
-        <p className="min-w-0 flex-1 truncate font-code text-code-xs uppercase text-fg-subtle">
+        <p className="min-w-0 flex-1 truncate font-code text-code-label-xsmall-plus uppercase text-fg-subtle">
           {workflowLabel ? `Suggested · ${workflowLabel}` : 'Suggested'}
         </p>
-        <p className="shrink-0 font-code text-code-xs uppercase text-fg-muted">
+        <p className="shrink-0 font-code text-code-label-xsmall-plus uppercase text-fg-muted">
           {`${changes.length} ${changes.length === 1 ? 'change' : 'changes'}`}
         </p>
       </div>
@@ -97,13 +97,13 @@ function SuggestedChanges({
         ))}
       </div>
       <div className="flex items-center gap-2 px-2 py-1.5">
-        <p className="min-w-0 flex-1 truncate text-label-xs text-fg-muted">On the canvas until you keep it</p>
+        <p className="min-w-0 flex-1 truncate text-label-xsmall-plus text-fg-muted">On the canvas until you keep it</p>
         {reviewOnCanvas && (
           <LinkButton
             type="button"
             variant="gray"
             size="sm"
-            className="text-label-xs"
+            className="text-label-xsmall-plus"
             trailingIcon={RiArrowRightSLine}
             onClick={reviewOnCanvas}
           >
@@ -135,7 +135,7 @@ function ReviewLinks({
             type="button"
             variant="black"
             size="sm"
-            className="text-label-xs"
+            className="text-label-xsmall-plus"
             trailingIcon={REVIEW_ACTION_ICONS[button.id as CopilotReviewActionEnum]}
             title={button.tooltip}
             disabled={disabled}
@@ -151,7 +151,7 @@ function ReviewLinks({
 
 /** What a later turn's change to another workflow left of the review: it retired the snapshot and kept the changes. */
 function AppliedRow() {
-  return <span className="text-label-xs text-fg-muted">Changes applied</span>;
+  return <span className="text-label-xsmall-plus text-fg-muted">Changes applied</span>;
 }
 
 /**
@@ -190,7 +190,7 @@ export function CopilotReviewBlock({
 
       return (
         <div className="flex flex-col gap-4">
-          <p className="text-label-xs text-fg-muted">Suggestions are ready. You can discard them if needed.</p>
+          <p className="text-label-xsmall-plus text-fg-muted">Suggestions are ready. You can discard them if needed.</p>
           {changes.length > 0 && <SuggestedChanges changes={changes} isOpenWorkflow={isOpenWorkflow} />}
           <ReviewLinks buttons={links} disabled={disabled} onClick={onClick} />
           {confirmDialog}

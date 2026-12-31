@@ -38,7 +38,7 @@ const IMESSAGE_VENDOR_LABELS: { providerId: string; label: string }[] = [
 ];
 
 const groupHeadingClassName =
-  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
+  '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xsmall-plus **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
 
 function newIntegrationKey(providerId: string): string {
   return `${providerId}-new`;
@@ -148,7 +148,7 @@ export function ImessageIntegrationSelect({
                     providerDisplayName={vendor.label}
                     className="size-4 shrink-0"
                   />
-                  <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                  <span className="text-fg-subtle text-label-xsmall-plus min-w-0 flex-1 truncate leading-4">
                     {vendor.label}
                   </span>
                   {pendingKey === newIntegrationKey(vendor.providerId) ? (
@@ -185,7 +185,7 @@ export function ImessageIntegrationSelect({
           providerDisplayName={expandedVendor.label}
           className="size-4 shrink-0"
         />
-        <span className="text-fg-subtle text-label-xs font-medium leading-4">{expandedVendor.label}</span>
+        <span className="text-fg-subtle text-label-xsmall-plus leading-4">{expandedVendor.label}</span>
       </button>
 
       <CommandList className="max-h-[260px] p-1">
@@ -202,7 +202,7 @@ export function ImessageIntegrationSelect({
               )}
             >
               <div className="flex w-full min-w-0 items-center gap-1">
-                <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                <span className="text-fg-subtle text-label-xsmall-plus min-w-0 flex-1 truncate leading-4">
                   {integration.name || expandedVendor.label}
                 </span>
                 {pendingKey === integration._id ? (
@@ -233,7 +233,7 @@ export function ImessageIntegrationSelect({
           ) : (
             <RiAddLine className="text-fg-muted size-3 shrink-0" aria-hidden />
           )}
-          <span className="text-fg-subtle text-label-xs font-medium leading-4">
+          <span className="text-fg-subtle text-label-xsmall-plus leading-4">
             Create another {expandedVendor.label} integration
           </span>
         </CommandItem>
@@ -243,7 +243,7 @@ export function ImessageIntegrationSelect({
 
   return (
     <div className="flex w-full max-w-[400px] flex-col gap-1.5">
-      <span className="text-fg-subtle text-label-xs font-medium leading-4">iMessage provider</span>
+      <span className="text-fg-subtle text-label-xsmall-plus leading-4">iMessage provider</span>
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <button
@@ -260,7 +260,7 @@ export function ImessageIntegrationSelect({
                   className="size-4 shrink-0"
                 />
               ) : null}
-              <span className="text-fg-base text-label-xs truncate font-medium leading-4">{selectedLabel}</span>
+              <span className="text-fg-base text-label-xsmall-plus truncate leading-4">{selectedLabel}</span>
             </span>
             {isBusy ? (
               <RiLoader4Line className="text-fg-muted size-3 shrink-0 animate-spin" aria-hidden />

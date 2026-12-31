@@ -343,7 +343,7 @@ function CredentialCardFrame({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-base bg-subtle p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium leading-4 text-fg-base">{title}</p>
+        <p className="text-label-xsmall-plus leading-4 text-fg-base">{title}</p>
         {providerName && <span className="shrink-0 text-xs leading-4 text-fg-muted">{providerName}</span>}
       </div>
       {children}
