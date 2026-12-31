@@ -1,18 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { getOrganizationBrandEnrichment } from '@/api/organization';
-import { pickBrandButtonColor } from '@/components/onboarding/agent-setup/brand-color';
+import { getBrandRefetchInterval, pickBrandButtonColor } from '@/components/onboarding/agent-setup/brand-color';
 import { IS_CLOUD } from '@/config';
 import { useEnvironment } from '@/context/environment/hooks';
 import { QueryKeys } from '@/utils/query-keys';
 
-const PENDING_REFETCH_MS = 3000;
-
 /**
  * A button color from the brand looked up for the organization's domain, or `undefined` when there is none. The
- * lookup starts when the organization is created, so it is asked again while it is still running.
+ * lookup runs in the background after the organization is created, so the brand is asked for again for a while.
  */
 export function useOrganizationBrandButtonColor(): string | undefined {
   const { currentEnvironment } = useEnvironment();
+  const [firstAskedAt] = useState(() => Date.now());
 
   const { data } = useQuery({
     queryKey: [QueryKeys.organizationBrandEnrichment, currentEnvironment?._id],
@@ -24,7 +24,7 @@ export function useOrganizationBrandButtonColor(): string | undefined {
     },
     enabled: !!currentEnvironment?._id && IS_CLOUD,
     refetchOnWindowFocus: false,
-    refetchInterval: (query) => (query.state.data?.status === 'pending' ? PENDING_REFETCH_MS : false),
+    refetchInterval: (query) => getBrandRefetchInterval(query.state.data?.status, Date.now() - firstAskedAt),
   });
 
   return pickBrandButtonColor(data?.colors);

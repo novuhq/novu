@@ -1,8 +1,8 @@
-import type { IBrandColor } from '@novu/shared';
+import type { BrandEnrichmentStatus, IBrandColor } from '@novu/shared';
 
 const HEX_COLOR = /^#?([0-9a-f]{6})$/i;
-// White text on the button has to stay readable. 3:1 is the WCAG minimum for a control's text at this weight.
-const MIN_CONTRAST_WITH_WHITE = 3;
+// White text on the button has to stay readable. The label is 14px medium, which is normal text for WCAG AA: 4.5:1.
+const MIN_CONTRAST_WITH_WHITE = 4.5;
 
 function contrastWithWhite(hex: string): number {
   const [red, green, blue] = [0, 2, 4].map((offset) => {
@@ -29,4 +29,19 @@ export function pickBrandButtonColor(colors: IBrandColor[] | undefined): string 
   }
 
   return undefined;
+}
+
+const REFETCH_EVERY_MS = 3000;
+// The lookup starts after the organization is created, and again after its domain is saved, without the page being
+// told. So the page keeps asking for a while even when the first answer has no lookup or a finished one.
+const WAIT_FOR_LOOKUP_TO_START_MS = 30_000;
+// A lookup that never leaves `pending` must not keep the page asking for as long as it is open.
+const WAIT_FOR_LOOKUP_TO_END_MS = 120_000;
+
+/** How soon to ask for the brand again, or `false` to stop. `elapsedMs` counts from when the page first asked. */
+export function getBrandRefetchInterval(status: BrandEnrichmentStatus | undefined, elapsedMs: number): number | false {
+  if (elapsedMs < WAIT_FOR_LOOKUP_TO_START_MS) return REFETCH_EVERY_MS;
+  if (status === 'pending' && elapsedMs < WAIT_FOR_LOOKUP_TO_END_MS) return REFETCH_EVERY_MS;
+
+  return false;
 }
