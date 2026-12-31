@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { SubscriberEntity, SubscriberRepository } from '@novu/dal';
 
-import { buildSubscriberKey, CachedResponse, InvalidateCacheService } from '../../services';
+import { buildSubscriberKey, CachedResponse, InvalidateCacheService, isMissingEntity } from '../../services';
 import { subscriberNeedUpdate } from '../../utils';
 import { OAuthHandlerEnum, UpdateSubscriberChannel, UpdateSubscriberChannelCommand } from '../subscribers';
 import { UpdateSubscriberCommand } from './update-subscriber.command';
@@ -116,6 +116,7 @@ export class UpdateSubscriber {
         _environmentId: command._environmentId,
         subscriberId: command.subscriberId,
       }),
+    options: { skipSaveToCache: isMissingEntity },
   })
   private async fetchSubscriber({
     subscriberId,

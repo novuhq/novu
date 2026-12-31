@@ -5,6 +5,7 @@ import {
   CachedResponse,
   EventType,
   InvalidateCacheService,
+  isMissingEntity,
   LogRepository,
   MessageInteractionService,
   MessageInteractionTrace,
@@ -213,6 +214,7 @@ export class MarkMessageAs {
         _environmentId: command._environmentId,
         subscriberId: command.subscriberId,
       }),
+    options: { skipSaveToCache: isMissingEntity },
   })
   private async fetchSubscriber({
     subscriberId,

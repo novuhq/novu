@@ -6,6 +6,7 @@ import {
   CachedQuery,
   CachedResponse,
   InstrumentUsecase,
+  isMissingEntity,
 } from '@novu/application-generic';
 import { MessageRepository, SubscriberEntity, SubscriberRepository } from '@novu/dal';
 import { ActorTypeEnum, ChannelTypeEnum, sanitizeMessageCta } from '@novu/shared';
@@ -158,6 +159,7 @@ export class GetNotificationsFeed {
         _environmentId: command._environmentId,
         subscriberId: command.subscriberId,
       }),
+    options: { skipSaveToCache: isMissingEntity },
   })
   private async fetchSubscriber({
     subscriberId,
