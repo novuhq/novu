@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { RiLoader4Line } from 'react-icons/ri';
 import { SUPPORT_EMAIL } from '@/config';
 import { cn } from '@/utils/ui';
 import { AuthSideBanner } from './auth-side-banner';
@@ -129,6 +130,19 @@ export function StoryBackdrop({ artboardClassName = SEAM_ARTBOARD }: { artboardC
           className="absolute left-[16px] top-[-109px] block max-w-none"
         />
       </div>
+    </div>
+  );
+}
+
+/** The spinner that holds the form's place while it loads, the same one the organization step shows. */
+export function AuthFormLoader({ className }: { className?: string }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading"
+      className={cn('min-h-[280px] w-full items-center justify-center', className)}
+    >
+      <RiLoader4Line className="text-text-sub size-5 animate-spin" />
     </div>
   );
 }

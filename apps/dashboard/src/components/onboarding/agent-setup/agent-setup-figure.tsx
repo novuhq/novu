@@ -2,6 +2,7 @@ import { StepTypeEnum } from '@novu/shared';
 import type { ReactNode } from 'react';
 import { RiArrowDownSFill, RiMoreFill, RiSettingsLine } from 'react-icons/ri';
 import { STEP_TYPE_TO_ICON } from '@/components/icons/utils';
+import { useOrganizationBrandButtonColor } from '@/hooks/use-organization-brand-button-color';
 import { STEP_TYPE_LABELS } from '@/utils/constants';
 import { cn } from '@/utils/ui';
 import type { LiveInbox } from './live-inbox';
@@ -195,9 +196,11 @@ export type AgentSetupFigureInbox =
 function InboxPreview({
   isListening,
   delivered,
+  buttonColor,
 }: {
   isListening: boolean;
   delivered?: { title: string; body?: string };
+  buttonColor?: string;
 }) {
   return (
     <div className="flex h-[480px] w-[375px] flex-col overflow-hidden rounded-lg border border-[#e1e4ea] bg-white [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]">
@@ -243,7 +246,7 @@ function InboxPreview({
           <p className="mt-1.5 text-xs leading-4 text-[#525866]">It shows up here the moment you send it.</p>
         </div>
       ) : (
-        <DemoNotification />
+        <DemoNotification buttonColor={buttonColor} />
       )}
     </div>
   );
@@ -276,7 +279,10 @@ function DeliveredNotification({ title, body }: { title: string; body?: string }
   );
 }
 
-function DemoNotification() {
+// The Inbox's own green, used until the organization's brand color is known and when it has none.
+const DEFAULT_BUTTON_COLOR = '#347868';
+
+function DemoNotification({ buttonColor = DEFAULT_BUTTON_COLOR }: { buttonColor?: string }) {
   return (
     <div className="flex w-full items-start gap-3 border-b border-[#f2f5f8] bg-[#34786805] p-4">
       <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#f4f5f6]">
@@ -298,10 +304,11 @@ function DemoNotification() {
         </div>
         <div className="flex items-center gap-2 text-sm font-medium leading-5 tracking-[-0.006em]">
           <span
-            className="rounded-md border border-[#ffffff1f] px-3 py-1 text-white shadow-[0_0_0_0.5px_#347868]"
+            className="rounded-md border border-[#ffffff1f] px-3 py-1 text-white"
             style={{
-              backgroundImage:
-                'linear-gradient(180deg, #ffffff29 20.737%, #ffffff00 100%), linear-gradient(90deg, #347868 0%, #347868 100%)',
+              backgroundColor: buttonColor,
+              backgroundImage: 'linear-gradient(180deg, #ffffff29 20.737%, #ffffff00 100%)',
+              boxShadow: `0 0 0 0.5px ${buttonColor}`,
             }}
           >
             {'Implement <Inbox />'}
@@ -316,10 +323,6 @@ function DemoNotification() {
   );
 }
 
-const STRIPES_STYLE = {
-  backgroundImage: 'repeating-linear-gradient(135deg, #00000008 0px, #00000008 5px, transparent 5px, transparent 10px)',
-} as const;
-
 /**
  * The right panel of the agent setup screen: a workflow in Novu wired to the Inbox in the user's app. Without a
  * `workflow` it is the demo drawing. With one, it shows that workflow and an Inbox that waits for its notification.
@@ -333,8 +336,10 @@ export function AgentSetupFigure({
   workflow?: AgentSetupFigureWorkflow;
   inbox?: AgentSetupFigureInbox;
 }) {
+  const buttonColor = useOrganizationBrandButtonColor();
   const drawnInbox = (
     <InboxPreview
+      buttonColor={buttonColor}
       isListening={Boolean(workflow)}
       delivered={inbox.status === 'delivered' ? inbox.notification : undefined}
     />
@@ -344,7 +349,6 @@ export function AgentSetupFigure({
 
   return (
     <div aria-hidden className="relative flex size-full items-center justify-center overflow-hidden">
-      <div className="absolute inset-0 opacity-50" style={STRIPES_STYLE} />
       {/* The design's own 530 x 806.5 drawing: every position inside is the design's. */}
       <div className="relative h-[806.5px] w-[530px] shrink-0">
         <Label className="absolute left-5 top-[22px] w-[300px]">
