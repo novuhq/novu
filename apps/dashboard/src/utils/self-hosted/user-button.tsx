@@ -35,7 +35,8 @@ export function UserButton() {
     localStorage.removeItem(JWT_STORAGE_KEY);
 
     if (typeof window !== 'undefined') {
-      (window as any).Clerk = { ...((window as any).Clerk || {}), loggedIn: false };
+      const clerkWindow: { Clerk?: object } = window;
+      clerkWindow.Clerk = { ...clerkWindow.Clerk, loggedIn: false };
     }
 
     queryClient.clear();
@@ -49,6 +50,7 @@ export function UserButton() {
           <Button
             ref={buttonRef}
             variant="secondary"
+            mode="ghost"
             size="sm"
             className="h-6 w-6 rounded-full bg-white p-0 hover:bg-neutral-50 focus:outline-hidden focus:ring-0 focus-visible:shadow-none"
           >

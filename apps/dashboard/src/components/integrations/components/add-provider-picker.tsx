@@ -25,7 +25,6 @@ export type ChannelFilter = 'all' | ChannelTypeEnum;
 
 /** The design's compact 28px buttons: 13px label, 6px corners. */
 const COMPACT_BUTTON = 'text-fg-base shrink-0 rounded-md text-[13px] leading-[1.1]';
-const NEUTRAL_BUTTON_SHADOW = 'shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.08)] ring-0';
 
 function openHttpStepDocs() {
   window.open(HTTP_STEP_DOCS_URL, '_blank', 'noopener,noreferrer');
@@ -215,13 +214,7 @@ function PickerFooter({ onRequestProvider }: { onRequestProvider: () => void }) 
         </button>
       </p>
       {/* Button's `asChild` doesn't render a wrapped <a>, so the docs open on click instead. */}
-      <Button
-        variant="secondary"
-        mode="outline"
-        size="2xs"
-        className={cn(COMPACT_BUTTON, NEUTRAL_BUTTON_SHADOW)}
-        onClick={openHttpStepDocs}
-      >
+      <Button variant="secondary" mode="outline" size="2xs" className={COMPACT_BUTTON} onClick={openHttpStepDocs}>
         Use an HTTP Request step
       </Button>
     </div>
@@ -254,7 +247,7 @@ function NoProvidersMatch({
           variant="secondary"
           mode="outline"
           size="2xs"
-          className={cn(COMPACT_BUTTON, NEUTRAL_BUTTON_SHADOW, 'min-w-0 max-w-[240px]')}
+          className={cn(COMPACT_BUTTON, 'min-w-0 max-w-[240px]')}
           onClick={onRequestProvider}
         >
           <span className="truncate">Request {providerName}</span>

@@ -66,9 +66,13 @@ export function MsTeamsQuickSetup({
               </p>
             </div>
             {!isAzureReady && (
-              <SetupButton onClick={onSetUpAzure} disabled={!canStart || isStarting} className="self-start">
+              <SetupButton
+                onClick={onSetUpAzure}
+                disabled={!canStart || isStarting}
+                trailingIcon={RiArrowRightUpLine}
+                className="self-start"
+              >
                 {isStarting ? 'Opening Microsoft…' : 'Set Up Azure'}
-                <RiArrowRightUpLine className="ml-1.5 size-3 shrink-0" />
               </SetupButton>
             )}
             {isStarted && (

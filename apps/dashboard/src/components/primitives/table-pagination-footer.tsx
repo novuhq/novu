@@ -10,7 +10,7 @@ type PaginationGroupProps = {
 };
 
 function PaginationGroup({ children }: PaginationGroupProps) {
-  return <div className="flex items-center rounded-8 border border-base bg-base overflow-hidden">{children}</div>;
+  return <div className="flex items-center rounded-8 border border-base bg-base">{children}</div>;
 }
 
 type PaginationNavButtonProps = {
@@ -29,7 +29,7 @@ function PaginationNavButton({ children, disabled, onClick, 'aria-label': ariaLa
       disabled={disabled}
       onClick={onClick}
       aria-label={ariaLabel}
-      className="rounded-none w-[32px] border-0 border-r border-base p-1.5 last:border-r-0 text-fg-subtle hover:text-fg-base disabled:text-fg-disabled"
+      className="rounded-none first:rounded-l-8 last:rounded-r-8 w-[32px] border-0 border-r border-base p-1.5 last:border-r-0 text-fg-subtle hover:text-fg-base disabled:text-fg-disabled"
     >
       {children}
     </Button>

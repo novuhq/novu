@@ -21,14 +21,7 @@ export function SuccessButtonToast({ title, description, actionLabel, onAction, 
           <div className="text-fg-subtle text-sm">{description}</div>
         </div>
         <div className="flex items-center justify-end gap-2 self-stretch">
-          <Button
-            trailingIcon={RiArrowRightSLine}
-            variant="secondary"
-            mode="ghost"
-            size="xs"
-            className="text-fg-error gap-1"
-            onClick={onAction}
-          >
+          <Button trailingIcon={RiArrowRightSLine} variant="error" mode="ghost" size="xs" onClick={onAction}>
             {actionLabel}
           </Button>
         </div>

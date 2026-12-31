@@ -85,6 +85,41 @@ export const texts = {
   ],
 };
 
+/** `Light/Buttons/*` effects from the Novu 1000 Figma library. The 1px spread is the button's edge. */
+const buttonEdges = {
+  neutral: ['0 0 0 1px rgba(0, 0, 0, 0.08)', '0 1px 2px 0 rgba(0, 0, 0, 0.12)'],
+  primary: [
+    'inset 0 0.75px 0 0 rgba(255, 255, 255, 0.2)',
+    '0 0 0 1px hsl(var(--novu-700))',
+    '0 1px 2px 0 hsl(var(--novu-700) / 0.4)',
+  ],
+  inverted: [
+    'inset 0 0.75px 0 0 rgba(255, 255, 255, 0.2)',
+    '0 0 0 1px hsl(var(--neutral-950))',
+    '0 1px 2px 0 rgba(0, 0, 0, 0.4)',
+  ],
+  danger: [
+    'inset 0 0.75px 0 0 rgba(255, 255, 255, 0.2)',
+    '0 0 0 1px hsl(var(--red-700))',
+    '0 1px 2px 0 hsl(var(--red-700) / 0.4)',
+  ],
+};
+
+const buttonFocusRing = ['0 0 0 2px hsl(var(--bg-base))', '0 0 0 4px hsl(var(--neutral-400) / 0.5)'];
+
+const buttonShadows = {
+  'button-focus': buttonFocusRing,
+  'button-neutral': buttonEdges.neutral,
+  'button-neutral-focus': [...buttonEdges.neutral, ...buttonFocusRing],
+  'button-primary': buttonEdges.primary,
+  'button-primary-focus': [...buttonEdges.primary, ...buttonFocusRing],
+  'button-inverted': buttonEdges.inverted,
+  'button-inverted-focus': [...buttonEdges.inverted, ...buttonFocusRing],
+  'button-danger': buttonEdges.danger,
+  'button-danger-focus': [...buttonEdges.danger, ...buttonFocusRing],
+  'button-disabled': '0 0 0 1px hsl(var(--border-base))',
+};
+
 export const shadows = {
   xs: '0px 1px 2px 0px rgba(24, 24, 27, 0.03)',
   sm: '0px 1px 2px 0px #18181B0F,0px 1px 3px 0px #18181B1A',
@@ -92,9 +127,7 @@ export const shadows = {
   popover: '0 1px 3px rgba(0, 0, 0, 0.04)',
   'box-xs': '0 0 0 1px rgba(24, 24, 27, 0.04), 0 1px 2px 0 rgba(24, 24, 27, 0.06)',
   DEFAULT: '0px 16px 32px -12px #18181b1A',
-  'button-primary-focus': ['0 0 0 2px theme(colors.bg[base])', '0 0 0 4px hsl(var(--primary-alpha-10))'],
-  'button-important-focus': ['0 0 0 2px theme(colors.bg[base])', '0 0 0 4px hsl(var(--neutral-alpha-16))'],
-  'button-error-focus': ['0 0 0 2px theme(colors.bg[base])', '0 0 0 4px hsl(var(--red-alpha-10))'],
+  ...buttonShadows,
   'switch-track':
     '0px 1px 1px 0px hsl(var(--neutral-950) / 0.04) inset, 0px 2px 4px 0px hsl(var(--neutral-950) / 0.04) inset, 0px 0px 0px 0.75px hsl(var(--neutral-950) / 0.06) inset, 0px 0px 8px 0px hsl(var(--neutral-950) / 0.02) inset, 0px 2px 4px 0px hsl(var(--neutral-950) / 0.04)',
   'switch-track-focus':
@@ -117,6 +150,8 @@ const backgroundRoles = {
   disabled: 'hsl(var(--bg-disabled))',
   highlight: 'hsl(var(--bg-highlight))',
   'highlight-hover': 'hsl(var(--bg-highlight-hover))',
+  'brand-subtle': 'hsl(var(--bg-brand-subtle))',
+  'brand-subtle-hover': 'hsl(var(--bg-brand-subtle-hover))',
 };
 
 const borderRoles = {

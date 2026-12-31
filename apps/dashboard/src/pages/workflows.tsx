@@ -27,7 +27,7 @@ import { AiThinking } from '@/components/icons/ai-thinking';
 import { Broom } from '@/components/icons/broom';
 import { PageMeta } from '@/components/page-meta';
 import { Button } from '@/components/primitives/button';
-import { ButtonGroupItem, ButtonGroupRoot } from '@/components/primitives/button-group';
+import { ButtonGroup } from '@/components/primitives/button-group';
 import { LinkButton } from '@/components/primitives/button-link';
 import {
   DropdownMenu,
@@ -567,13 +567,7 @@ const CreateWorkflowButton = () => {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            className="text-label-xsmall-plus gap-1 rounded-lg p-2"
-            variant="primary"
-            disabled
-            size="xs"
-            leadingIcon={RiRouteFill}
-          >
+          <Button variant="primary" disabled size="xs" leadingIcon={RiRouteFill}>
             Create workflow
           </Button>
         </TooltipTrigger>
@@ -597,43 +591,32 @@ const CreateWorkflowButton = () => {
   }
 
   return (
-    <ButtonGroupRoot size="xs">
-      <ButtonGroupItem asChild className="gap-1">
-        <Button
-          mode="gradient"
-          className="text-label-xsmall-plus rounded-l-lg rounded-r-none border-none p-2 text-white"
-          variant="primary"
-          size="xs"
-          leadingIcon={RiRouteFill}
-          onClick={handleCreateWorkflow}
-        >
-          Create workflow
-        </Button>
-      </ButtonGroupItem>
-      <ButtonGroupItem asChild>
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              mode="gradient"
-              className="rounded-l-none rounded-r-lg border-none px-1.5 text-white"
-              variant="primary"
-              size="xs"
-              leadingIcon={RiArrowDownSLine}
-            ></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-56">
-            <DropdownMenuItem className="cursor-pointer" onSelect={handleCreateWorkflow}>
-              <RiFileAddLine />
-              From Blank
-            </DropdownMenuItem>
-            <DropdownMenuItem className="cursor-pointer" onSelect={navigateToTemplateStore}>
-              <RiFileMarkedLine />
-              From Template
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </ButtonGroupItem>
-    </ButtonGroupRoot>
+    <ButtonGroup variant="primary">
+      <Button mode="gradient" variant="primary" size="xs" leadingIcon={RiRouteFill} onClick={handleCreateWorkflow}>
+        Create workflow
+      </Button>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            mode="gradient"
+            className="px-1.5"
+            variant="primary"
+            size="xs"
+            leadingIcon={RiArrowDownSLine}
+          ></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-56">
+          <DropdownMenuItem className="cursor-pointer" onSelect={handleCreateWorkflow}>
+            <RiFileAddLine />
+            From Blank
+          </DropdownMenuItem>
+          <DropdownMenuItem className="cursor-pointer" onSelect={navigateToTemplateStore}>
+            <RiFileMarkedLine />
+            From Template
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </ButtonGroup>
   );
 };
 

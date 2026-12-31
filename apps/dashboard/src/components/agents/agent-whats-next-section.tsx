@@ -199,7 +199,7 @@ function AddChannelButton({ onAddChannel }: { onAddChannel: () => void }) {
       mode="outline"
       size="xs"
       type="button"
-      className="text-fg-subtle max-w-[275px] gap-1 px-1.5 py-1.5"
+      className="max-w-[275px]"
       onClick={onAddChannel}
       trailingIcon={RiArrowRightSLine}
     >
@@ -251,7 +251,7 @@ function AddAnotherChannelStep({
                 size="xs"
                 type="button"
                 disabled={isBusy}
-                className="text-fg-subtle max-w-[275px] gap-1 px-1.5 py-1.5"
+                className="max-w-[275px]"
                 trailingIcon={RiArrowRightSLine}
               >
                 Add channel

@@ -394,6 +394,8 @@
     --bg-disabled: var(--neutral-100);
     --bg-highlight: var(--novu-50);
     --bg-highlight-hover: var(--novu-100);
+    --bg-brand-subtle: var(--novu-100);
+    --bg-brand-subtle-hover: var(--novu-200);
 
     --border-base: var(--neutral-200);
     --border-strong: var(--neutral-300);

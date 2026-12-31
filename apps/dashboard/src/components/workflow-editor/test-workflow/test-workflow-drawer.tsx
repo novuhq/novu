@@ -8,7 +8,7 @@ import { forwardRef, useCallback, useEffect, useState } from 'react';
 import { RiArrowDownSLine, RiFileCopyLine } from 'react-icons/ri';
 import { toPreviewSubscriber, type WithRedaction } from '@/components/data-privacy/redaction-note';
 import { Button } from '@/components/primitives/button';
-import { ButtonGroupItem, ButtonGroupRoot } from '@/components/primitives/button-group';
+import { ButtonGroup } from '@/components/primitives/button-group';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -443,43 +443,38 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
 
           <div className="border-t border-neutral-200 bg-white">
             <div className="flex items-center justify-end px-3 py-1.5">
-              <ButtonGroupRoot size="xs">
-                <ButtonGroupItem asChild>
-                  <Button
-                    onClick={handleTriggerWorkflow}
-                    mode="gradient"
-                    className="rounded-l-lg rounded-r-none border-none p-2 text-white"
-                    variant="secondary"
-                    size="xs"
-                    isLoading={isPending}
-                  >
-                    Test workflow
-                  </Button>
-                </ButtonGroupItem>
-                <ButtonGroupItem asChild>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        mode="gradient"
-                        className="rounded-l-none rounded-r-lg border-none text-white"
-                        variant="secondary"
-                        size="xs"
-                        leadingIcon={RiArrowDownSLine}
-                      ></Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" withPortal={false}>
-                      <DropdownMenuItem onClick={handleCopyCurl} className="cursor-pointer">
-                        <RiFileCopyLine />
-                        Copy cURL
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={handleOpenInPostman} className="cursor-pointer">
-                        <RiFileCopyLine />
-                        Copy Postman Collection
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </ButtonGroupItem>
-              </ButtonGroupRoot>
+              <ButtonGroup variant="secondary">
+                <Button
+                  onClick={handleTriggerWorkflow}
+                  mode="gradient"
+                  variant="secondary"
+                  size="xs"
+                  isLoading={isPending}
+                >
+                  Test workflow
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      mode="gradient"
+                      className="px-1.5"
+                      variant="secondary"
+                      size="xs"
+                      leadingIcon={RiArrowDownSLine}
+                    ></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" withPortal={false}>
+                    <DropdownMenuItem onClick={handleCopyCurl} className="cursor-pointer">
+                      <RiFileCopyLine />
+                      Copy cURL
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleOpenInPostman} className="cursor-pointer">
+                      <RiFileCopyLine />
+                      Copy Postman Collection
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </ButtonGroup>
             </div>
           </div>
         </div>

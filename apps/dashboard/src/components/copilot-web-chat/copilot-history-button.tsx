@@ -10,8 +10,8 @@ export function CopilotHistoryButton() {
     <Button
       variant="secondary"
       size="2xs"
-      mode="ghost"
-      className={cn('p-1.5 text-fg-muted', isHistoryOpen && 'bg-subtle text-fg-base')}
+      mode={isHistoryOpen ? 'ghost' : 'ghost-muted'}
+      className={cn('p-1.5', isHistoryOpen && 'bg-subtle')}
       leadingIcon={RiHistoryLine}
       disabled={!isAvailable}
       onClick={isHistoryOpen ? closeHistory : openHistory}

@@ -200,9 +200,8 @@ function PhoneSetup({ environment }: { environment?: IEnvironment }) {
             leadingIcon={RiFileCopyLine}
             onClick={copyLink}
             disabled={!link}
-            className="text-fg-subtle gap-0.5 pl-2 pr-1 py-1.5"
           >
-            <span className="px-1">Copy link</span>
+            Copy link
           </Button>
           <Button
             type="button"

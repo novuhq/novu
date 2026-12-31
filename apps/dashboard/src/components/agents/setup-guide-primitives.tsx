@@ -3,6 +3,7 @@ import { CheckCircle2, Loader } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import ReactConfetti from 'react-confetti';
 import { createPortal } from 'react-dom';
+import type { IconType } from 'react-icons';
 import { RiArrowRightUpLine, RiFlashlightLine, RiListCheck2 } from 'react-icons/ri';
 import { getAgentIntegrationsQueryKey, listAgentIntegrations } from '@/api/agents';
 import { Button, buttonVariants } from '@/components/primitives/button';
@@ -269,6 +270,7 @@ export function SetupButton({
   children,
   href,
   leadingIcon,
+  trailingIcon,
   onClick,
   disabled,
   className,
@@ -276,10 +278,20 @@ export function SetupButton({
   children: ReactNode;
   href?: string;
   leadingIcon?: ReactNode;
+  /** Links always end with the external arrow. */
+  trailingIcon?: IconType;
   onClick?: () => void;
   disabled?: boolean;
   className?: string;
 }) {
+  const { root, icon } = buttonVariants({ variant: 'secondary', mode: 'outline', size: 'xs' });
+  const content = (
+    <>
+      {leadingIcon && <span className={icon({ class: '*:size-full' })}>{leadingIcon}</span>}
+      <span className="inline-flex min-w-0 items-center">{children}</span>
+    </>
+  );
+
   if (href) {
     const isDisabled = Boolean(disabled);
 
@@ -288,20 +300,14 @@ export function SetupButton({
         href={isDisabled ? undefined : href}
         target={isDisabled ? undefined : '_blank'}
         rel={isDisabled ? undefined : 'noopener noreferrer'}
-        className={buttonVariants({ variant: 'secondary', mode: 'outline', size: 'xs' }).root({
-          class: cn(
-            'relative flex items-center justify-center text-fg-subtle gap-1.5 px-2 py-1.5',
-            'inline-flex w-fit max-w-full',
-            isDisabled && 'pointer-events-none cursor-default opacity-50',
-            className
-          ),
+        className={root({
+          class: cn('w-fit max-w-full', isDisabled && 'pointer-events-none cursor-default opacity-50', className),
         })}
         aria-disabled={isDisabled ? true : undefined}
         tabIndex={isDisabled ? -1 : undefined}
       >
-        {leadingIcon}
-        <span className="text-label-xsmall-plus inline-flex min-w-0 items-center">{children}</span>
-        <RiArrowRightUpLine className="size-3 shrink-0" />
+        {content}
+        <RiArrowRightUpLine className={icon()} />
       </a>
     );
   }
@@ -311,13 +317,13 @@ export function SetupButton({
       variant="secondary"
       mode="outline"
       size="xs"
-      className={cn('text-fg-subtle gap-1.5 px-2 py-1.5', className)}
+      className={className}
       type="button"
       onClick={onClick}
       disabled={disabled}
+      trailingIcon={trailingIcon}
     >
-      {leadingIcon}
-      <span className="text-label-xsmall-plus inline-flex min-w-0 items-center">{children}</span>
+      {content}
     </Button>
   );
 }

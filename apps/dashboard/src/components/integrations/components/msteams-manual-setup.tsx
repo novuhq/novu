@@ -85,9 +85,13 @@ export function MsTeamsManualSetup({
         title="Deploy the Azure Bot"
         description="Deploys a free F0, single-tenant bot with the messaging endpoint already filled in."
         extraContent={
-          <SetupButton onClick={onDeployBot} disabled={!canDeploy || isDeploying} className="self-start">
+          <SetupButton
+            onClick={onDeployBot}
+            disabled={!canDeploy || isDeploying}
+            trailingIcon={RiArrowRightUpLine}
+            className="self-start"
+          >
             {isDeploying ? 'Opening Azure…' : 'Deploy to Azure'}
-            <RiArrowRightUpLine className="ml-1.5 size-3 shrink-0" />
           </SetupButton>
         }
       />

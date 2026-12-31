@@ -8,6 +8,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RiArrowDownSLine, RiCodeSSlashLine, RiFileCopyLine, RiPlayCircleLine } from 'react-icons/ri';
 import { Link, useMatch, useNavigate, useParams } from 'react-router-dom';
+import { ButtonGroup } from '@/components/primitives/button-group';
 import { useWorkflowEditorRoutes } from '@/components/workflow-editor/use-workflow-editor-routes';
 import { useWorkflow } from '@/components/workflow-editor/workflow-provider';
 import { useAuth } from '@/context/auth/hooks';
@@ -33,7 +34,6 @@ import {
 } from '../copilot-web-chat';
 import { DeleteWorkflowDialog } from '../delete-workflow-dialog';
 import { Button } from '../primitives/button';
-import { ButtonGroupItem, ButtonGroupRoot } from '../primitives/button-group';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../primitives/dropdown-menu';
 import { ToastClose, ToastIcon } from '../primitives/sonner';
 import { showErrorToast, showSuccessToast, showToast } from '../primitives/sonner-helpers';
@@ -548,46 +548,36 @@ export const WorkflowTabs = () => {
               >
                 Integrate workflow
               </Button>
-              <ButtonGroupRoot size="xs">
-                <ButtonGroupItem asChild>
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    mode="gradient"
-                    className="rounded-l-lg rounded-r-none border-none p-2 text-white text-xs"
-                    onClick={() => setIsTriggerDrawerOpen(true)}
-                  >
-                    Test Workflow
-                  </Button>
-                </ButtonGroupItem>
-                <ButtonGroupItem asChild>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        mode="gradient"
-                        className="rounded-l-none px-1.5 rounded-r-lg border-none text-white"
-                        leadingIcon={RiArrowDownSLine}
-                      />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={handleFireAndForget} className="cursor-pointer" disabled={isPending}>
-                        <RiPlayCircleLine />
-                        Quick Trigger
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={handleCopyCurl} className="cursor-pointer">
-                        <RiFileCopyLine />
-                        Copy cURL
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={handleCopyPostmanCollection} className="cursor-pointer">
-                        <RiFileCopyLine />
-                        Copy postman collection
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </ButtonGroupItem>
-              </ButtonGroupRoot>
+              <ButtonGroup variant="secondary">
+                <Button variant="secondary" size="xs" mode="gradient" onClick={() => setIsTriggerDrawerOpen(true)}>
+                  Test Workflow
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      mode="gradient"
+                      className="px-1.5"
+                      leadingIcon={RiArrowDownSLine}
+                    />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={handleFireAndForget} className="cursor-pointer" disabled={isPending}>
+                      <RiPlayCircleLine />
+                      Quick Trigger
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleCopyCurl} className="cursor-pointer">
+                      <RiFileCopyLine />
+                      Copy cURL
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleCopyPostmanCollection} className="cursor-pointer">
+                      <RiFileCopyLine />
+                      Copy postman collection
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </ButtonGroup>
             </Protect>
           </div>
         </TabsList>

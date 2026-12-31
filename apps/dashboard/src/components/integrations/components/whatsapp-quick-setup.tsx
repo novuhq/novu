@@ -46,9 +46,13 @@ export function WhatsAppQuickSetup({
               completeSignup={completeSignup}
               disabled={!canConnect || isConnecting}
               renderButton={({ isLoading, disabled, onClick }) => (
-                <SetupButton onClick={onClick} disabled={disabled || isLoading} className="self-start">
+                <SetupButton
+                  onClick={onClick}
+                  disabled={disabled || isLoading}
+                  trailingIcon={RiArrowRightUpLine}
+                  className="self-start"
+                >
                   {isLoading || isConnecting ? 'Logging in…' : 'Log in with Facebook'}
-                  <RiArrowRightUpLine className="ml-1.5 size-3 shrink-0" />
                 </SetupButton>
               )}
             />

@@ -509,12 +509,7 @@ export function AgentsSetupPage() {
       {/* Footer actions live outside the rail so the continuous line ends at the last step. */}
       {showFooterActions ? (
         <div className="mt-6 flex items-center gap-3 pb-10 pl-6">
-          <Button
-            className="text-label-xsmall-plus gap-1 rounded-lg p-2"
-            variant="primary"
-            size="xs"
-            onClick={handleNavigateToOverview}
-          >
+          <Button variant="primary" size="xs" onClick={handleNavigateToOverview}>
             Navigate to Dashboard
             <RiArrowRightSLine className="size-4" />
           </Button>

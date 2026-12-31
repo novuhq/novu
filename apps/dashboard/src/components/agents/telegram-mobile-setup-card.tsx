@@ -318,7 +318,6 @@ function RefreshLinkButton({
       leadingIcon={RiRefreshLine}
       onClick={onRefresh}
       disabled={isRefreshing}
-      className="text-fg-subtle gap-1.5 px-2 py-1.5"
     >
       Refresh
     </Button>
@@ -345,7 +344,6 @@ function CopyLinkButton({ url }: { url: string }) {
       size="xs"
       leadingIcon={RiFileCopyLine}
       onClick={handleCopy}
-      className="text-fg-subtle gap-1.5 px-2 py-1.5"
     >
       Copy link
     </Button>

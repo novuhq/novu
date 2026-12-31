@@ -58,7 +58,7 @@ export function DataPrivacyConfirmDialog({
             variant="primary"
             mode="gradient"
             size="2xs"
-            className="rounded-6 after:rounded-6 px-[11px]"
+            className="rounded-6 px-[11px]"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();

@@ -234,7 +234,10 @@ export function LocaleSelect(props: LocaleSelectProps) {
         <Button
           variant="secondary"
           mode="outline"
-          className={cn('flex h-8 w-full items-center justify-between gap-1 rounded-lg px-3 focus:z-10', className)}
+          className={cn(
+            'flex h-8 w-full items-center justify-between gap-1 rounded-lg border border-base px-3 shadow-xs focus:z-10 [&:disabled:not(.loading)]:shadow-none',
+            className
+          )}
           disabled={disabled || readOnly}
           onClick={handleToggle}
           type="button"
