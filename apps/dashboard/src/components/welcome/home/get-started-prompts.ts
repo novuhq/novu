@@ -62,8 +62,8 @@ export function buildGoLivePrompts({ apiUrl, workflowId }: { apiUrl: string; wor
     {
       id: 'digest',
       label: 'Digest',
-      title: 'Batch notifications into one email',
-      description: 'Send people one email an hour, not one per event.',
+      title: 'Batch comments into one email',
+      description: 'Send people one email an hour, not one per comment.',
       prompt: withHint(
         `Add a digest step to ${workflow}, so that a person gets one email an hour with all the events of that hour, not one email per event. Put the digest step before the email step and list the digested events in the email. ${WITH_NOVU}`,
         regionHint
@@ -72,7 +72,7 @@ export function buildGoLivePrompts({ apiUrl, workflowId }: { apiUrl: string; wor
     {
       id: 'slack',
       label: 'Slack',
-      title: 'Send notifications to Slack',
+      title: 'Send mentions to Slack',
       description: 'Add a Slack step and connect your workspace.',
       prompt: withHint(
         `Add a chat step to ${workflow} that sends the notification to Slack, and tell me how to connect my Slack workspace in the Novu Integration Store so the step can deliver. ${WITH_NOVU}`,
