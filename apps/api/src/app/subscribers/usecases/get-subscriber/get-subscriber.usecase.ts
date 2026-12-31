@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { buildSubscriberKey, CachedResponse } from '@novu/application-generic';
+import { buildSubscriberKey, CachedResponse, isMissingEntity } from '@novu/application-generic';
 import { SubscriberEntity, SubscriberRepository, TopicSubscribersRepository } from '@novu/dal';
 
 import { GetSubscriberCommand } from './get-subscriber.command';
@@ -37,6 +37,7 @@ export class GetSubscriber {
         _environmentId: command._environmentId,
         subscriberId: command.subscriberId,
       }),
+    options: { skipSaveToCache: isMissingEntity },
   })
   private async fetchSubscriber({
     subscriberId,

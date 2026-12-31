@@ -1,6 +1,13 @@
 import { LinkIcon } from '@/components/icons/link';
 import { CopyPromptButton } from './copy-prompt-link';
 import type { GoLivePrompt } from './get-started-prompts';
+import { GoLiveIllustration } from './go-live-illustrations';
+
+// The card's inner panel: white at the top, a light grey at the bottom, where the picture sits.
+const PANEL_STYLE = {
+  backgroundImage:
+    'linear-gradient(0deg, rgba(200, 200, 200, 0.15) 0%, rgba(227, 227, 227, 0.256) 7.5%, rgba(238, 238, 238, 0.363) 15%, rgba(248, 248, 248, 0.575) 30%, rgb(255, 255, 255) 60%)',
+} as const;
 
 type GoLiveCardsProps = {
   prompts: GoLivePrompt[];
@@ -17,18 +24,21 @@ export function GoLiveCards({ prompts, onPromptCopied }: GoLiveCardsProps) {
           After you go live
         </h2>
       </div>
-      <ul className="mt-1 grid grid-cols-1 gap-2.5 md:grid-cols-3">
+      <ul className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         {prompts.map((item) => (
-          <li
-            key={item.id}
-            className="bg-base flex flex-col gap-4 rounded-xl p-2 shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]"
-          >
-            <div className="flex flex-col px-2 pt-2">
-              <span className="text-fg-subtle text-paragraph-xsmall">{item.label}</span>
-              <h3 className="text-fg-base text-label-medium-plus mt-3">{item.title}</h3>
-              <p className="text-fg-muted text-paragraph-xsmall mt-1 leading-4">{item.description}</p>
+          <li key={item.id} className="bg-base border-base flex min-h-[280px] rounded-xl border p-2">
+            <div
+              className="relative flex min-w-0 flex-1 flex-col gap-3 overflow-hidden rounded-lg p-2"
+              style={PANEL_STYLE}
+            >
+              <div className="flex flex-1 flex-col">
+                <span className="text-fg-subtle text-label-xsmall-plus">{item.label}</span>
+                <h3 className="text-fg-base text-label-medium-plus mt-3">{item.title}</h3>
+                <p className="text-fg-subtle text-paragraph-xsmall mt-1 leading-4">{item.description}</p>
+              </div>
+              <GoLiveIllustration id={item.id} className="shrink-0 self-center" />
+              <CopyPromptButton prompt={item.prompt} onCopied={() => onPromptCopied(item.id)} className="relative" />
             </div>
-            <CopyPromptButton prompt={item.prompt} onCopied={() => onPromptCopied(item.id)} className="mt-auto" />
           </li>
         ))}
       </ul>

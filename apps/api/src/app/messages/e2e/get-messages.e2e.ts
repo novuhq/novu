@@ -51,6 +51,18 @@ describe('Get Message - /messages (GET) #novu-v2', () => {
     expect(response.result.data.length).to.be.equal(2);
   });
 
+  it('should find a subscriber that is created after a lookup that did not find it', async () => {
+    const subscriberId = 'created-after-lookup';
+
+    await session.testAgent.get(`/v1/messages?subscriberId=${subscriberId}`).expect(404);
+
+    // The bulk create does not invalidate the subscriber cache, so a cached miss would outlive it.
+    await novuClient.subscribers.createBulk({ subscribers: [{ subscriberId }] });
+
+    const { body } = await session.testAgent.get(`/v1/messages?subscriberId=${subscriberId}`).expect(200);
+    expect(body.data).to.deep.equal([]);
+  });
+
   it('should reject a query operator object in channel', async () => {
     await session.testAgent.get('/v1/messages?channel[$ne]=email').expect(422);
     await session.testAgent.get('/v1/messages?subscriberId[$ne]=x').expect(422);

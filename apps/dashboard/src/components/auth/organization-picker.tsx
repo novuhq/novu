@@ -345,7 +345,7 @@ function OrganizationListView({
   const shouldScroll = memberships.length + suggestions.length > ORG_LIST_VISIBLE_ROWS || isLoadingMore;
 
   return (
-    <div className={CREATE_FORM_CLASS}>
+    <div className={cn(CREATE_FORM_CLASS, FORM_FADE_IN)}>
       <SignedInHeader title="Choose an organization" />
 
       <div className="flex flex-col gap-3">
@@ -588,6 +588,8 @@ type CreateOrganizationViewProps = {
 const CREATE_FORM_CLASS =
   "flex w-full max-w-[350px] flex-col gap-8 self-center [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]";
 const CREATE_FIELD_INPUT_CLASS = 'text-paragraph-medium h-[34px] pl-0.5';
+// The form fades in over the spinner it replaces.
+const FORM_FADE_IN = 'animate-in fade-in-0 duration-300 ease-out motion-reduce:animate-none';
 
 function SignedInHeader({ title }: { title: string }) {
   const { user } = useUser();
@@ -856,7 +858,7 @@ function CreateOrganizationWithDomainView({
   };
 
   return (
-    <form onSubmit={handleSubmit} className={CREATE_FORM_CLASS} noValidate>
+    <form onSubmit={handleSubmit} className={cn(CREATE_FORM_CLASS, FORM_FADE_IN)} noValidate>
       <SignedInHeader title="Create your organization" />
 
       <div className="flex flex-col gap-7">
