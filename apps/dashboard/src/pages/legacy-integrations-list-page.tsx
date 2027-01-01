@@ -23,7 +23,7 @@ export function LegacyIntegrationsListPage() {
   return (
     <DashboardLayout
       headerStartItems={
-        <h1 className="text-foreground-950 flex items-center gap-1">
+        <h1 className="text-fg-base flex items-center gap-1">
           <span>Integration Store</span>
         </h1>
       }

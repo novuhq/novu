@@ -10,7 +10,7 @@ export const LayoutEditorSkeleton = () => {
       <ResizableLayout autoSaveId="layout-editor-page-layout">
         <ResizableLayout.ContextPanel>
           <PanelHeader icon={RiCodeBlock} title="Preview sandbox" className="p-3" />
-          <div className="bg-bg-weak flex-1 overflow-hidden">
+          <div className="bg-subtle flex-1 overflow-hidden">
             <div className="h-full overflow-y-auto p-3">
               <Skeleton className="h-full w-full" />
             </div>
@@ -47,7 +47,7 @@ export const LayoutEditorSkeleton = () => {
                 <PanelHeader icon={RiEyeLine} title="Preview" isLoading />
                 <div className="flex-1 overflow-hidden">
                   <div
-                    className="bg-bg-weak relative h-full overflow-y-auto p-3"
+                    className="bg-subtle relative h-full overflow-y-auto p-3"
                     style={{
                       backgroundImage: 'radial-gradient(circle, hsl(var(--neutral-alpha-100)) 1px, transparent 1px)',
                       backgroundSize: '20px 20px',

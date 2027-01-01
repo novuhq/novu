@@ -13,12 +13,12 @@ const OverrideActionButton = forwardRef<HTMLButtonElement, OverrideActionButtonP
       ref={ref}
       type="button"
       className={cn(
-        'border-stroke-soft bg-bg-white text-label-2xs text-text-strong hover:bg-bg-weak flex items-center gap-1 rounded-[5px] border py-[3px] pl-1.5 pr-2 transition-colors',
+        'border-base bg-base text-label-2xs text-fg-base hover:bg-subtle flex items-center gap-1 rounded-[5px] border py-[3px] pl-1.5 pr-2 transition-colors',
         className
       )}
       {...props}
     >
-      <Icon className="text-text-sub size-3" />
+      <Icon className="text-fg-subtle size-3" />
       {children}
     </button>
   )
@@ -30,15 +30,15 @@ function InlineKeyInput({ onSubmit, onCancel }: { onSubmit: (key: string) => voi
   const [key, setKey] = useState('');
 
   return (
-    <div className="border-stroke-soft bg-bg-white focus-within:border-stroke-strong flex items-center gap-1 rounded-[5px] border py-[3px] pl-1.5 pr-2">
-      <RiAddLine className="text-text-sub size-3 shrink-0" />
+    <div className="border-base bg-base focus-within:border-neutral-950 flex items-center gap-1 rounded-[5px] border py-[3px] pl-1.5 pr-2">
+      <RiAddLine className="text-fg-subtle size-3 shrink-0" />
       <input
         // biome-ignore lint/a11y/noAutofocus: opened by an explicit "Add key" click
         autoFocus
         aria-label="New key name"
         value={key}
         placeholder="key_name"
-        className="text-code-2xs text-text-strong placeholder:text-text-soft w-24 bg-transparent outline-none"
+        className="text-code-2xs text-fg-base placeholder:text-fg-muted w-24 bg-transparent outline-none"
         onChange={(event) => setKey(event.target.value)}
         onBlur={() => {
           if (!key.trim()) {
@@ -94,9 +94,9 @@ export function OverrideEmptyState({
   };
 
   return (
-    <div className="border-stroke-soft bg-bg-white flex flex-col items-center gap-2.5 rounded-md border px-4 py-6">
-      <RiStackLine className="text-text-soft size-[18px]" />
-      <p className="text-paragraph-xs text-text-sub w-[240px] text-center">{message}</p>
+    <div className="border-base bg-base flex flex-col items-center gap-2.5 rounded-md border px-4 py-6">
+      <RiStackLine className="text-fg-muted size-[18px]" />
+      <p className="text-paragraph-xs text-fg-subtle w-[240px] text-center">{message}</p>
       {canEdit && (
         <div className="flex items-start gap-1.5">
           {renderAddKey()}

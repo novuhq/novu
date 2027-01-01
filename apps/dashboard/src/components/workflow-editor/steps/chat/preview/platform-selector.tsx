@@ -18,7 +18,7 @@ type PlatformSelectorProps = {
 
 function PlatformIcon({ option, className }: { option: ChatPreviewProviderOption; className: string }) {
   if (option.providerId === DEFAULT_PREVIEW_PROVIDER_ID) {
-    return <RiChat3Line className={cn('text-text-sub', className)} />;
+    return <RiChat3Line className={cn('text-fg-subtle', className)} />;
   }
 
   return <ProviderIcon providerId={option.providerId} providerDisplayName={option.displayName} className={className} />;
@@ -28,17 +28,17 @@ export function PlatformSelector({ activeOption, options, onSelect }: PlatformSe
   const activeProviderId = activeOption?.providerId;
 
   return (
-    <div className="border-stroke-soft bg-bg-weak flex h-7 w-full shrink-0 items-center border-b">
+    <div className="border-base bg-subtle flex h-7 w-full shrink-0 items-center border-b">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label="Select preview platform"
-            className="border-stroke-soft bg-bg-white hover:bg-bg-weak flex h-full items-center gap-1 border-r pl-2 pr-1 transition-colors"
+            className="border-base bg-base hover:bg-subtle flex h-full items-center gap-1 border-r pl-2 pr-1 transition-colors"
           >
             {activeOption && <PlatformIcon option={activeOption} className="size-3.5 shrink-0" />}
-            <span className="text-label-xs text-text-sub">{activeOption?.displayName ?? activeProviderId}</span>
-            <RiExpandUpDownLine className="text-text-sub size-3" />
+            <span className="text-label-xs text-fg-subtle">{activeOption?.displayName ?? activeProviderId}</span>
+            <RiExpandUpDownLine className="text-fg-subtle size-3" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-55 p-1">
@@ -56,9 +56,9 @@ export function PlatformSelector({ activeOption, options, onSelect }: PlatformSe
               >
                 <span className="flex min-w-0 items-center gap-1.5">
                   <PlatformIcon option={option} className="size-4 shrink-0" />
-                  <span className="text-foreground-950 truncate text-xs font-medium">{option.displayName}</span>
+                  <span className="text-fg-base truncate text-xs font-medium">{option.displayName}</span>
                 </span>
-                {isSelected && <RiCheckLine className="text-foreground-600 size-3.5 shrink-0" />}
+                {isSelected && <RiCheckLine className="text-fg-subtle size-3.5 shrink-0" />}
               </DropdownMenuItem>
             );
           })}

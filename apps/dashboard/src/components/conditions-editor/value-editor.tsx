@@ -181,7 +181,7 @@ function SingleValueEditor({
   ValueInput,
 }: BaseEditorProps) {
   return (
-    <InputRoot className="bg-bg-white w-48" hasError={hasError}>
+    <InputRoot className="bg-base w-48" hasError={hasError}>
       <InputWrapper className="gap-0 px-0">
         <ValueInput
           multiline={false}
@@ -230,7 +230,7 @@ function BetweenValueEditor({
     const isLastInput = i === 1;
 
     return (
-      <InputRoot key={key} className="bg-bg-white w-28" hasError={hasInputError}>
+      <InputRoot key={key} className="bg-base w-28" hasError={hasInputError}>
         <InputWrapper className="gap-0 px-0">
           <ValueInput
             multiline={false}
@@ -252,7 +252,7 @@ function BetweenValueEditor({
   return (
     <div className="flex items-start gap-1">
       {editors[0]}
-      <span className="text-foreground-600 text-paragraph-xs mt-1.5">and</span>
+      <span className="text-fg-subtle text-paragraph-xs mt-1.5">and</span>
       {editors[1]}
     </div>
   );
@@ -317,22 +317,19 @@ function ArrayItemConditionEditor({
         }}
         disabled={disabled}
       >
-        <SelectTrigger
-          size="2xs"
-          className="bg-background hover:bg-bg-weak hover:text-text-strong text-label-xs w-fit gap-1"
-        >
+        <SelectTrigger size="2xs" className="bg-base hover:bg-subtle hover:text-fg-base text-label-xs w-fit gap-1">
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="text-label-xs max-h-48 min-w-18 gap-1">
           {ARRAY_ITEM_COMPARISON_OPERATORS.map((comparison) => (
             <SelectItem key={comparison.name} value={comparison.name} className="h-6">
-              <span className="text-foreground-600 text-label-xs font-medium">{comparison.label}</span>
+              <span className="text-fg-subtle text-label-xs font-medium">{comparison.label}</span>
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
       {hasComparison ? (
-        <InputRoot className="bg-bg-white w-32" hasError={hasError && !!condition.path.trim()}>
+        <InputRoot className="bg-base w-32" hasError={hasError && !!condition.path.trim()}>
           <InputWrapper className="gap-0 px-0">
             <ValueInput
               multiline={false}
@@ -438,7 +435,7 @@ function RelativeDateEditor({
 
   return (
     <div className="flex items-center gap-1">
-      <InputRoot className="bg-bg-white w-32" hasError={hasError}>
+      <InputRoot className="bg-base w-32" hasError={hasError}>
         <InputWrapper className="gap-0 px-0">
           <ValueInput
             multiline={false}
@@ -456,7 +453,7 @@ function RelativeDateEditor({
       </InputRoot>
 
       <Select value={parsedValue.unit} onValueChange={handleUnitChange} disabled={disabled}>
-        <SelectTrigger className="bg-bg-white text-paragraph-xs border-border-strong h-7 w-20 px-2">
+        <SelectTrigger className="bg-base text-paragraph-xs border-strong h-7 w-20 px-2">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

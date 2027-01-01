@@ -15,19 +15,19 @@ export const buttonGroupVariants = tv({
     root: 'flex -space-x-[1.5px]',
     item: [
       // base
-      'group relative flex items-center justify-center whitespace-nowrap bg-bg-white text-center text-text-sub outline-hidden',
-      'border border-stroke-soft',
+      'group relative flex items-center justify-center whitespace-nowrap bg-base text-center text-fg-subtle outline-hidden',
+      'border border-base',
       'transition duration-200 ease-out',
       // hover
-      'hover:bg-bg-weak',
+      'hover:bg-subtle',
       // focus
-      'focus:bg-bg-weak focus:outline-hidden',
+      'focus:bg-subtle focus:outline-hidden',
       // active
-      'data-[state=on]:bg-bg-weak',
-      'data-[state=on]:text-text-strong',
+      'data-[state=on]:bg-subtle',
+      'data-[state=on]:text-fg-base',
       // disabled
-      'disabled:pointer-events-none disabled:bg-bg-weak',
-      'disabled:text-text-disabled',
+      'disabled:pointer-events-none disabled:bg-subtle',
+      'disabled:text-fg-disabled',
     ],
     icon: 'shrink-0',
   },

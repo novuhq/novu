@@ -213,15 +213,15 @@ export const texts = {
 };
 
 export const shadows = {
-  xs: '0px 1px 2px 0px rgba(10, 13, 20, 0.03)',
-  sm: '0px 1px 2px 0px #1018280F,0px 1px 3px 0px #1018281A',
-  md: '0px 16px 32px -12px rgba(14, 18, 27, 0.10)',
+  xs: '0px 1px 2px 0px rgba(24, 24, 27, 0.03)',
+  sm: '0px 1px 2px 0px #18181B0F,0px 1px 3px 0px #18181B1A',
+  md: '0px 16px 32px -12px rgba(24, 24, 27, 0.10)',
   popover: '0 1px 3px rgba(0, 0, 0, 0.04)',
-  'box-xs': '0 0 0 1px rgba(25, 28, 33, 0.04), 0 1px 2px 0 rgba(25, 28, 33, 0.06)',
-  DEFAULT: '0px 16px 32px -12px #0E121B1A',
-  'button-primary-focus': ['0 0 0 2px theme(colors.bg[white])', '0 0 0 4px hsl(var(--primary-alpha-10))'],
-  'button-important-focus': ['0 0 0 2px theme(colors.bg[white])', '0 0 0 4px hsl(var(--neutral-alpha-16))'],
-  'button-error-focus': ['0 0 0 2px theme(colors.bg[white])', '0 0 0 4px hsl(var(--red-alpha-10))'],
+  'box-xs': '0 0 0 1px rgba(24, 24, 27, 0.04), 0 1px 2px 0 rgba(24, 24, 27, 0.06)',
+  DEFAULT: '0px 16px 32px -12px #18181b1A',
+  'button-primary-focus': ['0 0 0 2px theme(colors.bg[base])', '0 0 0 4px hsl(var(--primary-alpha-10))'],
+  'button-important-focus': ['0 0 0 2px theme(colors.bg[base])', '0 0 0 4px hsl(var(--neutral-alpha-16))'],
+  'button-error-focus': ['0 0 0 2px theme(colors.bg[base])', '0 0 0 4px hsl(var(--red-alpha-10))'],
   'switch-track':
     '0px 1px 1px 0px hsl(var(--neutral-950) / 0.04) inset, 0px 2px 4px 0px hsl(var(--neutral-950) / 0.04) inset, 0px 0px 0px 0.75px hsl(var(--neutral-950) / 0.06) inset, 0px 0px 8px 0px hsl(var(--neutral-950) / 0.02) inset, 0px 2px 4px 0px hsl(var(--neutral-950) / 0.04)',
   'switch-track-focus':
@@ -232,6 +232,25 @@ export const shadows = {
     '0px 1px 1px 0px hsl(var(--neutral-950) / 0.03) inset, 0px 0px 0px 0.5px hsl(var(--neutral-950) / 0.04) inset',
   'switch-handle-disabled':
     '0px 0px 0px 0.5px hsl(var(--neutral-950) / 0.04), 0px 1px 2px 0px hsl(var(--neutral-950) / 0.06)',
+};
+
+const backgroundRoles = {
+  base: 'hsl(var(--bg-base))',
+  'base-hover': 'hsl(var(--bg-base-hover))',
+  'base-pressed': 'hsl(var(--bg-base-pressed))',
+  subtle: 'hsl(var(--bg-subtle))',
+  'subtle-hover': 'hsl(var(--bg-subtle-hover))',
+  'subtle-pressed': 'hsl(var(--bg-subtle-pressed))',
+  disabled: 'hsl(var(--bg-disabled))',
+  highlight: 'hsl(var(--bg-highlight))',
+  'highlight-hover': 'hsl(var(--bg-highlight-hover))',
+};
+
+const borderRoles = {
+  base: 'hsl(var(--border-base))',
+  strong: 'hsl(var(--border-strong))',
+  interactive: 'hsl(var(--border-interactive))',
+  error: 'hsl(var(--border-error))',
 };
 
 export default {
@@ -256,24 +275,6 @@ export default {
         'alpha-10': 'hsl(var(--black-alpha-10))',
       },
       transparent: 'transparent',
-      background: 'hsl(var(--background))',
-      gray: {
-        0: 'hsl(var(--gray-0))',
-        50: 'hsl(var(--gray-50))',
-        100: 'hsl(var(--gray-100))',
-        200: 'hsl(var(--gray-200))',
-        300: 'hsl(var(--gray-300))',
-        400: 'hsl(var(--gray-400))',
-        500: 'hsl(var(--gray-500))',
-        600: 'hsl(var(--gray-600))',
-        700: 'hsl(var(--gray-700))',
-        800: 'hsl(var(--gray-800))',
-        900: 'hsl(var(--gray-900))',
-        950: 'hsl(var(--gray-950))',
-        'alpha-24': 'hsl(var(--gray-alpha-24))',
-        'alpha-16': 'hsl(var(--gray-alpha-16))',
-        'alpha-10': 'hsl(var(--gray-alpha-10))',
-      },
       blue: {
         50: 'hsl(var(--blue-50))',
         100: 'hsl(var(--blue-100))',
@@ -418,20 +419,6 @@ export default {
         'alpha-16': 'hsl(var(--teal-alpha-16))',
         'alpha-10': 'hsl(var(--teal-alpha-10))',
       },
-      foreground: {
-        0: 'hsl(var(--foreground-0))',
-        50: 'hsl(var(--foreground-50))',
-        100: 'hsl(var(--foreground-100))',
-        200: 'hsl(var(--foreground-200))',
-        300: 'hsl(var(--foreground-300))',
-        400: 'hsl(var(--foreground-400))',
-        500: 'hsl(var(--foreground-500))',
-        600: 'hsl(var(--foreground-600))',
-        700: 'hsl(var(--foreground-700))',
-        800: 'hsl(var(--foreground-800))',
-        900: 'hsl(var(--foreground-900))',
-        950: 'hsl(var(--foreground-950))',
-      },
       neutral: {
         DEFAULT: 'hsl(var(--neutral))',
         0: 'hsl(var(--neutral-0))',
@@ -476,59 +463,23 @@ export default {
         'alpha-10': 'hsl(var(--primary-alpha-10))',
         foreground: 'hsl(var(--primary-foreground))',
       },
-      bg: {
-        strong: 'hsl(var(--bg-strong))',
-        surface: 'hsl(var(--bg-surface))',
-        sub: 'hsl(var(--bg-sub))',
-        soft: 'hsl(var(--bg-soft))',
-        weak: 'hsl(var(--bg-weak))',
-        white: 'hsl(var(--bg-white))',
-        muted: 'hsl(var(--bg-muted))',
+      bg: backgroundRoles,
+      fg: {
+        base: 'hsl(var(--fg-base))',
+        subtle: 'hsl(var(--fg-subtle))',
+        muted: 'hsl(var(--fg-muted))',
+        disabled: 'hsl(var(--fg-disabled))',
+        'on-color': 'hsl(var(--fg-on-color))',
+        interactive: 'hsl(var(--fg-interactive))',
+        error: 'hsl(var(--fg-error))',
       },
-      icon: {
-        strong: 'hsl(var(--icon-strong))',
-        sub: 'hsl(var(--icon-sub))',
-        soft: 'hsl(var(--icon-soft))',
-        disabled: 'hsl(var(--icon-disabled))',
-        white: 'hsl(var(--icon-white))',
-      },
-      stroke: {
-        strong: 'hsl(var(--stroke-strong))',
-        sub: 'hsl(var(--stroke-sub))',
-        soft: 'hsl(var(--stroke-soft))',
-        weak: 'hsl(var(--stroke-weak))',
-        white: 'hsl(var(--stroke-white))',
-      },
-      text: {
-        strong: 'hsl(var(--text-strong))',
-        sub: 'hsl(var(--text-sub))',
-        soft: 'hsl(var(--text-soft))',
-        disabled: 'hsl(var(--text-disabled))',
-        white: 'hsl(var(--text-white))',
-      },
-      faded: {
-        dark: 'hsl(var(--faded-dark))',
-        base: 'hsl(var(--faded-base))',
-        light: 'hsl(var(--faded-light))',
-        lighter: 'hsl(var(--faded-lighter))',
-      },
+      border: borderRoles,
       information: {
         DEFAULT: 'hsl(var(--information))',
         dark: 'hsl(var(--information-dark))',
         base: 'hsl(var(--information-base))',
         light: 'hsl(var(--information-light))',
         lighter: 'hsl(var(--information-lighter))',
-      },
-      static: {
-        black: 'hsl(var(--static-black))',
-        white: 'hsl(var(--static-white))',
-      },
-      accent: {
-        DEFAULT: 'hsl(var(--accent))', // DEPRECATED
-      },
-      destructive: {
-        DEFAULT: 'hsl(var(--destructive))', // DEPRECATED
-        foreground: 'hsl(var(--destructive-foreground))', // DEPRECATED
       },
       success: {
         DEFAULT: 'hsl(var(--success))',
@@ -592,7 +543,6 @@ export default {
       overlay: {
         DEFAULT: 'hsl(var(--overlay))',
       },
-      input: 'hsl(var(--input))',
       ring: 'hsl(var(--ring))',
       current: 'currentColor',
     },
@@ -618,6 +568,9 @@ export default {
       ...texts,
     },
     extend: {
+      // Lets classes match the Figma names: bg/base is `bg-base`, not `bg-bg-base`.
+      backgroundColor: backgroundRoles,
+      borderColor: borderRoles,
       fontFamily: {
         code: ['var(--font-code)', 'var(--font-code-fallback)'],
       },

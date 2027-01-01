@@ -49,7 +49,7 @@ function ChatWithUsRow({ actions }: { actions: HelpActions }) {
 
 function HighlightedText({ segments }: { segments: HighlightSegment[] }) {
   return segments.map((segment, index) => (
-    <span key={index} className={segment.isMatch ? 'text-text-strong' : undefined}>
+    <span key={index} className={segment.isMatch ? 'text-fg-base' : undefined}>
       {segment.text}
     </span>
   ));
@@ -59,7 +59,7 @@ function SearchFooter() {
   const selectedValue = useCommandState((state) => state.value);
 
   return (
-    <div className="flex items-center gap-3.5 border-t border-stroke-soft px-3.5 py-[9px]">
+    <div className="flex items-center gap-3.5 border-t border-base px-3.5 py-[9px]">
       <HelpKeyHint keys="↑↓">navigate</HelpKeyHint>
       <HelpKeyHint keys="↵">{selectedValue === ASK_AI_VALUE ? 'ask' : 'open'}</HelpKeyHint>
       <HelpKeyHint keys="esc">close</HelpKeyHint>
@@ -100,7 +100,7 @@ export function HelpSearchView({ query, actions }: { query: string; actions: Hel
         ) : null}
         {!IS_AI_FEATURES_ENABLED && docsResults.length === 0 ? (
           <HelpSection>
-            <p className="px-2.5 py-2 text-paragraph-xs text-text-soft">No docs pages match “{query}”.</p>
+            <p className="px-2.5 py-2 text-paragraph-xs text-fg-muted">No docs pages match “{query}”.</p>
           </HelpSection>
         ) : null}
         <ChatWithUsRow actions={actions} />
@@ -116,7 +116,7 @@ function DefaultFooter({ actions }: { actions: HelpActions }) {
   return (
     <fieldset
       aria-label="Help resources"
-      className="flex min-w-0 items-center gap-0.5 border-t border-stroke-soft bg-bg-weak py-1.5 pl-2 pr-3.5"
+      className="flex min-w-0 items-center gap-0.5 border-t border-base bg-subtle py-1.5 pl-2 pr-3.5"
       onKeyDown={stopCommandKeyHandling}
     >
       <HelpFooterLink

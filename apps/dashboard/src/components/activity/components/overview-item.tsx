@@ -23,7 +23,7 @@ export function OverviewItem({
   value,
 }: OverviewItemProps) {
   const childrenComponent = children || (
-    <span className={cn('text-foreground-600 text-xs', { 'font-mono': isMonospace, 'line-through': isDeleted })}>
+    <span className={cn('text-fg-subtle text-xs', { 'font-mono': isMonospace, 'line-through': isDeleted })}>
       {value}
     </span>
   );
@@ -39,7 +39,7 @@ export function OverviewItem({
 
   return (
     <div className={cn('group flex items-center justify-between', className)}>
-      <span className="text-text-soft font-code text-xs font-medium">{label}</span>
+      <span className="text-fg-muted font-code text-xs font-medium">{label}</span>
       <div className="relative flex items-center gap-2">
         {isCopyable && value && <CopyButton valueToCopy={value} size="2xs" className="h-1 p-0.5" />}
         {wrappedChildren}

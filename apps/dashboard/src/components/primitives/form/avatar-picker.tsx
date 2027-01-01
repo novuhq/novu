@@ -42,7 +42,7 @@ export const AvatarPicker = forwardRef<HTMLInputElement, AvatarPickerProps>((pro
           <Button
             mode="ghost"
             disabled={readOnly}
-            className="text-foreground-600 shadow-xs relative size-full overflow-hidden hover:bg-transparent hover:shadow-sm"
+            className="text-fg-subtle shadow-xs relative size-full overflow-hidden hover:bg-transparent hover:shadow-sm"
           >
             {value && !error ? (
               <Avatar className="bg-transparent p-1">
@@ -65,7 +65,7 @@ export const AvatarPicker = forwardRef<HTMLInputElement, AvatarPickerProps>((pro
             >
               <path
                 d="M8 14C4.6862 14 2 11.3138 2 8C2 4.6862 4.6862 2 8 2C11.3138 2 14 4.6862 14 8C14 11.3138 11.3138 14 8 14ZM8 12.8C9.27304 12.8 10.4939 12.2943 11.3941 11.3941C12.2943 10.4939 12.8 9.27304 12.8 8C12.8 6.72696 12.2943 5.50606 11.3941 4.60589C10.4939 3.70571 9.27304 3.2 8 3.2C6.72696 3.2 5.50606 3.70571 4.60589 4.60589C3.70571 5.50606 3.2 6.72696 3.2 8C3.2 9.27304 3.70571 10.4939 4.60589 11.3941C5.50606 12.2943 6.72696 12.8 8 12.8ZM5 8H6.2C6.2 8.47739 6.38964 8.93523 6.72721 9.27279C7.06477 9.61036 7.52261 9.8 8 9.8C8.47739 9.8 8.93523 9.61036 9.27279 9.27279C9.61036 8.93523 9.8 8.47739 9.8 8H11C11 8.79565 10.6839 9.55871 10.1213 10.1213C9.55871 10.6839 8.79565 11 8 11C7.20435 11 6.44129 10.6839 5.87868 10.1213C5.31607 9.55871 5 8.79565 5 8Z"
-                fill="#0E121B"
+                fill="#18181b"
               />
             </svg>
             Customize avatar

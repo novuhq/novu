@@ -47,9 +47,9 @@ export function CopilotConsentDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent hideCloseButton className="flex w-[520px] flex-col gap-0 overflow-hidden rounded-xl! p-0">
-        <div className="flex items-center gap-2.5 border-b border-stroke-soft py-3 pl-5 pr-3">
+        <div className="flex items-center gap-2.5 border-b border-base py-3 pl-5 pr-3">
           <BroomSparkle className="size-5 shrink-0" aria-hidden />
-          <DialogTitle className="min-w-0 flex-1 text-label-md font-medium tracking-normal text-text-strong">
+          <DialogTitle className="min-w-0 flex-1 text-label-md font-medium tracking-normal text-fg-base">
             Allow Copilot to use {organizationName}’s data
           </DialogTitle>
           <CompactButton size="lg" variant="ghost" icon={RiCloseLine} onClick={onCancel} disabled={isSaving}>
@@ -59,7 +59,7 @@ export function CopilotConsentDialog({
 
         <div className="flex flex-col gap-5 px-5 pb-5 pt-4">
           <DialogDescription asChild>
-            <div className="flex flex-col gap-1.5 text-paragraph-sm text-text-strong">
+            <div className="flex flex-col gap-1.5 text-paragraph-sm text-fg-base">
               <p>
                 Copilot needs your approval to process {organizationName}’s data, including subscribers’ personal data,
                 with AWS Bedrock.
@@ -68,18 +68,15 @@ export function CopilotConsentDialog({
             </div>
           </DialogDescription>
 
-          <div className="flex flex-col rounded-[10px] border border-stroke-white bg-bg-weak p-1">
-            <span className="px-2 py-1.5 font-code text-code-xs uppercase text-text-sub">What this means</span>
-            <ul className={cn('flex flex-col overflow-hidden rounded-md bg-bg-white', COPILOT_RAISED_SURFACE_SHADOW)}>
+          <div className="flex flex-col rounded-[10px] border border-neutral-0 bg-subtle p-1">
+            <span className="px-2 py-1.5 font-code text-code-xs uppercase text-fg-subtle">What this means</span>
+            <ul className={cn('flex flex-col overflow-hidden rounded-md bg-base', COPILOT_RAISED_SURFACE_SHADOW)}>
               {CONSENT_FACTS.map(({ icon: Icon, title, detail }) => (
-                <li
-                  key={title}
-                  className="flex items-center gap-3 border-t border-stroke-soft px-3 py-2.5 first:border-t-0"
-                >
-                  <Icon className="size-4 shrink-0 text-icon-sub" aria-hidden />
+                <li key={title} className="flex items-center gap-3 border-t border-base px-3 py-2.5 first:border-t-0">
+                  <Icon className="size-4 shrink-0 text-fg-subtle" aria-hidden />
                   <div className="flex min-w-0 flex-col">
-                    <span className="text-label-sm text-text-strong">{title}</span>
-                    <span className="text-paragraph-xs text-text-soft">{detail}</span>
+                    <span className="text-label-sm text-fg-base">{title}</span>
+                    <span className="text-paragraph-xs text-fg-muted">{detail}</span>
                   </div>
                 </li>
               ))}
@@ -87,8 +84,8 @@ export function CopilotConsentDialog({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 border-t border-stroke-soft px-5 py-3.5">
-          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-paragraph-xs text-text-soft">
+        <div className="flex items-center gap-2 border-t border-base px-5 py-3.5">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-paragraph-xs text-fg-muted">
             <RiUser3Line className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">Approving as an Admin for all of {organizationName}</span>
           </span>

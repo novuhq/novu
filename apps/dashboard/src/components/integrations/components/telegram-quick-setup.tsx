@@ -57,10 +57,10 @@ export function TelegramQuickSetup({
         extraContent={
           <div className="flex flex-col gap-4">
             <SetupButton href={BOTFATHER_URL}>Open BotFather</SetupButton>
-            <div className="bg-bg-muted w-36 rounded-lg p-1">
-              <div className="bg-bg-white flex flex-col items-center gap-1 rounded px-2 pb-2 pt-2.5">
+            <div className="bg-neutral-100 w-36 rounded-lg p-1">
+              <div className="bg-base flex flex-col items-center gap-1 rounded px-2 pb-2 pt-2.5">
                 <TelegramQrCode value={BOTFATHER_URL} size={84} />
-                <p className="text-text-sub text-center text-[10px] font-medium leading-[14px]">
+                <p className="text-fg-subtle text-center text-[10px] font-medium leading-[14px]">
                   Scan with your phone to open in Telegram
                 </p>
               </div>
@@ -78,8 +78,8 @@ export function TelegramQuickSetup({
             : 'Paste the whole confirmation message and Novu finds the token in it.'
         }
         extraContent={
-          <div className="bg-bg-white flex flex-col gap-2 rounded-lg">
-            <div className="bg-bg-weak border-stroke-weak flex flex-col gap-4 rounded-lg border px-2 py-2">
+          <div className="bg-base flex flex-col gap-2 rounded-lg">
+            <div className="bg-subtle border-neutral-100 flex flex-col gap-4 rounded-lg border px-2 py-2">
               {/* A token is on its way in, so the phone link stops, and can't create a second integration. */}
               {allowPhoneSetup && !hasToken && !isReadOnly && (
                 <>
@@ -88,17 +88,17 @@ export function TelegramQuickSetup({
                 </>
               )}
               <div className="flex flex-col gap-3">
-                <RiClipboardLine className="text-text-sub size-5" />
+                <RiClipboardLine className="text-fg-subtle size-5" />
                 <div className="text-label-xs flex flex-col gap-1">
-                  <p className="text-text-strong">Paste the full message below</p>
-                  <p className="text-text-sub">
+                  <p className="text-fg-base">Paste the full message below</p>
+                  <p className="text-fg-subtle">
                     Copy the full confirmation message from BotFather and paste it here — the token is set
                     automatically.
                   </p>
                 </div>
               </div>
             </div>
-            <div className="bg-stroke-weak h-px" />
+            <div className="bg-neutral-100 h-px" />
             <BotTokenField control={control} setValue={setValue} isReadOnly={isReadOnly} />
           </div>
         }
@@ -130,7 +130,7 @@ function BotTokenField({
 
         return (
           <FormItem className="flex flex-col gap-1">
-            <label htmlFor={inputId} className="text-label-xs text-text-sub">
+            <label htmlFor={inputId} className="text-label-xs text-fg-subtle">
               Bot token <span className="text-primary-base">*</span>
             </label>
             <SecretInput
@@ -180,11 +180,11 @@ function PhoneSetup({ environment }: { environment?: IEnvironment }) {
     <div className="flex items-start gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <p className="text-label-xs text-text-strong flex items-center gap-1">
+          <p className="text-label-xs text-fg-base flex items-center gap-1">
             <RiPhoneFindLine className="size-4" />
             Setup from your phone
           </p>
-          <p className="text-label-xs text-text-soft">
+          <p className="text-label-xs text-fg-muted">
             Scan or open the link, then paste the full BotFather message. Refreshes every 5 minutes.
           </p>
           {linkQuery.isError && (
@@ -200,7 +200,7 @@ function PhoneSetup({ environment }: { environment?: IEnvironment }) {
             leadingIcon={RiFileCopyLine}
             onClick={copyLink}
             disabled={!link}
-            className="text-text-sub gap-0.5 pl-2 pr-1 py-1.5"
+            className="text-fg-subtle gap-0.5 pl-2 pr-1 py-1.5"
           >
             <span className="px-1">Copy link</span>
           </Button>
@@ -213,14 +213,14 @@ function PhoneSetup({ environment }: { environment?: IEnvironment }) {
             onClick={() => linkQuery.refetch()}
             // Without an environment there's nowhere to create the bot, and the request can't be made.
             disabled={!environment || linkQuery.isFetching}
-            className="text-text-sub gap-0.5 px-1 py-1.5"
+            className="text-fg-subtle gap-0.5 px-1 py-1.5"
           >
             <span className="px-1">Refresh token</span>
           </Button>
         </div>
       </div>
-      <div className="bg-bg-muted shrink-0 rounded-lg p-1">
-        <div className="bg-bg-white flex w-[98px] flex-col items-center gap-1 rounded px-1 pb-1 pt-2">
+      <div className="bg-neutral-100 shrink-0 rounded-lg p-1">
+        <div className="bg-base flex w-[98px] flex-col items-center gap-1 rounded px-1 pb-1 pt-2">
           {link ? (
             <TelegramQrCode
               value={link.url}
@@ -228,7 +228,7 @@ function PhoneSetup({ environment }: { environment?: IEnvironment }) {
               className={cn('transition-opacity', linkQuery.isFetching && 'opacity-60')}
             />
           ) : (
-            <div className="bg-bg-weak size-[82px] animate-pulse rounded" role="img" aria-label="Loading QR code" />
+            <div className="bg-subtle size-[82px] animate-pulse rounded" role="img" aria-label="Loading QR code" />
           )}
           {link && (
             <ResetsIn
@@ -259,7 +259,7 @@ function ResetsIn({ resetsAt }: { resetsAt: number }) {
   const seconds = Math.floor((remainingMs % 60_000) / 1000);
 
   return (
-    <p className="text-text-soft flex items-center gap-1 text-[10px] font-medium leading-[14px]">
+    <p className="text-fg-muted flex items-center gap-1 text-[10px] font-medium leading-[14px]">
       <RiRefreshLine className="size-2.5" />
       {remainingMs > 0 ? `Resets in ${minutes}:${seconds.toString().padStart(2, '0')}` : 'Refreshing…'}
     </p>
@@ -271,7 +271,7 @@ function TelegramQrCode({ value, size, className }: { value: string; size: numbe
   return (
     <div className={cn('relative', className)} style={{ width: size, height: size }}>
       <QRCode value={value} size={size} level="H" />
-      <span className="bg-bg-white absolute left-1/2 top-1/2 flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+      <span className="bg-base absolute left-1/2 top-1/2 flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
         <ProviderIcon providerId={ChatProviderIdEnum.Telegram} providerDisplayName="Telegram" className="size-4" />
       </span>
     </div>
@@ -281,9 +281,9 @@ function TelegramQrCode({ value, size, className }: { value: string; size: numbe
 function OrDivider() {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="bg-stroke-soft h-px flex-1" />
-      <span className="text-text-soft text-[11px] font-medium uppercase leading-3 tracking-[0.22px]">Or paste it</span>
-      <span className="bg-stroke-soft h-px flex-1" />
+      <span className="bg-border-base h-px flex-1" />
+      <span className="text-fg-muted text-[11px] font-medium uppercase leading-3 tracking-[0.22px]">Or paste it</span>
+      <span className="bg-border-base h-px flex-1" />
     </div>
   );
 }

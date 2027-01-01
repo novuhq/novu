@@ -45,7 +45,7 @@ export function UserButton() {
           >
             <Avatar className="h-6 w-6">
               <AvatarImage src={user.imageUrl} alt={user.fullName || ''} />
-              <AvatarFallback className="bg-primary-base text-static-white text-xs">
+              <AvatarFallback className="bg-primary-base text-fg-on-color text-xs">
                 {getUserInitials(user.fullName || user.emailAddresses[0]?.emailAddress || 'U')}
               </AvatarFallback>
             </Avatar>
@@ -55,22 +55,19 @@ export function UserButton() {
           <div className="flex items-center gap-3 px-2 py-3">
             <Avatar className="h-8 w-8">
               <AvatarImage src={user.imageUrl} alt={user.fullName || ''} />
-              <AvatarFallback className="bg-primary-base text-static-white text-sm">
+              <AvatarFallback className="bg-primary-base text-fg-on-color text-sm">
                 {getUserInitials(user.fullName || user.emailAddresses[0]?.emailAddress || 'U')}
               </AvatarFallback>
             </Avatar>
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-medium text-foreground-950">{user.fullName}</span>
-              <span className="truncate text-xs text-foreground-600">
+              <span className="truncate text-sm font-medium text-fg-base">{user.fullName}</span>
+              <span className="truncate text-xs text-fg-subtle">
                 {user.primaryEmailAddress?.emailAddress || user.emailAddresses[0]?.emailAddress}
               </span>
             </div>
           </div>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="flex cursor-pointer items-center gap-2 text-foreground-700"
-            onClick={handleLogout}
-          >
+          <DropdownMenuItem className="flex cursor-pointer items-center gap-2 text-neutral-700" onClick={handleLogout}>
             <RiLogoutBoxRLine className="h-4 w-4 flex-shrink-0" />
             <span>Log out</span>
           </DropdownMenuItem>

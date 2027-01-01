@@ -44,12 +44,9 @@ export const DayScheduleCopy = ({ day, schedule, disabled, onScheduleUpdate }: D
         <Popover modal open={isOpen} onOpenChange={onOpenChange}>
           <PopoverTrigger disabled={disabled} className="w-full flex items-center justify-center">
             <RiFileCopyLine
-              className={cn(
-                'text-foreground-alpha-600 size-3.5 group-hover:opacity-100 opacity-0 transition-opacity duration-200',
-                {
-                  'group-hover:opacity-0': disabled,
-                }
-              )}
+              className={cn('size-3.5 group-hover:opacity-100 opacity-0 transition-opacity duration-200', {
+                'group-hover:opacity-0': disabled,
+              })}
             />
           </PopoverTrigger>
           <PopoverContent
@@ -62,8 +59,8 @@ export const DayScheduleCopy = ({ day, schedule, disabled, onScheduleUpdate }: D
               e.stopPropagation();
             }}
           >
-            <p className="text-sm text-neutral-600 mb-3 text-left">Copy times to:</p>
-            <span className="flex items-center gap-2 text-sm text-neutral-600 mb-2">
+            <p className="text-sm text-fg-subtle mb-3 text-left">Copy times to:</p>
+            <span className="flex items-center gap-2 text-sm text-fg-subtle mb-2">
               <Checkbox
                 checked={isAllSelected || allWeekDaysSelected}
                 onCheckedChange={(checked) => {
@@ -75,7 +72,7 @@ export const DayScheduleCopy = ({ day, schedule, disabled, onScheduleUpdate }: D
               Select all
             </span>
             {weekDays.map((weekDay) => (
-              <span key={weekDay} className="flex items-center gap-2 text-sm text-neutral-600 mb-2">
+              <span key={weekDay} className="flex items-center gap-2 text-sm text-fg-subtle mb-2">
                 <Checkbox
                   checked={selectedDays.includes(weekDay) || weekDay === day}
                   onCheckedChange={(value) =>

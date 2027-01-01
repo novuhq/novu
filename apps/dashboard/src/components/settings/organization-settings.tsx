@@ -60,10 +60,10 @@ function isOrganizationSelfServeSSOEnabled(organization: OrganizationResource | 
 
 function getOrganizationProfileTabClass(isActive: boolean) {
   if (isActive) {
-    return 'text-text-strong border-neutral-950';
+    return 'text-fg-base border-neutral-950';
   }
 
-  return 'text-text-soft border-transparent hover:text-text-strong';
+  return 'text-fg-muted border-transparent hover:text-fg-base';
 }
 
 export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: ClerkAppearanceTheme }) {
@@ -133,17 +133,17 @@ export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: Cle
       {/* Badges and Integrations Section */}
       <Protect permission={PermissionsEnum.ORG_SETTINGS_READ}>
         <div>
-          <h1 className="text-label-sm text-text-strong mb-2">Branding & Integrations</h1>
+          <h1 className="text-label-sm text-fg-base mb-2">Branding & Integrations</h1>
 
           <div className="flex flex-col gap-7">
             {/* Remove branding setting */}
             <div className="flex flex-col border-t border-neutral-100 pt-4 pl-1">
               <div className="flex items-center justify-between py-1">
                 <div className="flex items-center gap-1">
-                  <span className="text-label-sm text-text-strong">Remove Novu branding</span>
+                  <span className="text-label-sm text-fg-base">Remove Novu branding</span>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <RiInformation2Line className="size-4 text-text-soft cursor-help" />
+                      <RiInformation2Line className="size-4 text-fg-muted cursor-help" />
                     </TooltipTrigger>
                     <TooltipPortal>
                       <TooltipContent
@@ -152,14 +152,14 @@ export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: Cle
                         hideWhenDetached
                         className="w-[220px] border-0 bg-white p-1 shadow-md"
                       >
-                        <figure className="aspect-[3] w-full overflow-hidden rounded-md border border-gray-200">
+                        <figure className="aspect-[3] w-full overflow-hidden rounded-md border border-neutral-200">
                           <img
                             src="/images/novu-branding.png"
                             alt="Novu branding preview"
                             className="h-full w-full object-contain"
                           />
                         </figure>
-                        <p className="mt-2 px-0.5 text-xs text-gray-500">
+                        <p className="mt-2 px-0.5 text-xs text-neutral-500">
                           Novu branding appears at the bottom of your emails and in your inbox.
                         </p>
                       </TooltipContent>
@@ -173,7 +173,7 @@ export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: Cle
                   isReadOnly={isLoadingSettings || isUpdating}
                 />
               </div>
-              <p className="text-paragraph-sm text-text-soft mb-1">
+              <p className="text-paragraph-sm text-fg-muted mb-1">
                 When enabled, removes Novu branding from your notifications and agent messages.
               </p>
             </div>
@@ -190,7 +190,7 @@ export function OrganizationSettings({ clerkAppearance }: { clerkAppearance: Cle
 
       {/* Organization Settings Section */}
       <div>
-        <h1 className="text-label-sm text-text-strong mb-3">Organization Settings</h1>
+        <h1 className="text-label-sm text-fg-base mb-3">Organization Settings</h1>
         {EE_AUTH_PROVIDER === 'clerk' ? (
           <>
             {canShowSecurityTab ? (

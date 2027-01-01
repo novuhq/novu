@@ -55,37 +55,33 @@ function NovuCard({ data }: { data: AgentCardPart }) {
   return (
     <article
       data-slot="aui-novu-card"
-      className="border-stroke-soft bg-bg-white shadow-regular-xs w-full overflow-hidden rounded-2xl rounded-tl-md border"
+      className="border-base bg-base shadow-regular-xs w-full overflow-hidden rounded-2xl rounded-tl-md border"
     >
       {view.imageUrl ? (
-        <img
-          src={view.imageUrl}
-          alt={view.title ?? ''}
-          className="border-stroke-soft max-h-40 w-full border-b object-cover"
-        />
+        <img src={view.imageUrl} alt={view.title ?? ''} className="border-base max-h-40 w-full border-b object-cover" />
       ) : null}
       <div className="flex flex-col gap-2 p-3">
-        {view.title ? <p className="text-label-sm text-text-strong font-medium">{view.title}</p> : null}
-        {view.subtitle ? <p className="text-paragraph-xs text-text-soft">{view.subtitle}</p> : null}
+        {view.title ? <p className="text-label-sm text-fg-base font-medium">{view.title}</p> : null}
+        {view.subtitle ? <p className="text-paragraph-xs text-fg-muted">{view.subtitle}</p> : null}
         {view.children.map((child, index) => {
           switch (child.type) {
             case 'text':
               return (
-                <div key={index} className="text-paragraph-sm text-text-strong leading-5">
+                <div key={index} className="text-paragraph-sm text-fg-base leading-5">
                   <TextMessagePartProvider text={child.content}>
                     <MarkdownText />
                   </TextMessagePartProvider>
                 </div>
               );
             case 'divider':
-              return <hr key={index} className="border-stroke-soft my-1" />;
+              return <hr key={index} className="border-base my-1" />;
             case 'image':
               return (
                 <img
                   key={index}
                   src={child.url}
                   alt={child.alt}
-                  className="border-stroke-soft max-h-40 w-full rounded-md border object-cover"
+                  className="border-base max-h-40 w-full rounded-md border object-cover"
                 />
               );
             case 'link':

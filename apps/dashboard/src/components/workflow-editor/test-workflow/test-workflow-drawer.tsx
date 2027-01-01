@@ -280,7 +280,7 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
               <ToastIcon variant="error" />
               <div className="flex flex-col gap-2">
                 <span className="font-medium">Test workflow failed</span>
-                <span className="text-foreground-600 inline">
+                <span className="text-fg-subtle inline">
                   Workflow <span className="font-bold">{workflow?.name}</span> cannot be triggered. Ensure that it is
                   active and requires not further actions.
                 </span>
@@ -360,7 +360,7 @@ export const TestWorkflowDrawer = forwardRef<HTMLDivElement, TestWorkflowDrawerP
             <ToastIcon variant="success" />
             <div className="flex flex-col gap-1">
               <span>Postman collection copied to clipboard</span>
-              <span className="text-foreground-600 text-xs">Import it in Postman: File → Import → Raw text</span>
+              <span className="text-fg-subtle text-xs">Import it in Postman: File → Import → Raw text</span>
             </div>
             <ToastClose onClick={close} />
           </>

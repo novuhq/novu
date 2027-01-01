@@ -177,7 +177,7 @@ export function PublishModal({
             onNavigate={(key) => setScrollRequest({ key, nonce: Date.now() })}
           />
 
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg-weak">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-subtle">
             {diffData && <ChangesSummaryBar total={changeSummary.total} breaking={changeSummary.breaking} />}
 
             <div
@@ -215,11 +215,11 @@ function PublishModalHeader({ environment }: { environment: IEnvironment }) {
   const description = 'Publishing may cause breaking behavior. Please review before proceeding.';
 
   return (
-    <div className="flex items-start gap-2 border-b border-stroke-soft bg-bg-white p-3">
+    <div className="flex items-start gap-2 border-b border-base bg-base p-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 items-center gap-2">
           <DialogTitle className="sr-only">Publish changes to {environment?.name}</DialogTitle>
-          <h2 className="shrink-0 text-label-md text-text-strong">Publish changes to</h2>
+          <h2 className="shrink-0 text-label-md text-fg-base">Publish changes to</h2>
           {environment?.name && (
             <span className="inline-flex min-w-0 max-w-[200px] items-center gap-1.5 rounded bg-feature-lighter py-0.5 pl-0.5 pr-1">
               <span className="flex size-4 shrink-0 items-center justify-center rounded-sm bg-feature-lighter p-[3px] text-feature-base">
@@ -230,13 +230,13 @@ function PublishModalHeader({ environment }: { environment: IEnvironment }) {
           )}
         </div>
         <DialogDescription className="sr-only">{description}</DialogDescription>
-        <p className="text-paragraph-xs text-text-soft">{description}</p>
+        <p className="text-paragraph-xs text-fg-muted">{description}</p>
       </div>
 
       <DialogClose asChild>
         <button
           type="button"
-          className="flex size-4 shrink-0 items-center justify-center text-text-soft transition-colors hover:text-text-strong"
+          className="flex size-4 shrink-0 items-center justify-center text-fg-muted transition-colors hover:text-fg-base"
           aria-label="Close"
         >
           <RiCloseFill className="size-4" />
@@ -260,7 +260,7 @@ function PublishModalActions({
   onConfirm: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 border-t border-stroke-soft bg-bg-white py-2.5 pl-5 pr-3">
+    <div className="flex items-center gap-2 border-t border-base bg-base py-2.5 pl-5 pr-3">
       <div className="flex flex-1 items-center justify-end gap-2">
         <Button variant="secondary" mode="outline" size="2xs" onClick={onClose} disabled={isPublishing}>
           Cancel
@@ -274,7 +274,7 @@ function PublishModalActions({
           disabled={totalSelected === 0 || isPublishing}
           isLoading={isPublishing}
         >
-          Publish to {environment?.name} <span className="text-[#E1E4EA]">({totalSelected})</span>
+          Publish to {environment?.name} <span className="text-neutral-200">({totalSelected})</span>
         </Button>
       </div>
     </div>

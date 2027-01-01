@@ -20,7 +20,7 @@ export function AuditEventSaves({
 }) {
   if (view.kind === 'not-kept') {
     return (
-      <p className="text-paragraph-xs text-text-soft px-3.5 py-2.5">
+      <p className="text-paragraph-xs text-fg-muted px-3.5 py-2.5">
         This update was recorded before each save was kept, so only the net change of its {view.count} saves shows.
       </p>
     );
@@ -40,7 +40,7 @@ export function AuditEventSaves({
             from={shown.length}
             firstDay={firstDay}
             event={event}
-            className="border-stroke-soft border-t"
+            className="border-base border-t"
           />
         </MoreItems>
       )}
@@ -63,15 +63,15 @@ function SaveList({
   className?: string;
 }) {
   return (
-    <ol start={from + 1} className={cn('divide-stroke-soft divide-y', className)}>
+    <ol start={from + 1} className={cn('divide-base divide-y', className)}>
       {saves.map((save, index) => {
         const date = new Date(save.occurredAt);
         const day = DAY.format(date);
 
         return (
           <li key={save.id}>
-            <div className="text-paragraph-xs text-text-soft flex flex-wrap items-baseline gap-x-1.5 pl-3.5 pr-3 pt-2.5">
-              <span className="text-text-sub text-label-xs">Save {from + index + 1}</span>
+            <div className="text-paragraph-xs text-fg-muted flex flex-wrap items-baseline gap-x-1.5 pl-3.5 pr-3 pt-2.5">
+              <span className="text-fg-subtle text-label-xs">Save {from + index + 1}</span>
               <span>·</span>
               <span className="font-code text-label-xs tracking-[-0.24px]">
                 {day === firstDay ? TIME.format(date) : `${day} ${TIME.format(date)}`}

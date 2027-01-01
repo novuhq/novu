@@ -43,7 +43,7 @@ export const PushEditor = (props: PushEditorProps) => {
   return (
     <div className="flex h-full flex-col">
       <TabsSection className="p-0 pb-3">
-        <div className="rounded-12 flex flex-col gap-2 border border-neutral-100 p-2 bg-bg-weak">
+        <div className="rounded-12 flex flex-col gap-2 border border-neutral-100 p-2 bg-subtle">
           {subject ? getComponentByType({ component: subject.component }) : null}
           {body ? getComponentByType({ component: body.component }) : null}
         </div>

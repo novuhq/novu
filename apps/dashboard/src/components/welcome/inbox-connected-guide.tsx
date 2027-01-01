@@ -150,7 +150,7 @@ export function InboxConnectedGuide({ subscriberId, environment }: InboxConnecte
     <div className="flex flex-col pl-[72px]">
       {/* Combined section with left content and right code snippets */}
       <div className="relative p-8 pb-12 pt-16">
-        <div className="absolute left-1 top-0 bottom-0 w-px bg-[#eeeef0]"></div>
+        <div className="absolute left-1 top-0 bottom-0 w-px bg-neutral-100"></div>
         <div className="relative mt-8 flex gap-8 first:mt-0 min-w-0">
           {/* Left side - both status sections stacked */}
           <div className="flex w-[350px] flex-col gap-8">
@@ -163,7 +163,7 @@ export function InboxConnectedGuide({ subscriberId, environment }: InboxConnecte
                 <div className="flex items-center gap-2">
                   <span className="text-success text-sm font-medium">In-App Channel Integration Activated</span>
                 </div>
-                <p className="text-foreground-400 text-xs">
+                <p className="text-fg-muted text-xs">
                   You've initialized your Inbox. The last step is to make an API call to confirm everything is working.
                 </p>
               </div>
@@ -196,7 +196,7 @@ export function InboxConnectedGuide({ subscriberId, environment }: InboxConnecte
                           : 'Waiting for your first API trigger...'}
                   </span>
                 </div>
-                <p className="text-foreground-400 text-xs">
+                <p className="text-fg-muted text-xs">
                   {isTriggerDetectionLoading
                     ? 'Setting up trigger detection...'
                     : isTriggerDetectionError || isWorkflowsError
@@ -220,8 +220,8 @@ export function InboxConnectedGuide({ subscriberId, environment }: InboxConnecte
           {/* Right side - code snippets spanning full height */}
           <div className="flex w-[480px] flex-col gap-6 -mt-4">
             {apiKeysQuery.isLoading ? (
-              <div className="rounded-lg border border-gray-200 bg-white shadow-sm p-8">
-                <div className="flex items-center justify-center gap-3 text-gray-600">
+              <div className="rounded-lg border border-neutral-200 bg-white shadow-sm p-8">
+                <div className="flex items-center justify-center gap-3 text-fg-subtle">
                   <RiLoader3Line className="h-5 w-5 animate-spin" />
                   <span>Loading API key...</span>
                 </div>
@@ -230,7 +230,7 @@ export function InboxConnectedGuide({ subscriberId, environment }: InboxConnecte
               <div className="rounded-lg border border-red-200 bg-red-50 p-6">
                 <div className="flex flex-col gap-3 text-center">
                   <div className="text-red-600 font-medium">⚠️ Error loading API key</div>
-                  <div className="text-gray-600 text-sm">
+                  <div className="text-fg-subtle text-sm">
                     Please check your connection and{' '}
                     <button
                       onClick={() => apiKeysQuery.refetch()}
@@ -245,7 +245,7 @@ export function InboxConnectedGuide({ subscriberId, environment }: InboxConnecte
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-6">
                 <div className="flex flex-col gap-3 text-center">
                   <div className="text-amber-600 font-medium">⚠️ No API key found</div>
-                  <div className="text-gray-600 text-sm">
+                  <div className="text-fg-subtle text-sm">
                     Please generate an API key in your{' '}
                     <a
                       href="/settings"

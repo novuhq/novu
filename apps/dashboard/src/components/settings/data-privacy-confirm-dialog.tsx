@@ -31,14 +31,14 @@ export function DataPrivacyConfirmDialog({
           event.preventDefault();
           document.getElementById(returnFocusId)?.focus();
         }}
-        className="bg-bg-white w-[420px] gap-0 overflow-hidden rounded-xl border-0 p-0 shadow-[0_8px_24px_0_#0d121a14]"
+        className="bg-base w-[420px] gap-0 overflow-hidden rounded-xl border-0 p-0 shadow-[0_8px_24px_0_#0d121a14]"
       >
         <div className="flex flex-col gap-1.5 p-5">
-          <DialogTitle className="text-label-sm text-text-strong font-medium tracking-[-0.084px]">{title}</DialogTitle>
-          <DialogDescription className="text-paragraph-xs text-text-sub">{description}</DialogDescription>
+          <DialogTitle className="text-label-sm text-fg-base font-medium tracking-[-0.084px]">{title}</DialogTitle>
+          <DialogDescription className="text-paragraph-xs text-fg-subtle">{description}</DialogDescription>
         </div>
         {/* DialogFooter's negative margins and spacing are built for the default p-4 content. */}
-        <div className="bg-bg-weak border-stroke-soft flex justify-end gap-2 border-t p-3">
+        <div className="bg-subtle border-base flex justify-end gap-2 border-t p-3">
           <DialogClose asChild>
             <Button
               type="button"

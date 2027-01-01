@@ -215,7 +215,7 @@ export function WorkflowTemplateModal(props: WorkflowTemplateModalProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="w-full max-w-[1240px] gap-0 p-0">
-        <DialogHeader className="border-stroke-soft flex flex-row items-center gap-1 border-b p-3">
+        <DialogHeader className="border-base flex flex-row items-center gap-1 border-b p-3">
           <DialogTitle className="sr-only">Workflow Templates</DialogTitle>
           {selectedTemplate ? (
             <CompactButton size="md" variant="ghost" onClick={handleBackClick} icon={RiArrowLeftSLine}></CompactButton>
@@ -298,7 +298,7 @@ export function WorkflowTemplateModal(props: WorkflowTemplateModalProps) {
             {!selectedTemplate ? (
               <div className="p-3">
                 <div className="mb-1.5 flex items-center justify-between">
-                  <h2 className="text-label-md text-strong">{getHeaderText()}</h2>
+                  <h2 className="text-label-md">{getHeaderText()}</h2>
                 </div>
 
                 <ScrollArea className="h-[520px]">
@@ -324,7 +324,7 @@ export function WorkflowTemplateModal(props: WorkflowTemplateModalProps) {
                 <div className="flex-1">
                   <WorkflowCanvas isReadOnly areConditionsClickable={false} showStepPreview steps={previewSteps} />
                 </div>
-                <div className="border-stroke-soft w-full max-w-[300px] border-l p-3">
+                <div className="border-base w-full max-w-[300px] border-l p-3">
                   <CreateWorkflowForm onSubmit={handleCreateWorkflow} template={selectedTemplate.workflowDefinition} />
                 </div>
               </div>
@@ -333,7 +333,7 @@ export function WorkflowTemplateModal(props: WorkflowTemplateModalProps) {
         </div>
 
         {selectedTemplate && (
-          <DialogFooter className="border-stroke-soft mx-0! border-t p-1.5!">
+          <DialogFooter className="border-base mx-0! border-t p-1.5!">
             <Button className="ml-auto" mode="gradient" type="submit" form="create-workflow" isLoading={isCreating}>
               Create workflow
             </Button>

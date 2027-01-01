@@ -32,12 +32,12 @@ export function MobileDesktopPrompt() {
       <div
         className={cn(
           'relative mx-auto max-w-md overflow-hidden rounded-2xl',
-          'bg-background border border-neutral-200 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
+          'bg-base border border-neutral-200 shadow-[0_8px_30px_rgb(0,0,0,0.12)]'
         )}
       >
         <button
           onClick={handleDismiss}
-          className="absolute right-3 top-3 z-10 rounded-full p-1 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-600"
+          className="absolute right-3 top-3 z-10 rounded-full p-1 text-fg-muted transition-colors hover:bg-neutral-100 hover:text-fg-subtle"
           aria-label="Dismiss"
         >
           <RiCloseLine className="size-4" />
@@ -65,9 +65,9 @@ export function MobileDesktopPrompt() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-neutral-800">Open on your computer</p>
-              <p className="truncate text-xs text-neutral-400">{desktopUrl}</p>
+              <p className="truncate text-xs text-fg-muted">{desktopUrl}</p>
             </div>
-            <RiArrowRightLine className="size-4 shrink-0 text-neutral-400" />
+            <RiArrowRightLine className="size-4 shrink-0 text-fg-muted" />
           </div>
         </div>
       </div>

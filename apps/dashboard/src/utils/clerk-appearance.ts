@@ -54,7 +54,7 @@ export const clerkSignupAppearance: ClerkAppearanceTheme = {
     },
     cardBox: {
       boxShadow:
-        '0px 0px 2px 0px rgba(0, 0, 0, 0.08), 0px 1px 2px 0px rgba(25, 28, 33, 0.06), 0px 0px 0px 1px rgba(0, 0, 0, 0.03)',
+        '0px 0px 2px 0px rgba(0, 0, 0, 0.08), 0px 1px 2px 0px rgba(24, 24, 27, 0.06), 0px 0px 0px 1px rgba(0, 0, 0, 0.03)',
     },
   },
 } as const;
@@ -69,7 +69,7 @@ export const clerkSignupRedesignAppearance: ClerkAppearanceTheme = {
     headerSubtitle: {
       fontSize: '12px',
       fontWeight: '500',
-      color: '#99a0ae',
+      color: 'hsl(var(--fg-muted))',
     },
     formFieldLabel: {
       fontSize: '12px !important',
@@ -97,7 +97,7 @@ export const clerkSignupRedesignAppearance: ClerkAppearanceTheme = {
     },
     cardBox: {
       boxShadow:
-        '0px 0px 2px 0px rgba(0, 0, 0, 0.08), 0px 1px 2px 0px rgba(25, 28, 33, 0.06), 0px 0px 0px 1px rgba(0, 0, 0, 0.03)',
+        '0px 0px 2px 0px rgba(0, 0, 0, 0.08), 0px 1px 2px 0px rgba(24, 24, 27, 0.06), 0px 0px 0px 1px rgba(0, 0, 0, 0.03)',
     },
   },
 } as const;

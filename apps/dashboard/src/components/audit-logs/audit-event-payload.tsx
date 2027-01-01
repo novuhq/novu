@@ -9,11 +9,11 @@ const VISIBLE_LINES = 5;
 
 /** The design's JSON colors: keys dark grey, strings purple, numbers and literals orange, punctuation light grey. */
 const TOKEN_COLORS: Record<PayloadTokenKind, string> = {
-  key: 'text-text-sub',
+  key: 'text-fg-subtle',
   string: 'text-feature-base',
   number: 'text-warning-base',
   literal: 'text-warning-base',
-  punctuation: 'text-text-soft',
+  punctuation: 'text-fg-muted',
   space: '',
 };
 
@@ -45,7 +45,7 @@ function PayloadLines({ lines }: { lines: PayloadLine[] }) {
               <span className="bg-feature-base absolute inset-y-0 left-0 w-0.5" aria-hidden />
             </>
           )}
-          <span className="text-text-disabled relative w-5 shrink-0 select-none text-right">{line.number}</span>
+          <span className="text-fg-disabled relative w-5 shrink-0 select-none text-right">{line.number}</span>
           <span className="relative min-w-0 flex-1 whitespace-pre-wrap break-all">
             {line.tokens.map((token) => (
               <span key={token.start} className={TOKEN_COLORS[token.kind]}>
@@ -94,7 +94,7 @@ export function CopyPayloadButton({ payload }: { payload: string }) {
         {isCopied ? (
           <RiCheckboxCircleFill className="text-success size-3.5" />
         ) : (
-          <RiFileCopyLine className="text-icon-sub size-3.5" />
+          <RiFileCopyLine className="text-fg-subtle size-3.5" />
         )}
       </span>
       Copy

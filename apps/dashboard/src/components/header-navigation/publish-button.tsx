@@ -416,9 +416,9 @@ const EnvironmentOption = ({ environment, currentEnvironmentId, onSelect, isDrop
       <div className="flex w-full items-center justify-between">
         <div className="flex items-center gap-2">
           <EnvironmentBranchIcon environment={environment} size="sm" />
-          <span className="text-text-sub font-medium">
+          <span className="text-fg-subtle font-medium">
             Publish to{' '}
-            <TruncatedText className="text-text-strong max-w-[20ch] font-bold" asChild>
+            <TruncatedText className="text-fg-base max-w-[20ch] font-bold" asChild>
               <b>{environment.name}</b>
             </TruncatedText>
           </span>

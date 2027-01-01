@@ -28,9 +28,7 @@ export const WorkflowRunActivityDrawer = forwardRef<HTMLDivElement, WorkflowRunA
     return (
       <Sheet open={isOpen} onOpenChange={onOpenChange}>
         <SheetContent ref={forwardedRef} className="w-[490px]">
-          <SheetTitle className="text-label-sm text-text-strong border-b border-neutral-200 p-3">
-            Workflow run
-          </SheetTitle>
+          <SheetTitle className="text-label-sm text-fg-base border-b border-neutral-200 p-3">Workflow run</SheetTitle>
 
           <div className="flex h-full max-h-full flex-1 flex-col overflow-auto">
             {currentActivityId ? (
@@ -49,7 +47,7 @@ export const WorkflowRunActivityDrawer = forwardRef<HTMLDivElement, WorkflowRunA
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-6 p-6 text-center">
                 <div className="flex flex-col gap-2">
-                  <p className="text-foreground-400 max-w-[30ch] text-sm">No activity data available</p>
+                  <p className="text-fg-muted max-w-[30ch] text-sm">No activity data available</p>
                 </div>
               </div>
             )}

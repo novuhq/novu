@@ -202,7 +202,7 @@ export const VariableSelect = (props: VariableSelectProps) => {
           </PopoverContent>
         )}
       </Popover>
-      {error && <span className="text-destructive text-xs">{error}</span>}
+      {error && <span className="text-fg-error text-xs">{error}</span>}
     </div>
   );
 };

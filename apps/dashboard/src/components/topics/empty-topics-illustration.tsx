@@ -4,7 +4,7 @@ export const EmptyTopicsIllustration = () => {
       <g clip-path="url(#clip0_17777_780659)">
         <path
           d="M128.5 80H8.5C4.35786 80 1 83.3579 1 87.5V117.5C1 121.642 4.35786 125 8.5 125H128.5C132.642 125 136 121.642 136 117.5V87.5C136 83.3579 132.642 80 128.5 80Z"
-          stroke="#CACFD8"
+          stroke="#d4d4d8"
           stroke-dasharray="5 3"
         />
         <path
@@ -13,11 +13,11 @@ export const EmptyTopicsIllustration = () => {
         />
         <path
           d="M126.5 84H10.5C7.46243 84 5 86.4624 5 89.5V115.5C5 118.538 7.46243 121 10.5 121H126.5C129.538 121 132 118.538 132 115.5V89.5C132 86.4624 129.538 84 126.5 84Z"
-          stroke="#F2F5F8"
+          stroke="#f4f4f5"
         />
         <path
           d="M68.125 102.125V99.875H68.875V102.125H71.125V102.875H68.875V105.125H68.125V102.875H65.875V102.125H68.125Z"
-          fill="#99A0AE"
+          fill="#a1a1aa"
         />
         <path
           d="M128.5 1H8.5C4.35786 1 1 4.35786 1 8.5V38.5C1 42.6421 4.35786 46 8.5 46H128.5C132.642 46 136 42.6421 136 38.5V8.5C136 4.35786 132.642 1 128.5 1Z"
@@ -38,7 +38,7 @@ export const EmptyTopicsIllustration = () => {
         />
         <path
           d="M68.5 49.665V76.335"
-          stroke="#CACFD8"
+          stroke="#d4d4d8"
           stroke-width="1.33"
           stroke-linejoin="bevel"
           stroke-dasharray="5 3"

@@ -71,7 +71,7 @@ function WhatsAppInboxCardBody({ whatsappIntegration, agent }: WhatsAppInboxCard
           {businessPhone ? (
             <CopyableEmailAddress email={businessPhone} className="min-w-0" />
           ) : (
-            <span className="text-text-soft text-label-xs font-medium leading-4">
+            <span className="text-fg-muted text-label-xs font-medium leading-4">
               {displayPhoneQuery.isLoading ? 'Looking up number…' : 'Phone number unavailable'}
             </span>
           )}
@@ -85,13 +85,13 @@ function WhatsAppInboxCardBody({ whatsappIntegration, agent }: WhatsAppInboxCard
 
 export function WhatsAppInboxCard({ whatsappIntegration, agent }: WhatsAppInboxCardProps) {
   return (
-    <div className="bg-bg-weak flex flex-col rounded-[10px] p-1">
+    <div className="bg-subtle flex flex-col rounded-[10px] p-1">
       <div className="flex items-center px-2 py-1.5">
-        <span className="text-text-soft font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
+        <span className="text-fg-muted font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
           WHATSAPP
         </span>
       </div>
-      <div className="bg-bg-white flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
+      <div className="bg-base flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
         <WhatsAppInboxCardBody whatsappIntegration={whatsappIntegration} agent={agent} />
       </div>
     </div>

@@ -130,7 +130,7 @@ export function WorkflowRunsContent({ log }: WorkflowRunsContentProps) {
   if (error) {
     return (
       <div className="flex h-48 items-center justify-center">
-        <p className="text-foreground-600 text-sm">Failed to load workflow runs</p>
+        <p className="text-fg-subtle text-sm">Failed to load workflow runs</p>
       </div>
     );
   }
@@ -138,7 +138,7 @@ export function WorkflowRunsContent({ log }: WorkflowRunsContentProps) {
   return (
     <>
       <Tabs defaultValue="workflow-runs">
-        <TabsList variant="regular" className="bg-bg-weak">
+        <TabsList variant="regular" className="bg-subtle">
           <TabsTrigger variant="regular" size="md" value="workflow-runs" className="h-[36px]">
             Workflow runs
           </TabsTrigger>
@@ -155,14 +155,14 @@ export function WorkflowRunsContent({ log }: WorkflowRunsContentProps) {
           <div className="flex-none bg-white px-3 py-3 pb-2">
             <div className="flex w-full flex-row items-start justify-between">
               <div className="flex w-full flex-col items-start gap-0.5 text-left font-['Inter'] font-medium">
-                <div className="flex flex-col justify-center text-[14px] tracking-[-0.084px] text-[#525866]">
+                <div className="flex flex-col justify-center text-[14px] tracking-[-0.084px] text-fg-subtle">
                   <p className="leading-[20px]">
                     {isCountLoading ? (
                       <Skeleton className="h-5 w-32" />
                     ) : (
                       <>
-                        <span className="text-[#525866]">{workflowRunsCount ?? 0}</span>
-                        <span className="text-[#99a0ae]"> workflow runs created</span>
+                        <span className="text-fg-subtle">{workflowRunsCount ?? 0}</span>
+                        <span className="text-fg-muted"> workflow runs created</span>
                       </>
                     )}
                   </p>
@@ -180,7 +180,7 @@ export function WorkflowRunsContent({ log }: WorkflowRunsContentProps) {
               </LinkButton>
             </div>
           </div>
-          <div className="flex-none border-b border-[#f2f5f8] bg-white">
+          <div className="flex-none border-b border-neutral-100 bg-white">
             <WorkflowRunsFilters
               filterValues={filterValues}
               onFiltersChange={handleFiltersChange}
@@ -206,20 +206,18 @@ export function WorkflowRunsContent({ log }: WorkflowRunsContentProps) {
               ) : activities.length === 0 ? (
                 <div className="flex h-48 items-center justify-center">
                   <div className="flex flex-col items-center gap-2 text-center">
-                    <p className="text-foreground-600 text-sm">No workflow runs found</p>
+                    <p className="text-fg-subtle text-sm">No workflow runs found</p>
                     {activities.length === 0 ? (
                       <div className="flex flex-col items-center gap-1">
-                        <p className="text-foreground-500 text-xs">No activities available in this environment</p>
-                        <p className="text-foreground-400 text-xs">
-                          Try triggering a workflow to see activity data here
-                        </p>
+                        <p className="text-neutral-500 text-xs">No activities available in this environment</p>
+                        <p className="text-fg-muted text-xs">Try triggering a workflow to see activity data here</p>
                       </div>
                     ) : (
                       <div className="flex flex-col items-center gap-1">
-                        <p className="text-foreground-500 text-xs">
+                        <p className="text-neutral-500 text-xs">
                           {activities.length} activities available, but none match your filters
                         </p>
-                        <p className="text-foreground-400 text-xs">Try adjusting your filters or resetting them</p>
+                        <p className="text-fg-muted text-xs">Try adjusting your filters or resetting them</p>
                       </div>
                     )}
                   </div>
@@ -237,7 +235,7 @@ export function WorkflowRunsContent({ log }: WorkflowRunsContentProps) {
                   </div>
 
                   {hasMoreItems && (
-                    <div className="border-t border-[#f2f5f8] bg-white p-3">
+                    <div className="border-t border-neutral-100 bg-white p-3">
                       <div className="flex w-full justify-center">
                         <Button
                           variant="secondary"

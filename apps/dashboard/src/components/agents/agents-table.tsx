@@ -74,7 +74,7 @@ type AgentNavTableCellProps = ComponentProps<typeof TableCell> & {
 
 function AgentNavTableCell({ children, className, to, ...rest }: AgentNavTableCellProps) {
   return (
-    <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-text-sub relative', className)} {...rest}>
+    <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-fg-subtle relative', className)} {...rest}>
       {to ? (
         <Link to={to} className="absolute inset-0" tabIndex={-1}>
           <span className="sr-only">View agent details</span>
@@ -110,7 +110,7 @@ function AgentIcon({ agent }: { agent: AgentResponse }) {
   }
 
   return (
-    <span className="text-text-sub flex size-5 shrink-0 items-center justify-center" aria-hidden>
+    <span className="text-fg-subtle flex size-5 shrink-0 items-center justify-center" aria-hidden>
       {icon}
     </span>
   );
@@ -120,7 +120,7 @@ function AgentIntegrationsCell({ agent }: { agent: AgentResponse }) {
   const integrations = agent.integrations ?? [];
 
   if (integrations.length === 0) {
-    return <span className="text-label-sm text-text-sub italic">-</span>;
+    return <span className="text-label-sm text-fg-subtle italic">-</span>;
   }
 
   const visible = integrations.slice(0, MAX_VISIBLE_INTEGRATION_ICONS);
@@ -139,7 +139,7 @@ function AgentIntegrationsCell({ agent }: { agent: AgentResponse }) {
                   type="button"
                   aria-label={integrationLabel}
                   className={cn(
-                    'border-static-white bg-bg-white shadow-xs relative box-border flex size-6 shrink-0 cursor-default items-center justify-center rounded-full border border-solid p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stroke-sub',
+                    'border-neutral-0 bg-base shadow-xs relative box-border flex size-6 shrink-0 cursor-default items-center justify-center rounded-full border border-solid p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-strong',
                     index > 0 && '-ml-2'
                   )}
                   style={{ zIndex: 10 + index }}
@@ -159,7 +159,7 @@ function AgentIntegrationsCell({ agent }: { agent: AgentResponse }) {
           );
         })}
         {overflowCount > 0 ? (
-          <span className="text-text-soft text-label-xs ml-1.5 shrink-0 tabular-nums">+{overflowCount}</span>
+          <span className="text-fg-muted text-label-xs ml-1.5 shrink-0 tabular-nums">+{overflowCount}</span>
         ) : null}
       </div>
     </div>
@@ -206,9 +206,9 @@ function AgentsTableSkeletonRow() {
       <TableCell className="p-3">
         <div className="flex min-h-[41px] items-center">
           <div className="flex items-center">
-            <Skeleton className="border-static-white bg-bg-white size-6 shrink-0 rounded-full border border-solid shadow-xs" />
-            <Skeleton className="border-static-white bg-bg-white size-6 shrink-0 -ml-2 rounded-full border border-solid shadow-xs" />
-            <Skeleton className="border-static-white bg-bg-white size-6 shrink-0 -ml-2 rounded-full border border-solid shadow-xs" />
+            <Skeleton className="border-neutral-0 bg-base size-6 shrink-0 rounded-full border border-solid shadow-xs" />
+            <Skeleton className="border-neutral-0 bg-base size-6 shrink-0 -ml-2 rounded-full border border-solid shadow-xs" />
+            <Skeleton className="border-neutral-0 bg-base size-6 shrink-0 -ml-2 rounded-full border border-solid shadow-xs" />
           </div>
         </div>
       </TableCell>
@@ -216,7 +216,7 @@ function AgentsTableSkeletonRow() {
         <Skeleton className="h-5 w-[9ch] rounded-full" />
       </TableCell>
       <TableCell className="w-[52px] p-3 text-right">
-        <RiMore2Fill className="text-foreground-600 size-4 opacity-50" aria-hidden />
+        <RiMore2Fill className="text-fg-subtle size-4 opacity-50" aria-hidden />
       </TableCell>
     </TableRow>
   );
@@ -272,14 +272,14 @@ export function AgentsTable({
                     <AgentIcon agent={agent} />
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <TruncatedText
-                        className="text-text-strong block max-w-[40ch] text-label-sm leading-5 tracking-tight"
+                        className="text-fg-base block max-w-[40ch] text-label-sm leading-5 tracking-tight"
                         title={agent.name}
                       >
                         {agent.name}
                       </TruncatedText>
                       <div className="flex items-center gap-1">
                         <TruncatedText
-                          className="text-text-soft font-code block max-w-[40ch] text-xs"
+                          className="text-fg-muted font-code block max-w-[40ch] text-xs"
                           title={agent.identifier}
                         >
                           {agent.identifier}
@@ -301,7 +301,7 @@ export function AgentsTable({
                 </AgentNavTableCell>
                 <AgentNavTableCell
                   to={agentDetailsPath}
-                  className="text-foreground-600 p-3 align-middle text-sm font-medium"
+                  className="text-fg-subtle p-3 align-middle text-sm font-medium"
                 >
                   <span className="text-label-sm">{formatDateSimple(agent.updatedAt)}</span>
                 </AgentNavTableCell>
@@ -325,7 +325,7 @@ export function AgentsTable({
                             navigate(conversationsPath);
                           }}
                         >
-                          <RiChat3Line className="text-text-sub size-4" />
+                          <RiChat3Line className="text-fg-subtle size-4" />
                           View conversations
                         </DropdownMenuItem>
                         <DropdownMenuItem
@@ -336,15 +336,15 @@ export function AgentsTable({
                           }}
                         >
                           {agent.active ? (
-                            <RiPauseCircleLine className="text-text-sub size-4" />
+                            <RiPauseCircleLine className="text-fg-subtle size-4" />
                           ) : (
-                            <RiPlayCircleLine className="text-text-sub size-4" />
+                            <RiPlayCircleLine className="text-fg-subtle size-4" />
                           )}
                           {agent.active ? 'Pause agent' : 'Activate agent'}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                          className="text-destructive cursor-pointer"
+                          className="text-fg-error cursor-pointer"
                           onClick={() => {
                             setTimeout(() => onRequestDelete(agent), 0);
                           }}

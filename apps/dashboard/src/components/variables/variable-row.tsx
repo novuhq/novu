@@ -42,7 +42,7 @@ type VariableRowProps = {
 type CellProps = React.TdHTMLAttributes<HTMLTableCellElement>;
 
 const VariableCell = ({ children, className, ...rest }: CellProps) => (
-  <TableCell className={cn('group-hover/row:bg-neutral-alpha-50 text-text-sub relative', className)} {...rest}>
+  <TableCell className={cn('group-hover/row:bg-neutral-alpha-50 text-fg-subtle relative', className)} {...rest}>
     {children}
   </TableCell>
 );
@@ -79,18 +79,18 @@ function EnvironmentSubRow({
     <TableRow className="bg-neutral-alpha-25 hover:bg-neutral-alpha-50">
       <TableCell className="pl-8">
         <div className="flex items-center gap-2">
-          <RiCornerDownRightLine className="text-text-disabled size-4 shrink-0" />
+          <RiCornerDownRightLine className="text-fg-disabled size-4 shrink-0" />
           <EnvironmentBranchIcon environment={environment} size="sm" />
-          <span className="text-text-sub text-xs font-medium">{environment.name}</span>
+          <span className="text-fg-subtle text-xs font-medium">{environment.name}</span>
         </div>
       </TableCell>
       <TableCell>
         {envValue ? (
           <div className="flex items-center gap-1">
-            <span className="font-code text-text-strong max-w-[300px] truncate text-xs">{displayValue}</span>
+            <span className="font-code text-fg-base max-w-[300px] truncate text-xs">{displayValue}</span>
             <button
               type="button"
-              className="text-text-sub hover:text-text-strong hover:bg-bg-weak inline-flex items-center justify-center rounded p-1 transition duration-200 ease-out"
+              className="text-fg-subtle hover:text-fg-base hover:bg-subtle inline-flex items-center justify-center rounded p-1 transition duration-200 ease-out"
               onClick={() => setIsRevealed((prev) => !prev)}
             >
               {isRevealed ? <RiEyeOffLine className="size-4" /> : <RiEyeLine className="size-4" />}
@@ -98,7 +98,7 @@ function EnvironmentSubRow({
             <CopyButton valueToCopy={envValue?.value ?? ''} size="xs" className="p-1" />
           </div>
         ) : (
-          <span className="text-text-disabled text-xs italic">No value set</span>
+          <span className="text-fg-disabled text-xs italic">No value set</span>
         )}
       </TableCell>
       <TableCell />
@@ -148,13 +148,11 @@ export const VariableRow = ({
         <VariableCell>
           <div className="flex items-center gap-2">
             {isExpanded ? (
-              <RiArrowDownSLine className="text-text-sub size-4 shrink-0" />
+              <RiArrowDownSLine className="text-fg-subtle size-4 shrink-0" />
             ) : (
-              <RiArrowRightSLine className="text-text-sub size-4 shrink-0" />
+              <RiArrowRightSLine className="text-fg-subtle size-4 shrink-0" />
             )}
-            <span className="font-code text-text-strong max-w-[200px] truncate text-sm font-medium">
-              {variable.key}
-            </span>
+            <span className="font-code text-fg-base max-w-[200px] truncate text-sm font-medium">{variable.key}</span>
             {variable.isSecret && (
               <span className="bg-feature/10 text-feature rounded px-1.5 py-0.5 text-xs font-medium">Secret</span>
             )}
@@ -188,7 +186,7 @@ export const VariableRow = ({
                     Edit variable
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    className="text-destructive cursor-pointer"
+                    className="text-fg-error cursor-pointer"
                     onClick={() => setTimeout(() => setIsDeleteModalOpen(true), 0)}
                   >
                     <RiDeleteBin2Line />

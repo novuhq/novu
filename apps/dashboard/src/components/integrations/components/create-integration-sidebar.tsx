@@ -565,7 +565,7 @@ export function CreateIntegrationSidebar({ isOpened }: CreateIntegrationSidebarP
                 }
               />
             ) : (
-              <div className="bg-background flex justify-end gap-2 border-t p-3">
+              <div className="bg-base flex justify-end gap-2 border-t p-3">
                 <Button
                   type="submit"
                   variant="secondary"

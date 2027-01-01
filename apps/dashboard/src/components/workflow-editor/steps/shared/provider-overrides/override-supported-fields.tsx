@@ -7,11 +7,11 @@ import { type AnnotateOverrideField, getConstraints, type OverrideFieldSchema } 
 import { DISCRIMINATOR_KEY, type SchemaResolver, type UnionBranchSummary } from './schema-resolver';
 
 const DEFAULT_CONTENT_CHIP_CLASS =
-  'text-label-2xs text-foreground-600 bg-neutral-alpha-100 inline-flex h-4 select-none items-center rounded-sm px-1 font-medium';
+  'text-label-2xs text-fg-subtle bg-neutral-alpha-100 inline-flex h-4 select-none items-center rounded-sm px-1 font-medium';
 
 /** `-mx-1 px-3` cancels the group's horizontal padding so the pinned header covers the full scroll width. */
 const STICKY_GROUP_HEADER_CLASS =
-  'text-text-soft sticky top-0 z-10 -mx-1 border-b border-neutral-100 bg-background px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide';
+  'text-fg-muted sticky top-0 z-10 -mx-1 border-b border-neutral-100 bg-base px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide';
 
 type SupportedField = {
   key: string;
@@ -108,8 +108,8 @@ export function OverrideSupportedFields({
       </PopoverTrigger>
       <PopoverContent align={trigger ? 'center' : 'end'} className="w-96 p-0">
         <div className="border-b border-neutral-100 px-3 py-2">
-          <span className="text-label-xs text-text-strong block">Supported fields</span>
-          <p className="text-text-soft text-xs">
+          <span className="text-label-xs text-fg-base block">Supported fields</span>
+          <p className="text-fg-muted text-xs">
             {canInsert
               ? `Click a field to add it to the ${displayName} override.`
               : 'Fix the JSON syntax to insert fields from this list.'}
@@ -131,11 +131,11 @@ export function OverrideSupportedFields({
                   onClick={() => {
                     onInsertField(field.key);
                   }}
-                  className="group hover:bg-bg-weak flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors disabled:cursor-default disabled:hover:bg-transparent"
+                  className="group hover:bg-subtle flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors disabled:cursor-default disabled:hover:bg-transparent"
                 >
                   <div className="flex w-full items-center gap-1.5">
-                    <code className="text-code-xs text-text-strong">{field.key}</code>
-                    <span className="text-text-soft text-[11px]">{field.typeLabel}</span>
+                    <code className="text-code-xs text-fg-base">{field.key}</code>
+                    <span className="text-fg-muted text-[11px]">{field.typeLabel}</span>
                     {annotations?.badge}
                     {field.isDefaultContent && (
                       <span
@@ -146,19 +146,19 @@ export function OverrideSupportedFields({
                       </span>
                     )}
                     {isUsed ? (
-                      <span className="text-text-soft ml-auto flex items-center gap-0.5 text-[11px]">
+                      <span className="text-fg-muted ml-auto flex items-center gap-0.5 text-[11px]">
                         <RiCheckLine className="size-3" />
                         Added
                       </span>
                     ) : (
                       canInsert && (
-                        <RiAddLine className="text-text-soft ml-auto size-3.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                        <RiAddLine className="text-fg-muted ml-auto size-3.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                       )
                     )}
                   </div>
-                  {field.description && <span className="text-text-sub text-xs">{field.description}</span>}
+                  {field.description && <span className="text-fg-subtle text-xs">{field.description}</span>}
                   {field.constraints.length > 0 && (
-                    <span className="text-text-soft text-[11px]">{field.constraints.join(' · ')}</span>
+                    <span className="text-fg-muted text-[11px]">{field.constraints.join(' · ')}</span>
                   )}
                   {annotations?.footnote}
                 </button>
@@ -172,15 +172,15 @@ export function OverrideSupportedFields({
                 {section.propertyKey}
                 <span className="ml-1.5 font-normal normal-case tracking-normal">· reference</span>
               </div>
-              <p className="text-text-soft px-2 py-1 text-[11px]">
+              <p className="text-fg-muted px-2 py-1 text-[11px]">
                 Set <code className="text-code-xs">{DISCRIMINATOR_KEY}</code> inside{' '}
                 <code className="text-code-xs">{section.propertyKey}</code> to use one of these. Not inserted from this
                 list.
               </p>
               {section.branches.map((branch) => (
                 <div key={branch.typeValue} className="flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5">
-                  <code className="text-code-xs text-text-strong">{branch.typeValue}</code>
-                  {branch.description && <span className="text-text-sub text-xs">{branch.description}</span>}
+                  <code className="text-code-xs text-fg-base">{branch.typeValue}</code>
+                  {branch.description && <span className="text-fg-subtle text-xs">{branch.description}</span>}
                 </div>
               ))}
             </div>

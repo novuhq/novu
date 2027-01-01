@@ -54,8 +54,8 @@ type SettingsTabsProps = {
 
 const getClerkComponentAppearance = (isRbacEnabled: boolean): ClerkAppearanceTheme => ({
   variables: {
-    colorPrimary: 'hsl(var(--bg-surface))',
-    colorForeground: 'rgba(82, 88, 102, 0.95)',
+    colorPrimary: 'hsl(var(--neutral-800))',
+    colorForeground: 'rgba(82, 82, 91, 0.95)',
     fontSize: '14px',
   },
   elements: {
@@ -82,7 +82,7 @@ const getClerkComponentAppearance = (isRbacEnabled: boolean): ClerkAppearanceThe
       borderTop: '1px solid hsl(var(--neutral-100))',
     },
     profileSectionTitleText: {
-      color: 'hsl(var(--text-strong))',
+      color: 'hsl(var(--fg-base))',
     },
     page: {
       padding: '0 5px',

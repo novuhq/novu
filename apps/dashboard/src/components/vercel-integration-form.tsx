@@ -134,7 +134,7 @@ export const VercelIntegrationForm = ({
                       ))}
                   </SelectContent>
                 </Select>
-                <span className="text-foreground-500 text-xs font-normal">links to</span>
+                <span className="text-neutral-500 text-xs font-normal">links to</span>
                 <MultiSelect
                   values={row.projectIds}
                   options={projects}

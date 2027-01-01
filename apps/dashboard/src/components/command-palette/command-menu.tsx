@@ -23,7 +23,7 @@ const CommandDialog = ({
       <DialogContent
         onCloseAutoFocus={onCloseAutoFocus}
         className={cn(
-          'flex h-auto w-[720px] max-w-[720px] flex-col overflow-hidden rounded-2xl p-0 border-0 shadow-lg bg-background',
+          'flex h-auto w-[720px] max-w-[720px] flex-col overflow-hidden rounded-2xl p-0 border-0 shadow-lg bg-base',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
           'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
@@ -62,9 +62,9 @@ const CommandInput = React.forwardRef<
     <Command.Input
       ref={forwardedRef}
       className={cn(
-        'w-full bg-transparent text-sm text-foreground-950 outline-hidden',
+        'w-full bg-transparent text-sm text-fg-base outline-hidden',
         'transition duration-200 ease-out',
-        'placeholder:text-foreground-400',
+        'placeholder:text-fg-muted',
         'focus:outline-hidden',
         className
       )}
@@ -97,7 +97,7 @@ const CommandGroup = React.forwardRef<
       ref={forwardedRef}
       className={cn(
         'px-2 py-0',
-        '**:[[cmdk-group-heading]]:text-[10px] **:[[cmdk-group-heading]]:text-text-soft',
+        '**:[[cmdk-group-heading]]:text-[10px] **:[[cmdk-group-heading]]:text-fg-muted',
         '**:[[cmdk-group-heading]]:px-1.5 **:[[cmdk-group-heading]]:py-2',
         '**:[[cmdk-group-heading]]:uppercase',
         className
@@ -124,7 +124,7 @@ const CommandItem = React.forwardRef<
         'flex items-center justify-between gap-3 rounded-8',
         'cursor-pointer text-paragraph-sm',
         'transition-colors duration-200',
-        'data-[selected=true]:bg-[#F4F5F6]',
+        'data-[selected=true]:bg-neutral-100',
         'data-[disabled=true]:opacity-50 data-[disabled=true]:cursor-not-allowed',
         sizeClasses[size],
         className
@@ -139,7 +139,7 @@ CommandItem.displayName = 'CommandItem';
 
 const CommandItemIcon = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...rest }, forwardedRef) => {
-    return <div ref={forwardedRef} className={cn('size-5 shrink-0 text-foreground-600', className)} {...rest} />;
+    return <div ref={forwardedRef} className={cn('size-5 shrink-0 text-fg-subtle', className)} {...rest} />;
   }
 );
 CommandItemIcon.displayName = 'CommandItemIcon';
@@ -151,7 +151,7 @@ const CommandEmpty = React.forwardRef<
   return (
     <Command.Empty
       ref={forwardedRef}
-      className={cn('flex items-center justify-center py-6 text-sm text-foreground-400', className)}
+      className={cn('flex items-center justify-center py-6 text-sm text-fg-muted', className)}
       {...rest}
     />
   );
@@ -177,8 +177,8 @@ const CommandFooterKeyBox = React.forwardRef<HTMLDivElement, React.HTMLAttribute
       <div
         ref={forwardedRef}
         className={cn(
-          'flex size-5 items-center justify-center rounded-6 bg-bg-weak text-text-soft',
-          'ring-1 ring-inset ring-stroke-soft text-label-2xs font-mono',
+          'flex size-5 items-center justify-center rounded-6 bg-subtle text-fg-muted',
+          'ring-1 ring-inset ring-border-base text-label-2xs font-mono',
           className
         )}
         {...rest}

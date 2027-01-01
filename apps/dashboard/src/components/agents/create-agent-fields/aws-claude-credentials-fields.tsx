@@ -40,7 +40,7 @@ export function AwsClaudeCredentialsFields({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <label htmlFor={regionId} className="text-text-sub text-label-xs font-medium">
+        <label htmlFor={regionId} className="text-fg-subtle text-label-xs font-medium">
           AWS Region
         </label>
         <Select value={region || undefined} onValueChange={onRegionChange} disabled={disabled}>
@@ -64,14 +64,14 @@ export function AwsClaudeCredentialsFields({
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-px">
-          <label htmlFor={workspaceIdInputId} className="text-text-sub text-label-xs font-medium">
+          <label htmlFor={workspaceIdInputId} className="text-fg-subtle text-label-xs font-medium">
             Workspace ID
           </label>
           <Tooltip>
             <TooltipTrigger asChild>
               <button
                 type="button"
-                className="text-text-soft ml-0.5 inline-flex cursor-default items-center"
+                className="text-fg-muted ml-0.5 inline-flex cursor-default items-center"
                 aria-label="Workspace ID help"
               >
                 <RiInformation2Line className="size-3.5" aria-hidden />
@@ -86,7 +86,7 @@ export function AwsClaudeCredentialsFields({
               href={AWS_CLAUDE_SETUP_HREF}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-text-sub hover:text-text-strong inline-flex items-center gap-0.5 text-label-xs font-medium"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xs font-medium"
             >
               Find Workspace ID
               <RiArrowRightUpLine className="size-3.5" aria-hidden />
@@ -112,7 +112,7 @@ export function AwsClaudeCredentialsFields({
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-px">
-          <label htmlFor={apiKeyId} className="text-text-sub text-label-xs font-medium">
+          <label htmlFor={apiKeyId} className="text-fg-subtle text-label-xs font-medium">
             AWS API Key
           </label>
           <div className="ml-auto">
@@ -120,7 +120,7 @@ export function AwsClaudeCredentialsFields({
               href={AWS_CLAUDE_API_KEYS_HREF}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-text-sub hover:text-text-strong inline-flex items-center gap-0.5 text-label-xs font-medium"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xs font-medium"
             >
               Generate API Key
               <RiArrowRightUpLine className="size-3.5" aria-hidden />
@@ -143,7 +143,7 @@ export function AwsClaudeCredentialsFields({
               onClick={() => setShowSecret((prev) => !prev)}
               aria-label={showSecret ? 'Hide API key' : 'Show API key'}
             >
-              {showSecret ? <RiEyeOffLine className="text-text-sub" /> : <RiEyeLine className="text-text-sub" />}
+              {showSecret ? <RiEyeOffLine className="text-fg-subtle" /> : <RiEyeLine className="text-fg-subtle" />}
             </button>
           }
         />

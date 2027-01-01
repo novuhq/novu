@@ -105,28 +105,28 @@ function ProfileSection() {
   return (
     <div className="space-y-6">
       <div className="border-b border-neutral-100 pb-4">
-        <h2 className="text-lg font-semibold text-foreground-950">Profile</h2>
-        <p className="mt-1 text-sm text-foreground-600">Manage your account information</p>
+        <h2 className="text-lg font-semibold text-fg-base">Profile</h2>
+        <p className="mt-1 text-sm text-fg-subtle">Manage your account information</p>
       </div>
 
       <div className="flex items-center gap-4">
         <Avatar className="h-16 w-16">
           <AvatarImage src={user.imageUrl} alt={user.fullName || ''} />
-          <AvatarFallback className="bg-primary-base text-static-white text-lg">
+          <AvatarFallback className="bg-primary-base text-fg-on-color text-lg">
             {getUserInitials(user.fullName || user.primaryEmailAddress?.emailAddress || 'U')}
           </AvatarFallback>
         </Avatar>
         <div className="flex flex-col">
-          <span className="text-base font-medium text-foreground-950">{user.fullName}</span>
-          <span className="text-sm text-foreground-600">{user.primaryEmailAddress?.emailAddress}</span>
+          <span className="text-base font-medium text-fg-base">{user.fullName}</span>
+          <span className="text-sm text-fg-subtle">{user.primaryEmailAddress?.emailAddress}</span>
         </div>
       </div>
 
       <div className="space-y-4">
         <div className="rounded-lg border border-neutral-200 bg-white p-4">
           <div className="mb-3 flex items-center gap-2">
-            <RiUser3Line className="size-5 text-foreground-600" />
-            <h3 className="text-sm font-medium text-foreground-950">Full Name</h3>
+            <RiUser3Line className="size-5 text-fg-subtle" />
+            <h3 className="text-sm font-medium text-fg-base">Full Name</h3>
           </div>
 
           {isEditingName ? (
@@ -170,7 +170,7 @@ function ProfileSection() {
             </form>
           ) : (
             <div className="flex items-center justify-between">
-              <span className="text-sm text-foreground-950">{user.fullName}</span>
+              <span className="text-sm text-fg-base">{user.fullName}</span>
               <Button
                 onClick={() => setIsEditingName(true)}
                 variant="secondary"
@@ -187,8 +187,8 @@ function ProfileSection() {
 
         <div className="rounded-lg border border-neutral-200 bg-white p-4">
           <div className="mb-3 flex items-center gap-2">
-            <RiMailLine className="size-5 text-foreground-600" />
-            <h3 className="text-sm font-medium text-foreground-950">Email Address</h3>
+            <RiMailLine className="size-5 text-fg-subtle" />
+            <h3 className="text-sm font-medium text-fg-base">Email Address</h3>
           </div>
 
           {isEditingEmail ? (
@@ -203,7 +203,7 @@ function ProfileSection() {
                 className="h-10"
                 autoFocus
               />
-              <p className="text-xs text-foreground-600">
+              <p className="text-xs text-fg-subtle">
                 You will receive a verification email at the new address to confirm the change.
               </p>
               <div className="flex gap-2">
@@ -235,7 +235,7 @@ function ProfileSection() {
             </form>
           ) : (
             <div className="flex items-center justify-between">
-              <span className="text-sm text-foreground-950">{user.primaryEmailAddress?.emailAddress}</span>
+              <span className="text-sm text-fg-base">{user.primaryEmailAddress?.emailAddress}</span>
               <Button
                 onClick={() => setIsEditingEmail(true)}
                 variant="secondary"
@@ -313,8 +313,8 @@ function SecuritySection() {
     return (
       <div className="space-y-6">
         <div className="border-b border-neutral-100 pb-4">
-          <h2 className="text-lg font-semibold text-foreground-950">Security</h2>
-          <p className="mt-1 text-sm text-foreground-600">
+          <h2 className="text-lg font-semibold text-fg-base">Security</h2>
+          <p className="mt-1 text-sm text-fg-subtle">
             Your credentials are managed by your organization&apos;s identity provider.
           </p>
         </div>
@@ -325,20 +325,20 @@ function SecuritySection() {
   return (
     <div className="space-y-6">
       <div className="border-b border-neutral-100 pb-4">
-        <h2 className="text-lg font-semibold text-foreground-950">Security</h2>
-        <p className="mt-1 text-sm text-foreground-600">Manage your password and security settings</p>
+        <h2 className="text-lg font-semibold text-fg-base">Security</h2>
+        <p className="mt-1 text-sm text-fg-subtle">Manage your password and security settings</p>
       </div>
 
       <div className="rounded-lg border border-neutral-200 bg-white p-4">
         <div className="mb-3 flex items-center gap-2">
-          <RiLockPasswordLine className="size-5 text-foreground-600" />
-          <h3 className="text-sm font-medium text-foreground-950">Password</h3>
+          <RiLockPasswordLine className="size-5 text-fg-subtle" />
+          <h3 className="text-sm font-medium text-fg-base">Password</h3>
         </div>
 
         {showPasswordForm ? (
           <form onSubmit={handleChangePassword} className="space-y-3">
             <div>
-              <label htmlFor={currentPasswordId} className="mb-1.5 block text-sm font-medium text-foreground-700">
+              <label htmlFor={currentPasswordId} className="mb-1.5 block text-sm font-medium text-neutral-700">
                 Current Password
               </label>
               <Input
@@ -355,7 +355,7 @@ function SecuritySection() {
             </div>
 
             <div>
-              <label htmlFor={newPasswordId} className="mb-1.5 block text-sm font-medium text-foreground-700">
+              <label htmlFor={newPasswordId} className="mb-1.5 block text-sm font-medium text-neutral-700">
                 New Password
               </label>
               <Input
@@ -371,7 +371,7 @@ function SecuritySection() {
             </div>
 
             <div>
-              <label htmlFor={confirmPasswordId} className="mb-1.5 block text-sm font-medium text-foreground-700">
+              <label htmlFor={confirmPasswordId} className="mb-1.5 block text-sm font-medium text-neutral-700">
                 Confirm New Password
               </label>
               <Input
@@ -386,7 +386,7 @@ function SecuritySection() {
               />
             </div>
 
-            <p className="text-xs text-foreground-600">Password must be at least 8 characters long</p>
+            <p className="text-xs text-fg-subtle">Password must be at least 8 characters long</p>
 
             <div className="flex gap-2">
               <Button
@@ -420,8 +420,8 @@ function SecuritySection() {
         ) : (
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <RiShieldKeyholeLine className="size-4 text-foreground-600" />
-              <span className="text-sm text-foreground-700">••••••••••</span>
+              <RiShieldKeyholeLine className="size-4 text-fg-subtle" />
+              <span className="text-sm text-neutral-700">••••••••••</span>
             </div>
             <Button
               onClick={() => setShowPasswordForm(true)}
@@ -451,7 +451,7 @@ export function UserProfile({ children }: UserProfileProps) {
   if (!isLoaded) {
     return (
       <div className="flex items-center justify-center py-12">
-        <RiLoader4Line className="size-6 animate-spin text-foreground-600" />
+        <RiLoader4Line className="size-6 animate-spin text-fg-subtle" />
       </div>
     );
   }
@@ -459,7 +459,7 @@ export function UserProfile({ children }: UserProfileProps) {
   if (!user) {
     return (
       <div className="py-12 text-center">
-        <p className="text-sm text-foreground-600">No user data available</p>
+        <p className="text-sm text-fg-subtle">No user data available</p>
       </div>
     );
   }

@@ -37,25 +37,25 @@ const CLAUDE_AVATAR = (
 );
 
 const CUSTOM_CODE_AVATAR = (
-  <div className="bg-bg-weak text-text-sub flex size-4 items-center justify-center rounded-full">
+  <div className="bg-subtle text-fg-subtle flex size-4 items-center justify-center rounded-full">
     <RiFileCodeLine className="size-3" />
   </div>
 );
 
 const AI_SDK_AVATAR = (
-  <div className="bg-bg-weak text-text-strong flex size-4 items-center justify-center rounded-full">
+  <div className="bg-subtle text-fg-base flex size-4 items-center justify-center rounded-full">
     <AiSdkIcon className="size-2.5" />
   </div>
 );
 
 const LANGCHAIN_AVATAR = (
-  <div className="bg-bg-weak flex size-4 items-center justify-center rounded-full">
+  <div className="bg-subtle flex size-4 items-center justify-center rounded-full">
     <LangChainIcon className="size-3" />
   </div>
 );
 
 const AWS_AVATAR = (
-  <div className="bg-bg-weak text-text-sub flex size-4 items-center justify-center rounded-full text-[10px] font-semibold">
+  <div className="bg-subtle text-fg-subtle flex size-4 items-center justify-center rounded-full text-[10px] font-semibold">
     <AwsIcon className="size-3" />
   </div>
 );

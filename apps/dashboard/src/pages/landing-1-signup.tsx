@@ -195,7 +195,7 @@ function RightPanel() {
             forceRedirectUrl={ROUTES.SIGNUP_ORGANIZATION_LIST}
           />
           {IS_CLOUD && (
-            <div className="**:border-white/15! [&_.text-neutral-400]:text-white/45! [&_.text-foreground-300]:text-white/30! [&_button]:bg-transparent! [&_button]:text-white/60!">
+            <div className="**:border-white/15! [&_.text-fg-muted]:text-white/45! [&_.text-fg-disabled]:text-white/30! [&_button]:bg-transparent! [&_button]:text-white/60!">
               <RegionPicker />
             </div>
           )}

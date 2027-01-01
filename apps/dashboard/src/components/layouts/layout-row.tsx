@@ -41,7 +41,7 @@ type LayoutRowProps = {
 };
 
 const LayoutTableCell = ({ className, children, ...rest }: ComponentProps<typeof TableCell>) => (
-  <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-text-sub relative', className)} {...rest}>
+  <TableCell className={cn('group-hover:bg-neutral-alpha-50 text-fg-subtle relative', className)} {...rest}>
     {children}
     <span className="sr-only">Edit layout</span>
   </TableCell>
@@ -140,7 +140,7 @@ export const LayoutRow = ({ layout }: LayoutRowProps) => {
             )}
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
-                <TruncatedText className="text-text-strong max-w-[36ch] font-medium">{layout.name}</TruncatedText>
+                <TruncatedText className="text-fg-base max-w-[36ch] font-medium">{layout.name}</TruncatedText>
                 {layout.isDefault && (
                   <Badge variant="lighter" className="text-xs" size="md">
                     DEFAULT
@@ -148,7 +148,7 @@ export const LayoutRow = ({ layout }: LayoutRowProps) => {
                 )}
               </div>
               <div className="flex items-center gap-1 transition-opacity duration-200">
-                <TruncatedText className="text-text-soft font-code block max-w-[40ch] text-xs">
+                <TruncatedText className="text-fg-muted font-code block max-w-[40ch] text-xs">
                   {layout.layoutId}
                 </TruncatedText>
                 <CopyButton
@@ -201,7 +201,7 @@ export const LayoutRow = ({ layout }: LayoutRowProps) => {
                           onClick={() => {
                             setTimeout(() => setIsDeleteModalOpen(true), 0);
                           }}
-                          className="text-destructive flex cursor-pointer items-center gap-2"
+                          className="text-fg-error flex cursor-pointer items-center gap-2"
                           disabled={layout.isDefault}
                         >
                           <RiDeleteBin2Line className="h-4 w-4" />

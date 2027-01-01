@@ -8,7 +8,7 @@ import { deriveChatEditorType } from './derive-chat-editor-type';
 
 const LegacyChatBody = () => (
   <TabsSection className="p-0 pb-3">
-    <div className="rounded-12 bg-bg-weak flex flex-col gap-2 border border-neutral-100 p-2">
+    <div className="rounded-12 bg-subtle flex flex-col gap-2 border border-neutral-100 p-2">
       <BaseBody />
     </div>
   </TabsSection>

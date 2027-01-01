@@ -57,13 +57,13 @@ const EnvironmentRowSkeleton = () => (
 
 const EnvironmentSectionHeader = () => (
   <TableRow>
-    <TableCell colSpan={4} className="px-3 py-1 bg-bg-weak">
-      <div className="flex items-center gap-1 text-paragraph-2xs text-text-soft">
+    <TableCell colSpan={4} className="px-3 py-1 bg-subtle">
+      <div className="flex items-center gap-1 text-paragraph-2xs text-fg-muted">
         Live Environments
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="inline-block cursor-help">
-              <RiInformation2Line className="size-3 text-foreground-400" />
+              <RiInformation2Line className="size-3 text-fg-muted" />
             </span>
           </TooltipTrigger>
           <TooltipContent className="max-w-xs">
@@ -124,9 +124,7 @@ export function EnvironmentsList({ environments, isLoading }: { environments: IE
       </TableCell>
       <TableCell>
         <div className="flex items-center gap-1 transition-opacity duration-200">
-          <TruncatedText className="text-foreground-400 font-code block text-xs">
-            {environment.identifier}
-          </TruncatedText>
+          <TruncatedText className="text-fg-muted font-code block text-xs">{environment.identifier}</TruncatedText>
           <CopyButton
             className="z-10 flex size-2 p-0 px-1 opacity-0 group-hover:opacity-100"
             valueToCopy={environment.identifier}
@@ -134,7 +132,7 @@ export function EnvironmentsList({ environments, isLoading }: { environments: IE
           />
         </div>
       </TableCell>
-      <TableCell className={cn('text-foreground-600 min-w-[180px] text-sm font-medium')}>
+      <TableCell className={cn('text-fg-subtle min-w-[180px] text-sm font-medium')}>
         <TimeDisplayHoverCard date={new Date(environment.updatedAt)}>
           {new Date(environment.updatedAt).toLocaleDateString('en-US', {
             year: 'numeric',
@@ -160,7 +158,7 @@ export function EnvironmentsList({ environments, isLoading }: { environments: IE
                   <Protect permission={PermissionsEnum.ENVIRONMENT_WRITE}>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                      className="text-destructive"
+                      className="text-fg-error"
                       onSelect={() => handleDeleteClick(environment)}
                       disabled={
                         environment._id === currentEnvironment?._id ||

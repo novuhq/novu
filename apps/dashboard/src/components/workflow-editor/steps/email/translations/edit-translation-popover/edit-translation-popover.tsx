@@ -46,11 +46,11 @@ interface EditTranslationPopoverProps {
 }
 
 const PopoverHeader = ({ onDelete }: { onDelete: () => void }) => (
-  <div className="bg-bg-weak border-b border-b-neutral-100 px-1.5 py-1">
+  <div className="bg-subtle border-b border-b-neutral-100 px-1.5 py-1">
     <div className="flex items-center justify-between">
-      <span className="text-subheading-2xs text-text-soft">CONFIGURE TRANSLATION</span>
+      <span className="text-subheading-2xs text-fg-muted">CONFIGURE TRANSLATION</span>
       <Button variant="secondary" mode="ghost" className="h-5 p-1" onClick={onDelete}>
-        <RiDeleteBin2Line className="size-3.5 text-neutral-400" />
+        <RiDeleteBin2Line className="size-3.5 text-fg-muted" />
       </Button>
     </div>
   </div>
@@ -92,14 +92,14 @@ const TranslationKeyInput = ({
       <FormControl>
         <div className="space-y-1">
           <div className="flex w-full items-center justify-between gap-1">
-            <label className="text-text-sub text-label-xs flex items-center gap-1">
+            <label className="text-fg-subtle text-label-xs flex items-center gap-1">
               Translation key
-              <span className="text-text-soft bg-neutral-alpha-50 text-label-2xs rounded px-1.5 py-0.5 font-medium">
+              <span className="text-fg-muted bg-neutral-alpha-50 text-label-2xs rounded px-1.5 py-0.5 font-medium">
                 {DEFAULT_LOCALE}
               </span>
               <Tooltip>
                 <TooltipTrigger className="relative cursor-pointer">
-                  <RiQuestionLine className="text-text-soft size-4" />
+                  <RiQuestionLine className="text-fg-muted size-4" />
                 </TooltipTrigger>
                 <TooltipContent side="top" className="max-w-xs">
                   <p className="text-label-xs">
@@ -121,7 +121,7 @@ const TranslationKeyInput = ({
           </div>
           <InputRoot size="2xs" hasError={hasError && !isLoading}>
             <InputWrapper>
-              <TranslateVariableIcon className="h-4 w-4 shrink-0 text-gray-500" />
+              <TranslateVariableIcon className="h-4 w-4 shrink-0 text-neutral-500" />
               <InputPure
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
@@ -179,11 +179,11 @@ const TranslationValueInput = ({
     <FormControl>
       <div className="space-y-1">
         <div className="flex items-center justify-between">
-          <label className="text-text-sub text-label-xs flex items-center gap-1">
+          <label className="text-fg-subtle text-label-xs flex items-center gap-1">
             Value
             <Tooltip>
               <TooltipTrigger className="relative cursor-pointer">
-                <RiQuestionLine className="text-text-soft size-4" />
+                <RiQuestionLine className="text-fg-muted size-4" />
               </TooltipTrigger>
               <TooltipContent side="top" className="max-w-xs">
                 <p className="text-label-xs">
@@ -194,8 +194,8 @@ const TranslationValueInput = ({
             </Tooltip>
           </label>
           {isSaving && (
-            <span className="text-text-soft text-label-2xs flex items-center gap-1">
-              <div className="h-2 w-2 animate-spin rounded-full border border-gray-300 border-t-gray-600" />
+            <span className="text-fg-muted text-label-2xs flex items-center gap-1">
+              <div className="h-2 w-2 animate-spin rounded-full border border-neutral-300 border-t-neutral-600" />
               Saving...
             </span>
           )}

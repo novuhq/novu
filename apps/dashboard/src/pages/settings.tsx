@@ -4,7 +4,7 @@ import { ROUTES } from '@/utils/routes';
 
 export function SettingsPage() {
   return (
-    <DashboardLayout headerStartItems={<h1 className="text-foreground-950">Settings</h1>}>
+    <DashboardLayout headerStartItems={<h1 className="text-fg-base">Settings</h1>}>
       <SettingsTabs
         rootRoute={ROUTES.SETTINGS}
         routes={{

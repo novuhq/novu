@@ -292,7 +292,7 @@ const SavingChangesDialog = ({
             <DialogTitle className="text-md font-medium transition-all duration-300">
               {isUpdatePatchPending ? 'Saving changes' : 'Changes saved!'}
             </DialogTitle>
-            <DialogDescription className="text-foreground-600 transition-all duration-300">
+            <DialogDescription className="text-fg-subtle transition-all duration-300">
               {isUpdatePatchPending ? 'Please wait while we save your changes' : 'Workflow has been saved successfully'}
             </DialogDescription>
           </div>

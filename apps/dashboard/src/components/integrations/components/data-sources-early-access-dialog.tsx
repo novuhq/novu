@@ -51,7 +51,7 @@ const DATA_SOURCES: DataSource[] = [
     icon: <SiPostgresql className="size-4 shrink-0 text-[#4169E1]" aria-hidden />,
   },
   { id: 'shopify', label: 'Shopify', icon: <SiShopify className="size-4 shrink-0 text-[#7AB55C]" aria-hidden /> },
-  { id: 'other', label: 'Other', icon: <RiMoreLine className="text-text-sub size-4 shrink-0" aria-hidden /> },
+  { id: 'other', label: 'Other', icon: <RiMoreLine className="text-fg-subtle size-4 shrink-0" aria-hidden /> },
 ];
 
 type FormErrors = { sources?: string; useCase?: string };
@@ -133,15 +133,15 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="border-stroke-soft max-w-[440px] gap-0 overflow-visible rounded-xl border p-0 shadow-xl"
+        className="border-base max-w-[440px] gap-0 overflow-visible rounded-xl border p-0 shadow-xl"
         hideCloseButton
       >
-        <div className="bg-bg-weak flex items-start gap-2 p-4">
+        <div className="bg-subtle flex items-start gap-2 p-4">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <DialogTitle className="text-text-strong text-[16px] font-medium leading-6 tracking-tight">
+            <DialogTitle className="text-fg-base text-[16px] font-medium leading-6 tracking-tight">
               Request early access
             </DialogTitle>
-            <DialogDescription className="text-text-soft text-label-xs leading-4">
+            <DialogDescription className="text-fg-muted text-label-xs leading-4">
               Tell us where your customer data lives and we&apos;ll reach out when data sources are enabled for your
               account.
             </DialogDescription>
@@ -154,9 +154,9 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div className="border-stroke-soft bg-background flex flex-col gap-5 border-y p-4">
+          <div className="border-base bg-base flex flex-col gap-5 border-y p-4">
             <div className="flex flex-col gap-1">
-              <span className="text-text-strong text-label-xs font-medium" id={sourcesLabelId}>
+              <span className="text-fg-base text-label-xs font-medium" id={sourcesLabelId}>
                 Which data sources do you want to connect?
               </span>
               <Popover open={isSourceMenuOpen} onOpenChange={setIsSourceMenuOpen} modal={false}>
@@ -164,22 +164,22 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
                   <button
                     type="button"
                     className={cn(
-                      'border-stroke-soft bg-bg-white shadow-xs flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border px-1 py-1 text-left ring-inset',
-                      formErrors.sources && 'border-destructive ring-error-base ring-1'
+                      'border-base bg-base shadow-xs flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border px-1 py-1 text-left ring-inset',
+                      formErrors.sources && 'border-error ring-error-base ring-1'
                     )}
                     aria-invalid={formErrors.sources ? true : undefined}
                     aria-labelledby={sourcesLabelId}
                   >
                     {selectedSources.length === 0 && (
-                      <span className="text-text-soft text-label-xs px-1 py-0.5">Select data sources</span>
+                      <span className="text-fg-muted text-label-xs px-1 py-0.5">Select data sources</span>
                     )}
                     {selectedSources.map((source) => (
                       <TagRoot
                         key={source.id}
                         variant="gray"
                         className={cn(
-                          'text-text-strong border-stroke-soft bg-bg-weak-50 h-auto min-h-5 gap-1 rounded border px-1 py-0.5',
-                          'hover:bg-bg-white-0 hover:ring-stroke-soft ring-0 hover:ring-1 hover:ring-inset'
+                          'text-fg-base border-base bg-bg-weak-50 h-auto min-h-5 gap-1 rounded border px-1 py-0.5',
+                          'hover:bg-bg-white-0 hover:ring-border-base ring-0 hover:ring-1 hover:ring-inset'
                         )}
                       >
                         <TagIcon
@@ -199,12 +199,12 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
                         />
                       </TagRoot>
                     ))}
-                    <CaretSortIcon className="text-text-soft ml-auto size-3 shrink-0 opacity-50" aria-hidden />
+                    <CaretSortIcon className="text-fg-muted ml-auto size-3 shrink-0 opacity-50" aria-hidden />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent
                   portal={false}
-                  className="border-stroke-soft z-60 w-(--radix-popover-trigger-width) p-1"
+                  className="border-base z-60 w-(--radix-popover-trigger-width) p-1"
                   align="start"
                   sideOffset={4}
                   collisionPadding={8}
@@ -218,13 +218,13 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
                           key={source.id}
                           type="button"
                           className={cn(
-                            'hover:bg-bg-weak text-label-xs flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left',
-                            isSelected && 'bg-bg-weak'
+                            'hover:bg-subtle text-label-xs flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left',
+                            isSelected && 'bg-subtle'
                           )}
                           onClick={() => toggleSource(source.id)}
                         >
                           <span className="flex size-4 shrink-0 items-center justify-center">{source.icon}</span>
-                          <span className="text-text-strong flex-1">{source.label}</span>
+                          <span className="text-fg-base flex-1">{source.label}</span>
                           {isSelected ? (
                             <RiCheckLine className="text-primary-base size-4 shrink-0" aria-hidden />
                           ) : (
@@ -244,7 +244,7 @@ export function DataSourcesEarlyAccessDialog({ open, onOpenChange }: DataSources
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor={useCaseFieldId} className="text-text-strong text-label-xs font-medium">
+              <label htmlFor={useCaseFieldId} className="text-fg-base text-label-xs font-medium">
                 What would you use it for?
               </label>
               <Textarea

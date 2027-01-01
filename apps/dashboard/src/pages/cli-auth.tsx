@@ -277,7 +277,7 @@ function CliAuthContent() {
           <CliAuthHeader callerDisplayName={callerDisplayName} />
 
           <div className="flex w-full flex-col items-center gap-3">
-            <h1 className="text-label-sm text-text-strong text-center font-medium tracking-[-0.084px]">
+            <h1 className="text-label-sm text-fg-base text-center font-medium tracking-[-0.084px]">
               {callerDisplayName} would like to access your
               <br />
               account and be able to:
@@ -286,12 +286,12 @@ function CliAuthContent() {
           </div>
 
           {reason ? (
-            <div className="text-text-sub flex w-full items-start gap-2 rounded-lg border border-dashed border-stroke-soft p-3 text-label-xs">
+            <div className="text-fg-subtle flex w-full items-start gap-2 rounded-lg border border-dashed border-base p-3 text-label-xs">
               <RiLockLine className="mt-0.5 size-4 shrink-0" />
               <span>{reason}</span>
             </div>
           ) : (
-            <div className="text-text-sub w-full rounded-lg border border-stroke-soft bg-neutral-alpha-50 p-3 text-label-xs">
+            <div className="text-fg-subtle w-full rounded-lg border border-base bg-neutral-alpha-50 p-3 text-label-xs">
               {isConnect
                 ? 'New here? Finish sign-up and create your organization first: you will return here to authorize the CLI. Keep your terminal open while you complete this step.'
                 : 'Keep your terminal open while you authorize. If you just signed up, create or select an organization first: you will return here afterward.'}
@@ -358,14 +358,14 @@ function CliAuthContent() {
           </AnimatePresence>
 
           {signedInEmail ? (
-            <p className="text-label-xs text-text-sub text-center">
-              <span className="text-[#99a0ae]">Signed in as </span>
+            <p className="text-label-xs text-fg-subtle text-center">
+              <span className="text-fg-muted">Signed in as </span>
               {signedInEmail}
-              <span className="mx-1 text-[#99a0ae]">·</span>
+              <span className="mx-1 text-fg-muted">·</span>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="text-text-strong hover:text-text-sub font-medium transition-colors"
+                className="text-fg-base hover:text-fg-subtle font-medium transition-colors"
               >
                 Sign out
               </button>
@@ -380,8 +380,8 @@ function CliAuthContent() {
 function CliAuthHeader({ callerDisplayName }: { callerDisplayName: string }) {
   return (
     <div className="flex items-center gap-2">
-      <RiCommandLine className="text-text-sub size-8" />
-      <span className="text-label-md text-text-strong font-medium">{callerDisplayName}</span>
+      <RiCommandLine className="text-fg-subtle size-8" />
+      <span className="text-label-md text-fg-base font-medium">{callerDisplayName}</span>
     </div>
   );
 }
@@ -449,7 +449,7 @@ function ScopeList({ caller }: { caller: CliCaller }) {
     <ul className="flex w-full flex-col px-3 py-2">
       {scopes.map((scope) => (
         <li key={scope.parts.map((part) => part.text).join('')} className="flex min-h-6 items-center gap-2">
-          <RiCheckLine className="size-3 shrink-0 text-[#99a0ae]" />
+          <RiCheckLine className="size-3 shrink-0 text-fg-muted" />
           <ScopeText parts={scope.parts} />
         </li>
       ))}
@@ -459,7 +459,7 @@ function ScopeList({ caller }: { caller: CliCaller }) {
 
 function ScopeText({ parts }: { parts: ScopePart[] }) {
   return (
-    <span className="text-label-xs text-text-sub font-medium">
+    <span className="text-label-xs text-fg-subtle font-medium">
       {parts.map((part) => (
         <ScopeTextPart key={part.text} part={part} />
       ))}
@@ -469,7 +469,7 @@ function ScopeText({ parts }: { parts: ScopePart[] }) {
 
 function ScopeTextPart({ part }: { part: ScopePart }) {
   if (part.bold) {
-    return <span className="font-semibold text-[#525866]">{part.text}</span>;
+    return <span className="font-semibold text-fg-subtle">{part.text}</span>;
   }
 
   return <>{part.text}</>;

@@ -20,7 +20,7 @@ export const buttonVariants = tv({
       // focus
       'focus:outline-hidden',
       // disabled
-      'disabled:pointer-events-none [&:disabled:not(.loading)]:bg-bg-weak [&:disabled:not(.loading)]:text-text-disabled [&:disabled:not(.loading)]:ring-transparent',
+      'disabled:pointer-events-none [&:disabled:not(.loading)]:bg-subtle [&:disabled:not(.loading)]:text-fg-disabled [&:disabled:not(.loading)]:ring-transparent',
     ],
     icon: [
       // base
@@ -76,7 +76,7 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-primary-base text-static-white',
+          'bg-primary-base text-fg-on-color',
           // hover
           'hover:bg-primary-darker',
           // focus
@@ -90,7 +90,7 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-bg-white text-primary-base ring-primary-base',
+          'bg-base text-primary-base ring-primary-base',
           // hover
           'hover:bg-primary-alpha-10 hover:ring-transparent',
           // focus
@@ -106,9 +106,9 @@ export const buttonVariants = tv({
           // base
           'bg-primary-alpha-10 text-primary-base ring-transparent',
           // hover
-          'hover:bg-bg-white hover:ring-primary-base',
+          'hover:bg-base hover:ring-primary-base',
           // focus
-          'focus-visible:bg-bg-white focus-visible:shadow-button-primary-focus focus-visible:ring-primary-base',
+          'focus-visible:bg-base focus-visible:shadow-button-primary-focus focus-visible:ring-primary-base',
         ],
       },
     },
@@ -122,7 +122,7 @@ export const buttonVariants = tv({
           // hover
           'hover:bg-primary-alpha-10',
           // focus
-          'focus-visible:bg-bg-white focus-visible:shadow-button-primary-focus focus-visible:ring-primary-base',
+          'focus-visible:bg-base focus-visible:shadow-button-primary-focus focus-visible:ring-primary-base',
         ],
       },
     },
@@ -132,13 +132,13 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-gradient-to-b from-primary/90 to-primary text-primary-foreground [clip-path:border-box] shadow-[inset_0_-4px_2px_-2px_hsl(var(--primary)),inset_0_0_0_1px_rgba(255,255,255,0.16),0_0_0_1px_hsl(var(--primary)),0px_1px_2px_0px_#0E121B3D] after:content-[""] after:absolute after:w-full after:h-full after:bg-gradient-to-b after:from-background/10 after:opacity-0  after:rounded-lg after:transition-opacity after:duration-300',
+          'bg-gradient-to-b from-primary/90 to-primary text-primary-foreground [clip-path:border-box] shadow-[inset_0_-4px_2px_-2px_hsl(var(--primary)),inset_0_0_0_1px_rgba(255,255,255,0.16),0_0_0_1px_hsl(var(--primary)),0px_1px_2px_0px_#18181b3D] after:content-[""] after:absolute after:w-full after:h-full after:bg-gradient-to-b after:from-bg-base/10 after:opacity-0  after:rounded-lg after:transition-opacity after:duration-300',
           // hover
           'hover:after:opacity-100',
           // focus
-          'focus-visible:bg-bg-white focus-visible:shadow-button-primary-focus focus-visible:ring-primary-base',
+          'focus-visible:bg-base focus-visible:shadow-button-primary-focus focus-visible:ring-primary-base',
           // disabled
-          'disabled:bg-bg-weak disabled:text-text-disabled disabled:shadow-none disabled:before:hidden disabled:after:hidden',
+          'disabled:bg-subtle disabled:text-fg-disabled disabled:shadow-none disabled:before:hidden disabled:after:hidden',
         ],
       },
     },
@@ -151,9 +151,9 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-bg-strong text-text-white',
+          'bg-neutral-950 text-fg-on-color',
           // hover
-          'hover:bg-bg-surface',
+          'hover:bg-neutral-800',
           // focus
           'focus-visible:shadow-button-important-focus',
         ],
@@ -165,11 +165,11 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-bg-white text-text-sub shadow-xs ring-stroke-soft',
+          'bg-base text-fg-subtle shadow-xs ring-border-base',
           // hover
-          'hover:bg-bg-weak hover:text-text-strong hover:shadow-none ',
+          'hover:bg-subtle hover:text-fg-base hover:shadow-none ',
           // focus
-          'focus-visible:text-text-strong focus-visible:shadow-button-important-focus focus-visible:ring-stroke-strong',
+          'focus-visible:text-fg-base focus-visible:shadow-button-important-focus focus-visible:ring-neutral-950',
         ],
       },
     },
@@ -179,11 +179,11 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-bg-weak text-text-sub ring-transparent',
+          'bg-subtle text-fg-subtle ring-transparent',
           // hover
-          'hover:bg-bg-white hover:text-text-strong hover:shadow-xs hover:ring-stroke-soft',
+          'hover:bg-base hover:text-fg-base hover:shadow-xs hover:ring-border-base',
           // focus
-          'focus-visible:bg-bg-white focus-visible:text-text-strong focus-visible:shadow-button-important-focus focus-visible:ring-stroke-strong',
+          'focus-visible:bg-base focus-visible:text-fg-base focus-visible:shadow-button-important-focus focus-visible:ring-neutral-950',
         ],
       },
     },
@@ -193,11 +193,11 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-transparent text-text-sub ring-transparent',
+          'bg-transparent text-fg-subtle ring-transparent',
           // hover
-          'hover:bg-bg-weak hover:text-text-strong',
+          'hover:bg-subtle hover:text-fg-base',
           // focus
-          'focus-visible:bg-bg-white focus-visible:text-text-strong focus-visible:shadow-button-important-focus focus-visible:ring-stroke-strong',
+          'focus-visible:bg-base focus-visible:text-fg-base focus-visible:shadow-button-important-focus focus-visible:ring-neutral-950',
         ],
       },
     },
@@ -207,11 +207,11 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-gradient-to-b from-neutral-alpha-900 to-neutral-900 text-neutral-foreground [clip-path:border-box] shadow-[inset_0_-4px_2px_-2px_hsl(var(--neutral-900)),inset_0_0_0_1px_rgba(255,255,255,0.16),0_0_0_1px_hsl(var(--neutral-900)),0px_1px_2px_0px_#0E121B3D] after:content-[""] after:absolute after:w-full after:h-full after:bg-gradient-to-b after:from-background/10 after:opacity-0  after:rounded-lg after:transition-opacity after:duration-300',
+          'bg-gradient-to-b from-neutral-alpha-900 to-neutral-900 text-neutral-foreground [clip-path:border-box] shadow-[inset_0_-4px_2px_-2px_hsl(var(--neutral-900)),inset_0_0_0_1px_rgba(255,255,255,0.16),0_0_0_1px_hsl(var(--neutral-900)),0px_1px_2px_0px_#18181b3D] after:content-[""] after:absolute after:w-full after:h-full after:bg-gradient-to-b after:from-bg-base/10 after:opacity-0  after:rounded-lg after:transition-opacity after:duration-300',
           // hover
           'hover:after:opacity-100',
           // focus
-          'focus-visible:bg-bg-white focus-visible:text-text-strong focus-visible:shadow-button-important-focus focus-visible:ring-stroke-strong',
+          'focus-visible:bg-base focus-visible:text-fg-base focus-visible:shadow-button-important-focus focus-visible:ring-neutral-950',
         ],
       },
     },
@@ -224,7 +224,7 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-error-base text-static-white',
+          'bg-error-base text-fg-on-color',
           // hover
           'hover:bg-red-700',
           // focus
@@ -238,7 +238,7 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-bg-white text-error-base ring-error-base',
+          'bg-base text-error-base ring-error-base',
           // hover
           'hover:bg-red-alpha-10 hover:ring-transparent',
           // focus
@@ -254,9 +254,9 @@ export const buttonVariants = tv({
           // base
           'bg-red-alpha-10 text-error-base ring-transparent',
           // hover
-          'hover:bg-bg-white hover:ring-error-base',
+          'hover:bg-base hover:ring-error-base',
           // focus
-          'focus-visible:bg-bg-white focus-visible:shadow-button-error-focus focus-visible:ring-error-base',
+          'focus-visible:bg-base focus-visible:shadow-button-error-focus focus-visible:ring-error-base',
         ],
       },
     },
@@ -270,7 +270,7 @@ export const buttonVariants = tv({
           // hover
           'hover:bg-red-alpha-10',
           // focus
-          'focus-visible:bg-bg-white focus-visible:shadow-button-error-focus focus-visible:ring-error-base',
+          'focus-visible:bg-base focus-visible:shadow-button-error-focus focus-visible:ring-error-base',
         ],
       },
     },
@@ -280,11 +280,11 @@ export const buttonVariants = tv({
       class: {
         root: [
           // base
-          'bg-error-base text-static-white',
+          'bg-error-base text-fg-on-color',
           // hover
           'hover:bg-red-700',
           // focus
-          'focus-visible:bg-bg-white focus-visible:shadow-button-error-focus focus-visible:ring-error-base',
+          'focus-visible:bg-base focus-visible:shadow-button-error-focus focus-visible:ring-error-base',
         ],
       },
     },

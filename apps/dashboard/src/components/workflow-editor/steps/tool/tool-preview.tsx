@@ -72,7 +72,7 @@ export const ToolPreviewMini = ({ isPreviewPending, previewData }: ToolPreviewPr
   const body = extractToolPreview(previewData)?.body ?? '';
 
   return (
-    <div className="relative w-full overflow-hidden rounded-xl border border-dashed border-[#E1E4EA] p-3">
+    <div className="relative w-full overflow-hidden rounded-xl border border-dashed border-base p-3">
       <div className="flex flex-col gap-3">
         <div className="flex w-full items-start gap-2">
           <div className="flex size-6 items-center justify-center rounded-[5px] bg-warning/10 text-warning">
@@ -80,8 +80,8 @@ export const ToolPreviewMini = ({ isPreviewPending, previewData }: ToolPreviewPr
           </div>
           <div className="flex w-full flex-col gap-1">
             <div className="flex items-center gap-1">
-              <span className="text-foreground-950 text-xs font-bold">Tool</span>
-              <span className="text-label-2xs text-foreground-600 bg-neutral-alpha-100 flex h-4 items-center rounded-sm px-1 opacity-70">
+              <span className="text-fg-base text-xs font-bold">Tool</span>
+              <span className="text-label-2xs text-fg-subtle bg-neutral-alpha-100 flex h-4 items-center rounded-sm px-1 opacity-70">
                 TOOL
               </span>
             </div>
@@ -90,7 +90,7 @@ export const ToolPreviewMini = ({ isPreviewPending, previewData }: ToolPreviewPr
             ) : (
               <span
                 className={`line-clamp-3 min-h-4 whitespace-pre-wrap text-xs font-normal ${
-                  body ? 'text-foreground-950' : 'text-foreground-400 italic'
+                  body ? 'text-fg-base' : 'text-fg-muted italic'
                 }`}
                 title={body || EMPTY_BODY_PLACEHOLDER}
               >
@@ -100,7 +100,7 @@ export const ToolPreviewMini = ({ isPreviewPending, previewData }: ToolPreviewPr
           </div>
         </div>
       </div>
-      <div className="to-background absolute inset-x-0 bottom-0 z-0 h-16 rounded-b-xl bg-linear-to-b from-transparent to-80%" />
+      <div className="to-bg-base absolute inset-x-0 bottom-0 z-0 h-16 rounded-b-xl bg-linear-to-b from-transparent to-80%" />
     </div>
   );
 };
@@ -135,7 +135,7 @@ export const ToolPreview = ({ isPreviewPending, previewData }: ToolPreviewProps)
   const renderDefaultPanel = () => {
     if (!body) {
       return (
-        <div className="text-foreground-400 flex min-h-16 items-center justify-center rounded-md border border-dashed border-neutral-100 p-2 text-xs italic">
+        <div className="text-fg-muted flex min-h-16 items-center justify-center rounded-md border border-dashed border-neutral-100 p-2 text-xs italic">
           {EMPTY_BODY_PLACEHOLDER}
         </div>
       );
@@ -153,11 +153,9 @@ export const ToolPreview = ({ isPreviewPending, previewData }: ToolPreviewProps)
       case 'default':
         return (
           <>
-            <span className="text-foreground-600 text-label-2xs font-medium uppercase tracking-wide">
-              Default content
-            </span>
+            <span className="text-fg-subtle text-label-2xs font-medium uppercase tracking-wide">Default content</span>
             {renderDefaultPanel()}
-            <div className="text-foreground-400 text-label-2xs min-h-4 shrink-0">{getDefaultHintText()}</div>
+            <div className="text-fg-muted text-label-2xs min-h-4 shrink-0">{getDefaultHintText()}</div>
           </>
         );
       case 'webhook-provider': {
@@ -214,12 +212,12 @@ export const ToolPreview = ({ isPreviewPending, previewData }: ToolPreviewProps)
 
       <div className="relative flex min-h-0 flex-1 flex-col gap-3 p-3">
         {previewMode.kind === 'default' ? (
-          <div className="flex h-full min-h-0 w-full flex-col gap-3 rounded-xl border border-dashed border-[#E1E4EA] p-3">
+          <div className="flex h-full min-h-0 w-full flex-col gap-3 rounded-xl border border-dashed border-base p-3">
             <div className="flex h-7 shrink-0 items-center gap-2">
               <div className="flex size-6 items-center justify-center rounded-[5px] bg-warning/10 text-warning">
                 <ToolFill className="size-3.5" />
               </div>
-              <span className="text-foreground-950 text-xs font-bold">Tool preview</span>
+              <span className="text-fg-base text-xs font-bold">Tool preview</span>
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col gap-1.5">{renderPreview()}</div>

@@ -60,7 +60,7 @@ const baseTheme = (options: { multiline?: boolean }) =>
     'div.cm-gutters': {
       backgroundColor: 'transparent',
       borderRight: 'none',
-      color: 'hsl(var(--foreground-400))',
+      color: 'hsl(var(--fg-muted))',
     },
     '.cm-placeholder': {
       fontWeight: 'normal',
@@ -125,8 +125,8 @@ const baseTheme = (options: { multiline?: boolean }) =>
       overflow: 'visible',
       borderRadius: 'var(--radius)',
       border: '1px solid var(--neutral-100)',
-      backgroundColor: 'hsl(var(--background))',
-      boxShadow: '0px 1px 3px 0px rgba(16, 24, 40, 0.10), 0px 1px 2px 0px rgba(16, 24, 40, 0.06)',
+      backgroundColor: 'hsl(var(--bg-base))',
+      boxShadow: '0px 1px 3px 0px rgba(24, 24, 27, 0.10), 0px 1px 2px 0px rgba(24, 24, 27, 0.06)',
       maxWidth: '250px',
       minWidth: '250px',
       '&:before': {
@@ -175,7 +175,7 @@ const baseTheme = (options: { multiline?: boolean }) =>
       fontWeight: '500',
       lineHeight: '16px',
       minHeight: '24px',
-      color: 'var(--foreground-950)',
+      color: 'var(--fg-base)',
       borderRadius: 'calc(var(--radius) - 2px)',
       width: '100%',
       maxWidth: '100%',
@@ -199,10 +199,10 @@ const baseTheme = (options: { multiline?: boolean }) =>
     '.cm-tooltip .cm-completionInfo': {
       marginInline: '0.375rem',
       borderRadius: '0.5rem',
-      boxShadow: '0px 1px 3px 0px rgba(16, 24, 40, 0.10), 0px 1px 2px 0px rgba(16, 24, 40, 0.06)',
+      boxShadow: '0px 1px 3px 0px rgba(24, 24, 27, 0.10), 0px 1px 2px 0px rgba(24, 24, 27, 0.06)',
       borderColor: 'transparent',
       padding: '0px !important',
-      backgroundColor: 'hsl(var(--bg-weak))',
+      backgroundColor: 'hsl(var(--bg-subtle))',
     },
     '.cm-tooltip-autocomplete.cm-tooltip > ul > li:hover': {
       backgroundColor: 'hsl(var(--neutral-100))',
@@ -212,7 +212,7 @@ const baseTheme = (options: { multiline?: boolean }) =>
       fontWeight: '500',
       '&::before': {
         content: "'create: '",
-        color: 'hsl(var(--foreground-400))',
+        color: 'hsl(var(--fg-muted))',
         marginRight: '0.33em',
       },
     },
@@ -248,7 +248,7 @@ const baseTheme = (options: { multiline?: boolean }) =>
       fontWeight: '500',
       '&::before': {
         content: "'create: '",
-        color: 'hsl(var(--foreground-400))',
+        color: 'hsl(var(--fg-muted))',
         marginRight: '0.33em',
       },
     },
@@ -276,7 +276,7 @@ const baseTheme = (options: { multiline?: boolean }) =>
         fontFamily: 'JetBrains Mono, monospace',
         fontSize: '14px',
         fontWeight: '500',
-        color: 'hsl(var(--foreground-950))',
+        color: 'hsl(var(--fg-base))',
       },
     },
   });

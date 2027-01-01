@@ -137,7 +137,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
         </SidebarHeader>
 
         <SidebarContent size="md">
-          <p className="text-text-soft text-label-xs leading-4">
+          <p className="text-fg-muted text-label-xs leading-4">
             Send this workflow&apos;s notifications through an agent&apos;s connected channels. Replies route back to
             that agent automatically.
           </p>
@@ -145,10 +145,10 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
 
         <SidebarContent size="md" className={cn('gap-1.5', hasNoAgents && 'opacity-40')}>
           <div className="flex w-full items-center gap-px">
-            <span className="text-text-sub text-label-xs font-medium">Agent</span>
+            <span className="text-fg-subtle text-label-xs font-medium">Agent</span>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button type="button" className="text-text-soft inline-flex size-4 items-center justify-center">
+                <button type="button" className="text-fg-muted inline-flex size-4 items-center justify-center">
                   <RiInformationLine className="size-3.5" />
                   <span className="sr-only">About agent assignment</span>
                 </button>
@@ -160,7 +160,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
             {canReadAgents && currentEnvironment?.slug && !hasNoAgents ? (
               <Link
                 to={buildRoute(agentRoutes.list, { environmentSlug: currentEnvironment.slug })}
-                className="text-text-strong text-label-xs ml-auto font-medium"
+                className="text-fg-base text-label-xs ml-auto font-medium"
               >
                 Manage agents
               </Link>
@@ -173,20 +173,20 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
             empty={hasNoAgents}
           />
           {!canReadAgents ? (
-            <p className="text-text-soft text-label-2xs leading-4">
+            <p className="text-fg-muted text-label-2xs leading-4">
               You don&apos;t have permission to view agents. The saved assignment is preserved but cannot be changed.
             </p>
           ) : null}
         </SidebarContent>
 
         {hasNoAgents ? (
-          <div className="border-stroke-weak border-t">
+          <div className="border-neutral-100 border-t">
             <WorkflowAgentAssignmentEmptyState />
           </div>
         ) : (
           <>
-            <div className="bg-bg-weak border-stroke-weak flex items-center border-t px-3 py-0.5">
-              <p className="text-text-soft flex-1 text-[10px] font-normal leading-3.5 tracking-wide uppercase">
+            <div className="bg-subtle border-neutral-100 flex items-center border-t px-3 py-0.5">
+              <p className="text-fg-muted flex-1 text-[10px] font-normal leading-3.5 tracking-wide uppercase">
                 Connected channels
               </p>
             </div>
@@ -198,7 +198,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
                   agentIdentifier: encodeURIComponent(agentIdentifier),
                   agentTab: 'integrations',
                 })}
-                className="text-text-strong mx-3 mb-2 flex w-fit items-center gap-1 text-label-xs font-medium"
+                className="text-fg-base mx-3 mb-2 flex w-fit items-center gap-1 text-label-xs font-medium"
               >
                 Manage Integrations
                 <RiArrowRightSLine className="size-4" />
@@ -215,9 +215,9 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
             ) : null}
 
             <div className="mt-auto px-3 pb-4 pt-2">
-              <div className="bg-bg-weak border-stroke-weak flex gap-3 overflow-hidden rounded-lg border px-3 py-2.5">
-                <div className="bg-faded-base w-1 shrink-0 self-stretch rounded-full" />
-                <p className="text-text-sub text-paragraph-xs min-w-0 flex-1 leading-4">
+              <div className="bg-subtle border-neutral-100 flex gap-3 overflow-hidden rounded-lg border px-3 py-2.5">
+                <div className="bg-neutral-500 w-1 shrink-0 self-stretch rounded-full" />
+                <p className="text-fg-subtle text-paragraph-xs min-w-0 flex-1 leading-4">
                   <span className="font-medium">Note:</span> Need a different agent per notification? Set{' '}
                   <span className="font-code text-[12px] font-medium tracking-tight">agent.identifier</span> at the time
                   of trigger instead.{' '}
@@ -225,7 +225,7 @@ export function WorkflowAgentAssignmentForm({ workflow, update, isReadOnly }: Wo
                     href={AGENT_TRIGGER_DOCS_URL}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-text-sub inline-flex items-center gap-0.5 font-medium hover:underline"
+                    className="text-fg-subtle inline-flex items-center gap-0.5 font-medium hover:underline"
                   >
                     Read docs
                     <RiExternalLinkLine className="size-3" />

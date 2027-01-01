@@ -99,7 +99,7 @@ export const ActivityHeader = ({
       size="2xs"
       onClick={() => handleResend()}
       // Disabled, it only fades and keeps its colours; while loading it keeps the loader's look
-      className="h-[20px] [&:disabled:not(.loading)]:text-text-sub [&:disabled:not(.loading)]:opacity-45"
+      className="h-[20px] [&:disabled:not(.loading)]:text-fg-subtle [&:disabled:not(.loading)]:opacity-45"
       isLoading={isPending}
       disabled={isResendFiltered}
       type="button"
@@ -112,14 +112,11 @@ export const ActivityHeader = ({
   return (
     <motion.header
       {...fadeIn}
-      className={cn(
-        'bg-bg-weak border-stroke-soft flex items-center justify-between gap-1.5 border-b px-2 py-1.5',
-        className
-      )}
+      className={cn('bg-subtle border-base flex items-center justify-between gap-1.5 border-b px-2 py-1.5', className)}
     >
       <div className="flex items-center gap-1.5">
         <RiRouteFill className="h-3 w-3" />
-        <span className="text-foreground-950 text-sm font-medium">Workflow run</span>
+        <span className="text-fg-base text-sm font-medium">Workflow run</span>
       </div>
 
       <div className="flex items-center gap-1.5">

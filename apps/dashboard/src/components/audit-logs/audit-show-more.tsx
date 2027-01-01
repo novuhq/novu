@@ -45,13 +45,13 @@ export function MoreItems({
         }}
         aria-expanded={isOpen}
         aria-controls={regionId}
-        className="border-stroke-soft text-text-sub hover:text-text-strong text-label-xs hover:bg-bg-weak flex w-full items-center justify-center gap-1 border-t px-3.5 py-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none"
+        className="border-base text-fg-subtle hover:text-fg-base text-label-xs hover:bg-subtle flex w-full items-center justify-center gap-1 border-t px-3.5 py-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none"
       >
         <span>{isOpen ? 'Show less' : label}</span>
         <RiArrowDownSLine
           aria-hidden
           className={cn(
-            'text-text-soft size-4 transition-transform duration-200 ease-out motion-reduce:transition-none',
+            'text-fg-muted size-4 transition-transform duration-200 ease-out motion-reduce:transition-none',
             isOpen && 'rotate-180'
           )}
         />

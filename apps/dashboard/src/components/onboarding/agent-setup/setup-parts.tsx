@@ -101,7 +101,7 @@ export function MethodSwitch({ method, onChange }: { method: SetupMethod; onChan
 
 function StepDone() {
   return (
-    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#f4f5f6] shadow-[0_0_0_1px_white,0_0_0_2px_#e1e4ea]">
+    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-100 shadow-[0_0_0_1px_white,0_0_0_2px_#e4e4e7]">
       <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full border border-[#5ec269] bg-[#77db89] shadow-[inset_0_-3px_0_0_#64ce6e]">
         <img src={`${ASSETS}/check-step.svg`} alt="" className="h-[6.6px] w-1.5" />
       </span>
@@ -113,8 +113,8 @@ function StepNumber({ children, isActive }: { children: ReactNode; isActive: boo
   return (
     <span
       className={cn(
-        'flex shrink-0 flex-col items-center overflow-hidden rounded-full bg-[#f4f5f6] p-0.5 shadow-[0_0_0_1px_white,0_0_0_2px_#e1e4ea]',
-        isActive ? 'text-[#0e121b]' : 'text-[#99a0ae]'
+        'flex shrink-0 flex-col items-center overflow-hidden rounded-full bg-neutral-100 p-0.5 shadow-[0_0_0_1px_white,0_0_0_2px_#e4e4e7]',
+        isActive ? 'text-fg-base' : 'text-fg-muted'
       )}
     >
       <span className="w-4 text-center text-xs font-medium leading-4">{children}</span>
@@ -168,13 +168,13 @@ export function Step({
           <h2
             className={cn(
               'text-sm font-medium leading-5 tracking-[-0.006em]',
-              isDone ? 'text-[#2f3037]' : isActive ? 'text-[#18181b]' : 'text-[#52525b]'
+              isDone ? 'text-fg-base' : isActive ? 'text-[#18181b]' : 'text-[#52525b]'
             )}
           >
             {title}
           </h2>
           {description ? (
-            <div className="grid text-[13px] leading-5 text-[#99a0ae]">
+            <div className="grid text-[13px] leading-5 text-fg-muted">
               <p className="col-start-1 row-start-1">{description}</p>
               {reservedDescription ? (
                 <p aria-hidden className="invisible col-start-1 row-start-1">
@@ -192,15 +192,15 @@ export function Step({
 
 export function SkipSetup({ onSkip }: { onSkip: () => void }) {
   return (
-    <div className="flex items-center gap-3 self-start overflow-hidden rounded-lg border border-[#f2f5f8] bg-[#fbfbfb] py-1.5 pl-2 pr-1.5">
-      <span aria-hidden className="h-[22px] w-1 rounded-full bg-[#717784]" />
+    <div className="flex items-center gap-3 self-start overflow-hidden rounded-lg border border-neutral-100 bg-subtle py-1.5 pl-2 pr-1.5">
+      <span aria-hidden className="h-[22px] w-1 rounded-full bg-neutral-500" />
       <div className="flex items-center gap-6">
-        <span className="whitespace-nowrap text-xs font-medium leading-4 text-[#0e121b]">Not the right time?</span>
+        <span className="whitespace-nowrap text-xs font-medium leading-4 text-fg-base">Not the right time?</span>
         <button
           type="button"
           onClick={onSkip}
           className={cn(
-            'flex items-center rounded p-1 text-[#525866] transition-colors hover:text-[#0e121b]',
+            'flex items-center rounded p-1 text-fg-subtle transition-colors hover:text-fg-base',
             FOCUS_RING
           )}
         >
@@ -243,10 +243,10 @@ export function SetupPage({
           <header className="flex flex-col gap-2">
             <StatusLine status={status} />
             <div className="flex flex-col gap-1.5">
-              <h1 className="text-2xl font-medium leading-8 tracking-[-0.02em] text-[#232529]">
+              <h1 className="text-2xl font-medium leading-8 tracking-[-0.02em] text-fg-base">
                 Add notifications to your app
               </h1>
-              <p className="text-[13px] leading-5 text-[#99a0ae]">{subtitle}</p>
+              <p className="text-[13px] leading-5 text-fg-muted">{subtitle}</p>
             </div>
           </header>
           {children}

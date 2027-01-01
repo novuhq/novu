@@ -40,8 +40,8 @@ export function NavigationGroup({ children, label }: NavigationGroupProps) {
   return (
     <Collapsible open={isOpen} onOpenChange={handleOpenChange} className="flex flex-col last:mt-auto">
       <CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-1 px-2 py-1 focus-visible:outline-hidden">
-        <span className="text-text-soft text-sm font-medium">{label}</span>
-        <RiArrowRightSLine className="text-text-soft size-3.5 transition-transform duration-200 ease-out group-data-[state=open]:rotate-90" />
+        <span className="text-fg-muted text-sm font-medium">{label}</span>
+        <RiArrowRightSLine className="text-fg-muted size-3.5 transition-transform duration-200 ease-out group-data-[state=open]:rotate-90" />
       </CollapsibleTrigger>
       <CollapsibleContent className="group/content overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
         <div className="flex flex-col transition-opacity duration-200 ease-out group-data-[state=closed]/content:opacity-0">

@@ -34,7 +34,7 @@ export function ColorPicker({ value, onChange, className, pureInput = true }: Co
         <>
           <InputPure
             type="text"
-            className="text-foreground-600 h-5 w-[60px] py-1 text-xs"
+            className="text-fg-subtle h-5 w-[60px] py-1 text-xs"
             value={value}
             onChange={(e) => onChange(e.target.value)}
           />
@@ -44,7 +44,7 @@ export function ColorPicker({ value, onChange, className, pureInput = true }: Co
         <Input
           size="sm"
           type="text"
-          className="text-foreground-600 w-[60px] py-1 text-xs"
+          className="text-fg-subtle w-[60px] py-1 text-xs"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           trailingNode={colorPickerPopover}

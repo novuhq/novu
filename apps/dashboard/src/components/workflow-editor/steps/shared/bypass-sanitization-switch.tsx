@@ -33,7 +33,7 @@ export const BypassSanitizationSwitch = () => {
           </FormItem>
         )}
       />
-      <FormLabel className="text-foreground-600 text-xs">Disable content sanitization</FormLabel>
+      <FormLabel className="text-fg-subtle text-xs">Disable content sanitization</FormLabel>
       <HelpTooltipIndicator
         size="4"
         text={

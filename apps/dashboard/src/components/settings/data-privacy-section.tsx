@@ -64,8 +64,8 @@ function WhereValuesAreFiltered() {
         <li>HTTP responses and digests</li>
         <li>Agent tool data</li>
       </ul>
-      <div className="border-stroke-soft flex flex-col gap-0.5 border-t pt-2">
-        <span className="text-text-strong leading-4">Not covered</span>
+      <div className="border-base flex flex-col gap-0.5 border-t pt-2">
+        <span className="text-fg-base leading-4">Not covered</span>
         <ul className="flex flex-col gap-0.5">
           <li>Subscriber details. Use Hide.</li>
           <li>Delivered messages</li>
@@ -80,7 +80,7 @@ function WhereValuesAreFiltered() {
 function InfoItem({ title, children }: { title: string; children: ReactNode }) {
   return (
     <span className="flex flex-col">
-      <span className="text-text-strong leading-4">{title}</span>
+      <span className="text-fg-base leading-4">{title}</span>
       {children}
     </span>
   );
@@ -130,12 +130,12 @@ function SettingRow({
     <div className={cn('flex items-start gap-4 px-4 py-3.5', className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-1">
-          <label htmlFor={switchId} className="text-label-sm text-text-strong">
+          <label htmlFor={switchId} className="text-label-sm text-fg-base">
             {title}
           </label>
           {info}
         </span>
-        <span className="text-paragraph-xs text-text-sub leading-[1.4]">{description}</span>
+        <span className="text-paragraph-xs text-fg-subtle leading-[1.4]">{description}</span>
       </div>
       <div className="flex h-5 shrink-0 items-center">
         <OwnersAndAdminsOnly>
@@ -183,8 +183,8 @@ function HideOptionRow({
         />
       </OwnersAndAdminsOnly>
       <label htmlFor={checkboxId} className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cn(DATA_PRIVACY_LABEL_13, 'text-text-strong')}>{title}</span>
-        <span className="text-paragraph-xs text-text-sub leading-[1.6]">{description}</span>
+        <span className={cn(DATA_PRIVACY_LABEL_13, 'text-fg-base')}>{title}</span>
+        <span className="text-paragraph-xs text-fg-subtle leading-[1.6]">{description}</span>
       </label>
       {children}
     </div>
@@ -225,11 +225,11 @@ function HideOptions({
               aria-label="Payload fields to hide"
               className={cn(
                 DATA_PRIVACY_LABEL_13,
-                'rounded-6 bg-bg-weak text-text-strong group w-[180px] shrink-0 border-transparent shadow-[0_1px_2px_#0000001f,0_0_0_1px_#00000014]',
-                'disabled:border-stroke-soft disabled:text-text-soft disabled:opacity-100 disabled:shadow-none'
+                'rounded-6 bg-subtle text-fg-base group w-[180px] shrink-0 border-transparent shadow-[0_1px_2px_#0000001f,0_0_0_1px_#00000014]',
+                'disabled:border-base disabled:text-fg-muted disabled:opacity-100 disabled:shadow-none'
               )}
               rightIcon={
-                <RiExpandUpDownLine className="text-icon-sub group-disabled:text-icon-disabled size-[15px] shrink-0" />
+                <RiExpandUpDownLine className="text-fg-subtle group-disabled:text-fg-disabled size-[15px] shrink-0" />
               }
             >
               <SelectValue>{PAYLOAD_FIELDS_OPTIONS[payloadFields].label}</SelectValue>
@@ -237,18 +237,18 @@ function HideOptions({
           </OwnersAndAdminsOnly>
           <SelectContent
             align="end"
-            className="rounded-10 border-stroke-soft bg-bg-white shadow-[0_1px_2px_#0d121a0a,0_12px_28px_#0d121a1a]"
+            className="rounded-10 border-base bg-base shadow-[0_1px_2px_#0d121a0a,0_12px_28px_#0d121a1a]"
           >
             {(Object.keys(PAYLOAD_FIELDS_OPTIONS) as PayloadFields[]).map((value) => (
               <SelectItem
                 key={value}
                 value={value}
                 textValue={PAYLOAD_FIELDS_OPTIONS[value].label}
-                className="rounded-6 hover:bg-bg-weak focus:bg-bg-weak data-[state=checked]:bg-bg-weak px-2.5 py-2 [&>span:first-child]:hidden"
+                className="rounded-6 hover:bg-subtle focus:bg-subtle data-[state=checked]:bg-subtle px-2.5 py-2 [&>span:first-child]:hidden"
               >
                 <span className="flex flex-col gap-0.5">
-                  <span className="text-label-xs text-text-strong">{PAYLOAD_FIELDS_OPTIONS[value].label}</span>
-                  <span className="text-paragraph-xs text-text-sub">{PAYLOAD_FIELDS_OPTIONS[value].description}</span>
+                  <span className="text-label-xs text-fg-base">{PAYLOAD_FIELDS_OPTIONS[value].label}</span>
+                  <span className="text-paragraph-xs text-fg-subtle">{PAYLOAD_FIELDS_OPTIONS[value].description}</span>
                 </span>
               </SelectItem>
             ))}
@@ -323,7 +323,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
 
   return (
     <>
-      <div className={cn('bg-bg-white flex flex-col rounded-md', COPILOT_RAISED_SURFACE_SHADOW)}>
+      <div className={cn('bg-base flex flex-col rounded-md', COPILOT_RAISED_SURFACE_SHADOW)}>
         <div className="pb-1.5">
           <SettingRow
             switchId={HIDE_SWITCH_ID}
@@ -350,7 +350,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
             )}
           </AnimatePresence>
         </div>
-        <div className="border-stroke-weak border-t">
+        <div className="border-neutral-100 border-t">
           <SettingRow
             switchId={FILTER_SWITCH_ID}
             title="Filter sensitive fields"
@@ -379,7 +379,7 @@ function DataPrivacySettingsForm({ saved }: { saved: DataPrivacySettings }) {
             variant="secondary"
             mode="outline"
             size="2xs"
-            className={cn(DATA_PRIVACY_LABEL_13, 'rounded-6 text-text-strong')}
+            className={cn(DATA_PRIVACY_LABEL_13, 'rounded-6 text-fg-base')}
             disabled={!isDirty || updateSettings.isPending}
             onClick={() => setDraft(null)}
           >
@@ -459,9 +459,9 @@ export function DataPrivacySection() {
 
   return (
     <div id={DATA_PRIVACY_SETTINGS_ANCHOR} ref={sectionRef} className="scroll-mt-4">
-      <div className="border-stroke-white bg-bg-weak flex flex-col gap-0.5 rounded-[10px] border p-1">
+      <div className="border-neutral-0 bg-subtle flex flex-col gap-0.5 rounded-[10px] border p-1">
         <div className="flex items-center gap-2 px-1 py-1">
-          <span className="font-code text-code-xs text-text-sub uppercase">Data privacy</span>
+          <span className="font-code text-code-xs text-fg-subtle uppercase">Data privacy</span>
           <Badge color="purple" variant="lighter" size="md" className="rounded-md pr-1.5">
             <BadgeIcon as={RiTerminalFill} />
             Production
@@ -470,7 +470,7 @@ export function DataPrivacySection() {
             <LinkButtonRoot asChild variant="black" size="sm" className="text-label-xs ml-auto gap-0.5">
               <a href={DATA_PRIVACY_DOCS_URL} target="_blank" rel="noopener noreferrer">
                 Learn more
-                <RiArrowRightUpLine className="text-icon-sub size-3 shrink-0 opacity-75" />
+                <RiArrowRightUpLine className="text-fg-subtle size-3 shrink-0 opacity-75" />
               </a>
             </LinkButtonRoot>
           )}

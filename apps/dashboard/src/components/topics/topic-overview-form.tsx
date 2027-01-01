@@ -167,7 +167,7 @@ export function TopicOverviewForm({ topic, readOnly = false }: TopicOverviewForm
                   <span className="ml-auto">
                     <Link
                       to="https://docs.novu.co/platform/concepts/topics"
-                      className="text-xs font-medium text-neutral-600 hover:underline"
+                      className="text-xs font-medium text-fg-subtle hover:underline"
                       target="_blank"
                     >
                       How it works?
@@ -209,7 +209,7 @@ export function TopicOverviewForm({ topic, readOnly = false }: TopicOverviewForm
             <div className="flex flex-col gap-1">
               {topic.updatedAt && (
                 <div className="flex justify-between px-5 pt-2">
-                  <span className="text-2xs text-neutral-400">
+                  <span className="text-2xs text-fg-muted">
                     <TimeDisplayHoverCard date={topic.updatedAt}>
                       Updated at {formatDateSimple(topic.updatedAt)}
                     </TimeDisplayHoverCard>

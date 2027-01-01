@@ -46,8 +46,8 @@ export function TestWorkflowContent({
     <div className="flex flex-1 flex-col min-h-0">
       <div className="border-b border-neutral-200 px-3 py-4">
         <div className="flex flex-col gap-1">
-          <h2 className="text-label-lg text-text-strong">Test workflow</h2>
-          <p className="text-paragraph-xs text-text-soft">
+          <h2 className="text-label-lg text-fg-base">Test workflow</h2>
+          <p className="text-paragraph-xs text-fg-muted">
             Time to test the workflow you just built.{' '}
             <a
               href="https://docs.novu.co/platform/concepts/trigger"
@@ -61,7 +61,7 @@ export function TestWorkflowContent({
         </div>
       </div>
 
-      <div className="bg-bg-weak flex-1 min-h-0 overflow-auto">
+      <div className="bg-subtle flex-1 min-h-0 overflow-auto">
         <Accordion type="multiple" value={accordionValue} onValueChange={setAccordionValue}>
           <PreviewPayloadSection
             errors={{ payload: null, subscriber: null, actor: null, steps: null, context: null, env: null }}

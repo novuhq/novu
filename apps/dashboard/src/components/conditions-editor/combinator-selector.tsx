@@ -14,7 +14,7 @@ export const CombinatorSelector = ({ disabled, value, options, handleOnChange, c
       disabled={disabled}
       value={toSafeValue(value)}
     >
-      <SelectTrigger size="2xs" className={cn('w-18 hover:bg-bg-weak hover:text-text-strong text-label-xs gap-1')}>
+      <SelectTrigger size="2xs" className={cn('w-18 hover:bg-subtle hover:text-fg-base text-label-xs gap-1')}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent className={cn('min-w-18 text-label-xs gap-1')}>{toSelectOptions(options)}</SelectContent>

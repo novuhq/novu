@@ -9,7 +9,7 @@ const META_ACCESS_TOKENS_DOCS_URL =
 
 function DocsLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="text-text-sub underline">
+    <a href={href} target="_blank" rel="noopener noreferrer" className="text-fg-subtle underline">
       {children}
     </a>
   );
@@ -30,8 +30,8 @@ export function WhatsAppManualSetup({ credentialFields }: WhatsAppManualSetupPro
         title="Create a Meta app"
         description={
           <span>
-            Click <strong className="text-text-sub">Create App</strong> and select the{' '}
-            <strong className="text-text-sub">Connect with customers through WhatsApp</strong> use case. See{' '}
+            Click <strong className="text-fg-subtle">Create App</strong> and select the{' '}
+            <strong className="text-fg-subtle">Connect with customers through WhatsApp</strong> use case. See{' '}
             <DocsLink href={META_GET_STARTED_DOCS_URL}>Meta&apos;s get started guide</DocsLink>.
           </span>
         }
@@ -44,9 +44,9 @@ export function WhatsAppManualSetup({ credentialFields }: WhatsAppManualSetupPro
         description={
           <span>
             These live in your app on the Meta App Dashboard, not in Meta Business Suite. Open the app, go to{' '}
-            <strong className="text-text-sub">Use cases &gt; Customize &gt; API Setup</strong> and copy the access
+            <strong className="text-fg-subtle">Use cases &gt; Customize &gt; API Setup</strong> and copy the access
             token, Phone Number ID and WhatsApp Business Account ID. The App Secret is under{' '}
-            <strong className="text-text-sub">App settings &gt; Basic</strong>.
+            <strong className="text-fg-subtle">App settings &gt; Basic</strong>.
           </span>
         }
         extraContent={credentialFields}

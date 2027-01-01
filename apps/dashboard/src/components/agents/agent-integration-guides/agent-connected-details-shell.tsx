@@ -31,13 +31,13 @@ function FieldLabel({
   info?: string;
 }) {
   return (
-    <label htmlFor={htmlFor} className="text-text-sub text-label-xs flex items-center gap-1 font-medium leading-5">
+    <label htmlFor={htmlFor} className="text-fg-subtle text-label-xs flex items-center gap-1 font-medium leading-5">
       <span>{label}</span>
       {required ? <span className="text-error-base">*</span> : null}
       {info ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="text-text-soft inline-flex cursor-help items-center">
+            <span className="text-fg-muted inline-flex cursor-help items-center">
               <RiInformationLine className="size-3.5" aria-hidden />
             </span>
           </TooltipTrigger>
@@ -101,12 +101,12 @@ export function FieldSkeleton() {
 
 export function DetailSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-[10px] bg-bg-weak flex flex-col p-1">
+    <section className="rounded-[10px] bg-subtle flex flex-col p-1">
       <div className="flex items-center justify-between gap-2 py-2 px-1">
-        <h3 className="text-text-soft text-code-xs font-normal uppercase tracking-wider">{title}</h3>
+        <h3 className="text-fg-muted text-code-xs font-normal uppercase tracking-wider">{title}</h3>
         {action}
       </div>
-      <div className="bg-bg-white flex flex-col gap-5 overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)] p-4">
+      <div className="bg-base flex flex-col gap-5 overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)] p-4">
         {children}
       </div>
     </section>
@@ -135,7 +135,7 @@ export function SectionLinkButton({
   );
 
   const className =
-    'text-text-sub hover:text-text-strong text-label-xs inline-flex items-center gap-1 font-medium leading-4 transition-colors';
+    'text-fg-subtle hover:text-fg-base text-label-xs inline-flex items-center gap-1 font-medium leading-4 transition-colors';
 
   if (href) {
     return (
@@ -233,13 +233,13 @@ export function AgentConnectedDetailsShell({
 
       <div
         className={cn(
-          'border-stroke-soft bg-bg-weak/30 flex items-center justify-between gap-3 rounded-lg border px-3 py-2',
+          'border-base bg-subtle/30 flex items-center justify-between gap-3 rounded-lg border px-3 py-2',
           isConnected ? 'border-l-success-base border-l-2' : 'border-l-warning-base border-l-2'
         )}
       >
-        <div className="text-text-sub text-label-xs flex min-w-0 items-center gap-1.5 leading-4">
+        <div className="text-fg-subtle text-label-xs flex min-w-0 items-center gap-1.5 leading-4">
           <RiCheckLine className={cn('size-4 shrink-0', isConnected ? 'text-success-base' : 'text-warning-base')} />
-          <span className="text-text-strong font-medium">{isConnected ? 'Connected' : 'Action needed'}</span>
+          <span className="text-fg-base font-medium">{isConnected ? 'Connected' : 'Action needed'}</span>
         </div>
         {viewActivityHref ? (
           <SectionLinkButton icon={RiArrowRightSLine} onClick={handleViewActivity}>

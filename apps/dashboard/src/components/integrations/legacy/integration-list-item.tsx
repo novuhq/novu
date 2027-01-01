@@ -21,7 +21,7 @@ export function IntegrationListItem({ integration, onClick }: IntegrationListIte
         <div>
           <ProviderIcon providerId={integration.id} providerDisplayName={integration.displayName} />
         </div>
-        <div className="text-md text-foreground-950 leading-6">{integration.displayName}</div>
+        <div className="text-md text-fg-base leading-6">{integration.displayName}</div>
         <ProviderDeprecatedBadge provider={integration} className="self-center" />
         <Button
           variant="secondary"

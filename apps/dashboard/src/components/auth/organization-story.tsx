@@ -120,7 +120,7 @@ function TestimonialCard({
       exit="exit"
       transition={transition}
       style={{ zIndex: isFeatured ? 1 : 0 }}
-      className="border-stroke-soft bg-bg-white absolute -left-[200px] -top-[101px] h-[202px] w-[400px] overflow-hidden rounded-xl border"
+      className="border-base bg-base absolute -left-[200px] -top-[101px] h-[202px] w-[400px] overflow-hidden rounded-xl border"
     >
       <img
         src={`${TESTIMONIAL_ASSETS}/quote-mark.svg`}
@@ -133,11 +133,11 @@ function TestimonialCard({
         transition={transition}
         className="flex h-full flex-col justify-between"
       >
-        <blockquote className="text-label-md p-5 text-[#18181a]">{testimonial.quote}</blockquote>
+        <blockquote className="text-label-md p-5 text-fg-base">{testimonial.quote}</blockquote>
         <figcaption className="flex items-end justify-between px-5 pb-5 pt-3">
           <div className="flex flex-col gap-[1.5px]">
-            <span className="text-label-xs text-[#18181a]">{testimonial.name}</span>
-            <span className="text-label-2xs text-[#787878]">{testimonial.role}</span>
+            <span className="text-label-xs text-fg-base">{testimonial.name}</span>
+            <span className="text-label-2xs text-neutral-500">{testimonial.role}</span>
           </div>
           <img src={testimonial.logo.src} alt={testimonial.logo.alt} className={testimonial.logo.className} />
         </figcaption>
@@ -155,7 +155,7 @@ function SideQuoteButton({ step, onMove }: { step: Direction; onMove: (step: Dir
       aria-label={step === 1 ? 'Next quote' : 'Previous quote'}
       onClick={() => onMove(step)}
       style={{ transform: `translate(-50%, -50%) translateX(${step * PEEK_OFFSET}px) scale(${PEEK_SCALE})` }}
-      className="focus-visible:ring-stroke-strong absolute z-[2] h-[202px] w-[400px] cursor-pointer rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
+      className="focus-visible:ring-neutral-950 absolute z-[2] h-[202px] w-[400px] cursor-pointer rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-inset"
     />
   );
 }
@@ -226,7 +226,7 @@ export function OrganizationStory() {
   return (
     <div className="relative hidden w-full flex-col items-center self-stretch md:flex md:min-h-[640px] [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]">
       <Gap className={GAP_TOP} />
-      <p className="text-text-sub text-center text-[10px] font-normal uppercase leading-[18px] tracking-[1.4px]">
+      <p className="text-fg-subtle text-center text-[10px] font-normal uppercase leading-[18px] tracking-[1.4px]">
         The notification infra behind
         <br />
         1,000,000 notifications sent every day

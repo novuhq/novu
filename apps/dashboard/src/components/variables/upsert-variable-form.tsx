@@ -206,8 +206,8 @@ export const UpsertVariableForm = ({
 
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <p className="text-text-strong text-xs font-medium">Values</p>
-            <p className="text-text-sub text-xs">Add values for this variable in different environments.</p>
+            <p className="text-fg-base text-xs font-medium">Values</p>
+            <p className="text-fg-subtle text-xs">Add values for this variable in different environments.</p>
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -225,7 +225,7 @@ export const UpsertVariableForm = ({
                       <div className="flex items-center gap-1.5">
                         <div className="flex w-[175px] shrink-0 items-center gap-1.5">
                           <EnvironmentBranchIcon environment={env} size="sm" />
-                          <span className="text-text-sub truncate text-xs font-medium">{env.name}</span>
+                          <span className="text-fg-subtle truncate text-xs font-medium">{env.name}</span>
                         </div>
                         <div className="flex flex-1 flex-col gap-1">
                           <FormControl>
@@ -244,19 +244,19 @@ export const UpsertVariableForm = ({
 
         <div className="rounded-lg border border-neutral-100 bg-neutral-50 p-3">
           <div className="flex gap-2">
-            <div className="bg-faded-base mt-0.5 h-auto w-1 shrink-0 rounded-full" />
-            <p className="text-text-sub text-xs">
-              <span className="text-text-strong font-medium">Note</span>
+            <div className="bg-neutral-500 mt-0.5 h-auto w-1 shrink-0 rounded-full" />
+            <p className="text-fg-subtle text-xs">
+              <span className="text-fg-base font-medium">Note</span>
               {': These values can be accessed in the workflows via '}
               <code className="font-mono">{'{{env.'}</code>
-              <code className="font-mono text-text-strong">{'KEY'}</code>
+              <code className="font-mono text-fg-base">{'KEY'}</code>
               <code className="font-mono">{'}}'}</code>
               {'. '}
               <Link
                 to="https://docs.novu.co/platform/developer/environment-variables"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-text-sub underline"
+                className="text-fg-subtle underline"
               >
                 Learn more ↗
               </Link>

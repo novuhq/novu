@@ -102,7 +102,7 @@ export function OrganizationList() {
           <div key={org.id} className="flex items-center justify-between rounded border-neutral-200 p-3">
             <div>
               <p className="font-medium">{org.name}</p>
-              <p className="text-sm text-foreground-500">{org.slug}</p>
+              <p className="text-sm text-neutral-500">{org.slug}</p>
             </div>
             <Button variant="secondary" mode="outline" size="sm" onClick={() => handleSetActive(org.id)}>
               Switch To
@@ -110,7 +110,7 @@ export function OrganizationList() {
           </div>
         ))}
         {organizations.length === 0 && !isCreateFormOpen && (
-          <p className="text-center text-foreground-500">No organizations found</p>
+          <p className="text-center text-neutral-500">No organizations found</p>
         )}
       </div>
     </div>

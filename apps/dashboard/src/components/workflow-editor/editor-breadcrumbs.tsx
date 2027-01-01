@@ -35,11 +35,11 @@ import { useWorkflowEditorRoutes } from './use-workflow-editor-routes';
 import { useWorkflow } from './workflow-provider';
 
 const COLOR_TOKEN_TO_TEXT: Record<ProviderColorToken, string> = {
-  neutral: 'text-neutral-400',
+  neutral: 'text-fg-muted',
   stable: 'text-stable/30',
   information: 'text-information/30',
   feature: 'text-feature/30',
-  destructive: 'text-destructive/30',
+  destructive: 'text-fg-error/30',
   verified: 'text-verified/30',
   alert: 'text-alert/30',
   highlighted: 'text-highlighted/30',
@@ -203,11 +203,9 @@ function StepBreadcrumb({ step }: { step: StepResponseDto }) {
         {hasMultipleSteps ? (
           <DropdownMenu>
             <DropdownMenuTrigger className="flex h-6 max-w-[34ch] cursor-pointer items-center gap-1 rounded-md border border-transparent px-1.5 text-xs transition-colors hover:border-neutral-alpha-200 hover:bg-neutral-alpha-50 data-[state=open]:border-neutral-alpha-200 data-[state=open]:bg-neutral-alpha-50">
-              <Icon className="text-foreground-950 size-3.5 shrink-0" />
-              <span className="text-foreground-950 truncate font-medium">
-                {step.name || STEP_TYPE_LABELS[step.type]}
-              </span>
-              <RiExpandUpDownLine className="text-foreground-400 size-3 shrink-0" />
+              <Icon className="text-fg-base size-3.5 shrink-0" />
+              <span className="text-fg-base truncate font-medium">{step.name || STEP_TYPE_LABELS[step.type]}</span>
+              <RiExpandUpDownLine className="text-fg-muted size-3 shrink-0" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="min-w-[220px] max-w-[280px] p-1">
               {steps.map((s) => {
@@ -220,12 +218,12 @@ function StepBreadcrumb({ step }: { step: StepResponseDto }) {
                     onSelect={() => handleStepSwitch(s)}
                     className={cn(
                       'flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0 text-xs leading-none',
-                      isCurrentStep && 'bg-bg-weak'
+                      isCurrentStep && 'bg-subtle'
                     )}
                   >
                     <StepIcon className={cn('size-3.5 shrink-0', COLOR_TOKEN_TO_TEXT[STEP_TYPE_TO_COLOR[s.type]])} />
                     <span className="truncate">{s.name || STEP_TYPE_LABELS[s.type]}</span>
-                    {isCurrentStep ? <RiCheckLine className="text-foreground-600 ml-auto size-3.5 shrink-0" /> : null}
+                    {isCurrentStep ? <RiCheckLine className="text-fg-subtle ml-auto size-3.5 shrink-0" /> : null}
                   </DropdownMenuItem>
                 );
               })}
@@ -233,7 +231,7 @@ function StepBreadcrumb({ step }: { step: StepResponseDto }) {
           </DropdownMenu>
         ) : (
           <>
-            <Icon className="text-foreground-950 size-4" />
+            <Icon className="text-fg-base size-4" />
             <div className="flex max-w-[32ch]">
               <TruncatedText>{step.name || STEP_TYPE_LABELS[step.type]}</TruncatedText>
             </div>

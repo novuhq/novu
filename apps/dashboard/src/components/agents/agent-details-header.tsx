@@ -51,10 +51,7 @@ export function AgentDetailsHeader({ agent, isLoading, onRequestDelete }: AgentD
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex min-w-0 items-center gap-2">
-            <TruncatedText
-              asChild
-              className="text-text-strong min-w-0 max-w-[40ch] text-[18px] leading-6 tracking-tight"
-            >
+            <TruncatedText asChild className="text-fg-base min-w-0 max-w-[40ch] text-[18px] leading-6 tracking-tight">
               <h1>{agent.name}</h1>
             </TruncatedText>
             {agent.devBridgeActive ? (
@@ -65,8 +62,8 @@ export function AgentDetailsHeader({ agent, isLoading, onRequestDelete }: AgentD
             {agent.exceedsPlanLimit ? <ExceedsPlanIndicator resource="agent" /> : null}
           </div>
           <div className="flex min-w-0 items-center gap-1">
-            <span className="text-text-soft font-mono text-label-xs leading-4 tracking-tight">Created</span>
-            <span className="ml-1 text-text-sub font-mono text-label-xs leading-4 tracking-tight">
+            <span className="text-fg-muted font-mono text-label-xs leading-4 tracking-tight">Created</span>
+            <span className="ml-1 text-fg-subtle font-mono text-label-xs leading-4 tracking-tight">
               {' '}
               {formatDateSimple(agent.createdAt)}
             </span>
@@ -94,14 +91,14 @@ export function AgentDetailsHeader({ agent, isLoading, onRequestDelete }: AgentD
                   size="xs"
                   leadingIcon={RiMore2Fill}
                   type="button"
-                  className="text-text-sub size-8 min-w-8 shrink-0 gap-0 rounded-md px-0"
+                  className="text-fg-subtle size-8 min-w-8 shrink-0 gap-0 rounded-md px-0"
                 >
                   <span className="sr-only">Open menu</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
-                  className="text-destructive cursor-pointer"
+                  className="text-fg-error cursor-pointer"
                   disabled={readOnly}
                   onClick={() => {
                     setTimeout(() => onRequestDelete(agent), 0);

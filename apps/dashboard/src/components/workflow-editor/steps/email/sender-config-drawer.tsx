@@ -241,11 +241,11 @@ export function SenderConfigDrawer({ open, onOpenChange, disabled = false }: Sen
 
         <SheetMain className="space-y-4 p-3">
           <div className="rounded-4 mt-1.5 flex items-center justify-between bg-white">
-            <div className="text-text-strong text-label-xs flex items-center gap-1">
+            <div className="text-fg-base text-label-xs flex items-center gap-1">
               Use provider defaults
               <Tooltip>
                 <TooltipTrigger className="flex cursor-default flex-row items-center gap-1">
-                  <RiInformation2Line className="size-3 text-neutral-400" />
+                  <RiInformation2Line className="size-3 text-fg-muted" />
                 </TooltipTrigger>
                 <TooltipContent className="max-w-[280px]">
                   <p>
@@ -270,7 +270,7 @@ export function SenderConfigDrawer({ open, onOpenChange, disabled = false }: Sen
                   Sender name
                   <Tooltip>
                     <TooltipTrigger className="flex cursor-default flex-row items-center gap-1">
-                      <RiInformation2Line className="size-3 text-neutral-400" />
+                      <RiInformation2Line className="size-3 text-fg-muted" />
                     </TooltipTrigger>
                     <TooltipContent>
                       <p>The display name shown in the recipient&apos;s inbox.</p>
@@ -310,7 +310,7 @@ export function SenderConfigDrawer({ open, onOpenChange, disabled = false }: Sen
                   Sender email
                   <Tooltip>
                     <TooltipTrigger className="flex cursor-default flex-row items-center gap-1">
-                      <RiInformation2Line className="size-3 text-neutral-400" />
+                      <RiInformation2Line className="size-3 text-fg-muted" />
                     </TooltipTrigger>
                     <TooltipContent className="max-w-[280px]">
                       <p>
@@ -358,7 +358,7 @@ export function SenderConfigDrawer({ open, onOpenChange, disabled = false }: Sen
                   Reply-to
                   <Tooltip>
                     <TooltipTrigger className="flex cursor-default flex-row items-center gap-1">
-                      <RiInformation2Line className="size-3 text-neutral-400" />
+                      <RiInformation2Line className="size-3 text-fg-muted" />
                     </TooltipTrigger>
                     <TooltipContent className="max-w-[280px]">
                       <p>The address used when recipients reply to this email.</p>
@@ -390,10 +390,10 @@ export function SenderConfigDrawer({ open, onOpenChange, disabled = false }: Sen
                 </InputRoot>
               </FormControl>
               {hasAgent && linkState.replyToLinked ? (
-                <div className="text-text-soft text-label-xs flex items-center gap-0.5">
+                <div className="text-fg-muted text-label-xs flex items-center gap-0.5">
                   <RiInformation2Line className="size-4 shrink-0" />
                   <p className="leading-4">
-                    Set via <span className="text-text-sub">Agent</span>.{' '}
+                    Set via <span className="text-fg-subtle">Agent</span>.{' '}
                     <a
                       href={AGENT_TRIGGER_DOCS_URL}
                       target="_blank"
@@ -416,7 +416,7 @@ export function SenderConfigDrawer({ open, onOpenChange, disabled = false }: Sen
               Preheader text
               <Tooltip>
                 <TooltipTrigger className="flex cursor-default flex-row items-center gap-1">
-                  <RiInformation2Line className="size-3 text-neutral-400" />
+                  <RiInformation2Line className="size-3 text-fg-muted" />
                 </TooltipTrigger>
                 <TooltipContent className="max-w-[280px]">
                   <p>One-line summary shown next to the subject in the recipient&apos;s inbox.</p>
@@ -471,7 +471,7 @@ function FieldAgentAction({
       <button
         type="button"
         onClick={onUnlink}
-        className="text-text-soft hover:text-text-sub inline-flex size-4 items-center justify-center"
+        className="text-fg-muted hover:text-fg-subtle inline-flex size-4 items-center justify-center"
         aria-label="Override agent default"
       >
         <RiLinkM className="size-3.5" />
@@ -483,7 +483,7 @@ function FieldAgentAction({
     <button
       type="button"
       onClick={onReset}
-      className="text-text-sub hover:text-text-strong inline-flex items-center gap-1 text-label-xs font-medium"
+      className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 text-label-xs font-medium"
     >
       <RiArrowGoBackLine className="size-3.5" />
       Reset to Agent defaults

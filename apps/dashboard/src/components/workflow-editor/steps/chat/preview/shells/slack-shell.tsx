@@ -15,7 +15,7 @@ type SlackPreviewFrameProps = {
 function SlackPreviewFrame({ children, variant = 'default' }: SlackPreviewFrameProps) {
   return (
     <div
-      className="border-stroke-soft bg-bg-white pointer-events-none flex w-full flex-col gap-5 rounded-lg border p-2.75"
+      className="border-base bg-base pointer-events-none flex w-full flex-col gap-5 rounded-lg border p-2.75"
       style={{ fontFamily: 'Lato, Slack-Lato, "Helvetica Neue", Helvetica, Arial, sans-serif' }}
     >
       <div className="flex w-full items-start">
@@ -43,11 +43,11 @@ function SlackPreviewFrame({ children, variant = 'default' }: SlackPreviewFrameP
 
       {variant === 'default' && (
         <div
-          className="border-stroke-soft bg-bg-white w-full rounded border"
+          className="border-base bg-base w-full rounded border"
           style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
         >
           <div className="flex w-full items-center justify-between px-2 py-1">
-            <span className="text-label-xs text-text-disabled font-medium">Jot something down</span>
+            <span className="text-label-xs text-fg-disabled font-medium">Jot something down</span>
             <img
               src="/images/chat-preview-send-fill.svg"
               alt=""

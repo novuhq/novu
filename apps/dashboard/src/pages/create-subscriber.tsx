@@ -98,7 +98,7 @@ export function CreateSubscriberPage() {
   return (
     <>
       <SheetHeader className="p-0">
-        <header className="border-bg-soft flex h-12 w-full flex-row items-center gap-3 border-b p-3.5">
+        <header className="border-neutral-200 flex h-12 w-full flex-row items-center gap-3 border-b p-3.5">
           <div className="flex flex-1 items-center gap-1 overflow-hidden text-sm font-medium">
             <RiGroup2Line className="size-5 p-0.5" />
             <TruncatedText className="flex-1">Add subscriber</TruncatedText>
@@ -121,12 +121,12 @@ export function CreateSubscriberPage() {
       <Separator />
       <SheetFooter className="p-0">
         <div className="flex w-full items-center justify-between gap-3 p-3">
-          <div className="text-2xs flex items-center gap-1 text-neutral-600">
+          <div className="text-2xs flex items-center gap-1 text-fg-subtle">
             <RiInformationFill className="size-4" />
             <span>
               Looking for no-PII handling?{' '}
               <Link
-                className="text-2xs text-neutral-600 underline"
+                className="text-2xs text-fg-subtle underline"
                 to="https://docs.novu.co/platform/additional-resources/security#regulatory-and-pii-concerns"
                 target="_blank"
               >

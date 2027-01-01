@@ -233,9 +233,9 @@ export function ConnectAndTestPanel({
       ) : null}
 
       {showTestPanel ? (
-        <div className="border-stroke-soft mt-2 flex w-full flex-col gap-2 rounded-md border p-3">
-          <p className="text-text-strong text-label-xs font-medium leading-4">Send yourself a test message</p>
-          <p className="text-text-soft text-label-xs leading-4">
+        <div className="border-base mt-2 flex w-full flex-col gap-2 rounded-md border p-3">
+          <p className="text-fg-base text-label-xs font-medium leading-4">Send yourself a test message</p>
+          <p className="text-fg-muted text-label-xs leading-4">
             We&rsquo;ll send the WhatsApp <span className="font-mono">hello_world</span> template from your business
             number to confirm everything is wired up.
           </p>
@@ -284,7 +284,7 @@ export function ConnectAndTestPanel({
                   href={testStatus.helpUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-text-sub hover:text-text-strong text-label-xs inline-flex w-fit items-center gap-1 font-medium underline"
+                  className="text-fg-subtle hover:text-fg-base text-label-xs inline-flex w-fit items-center gap-1 font-medium underline"
                 >
                   Open WhatsApp dev console
                   <RiArrowRightUpLine className="size-3" />
@@ -315,13 +315,13 @@ function ManualWebhookFallback({
         <RiErrorWarningLine className="size-4" />
         <span className="text-label-xs font-medium">{message}</span>
       </div>
-      <p className="text-text-soft text-label-xs leading-4">
-        In your Meta app go to <strong className="text-text-sub">WhatsApp &gt; Configuration</strong>, paste the
-        Callback URL and Verify Token below, click <strong className="text-text-sub">Verify and save</strong>, then
-        scroll to <strong className="text-text-sub">Webhook fields</strong>, click{' '}
-        <strong className="text-text-sub">Manage</strong> and toggle{' '}
-        <strong className="text-text-sub">Subscribe</strong> next to <strong className="text-text-sub">messages</strong>
-        .
+      <p className="text-fg-muted text-label-xs leading-4">
+        In your Meta app go to <strong className="text-fg-subtle">WhatsApp &gt; Configuration</strong>, paste the
+        Callback URL and Verify Token below, click <strong className="text-fg-subtle">Verify and save</strong>, then
+        scroll to <strong className="text-fg-subtle">Webhook fields</strong>, click{' '}
+        <strong className="text-fg-subtle">Manage</strong> and toggle{' '}
+        <strong className="text-fg-subtle">Subscribe</strong> next to{' '}
+        <strong className="text-fg-subtle">messages</strong>.
       </p>
       <ReadOnlyValueRow label="Callback URL" value={webhookUrl} />
       <ReadOnlyValueRow label="Verify Token" value={verifyToken} />

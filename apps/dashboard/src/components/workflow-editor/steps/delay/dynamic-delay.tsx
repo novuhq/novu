@@ -77,7 +77,7 @@ export const DynamicDelay = () => {
                 placeholder="payload.scheduledTime"
                 className="w-full"
                 emptyState={
-                  <p className="text-foreground-600 mt-1 p-1 text-xs">
+                  <p className="text-fg-subtle mt-1 p-1 text-xs">
                     Select a payload variable to define the dynamic delay duration
                   </p>
                 }

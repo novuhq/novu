@@ -54,11 +54,11 @@ export const CopyButton = (props: CopyButtonProps) => {
             'cursor-pointer inline-flex select-none items-center justify-center whitespace-nowrap outline-hidden',
             paddingClass,
             // colors
-            'text-text-sub',
+            'text-fg-subtle',
             // transitions
             'transition duration-200 ease-out',
             // hover
-            'hover:bg-bg-weak',
+            'hover:bg-subtle',
             // focus
             className
           )}

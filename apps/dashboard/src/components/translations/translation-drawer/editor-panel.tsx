@@ -42,7 +42,7 @@ export function EditorPanelSkeleton() {
         <div className="relative h-[calc(100%-24px)] rounded-lg border border-neutral-200 bg-white p-4">
           {/* Line numbers and content like real editor */}
           <div className="flex gap-4">
-            <div className="text-neutral-400">
+            <div className="text-fg-muted">
               <Skeleton className="h-4 w-3" /> {/* Line number "1" */}
             </div>
             <div>
@@ -91,7 +91,7 @@ function JSONEditor({ content, onChange, error, updatedAt, isOutdated, isReadOnl
           placeholder="Enter JSON content..."
           height="100%"
           className={cn(
-            'flex-1 [&_.cm-scroller]:p-4 [&_div.cm-gutters]:bg-background [&_div.cm-gutters]:-translate-x-[16px] [&_div.cm-gutters]:pl-4 [&_div.cm-gutters]:-ml-4 [&_.cm-editor]:h-full rounded-lg [&_.cm-scroller]:h-full! [&_.cm-scroller]:overflow-auto [&_.cm-content]:max-w-[calc(100%-2rem)]',
+            'flex-1 [&_.cm-scroller]:p-4 [&_div.cm-gutters]:bg-base [&_div.cm-gutters]:-translate-x-[16px] [&_div.cm-gutters]:pl-4 [&_div.cm-gutters]:-ml-4 [&_.cm-editor]:h-full rounded-lg [&_.cm-scroller]:h-full! [&_.cm-scroller]:overflow-auto [&_.cm-content]:max-w-[calc(100%-2rem)]',
             error ? 'h-[calc(100%-32px)]' : 'h-full'
           )}
           foldGutter
@@ -105,7 +105,7 @@ function JSONEditor({ content, onChange, error, updatedAt, isOutdated, isReadOnl
         )}
         {isReadOnly && (
           <div className="absolute right-2 top-2">
-            <div className="rounded bg-neutral-100 px-2 py-1 text-xs text-neutral-600">Read-only</div>
+            <div className="rounded bg-neutral-100 px-2 py-1 text-xs text-fg-subtle">Read-only</div>
           </div>
         )}
       </div>
@@ -121,7 +121,7 @@ function JSONEditor({ content, onChange, error, updatedAt, isOutdated, isReadOnl
       )}
 
       <div className="mt-2 px-1">
-        <TimeDisplayHoverCard date={updatedAt} className="text-2xs text-neutral-400">
+        <TimeDisplayHoverCard date={updatedAt} className="text-2xs text-fg-muted">
           Last updated at {formatTranslationDate(updatedAt, DATE_FORMAT_OPTIONS)}{' '}
           {formatTranslationTime(updatedAt, TIME_FORMAT_OPTIONS)} UTC
         </TimeDisplayHoverCard>
@@ -161,7 +161,7 @@ export function EditorPanel({
     return (
       <div className="flex flex-1 items-center justify-center">
         <div className="text-center">
-          <RiFileTextLine className="mx-auto mb-4 h-12 w-12 text-neutral-400" />
+          <RiFileTextLine className="mx-auto mb-4 h-12 w-12 text-fg-muted" />
           <p className="text-sm text-neutral-500">Select a locale to view and edit translations</p>
         </div>
       </div>

@@ -21,8 +21,8 @@ function SetupRowInfoTooltip({ title, tooltipContent }: SetupRowInfoTooltipProps
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" className="text-text-soft inline-flex size-4 shrink-0 items-center justify-center">
-          <RiInformation2Line className="size-4 text-text-soft" />
+        <button type="button" className="text-fg-muted inline-flex size-4 shrink-0 items-center justify-center">
+          <RiInformation2Line className="size-4 text-fg-muted" />
           <span className="sr-only">About {title}</span>
         </button>
       </TooltipTrigger>
@@ -44,24 +44,24 @@ export function SetupRow({ title, tooltipContent, description, className, to, sh
       <div className="relative z-10 flex w-full min-w-0 flex-col gap-1.5 pointer-events-none">
         <div className="flex w-full min-w-0 items-center gap-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="text-label-xs text-text-strong">{title}</span>
+            <span className="text-label-xs text-fg-base">{title}</span>
             <div className="pointer-events-auto flex">
               <SetupRowInfoTooltip title={title} tooltipContent={tooltipContent} />
             </div>
           </div>
           <div className="inline-flex shrink-0 items-center">
             {showSetupLabel ? (
-              <span className="text-text-sub inline-flex shrink-0 items-center text-xs font-medium transition-colors duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-text-strong">
+              <span className="text-fg-subtle inline-flex shrink-0 items-center text-xs font-medium transition-colors duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-fg-base">
                 Setup
               </span>
             ) : null}
             <RiArrowRightSLine
               aria-hidden
-              className="size-4 shrink-0 text-text-sub transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-text-strong"
+              className="size-4 shrink-0 text-fg-subtle transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-fg-base"
             />
           </div>
         </div>
-        {typeof description === 'string' ? <span className="text-text-soft text-xs">{description}</span> : description}
+        {typeof description === 'string' ? <span className="text-fg-muted text-xs">{description}</span> : description}
       </div>
     </div>
   );

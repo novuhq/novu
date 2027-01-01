@@ -46,19 +46,19 @@ export function MsTeamsManualSetup({
         extraContent={
           <>
             <div className="flex flex-col gap-1">
-              <span className="text-label-xs text-text-sub">OAuth callback URL</span>
-              <div className="border-stroke-soft bg-bg-white flex items-center overflow-hidden rounded-md border shadow-xs">
+              <span className="text-label-xs text-fg-subtle">OAuth callback URL</span>
+              <div className="border-base bg-base flex items-center overflow-hidden rounded-md border shadow-xs">
                 <input
                   type="text"
                   readOnly
                   value={callbackUrl}
                   aria-label="OAuth callback URL"
-                  className="text-text-strong font-code min-w-0 flex-1 truncate bg-transparent p-2 text-[12px] font-medium leading-4 outline-none"
+                  className="text-fg-base font-code min-w-0 flex-1 truncate bg-transparent p-2 text-[12px] font-medium leading-4 outline-none"
                 />
-                <CopyButton valueToCopy={callbackUrl} size="xs" className="border-stroke-soft shrink-0 border-l" />
+                <CopyButton valueToCopy={callbackUrl} size="xs" className="border-base shrink-0 border-l" />
               </div>
-              <p className="text-paragraph-xs text-text-sub flex items-start gap-1">
-                <RiInformationFill className="text-text-soft size-4 shrink-0" aria-hidden="true" />
+              <p className="text-paragraph-xs text-fg-subtle flex items-start gap-1">
+                <RiInformationFill className="text-fg-muted size-4 shrink-0" aria-hidden="true" />
                 Read only. Copy it into the redirect URI field.
               </p>
             </div>

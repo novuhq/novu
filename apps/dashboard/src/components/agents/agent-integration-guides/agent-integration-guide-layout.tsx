@@ -68,7 +68,7 @@ export function AgentIntegrationGuideHeader({
               providerDisplayName={providerDisplayName}
               className="size-4 shrink-0"
             />
-            <span className="text-text-strong text-label-sm font-medium leading-5">{providerDisplayName}</span>
+            <span className="text-fg-base text-label-sm font-medium leading-5">{providerDisplayName}</span>
           </div>
           {isConnected ? (
             <span className="bg-success-lighter flex items-center gap-1 rounded-md px-1 py-0.5">
@@ -89,15 +89,15 @@ export function AgentIntegrationGuideHeader({
 
         {integrationIdentifier ? (
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            <span className="text-text-sub font-mono text-[12px] leading-4 tracking-tight break-all">
+            <span className="text-fg-subtle font-mono text-[12px] leading-4 tracking-tight break-all">
               {integrationIdentifier}
             </span>
             {createdAt ? (
               <>
-                <span className="bg-text-soft size-0.5 shrink-0 rounded-full" />
+                <span className="bg-fg-muted size-0.5 shrink-0 rounded-full" />
                 <span className="text-[12px] leading-4 whitespace-nowrap">
-                  <span className="text-text-soft">Created </span>
-                  <span className="text-text-sub font-medium">{formatCreatedDate(createdAt)}</span>
+                  <span className="text-fg-muted">Created </span>
+                  <span className="text-fg-subtle font-medium">{formatCreatedDate(createdAt)}</span>
                 </span>
               </>
             ) : null}
@@ -115,7 +115,7 @@ export function AgentIntegrationGuideHeader({
                 size="xs"
                 leadingIcon={RiMore2Fill}
                 type="button"
-                className="text-text-sub size-7 min-w-7 gap-0 px-0"
+                className="text-fg-subtle size-7 min-w-7 gap-0 px-0"
                 disabled={isRemovingIntegration}
               >
                 <span className="sr-only">Open menu</span>
@@ -123,7 +123,7 @@ export function AgentIntegrationGuideHeader({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
-                className="text-destructive cursor-pointer"
+                className="text-fg-error cursor-pointer"
                 disabled={!canRemoveIntegration || isRemovingIntegration}
                 onClick={onRequestRemoveIntegration}
               >
@@ -180,20 +180,20 @@ export function AgentIntegrationGuideLayout({
       ) : null}
 
       <section className="flex flex-col gap-4">
-        <h3 className="text-text-sub text-[11px] font-medium uppercase leading-4 tracking-wider">Agent metadata</h3>
+        <h3 className="text-fg-subtle text-[11px] font-medium uppercase leading-4 tracking-wider">Agent metadata</h3>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={webhookUrlId} className="text-text-sub text-label-xs font-medium leading-5">
+          <label htmlFor={webhookUrlId} className="text-fg-subtle text-label-xs font-medium leading-5">
             Webhook URL
           </label>
-          <div className="border-stroke-soft bg-bg-white flex h-7 w-full max-w-[500px] items-center overflow-hidden rounded-md border shadow-xs">
+          <div className="border-base bg-base flex h-7 w-full max-w-[500px] items-center overflow-hidden rounded-md border shadow-xs">
             <input
               id={webhookUrlId}
               type="text"
               readOnly
               value={webhookUrl}
-              className="text-text-soft min-w-0 flex-1 truncate bg-transparent px-2 font-mono text-[12px] leading-4 outline-none"
+              className="text-fg-muted min-w-0 flex-1 truncate bg-transparent px-2 font-mono text-[12px] leading-4 outline-none"
             />
-            <CopyButton valueToCopy={webhookUrl} size="xs" className="shrink-0 border-l border-stroke-soft" />
+            <CopyButton valueToCopy={webhookUrl} size="xs" className="shrink-0 border-l border-base" />
           </div>
         </div>
       </section>

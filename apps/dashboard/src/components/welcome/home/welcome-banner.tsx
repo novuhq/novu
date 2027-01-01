@@ -179,7 +179,7 @@ export function WelcomeBanner({
   learnMore,
 }: WelcomeBannerProps) {
   return (
-    <div className="border-stroke-soft relative isolate overflow-hidden rounded-[10px] border p-4">
+    <div className="border-base relative isolate overflow-hidden rounded-[10px] border p-4">
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
         <BackgroundSvg className="absolute inset-0 size-full" />
         <BackgroundMastSvg
@@ -202,8 +202,8 @@ export function WelcomeBanner({
       </div>
 
       <div className="mt-3 flex flex-col gap-1">
-        <p className="text-text-strong text-label-sm font-medium leading-5">{title}</p>
-        <p className="text-text-soft text-paragraph-xs leading-4">
+        <p className="text-fg-base text-label-sm font-medium leading-5">{title}</p>
+        <p className="text-fg-muted text-paragraph-xs leading-4">
           {description}
           {learnMore ? (
             <>
@@ -211,7 +211,7 @@ export function WelcomeBanner({
               <button
                 type="button"
                 onClick={learnMore.onClick}
-                className="text-text-sub hover:text-text-strong inline-flex cursor-pointer items-center gap-0.5 font-medium transition-colors"
+                className="text-fg-subtle hover:text-fg-base inline-flex cursor-pointer items-center gap-0.5 font-medium transition-colors"
               >
                 Learn more
                 <RiArrowRightUpLine className="size-3.5" aria-hidden />

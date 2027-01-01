@@ -133,7 +133,7 @@ function ViewAllInstructionsToggle({ expanded, onToggle }: { expanded: boolean; 
       <button
         type="button"
         onClick={onToggle}
-        className="text-text-sub hover:text-text-strong flex cursor-pointer items-center gap-1 transition-colors"
+        className="text-fg-subtle hover:text-fg-base flex cursor-pointer items-center gap-1 transition-colors"
       >
         <span className="text-label-xs font-medium">
           {expanded ? 'Hide all instructions' : 'View all instructions'}

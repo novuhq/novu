@@ -76,25 +76,25 @@ function ConfigureChannelButton({
       onClick={() => onConfigure(link)}
       className={cn(
         'flex w-full max-w-[275px] shrink-0 items-center gap-0.5 overflow-hidden rounded-md p-1.5',
-        'bg-bg-white bg-[linear-gradient(180deg,rgba(0,0,0,0)_30%,rgba(0,0,0,0.02)_100%)]',
-        'shadow-[0px_1px_3px_0px_rgba(14,18,27,0.12),0px_0px_0px_1px_#e1e4ea]',
-        'transition-shadow hover:shadow-[0px_1px_3px_0px_rgba(14,18,27,0.16),0px_0px_0px_1px_#cdd0d8]'
+        'bg-base bg-[linear-gradient(180deg,rgba(0,0,0,0)_30%,rgba(0,0,0,0.02)_100%)]',
+        'shadow-[0px_1px_3px_0px_rgba(24,24,27,0.12),0px_0px_0px_1px_#e4e4e7]',
+        'transition-shadow hover:shadow-[0px_1px_3px_0px_rgba(24,24,27,0.16),0px_0px_0px_1px_#d4d4d8]'
       )}
     >
-      <CircleDashed className="text-text-sub size-4 shrink-0" />
-      <span className="text-text-sub text-label-xs flex min-w-0 flex-1 items-center gap-1 px-1 font-medium">
+      <CircleDashed className="text-fg-subtle size-4 shrink-0" />
+      <span className="text-fg-subtle text-label-xs flex min-w-0 flex-1 items-center gap-1 px-1 font-medium">
         <span className="shrink-0">Setup</span>
-        <span className="bg-bg-weak border-stroke-soft/50 flex min-w-0 shrink items-center gap-1 rounded border px-1 py-0.5">
+        <span className="bg-subtle border-base/50 flex min-w-0 shrink items-center gap-1 rounded border px-1 py-0.5">
           <ProviderIcon
             providerId={link.integration.providerId}
             providerDisplayName={displayName}
             className="size-[15px] shrink-0"
           />
-          <TruncatedText className="text-text-strong min-w-0">{displayName}</TruncatedText>
+          <TruncatedText className="text-fg-base min-w-0">{displayName}</TruncatedText>
         </span>
         <span className="shrink-0">for your users</span>
       </span>
-      <RiArrowRightSLine className="text-text-sub size-4 shrink-0" />
+      <RiArrowRightSLine className="text-fg-subtle size-4 shrink-0" />
     </button>
   );
 }
@@ -182,7 +182,7 @@ function ChannelList({
         <button
           type="button"
           onClick={handleToggle}
-          className="text-text-sub hover:text-text-strong flex items-center gap-0.5 self-start transition-colors"
+          className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 self-start transition-colors"
         >
           <span className="text-label-xs font-medium">{isExpanded ? 'Show less' : `Show all (${links.length})`}</span>
           <RiArrowRightSLine className={cn('size-4 transition-transform', isExpanded && '-rotate-90')} />
@@ -199,7 +199,7 @@ function AddChannelButton({ onAddChannel }: { onAddChannel: () => void }) {
       mode="outline"
       size="xs"
       type="button"
-      className="text-text-sub max-w-[275px] gap-1 px-1.5 py-1.5"
+      className="text-fg-subtle max-w-[275px] gap-1 px-1.5 py-1.5"
       onClick={onAddChannel}
       trailingIcon={RiArrowRightSLine}
     >
@@ -251,7 +251,7 @@ function AddAnotherChannelStep({
                 size="xs"
                 type="button"
                 disabled={isBusy}
-                className="text-text-sub max-w-[275px] gap-1 px-1.5 py-1.5"
+                className="text-fg-subtle max-w-[275px] gap-1 px-1.5 py-1.5"
                 trailingIcon={RiArrowRightSLine}
               >
                 Add channel

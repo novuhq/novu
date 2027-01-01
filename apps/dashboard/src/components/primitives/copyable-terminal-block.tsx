@@ -45,8 +45,8 @@ export function CopyableTerminalBlock({
 
   return (
     <div className="relative w-full overflow-hidden rounded-lg shadow-[inset_0px_0px_0px_1px_#18181b,inset_0px_0px_0px_1.5px_rgba(255,255,255,0.1)]">
-      <div className="flex items-center justify-between bg-[rgba(14,18,27,0.9)] px-4 py-1.5">
-        <span className="text-label-xs text-[#99a0ae]">{title ?? 'Terminal'}</span>
+      <div className="flex items-center justify-between bg-[rgba(24,24,27,0.9)] px-4 py-1.5">
+        <span className="text-label-xs text-fg-muted">{title ?? 'Terminal'}</span>
         <button
           type="button"
           onClick={handleCopyButtonClick}
@@ -54,18 +54,18 @@ export function CopyableTerminalBlock({
           className="flex size-6 items-center justify-center rounded p-1.5 transition-colors hover:bg-white/10"
         >
           {copied ? (
-            <RiCheckLine className="size-3.5 text-[#99a0ae]" />
+            <RiCheckLine className="size-3.5 text-fg-muted" />
           ) : (
-            <RiFileCopyLine className="size-3.5 text-[#99a0ae]" />
+            <RiFileCopyLine className="size-3.5 text-fg-muted" />
           )}
         </button>
       </div>
-      <div className="bg-[rgba(14,18,27,0.9)] px-[5px] pb-[5px]">
+      <div className="bg-[rgba(24,24,27,0.9)] px-[5px] pb-[5px]">
         <div
-          className="flex gap-4 rounded-md border border-[rgba(14,18,27,0.9)] bg-[rgba(14,18,27,0.9)] p-3"
+          className="flex gap-4 rounded-md border border-[rgba(24,24,27,0.9)] bg-[rgba(24,24,27,0.9)] p-3"
           onCopy={handleContentCopy}
         >
-          {title ? null : <span className="shrink-0 font-mono text-xs text-[#525866]">❯</span>}
+          {title ? null : <span className="shrink-0 font-mono text-xs text-fg-subtle">❯</span>}
           <span className={`font-mono text-xs text-white ${commandClassName}`}>{displayCommand}</span>
         </div>
       </div>

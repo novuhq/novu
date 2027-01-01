@@ -31,14 +31,14 @@ type TelegramQrInlineProps = {
 
 function TelegramQrInline({ url, username }: TelegramQrInlineProps) {
   return (
-    <div className="border-stroke-soft mt-2 flex w-fit flex-col items-center gap-2 rounded-md border p-3">
+    <div className="border-base mt-2 flex w-fit flex-col items-center gap-2 rounded-md border p-3">
       <div className="rounded bg-white p-2">
         <QRCode value={url} size={140} />
       </div>
-      <p className="text-text-sub text-label-xs text-center leading-4">
+      <p className="text-fg-subtle text-label-xs text-center leading-4">
         {username ? (
           <>
-            Scan to open <span className="text-text-strong font-medium">@{username}</span> in Telegram
+            Scan to open <span className="text-fg-base font-medium">@{username}</span> in Telegram
           </>
         ) : (
           'Scan with your phone to open in Telegram'
@@ -259,12 +259,12 @@ export function TelegramSetupGuide({
               href="https://t.me/botfather"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-text-sub underline"
+              className="text-fg-subtle underline"
             >
               @BotFather
             </a>
             {' on Telegram and run '}
-            <code className="text-text-sub rounded bg-neutral-alpha-100 px-1 font-mono text-[11px]">/newbot</code>
+            <code className="text-fg-subtle rounded bg-neutral-alpha-100 px-1 font-mono text-[11px]">/newbot</code>
             {
               '. Follow the prompts to choose a name and username, then copy the entire confirmation message BotFather sends.'
             }

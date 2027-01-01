@@ -16,7 +16,7 @@ export function NewTranslationKeyPreview({
   return (
     <VariablePreview className="min-w-[300px]">
       <VariablePreview.Content>
-        <div className="text-text-sub text-paragraph-2xs font-medium leading-normal">
+        <div className="text-fg-subtle text-paragraph-2xs font-medium leading-normal">
           <Badge variant="lighter" color="orange" size="sm" className="mb-2">
             💡 TIP
           </Badge>
@@ -36,7 +36,7 @@ export function NewTranslationKeyPreview({
                 e.preventDefault();
                 onCreateClick();
               }}
-              className="text-text-sub mt-2 block text-[10px] font-medium leading-normal underline"
+              className="text-fg-subtle mt-2 block text-[10px] font-medium leading-normal underline"
             >
               Insert & manage translations ↗
             </a>
@@ -46,7 +46,7 @@ export function NewTranslationKeyPreview({
               href={translationsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-text-sub mt-2 block text-[10px] font-medium leading-normal underline"
+              className="text-fg-subtle mt-2 block text-[10px] font-medium leading-normal underline"
             >
               Manage translations ↗
             </a>

@@ -49,7 +49,7 @@ export function HiddenCredentialRow({ row }: { row: CredentialRow }) {
 
   return (
     <HiddenCredentialCard provider={provider} count={row.items.length}>
-      <HiddenBlock className="bg-bg-white shadow-xs" />
+      <HiddenBlock className="bg-base shadow-xs" />
     </HiddenCredentialCard>
   );
 }
@@ -64,7 +64,7 @@ type HiddenCredentialCardProps = {
 
 function HiddenCredentialCard({ provider, count, children }: HiddenCredentialCardProps) {
   return (
-    <div className="bg-bg-weak flex w-full flex-col gap-1.5 rounded-lg p-1.5">
+    <div className="bg-subtle flex w-full flex-col gap-1.5 rounded-lg p-1.5">
       {provider && (
         <div className="flex min-h-7 items-center gap-1.5 px-0.5">
           <ProviderIcon
@@ -72,7 +72,7 @@ function HiddenCredentialCard({ provider, count, children }: HiddenCredentialCar
             providerDisplayName={provider.displayName}
             className="size-5 shrink-0"
           />
-          <span className="text-label-xs text-text-strong truncate font-medium">{provider.displayName}</span>
+          <span className="text-label-xs text-fg-base truncate font-medium">{provider.displayName}</span>
           {count !== undefined && (
             <Badge variant="lighter" color="gray" size="sm" className="ml-auto shrink-0">
               {count}

@@ -11,8 +11,8 @@ function showCopilotToast({ icon, title, body }: { icon: ReactNode; title: strin
       <>
         {icon}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1">
-          <span className="text-label-sm text-text-strong">{title}</span>
-          <span className="text-paragraph-xs text-text-sub">{body}</span>
+          <span className="text-label-sm text-fg-base">{title}</span>
+          <span className="text-paragraph-xs text-fg-subtle">{body}</span>
         </div>
         <ToastClose onClick={close} />
       </>
@@ -38,7 +38,7 @@ export function showCopilotEnabledToast(organizationName: string, copilotSwitch:
 
 export function showCopilotTurnedOffToast(organizationName: string, copilotSwitch: CopilotSwitch = 'dashboard') {
   showCopilotToast({
-    icon: <RiInformationFill className="size-5 min-w-5 fill-icon-sub p-[2px]" aria-hidden />,
+    icon: <RiInformationFill className="size-5 min-w-5 fill-fg-subtle p-[2px]" aria-hidden />,
     ...(copilotSwitch === 'slack'
       ? { title: `Copilot turned off in Slack for ${organizationName}`, body: 'It no longer answers @Novu in Slack.' }
       : { title: `Copilot turned off for ${organizationName}`, body: 'It no longer answers in the dashboard.' }),

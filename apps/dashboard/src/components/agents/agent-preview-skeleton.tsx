@@ -8,7 +8,7 @@ const BRAIN_STEP_DESCRIPTION =
 function PreviewSectionSkeleton({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-text-soft text-code-xs font-normal uppercase leading-4 tracking-[0.4px]">{label}</span>
+      <span className="text-fg-muted text-code-xs font-normal uppercase leading-4 tracking-[0.4px]">{label}</span>
       {children}
     </div>
   );
@@ -16,9 +16,9 @@ function PreviewSectionSkeleton({ label, children }: { label: string; children: 
 
 function AgentCardSkeleton() {
   return (
-    <div className="bg-bg-weak border-stroke-weak flex flex-col gap-1 rounded-[8px] border p-1">
-      <div className="border-stroke-soft bg-bg-white relative overflow-hidden rounded-lg border shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="bg-bg-weak flex h-8 items-center justify-between px-2">
+    <div className="bg-subtle border-neutral-100 flex flex-col gap-1 rounded-[8px] border p-1">
+      <div className="border-base bg-base relative overflow-hidden rounded-lg border shadow-[0_1px_2px_rgba(24,24,27,0.04)]">
+        <div className="bg-subtle flex h-8 items-center justify-between px-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <Skeleton className="size-4 shrink-0 rounded-full" />
             <Skeleton className="h-3 w-32" />

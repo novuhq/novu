@@ -27,16 +27,16 @@ export function IntegrationEmptyChannel({ channel }: { channel: ChannelTypeEnum 
   return (
     <div className="space-y-4">
       <ChannelSectionHeader channel={channel} count={0} />
-      <div className="border-stroke-soft bg-bg-weak relative flex min-h-[166px] items-center gap-10 overflow-hidden rounded-xl border pr-6">
+      <div className="border-base bg-subtle relative flex min-h-[166px] items-center gap-10 overflow-hidden rounded-xl border pr-6">
         {/* Dot grid fading out towards the copy. */}
         <div className="absolute inset-0 bg-[radial-gradient(#d4d4d8_1px,transparent_1px)] bg-[size:12px_12px]" />
-        <div className="to-bg-weak absolute inset-0 bg-gradient-to-r from-transparent to-45%" />
+        <div className="to-bg-subtle absolute inset-0 bg-gradient-to-r from-transparent to-45%" />
 
         <EmptyChannelArt providers={content.providers} />
 
         <div className="relative flex min-w-0 flex-col gap-1.5 py-6 pl-6 md:pl-0">
-          <h3 className="text-label-md text-text-strong">{content.title}</h3>
-          <p className="text-paragraph-xs text-text-sub max-w-[440px]">{content.description}</p>
+          <h3 className="text-label-md text-fg-base">{content.title}</h3>
+          <p className="text-paragraph-xs text-fg-subtle max-w-[440px]">{content.description}</p>
           <div className="flex flex-wrap items-start gap-2 pt-1.5">
             <PermissionButton
               permission={PermissionsEnum.INTEGRATION_WRITE}
@@ -91,9 +91,9 @@ function SkeletonCard({ className }: { className: string }) {
     <div
       className={cn('absolute h-[88px] w-24 rounded-[10px] bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.08)]', className)}
     >
-      <span className="bg-bg-weak absolute left-3 top-12 h-[5px] w-14 rounded-[3px]" />
-      <span className="bg-bg-weak absolute left-3 top-[60px] h-[5px] w-10 rounded-[3px]" />
-      <span className="bg-bg-weak absolute left-3 top-[72px] h-[5px] w-12 rounded-[3px]" />
+      <span className="bg-subtle absolute left-3 top-12 h-[5px] w-14 rounded-[3px]" />
+      <span className="bg-subtle absolute left-3 top-[60px] h-[5px] w-10 rounded-[3px]" />
+      <span className="bg-subtle absolute left-3 top-[72px] h-[5px] w-12 rounded-[3px]" />
     </div>
   );
 }

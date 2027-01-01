@@ -19,8 +19,8 @@ export function ErrorState({ title, detail, retrying, onRetry, className, ...pro
         className={cn('flex w-full items-center gap-2.5 text-sm', className)}
         {...props}
       >
-        <RiRefreshLine className="text-text-soft size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
-        <Shimmer as="span" className="text-text-soft relative inline-block text-sm">
+        <RiRefreshLine className="text-fg-muted size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
+        <Shimmer as="span" className="text-fg-muted relative inline-block text-sm">
           Retrying
         </Shimmer>
       </div>

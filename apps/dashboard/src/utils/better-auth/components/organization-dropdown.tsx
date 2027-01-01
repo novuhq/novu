@@ -42,7 +42,7 @@ function OrganizationAvatar({ imageUrl, name, size = 'sm', showShimmer = false }
     <span className={cn('relative rounded-full', showShimmer && 'overflow-hidden', sizeClass)}>
       <Avatar className={cn('rounded-full', sizeClass)}>
         <AvatarImage src={imageUrl} alt={name} />
-        <AvatarFallback className={cn('bg-primary-base text-static-white', textSizeClass)}>
+        <AvatarFallback className={cn('bg-primary-base text-fg-on-color', textSizeClass)}>
           {getOrganizationInitials(name)}
         </AvatarFallback>
       </Avatar>
@@ -73,16 +73,16 @@ function OrganizationListItem({ membership, onSwitch, isSwitching, switchingToId
       transition={{ duration: 0.15 }}
     >
       <DropdownMenuItem
-        className="group flex h-9 cursor-pointer items-center justify-start gap-2 rounded-sm border-0 px-2 text-sm focus:bg-accent"
+        className="group flex h-9 cursor-pointer items-center justify-start gap-2 rounded-sm border-0 px-2 text-sm focus:bg-base-hover"
         onClick={() => onSwitch(membership.organization.id)}
         disabled={isSwitching}
       >
         <OrganizationAvatar imageUrl={membership.organization.imageUrl} name={membership.organization.name} />
 
-        <span className="min-w-0 flex-1 truncate text-left text-foreground-950">{membership.organization.name}</span>
+        <span className="min-w-0 flex-1 truncate text-left text-fg-base">{membership.organization.name}</span>
 
         {isCurrentlySwitching ? (
-          <RiLoader4Line className="size-4 shrink-0 animate-spin text-foreground-600" />
+          <RiLoader4Line className="size-4 shrink-0 animate-spin text-fg-subtle" />
         ) : (
           <RiArrowRightSLine className="size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
         )}
@@ -179,12 +179,12 @@ export function OrganizationDropdown() {
         <button
           className={cn(
             'group relative flex w-full items-center justify-start gap-2 rounded-lg px-1.5 py-1.5 transition-all duration-300',
-            'hover:bg-background hover:shadow-sm',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:bg-background focus-visible:shadow-sm'
+            'hover:bg-base hover:shadow-sm',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:bg-base focus-visible:shadow-sm'
           )}
         >
           <OrganizationAvatar imageUrl={''} name={currentOrganization.name} showShimmer />
-          <span className="min-w-0 flex-1 truncate text-left text-sm font-medium text-foreground-950">
+          <span className="min-w-0 flex-1 truncate text-left text-sm font-medium text-fg-base">
             {currentOrganization.name}
           </span>
           <RiArrowDownSLine className="ml-auto size-4 shrink-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus:opacity-100" />
@@ -201,7 +201,7 @@ export function OrganizationDropdown() {
         >
           {!isListLoaded ? (
             <div className="flex items-center justify-center py-2">
-              <RiLoader4Line className="size-4 animate-spin text-foreground-600" />
+              <RiLoader4Line className="size-4 animate-spin text-fg-subtle" />
             </div>
           ) : (
             <AnimatePresence mode="popLayout">
@@ -219,7 +219,7 @@ export function OrganizationDropdown() {
 
           {isListLoaded && userMemberships?.isFetching && (
             <div className="flex items-center justify-center py-2">
-              <RiLoader4Line className="size-4 animate-spin text-foreground-600" />
+              <RiLoader4Line className="size-4 animate-spin text-fg-subtle" />
             </div>
           )}
         </div>
@@ -227,15 +227,15 @@ export function OrganizationDropdown() {
         {canCreateOrganization && (
           <DropdownMenuItem
             className={cn(
-              'flex h-9 cursor-pointer items-center gap-2 rounded-none border-t border-stroke-100 px-2 text-sm transition-shadow focus:bg-accent hover:bg-accent',
+              'flex h-9 cursor-pointer items-center gap-2 rounded-none border-t border-stroke-100 px-2 text-sm transition-shadow focus:bg-base-hover hover:bg-base-hover',
               isScrolled && 'shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]'
             )}
             onSelect={() => {
               navigate(ROUTES.SIGNUP_ORGANIZATION_LIST);
             }}
           >
-            <RiAddCircleLine className="size-4 text-text-sub" />
-            <span className="text-text-sub">Create organization</span>
+            <RiAddCircleLine className="size-4 text-fg-subtle" />
+            <span className="text-fg-subtle">Create organization</span>
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

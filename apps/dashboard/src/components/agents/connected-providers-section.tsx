@@ -25,7 +25,7 @@ type ConnectedProvidersSectionProps = {
 };
 
 const addChannelCardSurfaceClassName =
-  'border-stroke-soft/50 flex min-h-[80px] items-center justify-center rounded-lg border-[0.5px] px-6 py-4';
+  'border-base/50 flex min-h-[80px] items-center justify-center rounded-lg border-[0.5px] px-6 py-4';
 const addChannelCardSurfaceStyle = {
   backgroundImage:
     'linear-gradient(22deg, rgba(200,200,200,0) 51%, rgba(200,200,200,0.1) 88%), linear-gradient(90deg, rgba(251,251,251,0.1) 0%, rgba(251,251,251,0.1) 100%), linear-gradient(90deg, #fff 0%, #fff 100%)',
@@ -48,7 +48,7 @@ function ProviderCard({ link, to }: { link: AgentIntegrationLink; to: string }) 
       className="flex min-w-[150px] max-w-[160px] flex-1 flex-col gap-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div
-        className={cn(addChannelCardSurfaceClassName, 'relative transition-colors hover:border-stroke-soft')}
+        className={cn(addChannelCardSurfaceClassName, 'relative transition-colors hover:border-base')}
         style={addChannelCardSurfaceStyle}
       >
         <div className="flex size-10 items-center justify-center overflow-hidden rounded-full bg-white p-2 shadow-[0px_0.75px_1px_0.5px_rgba(41,41,41,0.04),0px_1.5px_1.5px_-0.75px_rgba(41,41,41,0.02),0px_3px_3px_-1.5px_rgba(41,41,41,0.04),0px_6px_6px_-3px_rgba(41,41,41,0.04),0px_12px_12px_-6px_rgba(41,41,41,0.04),0px_24px_24px_-12px_rgba(41,41,41,0.04),0px_0px_0px_8px_rgba(41,41,41,0.04)]">
@@ -74,7 +74,7 @@ function ProviderCard({ link, to }: { link: AgentIntegrationLink; to: string }) 
         )}
       </div>
       <span className="flex items-center gap-1">
-        <span className="text-text-strong text-label-xs min-w-0 truncate font-medium leading-4">{displayName}</span>
+        <span className="text-fg-base text-label-xs min-w-0 truncate font-medium leading-4">{displayName}</span>
         {exceedsPlan && <ExceedsPlanIndicator resource="channel" variant="icon" />}
       </span>
     </Link>
@@ -86,12 +86,12 @@ function AddChannelCardContent() {
     <>
       <div className={addChannelCardSurfaceClassName} style={addChannelCardSurfaceStyle}>
         <div className="flex size-10 items-center justify-center rounded-full bg-white">
-          <RiAddLine className="text-text-sub size-4" />
+          <RiAddLine className="text-fg-subtle size-4" />
         </div>
       </div>
       <div className="flex items-center gap-1">
-        <span className="text-text-sub text-label-xs flex-1 font-medium leading-4">Add new channel</span>
-        <RiArrowRightSLine className="text-text-sub size-4 shrink-0" />
+        <span className="text-fg-subtle text-label-xs flex-1 font-medium leading-4">Add new channel</span>
+        <RiArrowRightSLine className="text-fg-subtle size-4 shrink-0" />
       </div>
     </>
   );
@@ -156,21 +156,21 @@ export function ConnectedProvidersSection({ agent }: ConnectedProvidersSectionPr
   };
 
   return (
-    <div className="bg-bg-weak flex flex-col rounded-[10px] p-1">
+    <div className="bg-subtle flex flex-col rounded-[10px] p-1">
       <div className="flex items-center justify-between px-2 pt-1 pb-1.5">
-        <span className="text-text-soft font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
+        <span className="text-fg-muted font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
           Connected channels
         </span>
         <Link
           to={integrationsTabPath}
-          className="text-text-sub hover:text-text-strong flex items-center gap-0.5 rounded-lg text-label-xs font-medium transition-colors p-0"
+          className="text-fg-subtle hover:text-fg-base flex items-center gap-0.5 rounded-lg text-label-xs font-medium transition-colors p-0"
         >
           Manage channels
           <RiArrowRightLine className="size-4" />
         </Link>
       </div>
 
-      <div className="bg-bg-white overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
+      <div className="bg-base overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
         <div className="flex flex-wrap gap-4 p-3">
           {isLoading ? (
             <>

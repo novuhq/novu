@@ -41,8 +41,8 @@ export const LayoutsListUpgradeCta = () => {
         <div className="flex w-full flex-col items-center gap-6">
           <EmptyLayoutsIllustration />
           <div className="flex flex-col items-center gap-2">
-            <h2 className="text-foreground-900 text-label-md">Need more layouts?</h2>
-            <p className="text-text-soft text-label-xs max-w-[300px]">
+            <h2 className="text-neutral-900 text-label-md">Need more layouts?</h2>
+            <p className="text-fg-muted text-label-xs max-w-[300px]">
               You&apos;ve got a default layout to start fast. Create custom ones to scale across use cases and plug them
               anywhere. Your emails (and teammates) will love you for it.
             </p>
@@ -77,7 +77,7 @@ export const LayoutsListUpgradeCta = () => {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1 transition-opacity duration-200">
-                        <TruncatedText className="text-foreground-400 font-code block text-xs">
+                        <TruncatedText className="text-fg-muted font-code block text-xs">
                           {layout.layoutId}
                         </TruncatedText>
                         <CopyButton

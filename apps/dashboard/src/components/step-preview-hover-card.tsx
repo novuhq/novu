@@ -49,7 +49,7 @@ export function StepPreview({ type, controlValues }: StepPreviewProps) {
     const { subject, body, from } = controlValues;
 
     return (
-      <div className="bg-background p-3">
+      <div className="bg-base p-3">
         <EmailPreviewHeader previewFrom={from} />
         <EmailPreviewSubject className="px-3 py-2" subject={subject} />
         <div className="mx-auto w-full overflow-auto">

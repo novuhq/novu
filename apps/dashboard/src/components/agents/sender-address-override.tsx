@@ -98,8 +98,8 @@ export function SenderAddressOverride({
   }
 
   const labelClassName = disabled
-    ? 'text-text-soft text-label-xs font-medium leading-4'
-    : 'text-text-sub text-label-xs cursor-pointer font-medium leading-4';
+    ? 'text-fg-muted text-label-xs font-medium leading-4'
+    : 'text-fg-subtle text-label-xs cursor-pointer font-medium leading-4';
 
   return (
     <div className="flex w-full flex-col gap-2">
@@ -146,7 +146,7 @@ export function SenderAddressOverride({
             disabled={isSaving}
           />
           {hasInvalidValue && (
-            <p id={inputErrorId} className="text-destructive text-label-xs leading-4">
+            <p id={inputErrorId} className="text-fg-error text-label-xs leading-4">
               Enter a valid email address (for example, name@company.com).
             </p>
           )}
@@ -177,7 +177,7 @@ function AddressPreview({ fromName, from, replyTo }: { fromName: string; from: s
   const fromDisplay = from ? formatFromHeader(fromName, from) : '';
 
   return (
-    <div className="border-stroke-soft bg-bg-weak flex flex-col gap-1 rounded-md border px-2.5 py-2">
+    <div className="border-base bg-subtle flex flex-col gap-1 rounded-md border px-2.5 py-2">
       <PreviewRow label="From name" value={fromName || 'Not configured yet'} muted={!fromName} />
       <PreviewRow label="From" value={fromDisplay || 'Not configured yet'} muted={!from} />
       <PreviewRow label="Reply-To" value={replyTo || 'Not set (replies go to From)'} muted={!replyTo} />
@@ -196,12 +196,12 @@ function formatFromHeader(name: string, email: string): string {
 function PreviewRow({ label, value, muted }: { label: string; value: string; muted: boolean }) {
   return (
     <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0">
-      <span className="text-text-soft text-[10px] shrink-0 font-medium uppercase leading-4">{label}</span>
+      <span className="text-fg-muted text-[10px] shrink-0 font-medium uppercase leading-4">{label}</span>
       <span
         className={
           muted
-            ? 'text-text-soft text-paragraph-xs min-w-0 flex-1 italic'
-            : 'text-text-strong font-code min-w-0 flex-1 text-[12px] leading-4 break-all'
+            ? 'text-fg-muted text-paragraph-xs min-w-0 flex-1 italic'
+            : 'text-fg-base font-code min-w-0 flex-1 text-[12px] leading-4 break-all'
         }
       >
         {value}

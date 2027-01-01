@@ -17,36 +17,36 @@ export const inputVariants = tv({
   slots: {
     root: [
       // base
-      'ring-stroke-soft',
-      'group relative flex w-full overflow-hidden bg-bg-white text-text-strong shadow-xs',
+      'ring-border-base',
+      'group relative flex w-full overflow-hidden bg-base text-fg-base shadow-xs',
       'transition duration-200 ease-out',
-      'divide-x divide-stroke-soft',
+      'divide-x divide-base',
       // before
-      'before:absolute before:inset-0 before:ring-1 before:ring-inset before:ring-stroke-soft',
+      'before:absolute before:inset-0 before:ring-1 before:ring-inset before:ring-border-base',
       'before:pointer-events-none before:rounded-[inherit]',
       'before:transition before:duration-200 before:ease-out',
       // hover
       'hover:shadow-none',
       // focus
-      'has-[input:focus]:border-stroke-soft has-[input:focus]:ring-stroke-soft/50 has-[input:focus]:ring-[3px]',
-      'focus-within:border-stroke-soft focus-within:ring-stroke-soft/50 focus-within:ring-[3px]',
+      'has-[input:focus]:border-base has-[input:focus]:ring-border-base/50 has-[input:focus]:ring-[3px]',
+      'focus-within:border-base focus-within:ring-border-base/50 focus-within:ring-[3px]',
       // disabled
       'has-[input:disabled]:shadow-none',
       // aria-invalid
-      'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive',
+      'aria-invalid:ring-border-error/20 dark:aria-invalid:ring-border-error/40 aria-invalid:border-error',
     ],
     wrapper: [
       // base
-      'group/input-wrapper flex w-full cursor-text items-center bg-bg-white',
+      'group/input-wrapper flex w-full cursor-text items-center bg-base',
       'transition duration-200 ease-out',
       // hover
-      'hover:[&:not(&:has(input:focus))]:bg-bg-weak',
+      'hover:[&:not(&:has(input:focus))]:bg-subtle',
       // disabled
-      'has-[input:disabled]:pointer-events-none has-[input:disabled]:bg-bg-weak',
+      'has-[input:disabled]:pointer-events-none has-[input:disabled]:bg-subtle',
     ],
     input: [
       // base
-      'w-full bg-transparent bg-none text-paragraph-sm text-text-strong outline-hidden',
+      'w-full bg-transparent bg-none text-paragraph-sm text-fg-base outline-hidden',
       'transition duration-200 ease-out',
       // horizontal scroll with fade gradient
       'overflow-x-auto scrollbar-thin',
@@ -54,48 +54,48 @@ export const inputVariants = tv({
       'mask-size-[100%_100%]',
       'mask-no-repeat',
       // placeholder
-      'placeholder:select-none placeholder:text-text-soft placeholder:transition placeholder:duration-200 placeholder:ease-out',
+      'placeholder:select-none placeholder:text-fg-muted placeholder:transition placeholder:duration-200 placeholder:ease-out',
       // hover placeholder
-      'group-hover/input-wrapper:placeholder:text-text-sub',
+      'group-hover/input-wrapper:placeholder:text-fg-subtle',
       // focus
       'focus:outline-hidden',
       // focus placeholder
-      'group-has-[input:focus]:placeholder:text-text-sub',
+      'group-has-[input:focus]:placeholder:text-fg-subtle',
       // disabled: no text cursor either, so a click doesn't look like the value can still be edited
-      'disabled:text-text-disabled disabled:placeholder:text-text-disabled disabled:caret-transparent',
+      'disabled:text-fg-disabled disabled:placeholder:text-fg-disabled disabled:caret-transparent',
     ],
     icon: [
       // base
       'flex size-5 shrink-0 select-none items-center justify-center',
       'transition duration-200 ease-out',
       // placeholder state
-      'group-has-placeholder-shown:text-text-soft',
+      'group-has-placeholder-shown:text-fg-muted',
       // filled state
-      'text-text-sub',
+      'text-fg-subtle',
       // hover
-      'group-hover/input-wrapper:group-has-placeholder-shown:text-text-sub',
+      'group-hover/input-wrapper:group-has-placeholder-shown:text-fg-subtle',
       // focus
-      'group-has-[input:focus]/input-wrapper:group-has-placeholder-shown:text-text-sub',
+      'group-has-[input:focus]/input-wrapper:group-has-placeholder-shown:text-fg-subtle',
       // disabled
-      'group-has-[input:disabled]/input-wrapper:text-text-disabled',
+      'group-has-[input:disabled]/input-wrapper:text-fg-disabled',
     ],
     affix: [
       // base
-      'shrink-0 bg-bg-white text-paragraph-sm text-text-sub',
+      'shrink-0 bg-base text-paragraph-sm text-fg-subtle',
       'flex items-center justify-center truncate',
       'transition duration-200 ease-out',
       // placeholder state
-      'group-has-placeholder-shown:text-text-soft',
+      'group-has-placeholder-shown:text-fg-muted',
       // focus state
-      'group-has-[input:focus]:group-has-placeholder-shown:text-text-sub',
+      'group-has-[input:focus]:group-has-placeholder-shown:text-fg-subtle',
     ],
     inlineAffix: [
       // base
-      'text-paragraph-sm text-text-sub',
+      'text-paragraph-sm text-fg-subtle',
       // placeholder state
-      'group-has-placeholder-shown:text-text-soft',
+      'group-has-placeholder-shown:text-fg-muted',
       // focus state
-      'group-has-[input:focus]:group-has-placeholder-shown:text-text-sub',
+      'group-has-[input:focus]:group-has-placeholder-shown:text-fg-subtle',
     ],
   },
   variants: {
@@ -135,8 +135,8 @@ export const inputVariants = tv({
           // base
           'hover:before:ring-error-base [&:not(&:has(input:focus)):has(>:only-child)]:hover:before:ring-error-base',
           // focus
-          'has-[input:focus]:border-destructive has-[input:focus]:ring-destructive/20 dark:has-[input:focus]:ring-destructive/40',
-          'focus-within:border-destructive focus-within:ring-destructive/20 dark:focus-within:ring-destructive/40',
+          'has-[input:focus]:border-error has-[input:focus]:ring-border-error/20 dark:has-[input:focus]:ring-border-error/40',
+          'focus-within:border-error focus-within:ring-border-error/20 dark:focus-within:ring-border-error/40',
         ],
       },
       false: {

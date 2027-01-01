@@ -256,8 +256,8 @@ function ProviderPill({
 
   if (connecting) {
     return (
-      <div className="bg-bg-weak flex w-full items-center justify-center rounded-[4px] p-1">
-        <span className="text-text-soft px-1 text-label-xs font-medium leading-4">{label}</span>
+      <div className="bg-subtle flex w-full items-center justify-center rounded-[4px] p-1">
+        <span className="text-fg-muted px-1 text-label-xs font-medium leading-4">{label}</span>
       </div>
     );
   }
@@ -265,8 +265,8 @@ function ProviderPill({
   return (
     <div
       className={cn(
-        'cursor-pointer flex w-full items-center justify-center rounded-[4px] p-1 text-text-sub',
-        'shadow-[0px_1px_3px_0px_rgba(14,18,27,0.12),0px_0px_0px_1px_#e1e4ea]',
+        'cursor-pointer flex w-full items-center justify-center rounded-[4px] p-1 text-fg-subtle',
+        'shadow-[0px_1px_3px_0px_rgba(24,24,27,0.12),0px_0px_0px_1px_#e4e4e7]',
         comingSoon && 'opacity-60'
       )}
       style={{
@@ -276,9 +276,9 @@ function ProviderPill({
     >
       <span className="px-1 text-label-xs font-medium leading-4">{label}</span>
       {loading ? (
-        <RiLoader4Line className="size-4 shrink-0 animate-spin text-text-soft" aria-hidden />
+        <RiLoader4Line className="size-4 shrink-0 animate-spin text-fg-muted" aria-hidden />
       ) : (
-        <RiArrowRightSLine className="size-4 shrink-0 text-text-soft" aria-hidden />
+        <RiArrowRightSLine className="size-4 shrink-0 text-fg-muted" aria-hidden />
       )}
     </div>
   );
@@ -317,8 +317,8 @@ function ScrollEdgeButton({
       onClick={onClick}
       className={cn(
         'cursor-pointer pointer-events-auto absolute bottom-1 top-px z-10 flex w-4 items-center justify-center rounded-[4px]',
-        'bg-bg-white bg-[linear-gradient(180deg,rgba(0,0,0,0)_30%,rgba(0,0,0,0.02)_100%)] text-text-sub',
-        'shadow-[0px_1px_3px_0px_rgba(14,18,27,0.12),0px_0px_0px_1px_#e1e4ea] transition-colors hover:text-text-strong',
+        'bg-base bg-[linear-gradient(180deg,rgba(0,0,0,0)_30%,rgba(0,0,0,0.02)_100%)] text-fg-subtle',
+        'shadow-[0px_1px_3px_0px_rgba(24,24,27,0.12),0px_0px_0px_1px_#e4e4e7] transition-colors hover:text-fg-base',
         isRight ? '-right-1' : '-left-1'
       )}
     >
@@ -359,7 +359,7 @@ function TopRightIndicator({
   if (!comingSoon && !setupTime) return null;
 
   return (
-    <span className="text-text-soft shrink-0 whitespace-nowrap text-[10px] font-medium leading-[14px]">
+    <span className="text-fg-muted shrink-0 whitespace-nowrap text-[10px] font-medium leading-[14px]">
       {comingSoon ? 'Soon' : setupTime}
     </span>
   );
@@ -410,8 +410,8 @@ function ProviderCard({
       aria-pressed={isActive || undefined}
       aria-current={showActiveBorder || undefined}
       className={cn(
-        'group relative flex min-w-[175px] flex-1 shrink-0 items-start overflow-hidden rounded-[8px] border bg-bg-white p-2 text-left shadow-xs transition-colors',
-        showActiveBorder ? 'border-stroke-strong' : 'border-stroke-weak hover:border-stroke-soft',
+        'group relative flex min-w-[175px] flex-1 shrink-0 items-start overflow-hidden rounded-[8px] border bg-base p-2 text-left shadow-xs transition-colors',
+        showActiveBorder ? 'border-neutral-950' : 'border-neutral-100 hover:border-base',
         item.comingSoon && 'cursor-not-allowed opacity-60',
         disabled && 'cursor-default',
         !isLocked && !disabled && 'cursor-pointer!'
@@ -433,7 +433,7 @@ function ProviderCard({
         </div>
 
         <div className="flex w-full flex-col items-start">
-          <span className="text-label-xs text-text-sub font-medium leading-4">{item.displayName}</span>
+          <span className="text-label-xs text-fg-subtle font-medium leading-4">{item.displayName}</span>
         </div>
 
         <ProviderPill
@@ -666,7 +666,7 @@ export function ProviderCards({
       <CardScroller
         dimmed={dimmed}
         footer={
-          <p className="text-text-soft mt-2 px-1 text-label-xs leading-4">Set up multiple channels: switch anytime.</p>
+          <p className="text-fg-muted mt-2 px-1 text-label-xs leading-4">Set up multiple channels: switch anytime.</p>
         }
       >
         {switcherItems.map((item) => {

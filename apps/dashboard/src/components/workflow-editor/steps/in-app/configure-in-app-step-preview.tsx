@@ -94,12 +94,12 @@ export const ConfigureInAppStepPreview = (props: ConfigureInAppStepPreviewProps)
   return (
     <div {...props}>
       <div className="relative w-full overflow-hidden rounded-xl">
-        <InAppPreview className="mx-0 h-auto min-h-48 w-full max-w-none border border-solid border-neutral-alpha-200 bg-bg-white shadow-xs">
+        <InAppPreview className="mx-0 h-auto min-h-48 w-full max-w-none border border-solid border-neutral-alpha-200 bg-base shadow-xs">
           <InAppPreviewHeader />
           {notificationContent}
         </InAppPreview>
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-14 rounded-b-xl bg-linear-to-b from-transparent via-bg-white/70 to-bg-white"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-14 rounded-b-xl bg-linear-to-b from-transparent via-bg-base/70 to-bg-base"
           aria-hidden
         />
       </div>

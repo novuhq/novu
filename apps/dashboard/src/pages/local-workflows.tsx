@@ -49,9 +49,9 @@ const LocalBridgePill = () => {
               <span className={`relative inline-flex size-1.5 rounded-full ${statusDotClass[healthStatus]}`} />
             </span>
             {isConnected && tunnelHost ? (
-              <span className="text-foreground-600 max-w-[240px] truncate font-mono text-xs">{tunnelHost}</span>
+              <span className="text-fg-subtle max-w-[240px] truncate font-mono text-xs">{tunnelHost}</span>
             ) : (
-              <span className="text-foreground-600 text-xs">
+              <span className="text-fg-subtle text-xs">
                 {healthStatus === ConnectionStatus.LOADING ? 'Connecting…' : 'Bridge offline'}
               </span>
             )}
@@ -75,10 +75,10 @@ const LocalBridgePill = () => {
 
 const DisconnectedState = () => (
   <div className="flex h-full flex-col items-center justify-center gap-3 py-24 text-center">
-    <RiTerminalBoxLine className="text-foreground-400 size-8" />
+    <RiTerminalBoxLine className="text-fg-muted size-8" />
     <div className="flex flex-col gap-1">
-      <span className="text-foreground-900 text-sm font-medium">Local bridge is not reachable</span>
-      <span className="text-foreground-600 text-xs">
+      <span className="text-neutral-900 text-sm font-medium">Local bridge is not reachable</span>
+      <span className="text-fg-subtle text-xs">
         Start your app and run <code className="bg-neutral-alpha-100 rounded px-1 py-0.5">npx novu dev</code> to
         reconnect.
       </span>
@@ -113,12 +113,12 @@ const WorkflowRows = ({
                     environmentSlug,
                     workflowSlug: workflow.slug,
                   })}
-                  className="text-foreground-900 text-sm font-medium after:absolute after:inset-0"
+                  className="text-neutral-900 text-sm font-medium after:absolute after:inset-0"
                 >
                   <TruncatedText className="max-w-[360px]">{workflow.name}</TruncatedText>
                 </Link>
                 {workflow.workflowId !== workflow.name && (
-                  <span className="text-foreground-400 font-mono text-xs">{workflow.workflowId}</span>
+                  <span className="text-fg-muted font-mono text-xs">{workflow.workflowId}</span>
                 )}
               </div>
             </div>
@@ -161,7 +161,7 @@ export const LocalWorkflowsPage = () => {
       showBridgeUrl={false}
       headerStartItems={
         <div className="flex items-center gap-2.5">
-          <h1 className="text-foreground-950">Local workflows</h1>
+          <h1 className="text-fg-base">Local workflows</h1>
           <LocalBridgePill />
         </div>
       }
@@ -178,10 +178,10 @@ export const LocalWorkflowsPage = () => {
         <WorkflowRows workflows={workflows} environmentSlug={environmentSlug} />
       ) : (
         <div className="flex h-full flex-col items-center justify-center gap-3 py-24 text-center">
-          <RiRefreshLine className="text-foreground-400 size-8" />
+          <RiRefreshLine className="text-fg-muted size-8" />
           <div className="flex flex-col gap-1">
-            <span className="text-foreground-900 text-sm font-medium">No workflows discovered</span>
-            <span className="text-foreground-600 text-xs">
+            <span className="text-neutral-900 text-sm font-medium">No workflows discovered</span>
+            <span className="text-fg-subtle text-xs">
               Define workflows with <code className="bg-neutral-alpha-100 rounded px-1 py-0.5">@novu/framework</code> in
               your app — they will appear here automatically.
             </span>

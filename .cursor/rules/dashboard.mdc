@@ -43,6 +43,32 @@ apps/dashboard/src/ee/           # Enterprise-only features
 - Avoid adding new third-party UI libraries without discussion.
 - Use Tailwind utility classes for all styling; avoid inline `style` props except for dynamic values that cannot be expressed as utilities.
 
+**Colours**
+- Use the role names from the Novu 1000 Figma library. They are defined in `src/index.css` and `tailwind.config.ts`.
+- Do not add raw hex values in classes. If a role is missing, use a palette step such as `neutral-100`.
+
+| Use | Class |
+|-----|-------|
+| Main text and icons | `text-fg-base` |
+| Secondary text and icons | `text-fg-subtle` |
+| Hints, placeholders, quiet icons | `text-fg-muted` |
+| Disabled text | `text-fg-disabled` |
+| Text on a dark or coloured fill | `text-fg-on-color` |
+| Error text | `text-fg-error` |
+| Page, card and input background | `bg-base` |
+| Quiet background | `bg-subtle` |
+| Hover on buttons, inputs and tags | `hover:bg-subtle` |
+| Hover on menu and select items | `bg-base-hover` |
+| Borders and dividers | `border-base`, stronger `border-strong` |
+| Error border | `border-error` |
+| Error fill | `bg-error-base` |
+
+- Only `bg-*`, `border-*` and `divide-*` use the short name. Everywhere else write the full role: `ring-border-base`, `fill-bg-base`, `stroke-fg-muted`. `ring-base` and `text-subtle` produce no CSS.
+- Always write the whole class name. Tailwind cannot see `'text-' + color`.
+- `text-base` is a font size. Main text is `text-fg-base`.
+- `fg-muted` and `fg-disabled` are one step lighter in code than in Figma, to keep the current look.
+- Old names (`text-text-soft`, `bg-bg-weak`, `border-stroke-soft`, `text-foreground-600`, `var(--text-soft)` and similar) are gone. `src/utils/color-tokens.spec.ts` fails if one comes back. A few older classes such as `text-muted-foreground` have no colour behind them. Do not copy them.
+
 **Routing**
 - Use React Router v6 `<Link>` and `useNavigate` — do not use `window.location` for in-app navigation.
 

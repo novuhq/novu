@@ -217,7 +217,7 @@ export function ActivityFeedContent({
                   initial={{ opacity: 0, x: 8 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
-                  className="border-stroke-soft h-full overflow-auto rounded-lg border bg-white"
+                  className="border-base h-full overflow-auto rounded-lg border bg-white"
                 >
                   {activityItemId ? (
                     <ActivityPanel>
@@ -240,7 +240,7 @@ export function ActivityFeedContent({
                   ) : (
                     <div className="flex h-full w-full flex-col items-center justify-center gap-6 text-center">
                       <EmptyTopicsIllustration />
-                      <p className="text-text-soft text-paragraph-sm max-w-[60ch]">
+                      <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
                         Nothing to show,
                         <br />
                         Select a log on the left to view detailed info here

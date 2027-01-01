@@ -7,9 +7,9 @@ const linkVariants = cva(
   {
     variants: {
       variant: {
-        default: 'text-foreground-600/95 transition ease-out duration-300 hover:bg-accent',
-        selected: 'text-foreground-950 bg-neutral-alpha-100 transition ease-out duration-300 hover:bg-accent',
-        disabled: 'text-foreground-300 cursor-help',
+        default: 'text-fg-subtle/95 transition ease-out duration-300 hover:bg-base-hover',
+        selected: 'text-fg-base bg-neutral-alpha-100 transition ease-out duration-300 hover:bg-base-hover',
+        disabled: 'text-fg-disabled cursor-help',
       },
     },
     defaultVariants: {

@@ -34,7 +34,7 @@ export function SubscriberTokensLogins({
   return (
     <div className="mt-4 flex flex-col gap-3 border-t pt-4">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-foreground-600 text-xs font-medium">Inbox logins in {environmentName}</span>
+        <span className="text-fg-subtle text-xs font-medium">Inbox logins in {environmentName}</span>
         <SegmentedControl value={String(days)} onValueChange={(value) => onDaysChange(Number(value) as WindowDays)}>
           <SegmentedControlList className="w-auto">
             {WINDOW_DAYS.map((option) => (
@@ -93,10 +93,10 @@ export function SubscriberTokensLogins({
           </Table>
         </>
       ) : (
-        <p className="text-foreground-500 text-xs">No Inbox logins in the last {days} days.</p>
+        <p className="text-neutral-500 text-xs">No Inbox logins in the last {days} days.</p>
       )}
 
-      <p className="text-foreground-400 text-xs">
+      <p className="text-fg-muted text-xs">
         Counts new Inbox logins. Tabs that are already open keep their session until they reload. Clients not seen
         without a token for a week are usually safe to leave behind.
       </p>

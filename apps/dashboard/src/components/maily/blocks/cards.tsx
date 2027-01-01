@@ -390,9 +390,9 @@ export const createCards = (props: { track: ReturnType<typeof useTelemetry> }) =
                 New
               </Badge>
             </p>
-            <p className="text-xs text-gray-400">Add pre-made cards</p>
+            <p className="text-xs text-fg-muted">Add pre-made cards</p>
           </div>
-          <span className="block px-1 text-gray-400">
+          <span className="block px-1 text-fg-muted">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="24"

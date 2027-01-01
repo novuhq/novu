@@ -70,7 +70,7 @@ export const AGENT_CHANNEL_OPTIONS: ChannelOption[] = [
     value: EmailProviderIdEnum.NovuAgent,
     label: 'Email',
     icon: <Mails className="size-4" strokeWidth={1.5} />,
-    accent: '#525866',
+    accent: '#52525b',
   },
   {
     value: ChatProviderIdEnum.Slack,
@@ -125,7 +125,7 @@ export type InteractionOption = {
 };
 
 /** Neutral accent shared by interaction chips (no per-option brand colour). */
-const INTERACTION_ACCENT = '#525866';
+const INTERACTION_ACCENT = '#52525b';
 
 export const AGENT_INTERACTION_OPTIONS: InteractionOption[] = [
   {

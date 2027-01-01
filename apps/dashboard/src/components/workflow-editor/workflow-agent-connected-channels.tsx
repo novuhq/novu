@@ -81,7 +81,7 @@ export function WorkflowAgentConnectedChannels({ agentIdentifier }: WorkflowAgen
 
   if (!agentIdentifier) {
     return (
-      <p className="text-text-soft px-3 py-4 text-label-xs leading-4">
+      <p className="text-fg-muted px-3 py-4 text-label-xs leading-4">
         Select an agent to preview its connected channels.
       </p>
     );
@@ -106,16 +106,14 @@ export function WorkflowAgentConnectedChannels({ agentIdentifier }: WorkflowAgen
   }
 
   if (grouped.length === 0) {
-    return (
-      <p className="text-text-soft px-3 py-4 text-label-xs leading-4">This agent has no connected channels yet.</p>
-    );
+    return <p className="text-fg-muted px-3 py-4 text-label-xs leading-4">This agent has no connected channels yet.</p>;
   }
 
   return (
     <div className="flex flex-col gap-4 px-3 py-4">
       {grouped.map(({ channel, items }) => (
         <div key={channel} className="flex flex-col gap-3">
-          <p className="text-text-soft text-label-xs font-medium leading-4">{CHANNEL_TYPE_TO_STRING[channel]}</p>
+          <p className="text-fg-muted text-label-xs font-medium leading-4">{CHANNEL_TYPE_TO_STRING[channel]}</p>
           {items.map((link) => {
             const integration = link.integration;
             const providerMeta = novuProviders.find((provider) => provider.id === integration.providerId);
@@ -133,12 +131,12 @@ export function WorkflowAgentConnectedChannels({ agentIdentifier }: WorkflowAgen
                     providerDisplayName={channelDisplayName}
                     className="size-4 shrink-0"
                   />
-                  <span className="text-text-sub text-label-xs truncate font-medium leading-4">
+                  <span className="text-fg-subtle text-label-xs truncate font-medium leading-4">
                     {channelDisplayName}
                   </span>
                 </div>
                 {isConnected ? (
-                  <span className="text-text-soft font-code max-w-[150px] truncate text-label-xs tracking-tight">
+                  <span className="text-fg-muted font-code max-w-[150px] truncate text-label-xs tracking-tight">
                     {getIntegrationSecondaryLabel(link)}
                   </span>
                 ) : (

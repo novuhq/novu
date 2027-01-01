@@ -36,7 +36,7 @@ const REVIEW_ACTION_ORDER = [
 
 function Separator() {
   return (
-    <span aria-hidden className="text-label-xs text-text-soft">
+    <span aria-hidden className="text-label-xs text-fg-muted">
       ·
     </span>
   );
@@ -80,24 +80,24 @@ function SuggestedChanges({
   return (
     <section
       aria-label="Suggested changes"
-      className="flex flex-col rounded-[10px] border border-stroke-white bg-bg-weak p-1"
+      className="flex flex-col rounded-[10px] border border-neutral-0 bg-subtle p-1"
     >
       <div className="flex items-center gap-1.5 px-2 py-1.5">
-        <RiRouteFill aria-hidden className="size-3.5 shrink-0 text-text-sub" />
-        <p className="min-w-0 flex-1 truncate font-code text-code-xs uppercase text-text-sub">
+        <RiRouteFill aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+        <p className="min-w-0 flex-1 truncate font-code text-code-xs uppercase text-fg-subtle">
           {workflowLabel ? `Suggested · ${workflowLabel}` : 'Suggested'}
         </p>
-        <p className="shrink-0 font-code text-code-xs uppercase text-text-soft">
+        <p className="shrink-0 font-code text-code-xs uppercase text-fg-muted">
           {`${changes.length} ${changes.length === 1 ? 'change' : 'changes'}`}
         </p>
       </div>
-      <div className={cn('flex flex-col overflow-hidden rounded-md bg-bg-white', COPILOT_RAISED_SURFACE_SHADOW)}>
+      <div className={cn('flex flex-col overflow-hidden rounded-md bg-base', COPILOT_RAISED_SURFACE_SHADOW)}>
         {changes.map((change) => (
           <CopilotChangeRow key={change.stepId} change={change} variant="card" />
         ))}
       </div>
       <div className="flex items-center gap-2 px-2 py-1.5">
-        <p className="min-w-0 flex-1 truncate text-label-xs text-text-soft">On the canvas until you keep it</p>
+        <p className="min-w-0 flex-1 truncate text-label-xs text-fg-muted">On the canvas until you keep it</p>
         {reviewOnCanvas && (
           <LinkButton
             type="button"
@@ -151,7 +151,7 @@ function ReviewLinks({
 
 /** What a later turn's change to another workflow left of the review: it retired the snapshot and kept the changes. */
 function AppliedRow() {
-  return <span className="text-label-xs text-text-soft">Changes applied</span>;
+  return <span className="text-label-xs text-fg-muted">Changes applied</span>;
 }
 
 /**
@@ -190,7 +190,7 @@ export function CopilotReviewBlock({
 
       return (
         <div className="flex flex-col gap-4">
-          <p className="text-label-xs text-text-soft">Suggestions are ready. You can discard them if needed.</p>
+          <p className="text-label-xs text-fg-muted">Suggestions are ready. You can discard them if needed.</p>
           {changes.length > 0 && <SuggestedChanges changes={changes} isOpenWorkflow={isOpenWorkflow} />}
           <ReviewLinks buttons={links} disabled={disabled} onClick={onClick} />
           {confirmDialog}

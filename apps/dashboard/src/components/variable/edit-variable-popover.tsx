@@ -218,12 +218,12 @@ export const EditVariablePopover = ({
           <button type="submit" tabIndex={-1} className="sr-only">
             Apply
           </button>
-          <div className="bg-bg-weak border-b border-b-neutral-100">
+          <div className="bg-subtle border-b border-b-neutral-100">
             <div className="flex flex-row items-center justify-between space-y-0 px-1.5 py-1">
               <div className="flex w-full items-center justify-between gap-1">
-                <span className="text-subheading-2xs text-text-soft">CONFIGURE VARIABLE</span>
+                <span className="text-subheading-2xs text-fg-muted">CONFIGURE VARIABLE</span>
                 <Button variant="secondary" mode="ghost" className="h-5 p-1" onClick={onDeleteClick}>
-                  <RiDeleteBin2Line className="size-3.5 text-neutral-400" />
+                  <RiDeleteBin2Line className="size-3.5 text-fg-muted" />
                 </Button>
               </div>
             </div>
@@ -234,7 +234,7 @@ export const EditVariablePopover = ({
                 <FormControl>
                   <div className="grid">
                     <div className="mb-1 flex w-full flex-row items-center justify-between gap-1">
-                      <label className="text-text-sub text-label-xs items-start">Variable</label>
+                      <label className="text-fg-subtle text-label-xs items-start">Variable</label>
                       {showManageSchemaButton && (
                         <LinkButton
                           variant="gray"
@@ -313,13 +313,13 @@ export const EditVariablePopover = ({
               )}
 
               {showVariableTypeInput && isPayloadSchemaEnabled && (
-                <div className="text-label-2xs text-text-soft items-center gap-1.5 px-1 py-0.5 font-medium">
-                  💡 <b className="text-text-sub font-medium">Tip:</b> Edit variable type, mark as required field, and
+                <div className="text-label-2xs text-fg-muted items-center gap-1.5 px-1 py-0.5 font-medium">
+                  💡 <b className="text-fg-subtle font-medium">Tip:</b> Edit variable type, mark as required field, and
                   add validation via{' '}
                   <LinkButton
                     variant="gray"
                     size="sm"
-                    className="text-text-sub text-label-2xs font-medium"
+                    className="text-fg-subtle text-label-2xs font-medium"
                     onClick={handleManageSchema}
                     trailingIcon={RiArrowRightUpLine}
                   >
@@ -335,11 +335,11 @@ export const EditVariablePopover = ({
               <FormItem>
                 <FormControl>
                   <div className="">
-                    <label className="text-text-sub text-label-xs mb-1 flex items-center gap-1">
+                    <label className="text-fg-subtle text-label-xs mb-1 flex items-center gap-1">
                       LiquidJS Filters
                       <Tooltip>
                         <TooltipTrigger className="relative cursor-pointer">
-                          <RiQuestionLine className="text-text-soft size-4" />
+                          <RiQuestionLine className="text-fg-muted size-4" />
                         </TooltipTrigger>
                         <TooltipContent side="top" className="max-w-xs">
                           <p className="text-label-xs">
@@ -354,7 +354,7 @@ export const EditVariablePopover = ({
                       <PopoverTrigger asChild>
                         <button
                           type="button"
-                          className="text-text-soft bg-background flex h-[30px] w-full items-center justify-between rounded-md border px-2 text-xs"
+                          className="text-fg-muted bg-base flex h-[30px] w-full items-center justify-between rounded-md border px-2 text-xs"
                         >
                           <span>Add a filter</span>
                           <RiSearchLine className="h-3 w-3" />

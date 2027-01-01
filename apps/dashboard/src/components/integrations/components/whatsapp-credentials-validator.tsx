@@ -124,7 +124,7 @@ export function WhatsAppCredentialsValidator({ control }: WhatsAppCredentialsVal
   return (
     <output
       className={cn(
-        'border-stroke-weak bg-bg-white mb-3 flex items-start gap-2 rounded-md border p-2',
+        'border-neutral-100 bg-base mb-3 flex items-start gap-2 rounded-md border p-2',
         status === 'success' && 'border-success-base/40 bg-success-base/4',
         status === 'error' && 'border-error-base/40 bg-error-base/4'
       )}
@@ -144,7 +144,7 @@ export function WhatsAppCredentialsValidator({ control }: WhatsAppCredentialsVal
 function StatusIcon({ status }: { status: Status }) {
   if (status === 'loading') {
     return (
-      <span className="text-text-soft mt-0.5 shrink-0">
+      <span className="text-fg-muted mt-0.5 shrink-0">
         <RiLoader4Line className="size-4 animate-spin" />
       </span>
     );
@@ -175,17 +175,17 @@ function Headline({
   error: Error | null;
 }) {
   if (status === 'loading') {
-    return <p className="text-text-sub text-label-xs font-medium leading-4">Checking with Meta…</p>;
+    return <p className="text-fg-subtle text-label-xs font-medium leading-4">Checking with Meta…</p>;
   }
 
   if (status === 'success' && result) {
     return (
       <>
-        <p className="text-text-strong text-label-xs font-medium leading-4">
+        <p className="text-fg-base text-label-xs font-medium leading-4">
           {result.verifiedName ? `Connected to ${result.verifiedName}` : 'Credentials look good'}
           {result.displayPhoneNumber ? ` (${result.displayPhoneNumber})` : ''}
         </p>
-        <p className="text-text-soft text-label-xs leading-4">
+        <p className="text-fg-muted text-label-xs leading-4">
           {result.wabaId
             ? 'Save and continue: Novu can register the webhook with Meta automatically.'
             : 'Save and continue to the next step.'}

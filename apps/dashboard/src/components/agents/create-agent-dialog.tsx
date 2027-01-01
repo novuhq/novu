@@ -701,22 +701,22 @@ export function CreateAgentDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="border-stroke-soft w-[600px] max-w-[600px] gap-0 overflow-hidden rounded-12 border p-0 shadow-xl sm:rounded-12"
+        className="border-base w-[600px] max-w-[600px] gap-0 overflow-hidden rounded-12 border p-0 shadow-xl sm:rounded-12"
         hideCloseButton
       >
-        <div className="bg-bg-weak flex flex-col gap-3 p-4">
+        <div className="bg-subtle flex flex-col gap-3 p-4">
           <div className="flex items-start gap-2">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <DialogTitle className="text-text-strong text-[16px] font-medium leading-6 tracking-[-0.176px]">
+              <DialogTitle className="text-fg-base text-[16px] font-medium leading-6 tracking-[-0.176px]">
                 Add agent
               </DialogTitle>
-              <DialogDescription className="text-text-soft text-label-xs leading-4">
+              <DialogDescription className="text-fg-muted text-label-xs leading-4">
                 Give your agent a unified way to communicate with your users.{' '}
                 <a
                   href={DOCS_AGENTS_LEARN_MORE_HREF}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="text-text-soft hover:text-text-sub inline-flex items-center gap-0.5 underline-offset-2 hover:underline"
+                  className="text-fg-muted hover:text-fg-subtle inline-flex items-center gap-0.5 underline-offset-2 hover:underline"
                 >
                   Learn more
                   <RiArrowRightUpLine className="size-3.5 shrink-0" aria-hidden />
@@ -731,12 +731,12 @@ export function CreateAgentDialog({
           </div>
         </div>
 
-        <div className="border-stroke-soft border-y" />
+        <div className="border-base border-y" />
 
         <form onSubmit={handleSubmit} className="min-w-0">
-          <div className="bg-background flex min-w-0 max-h-[70vh] flex-col gap-5 overflow-y-auto p-4">
+          <div className="bg-base flex min-w-0 max-h-[70vh] flex-col gap-5 overflow-y-auto p-4">
             <div className="flex flex-col gap-2">
-              <span className="text-text-strong text-label-xs font-medium">Where do you want your agent?</span>
+              <span className="text-fg-base text-label-xs font-medium">Where do you want your agent?</span>
               <ConnectorIntegrationDropdown
                 selectedConnectorId={connectorId}
                 selectedIntegrationId={selectedIntegrationId}
@@ -790,7 +790,7 @@ export function CreateAgentDialog({
                 value={scope}
                 onValueChange={(v) => handleGenerationModeChange(v === 'existing' ? 'existing' : 'prompt')}
               >
-                <SegmentedControlList className="rounded-[5px] bg-bg-muted p-1" floatingBgClassName="rounded-[1px]">
+                <SegmentedControlList className="rounded-[5px] bg-neutral-100 p-1" floatingBgClassName="rounded-[1px]">
                   <SegmentedControlTrigger value="create" className="text-label-xs" disabled={isSubmitBusy}>
                     Create new agent
                   </SegmentedControlTrigger>
@@ -821,13 +821,13 @@ export function CreateAgentDialog({
                 <div className="flex flex-col gap-2.5">
                   {promptHeader && (
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-text-strong text-label-xs font-medium leading-4">{promptHeader.label}</span>
+                      <span className="text-fg-base text-label-xs font-medium leading-4">{promptHeader.label}</span>
                       {!isSubmitBusy && (
                         <button
                           type="button"
                           onClick={() => handleGenerationModeChange(promptHeader.toggleTo)}
                           className={cn(
-                            'text-text-sub hover:text-text-strong text-label-xs inline-flex items-center gap-0.5 font-medium leading-4',
+                            'text-fg-subtle hover:text-fg-base text-label-xs inline-flex items-center gap-0.5 font-medium leading-4',
                             'disabled:cursor-not-allowed disabled:opacity-50'
                           )}
                         >
@@ -936,7 +936,7 @@ export function CreateAgentDialog({
             )}
           </div>
 
-          <div className="bg-bg-weak border-stroke-soft flex items-center gap-3 border-t px-4 py-3">
+          <div className="bg-subtle border-base flex items-center gap-3 border-t px-4 py-3">
             {isSubmitBusy && generationMode === 'prompt' ? (
               <>
                 <div className="flex h-14 -mt-3 -mb-3 min-w-0 flex-1 items-center">

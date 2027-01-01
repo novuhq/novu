@@ -101,7 +101,7 @@ function ConnectPhotonPanel({
         <button
           type="button"
           onClick={onOpenCredentials}
-          className="text-text-sub hover:text-text-strong w-fit text-label-xs font-medium underline"
+          className="text-fg-subtle hover:text-fg-base w-fit text-label-xs font-medium underline"
         >
           Edit credentials
         </button>
@@ -112,8 +112,8 @@ function ConnectPhotonPanel({
   return (
     <div className="flex w-full max-w-[400px] flex-col gap-3">
       {state.phase === 'waiting' ? (
-        <div className="border-stroke-weak bg-bg-weak flex w-full flex-col gap-3 rounded-lg border p-3">
-          <p className="text-text-soft text-label-xs leading-4">
+        <div className="border-neutral-100 bg-subtle flex w-full flex-col gap-3 rounded-lg border p-3">
+          <p className="text-fg-muted text-label-xs leading-4">
             Enter this code on the Photon verification page to approve the connection.
           </p>
           <ReadOnlyValueRow label="Verification code" value={state.userCode} />
@@ -129,7 +129,7 @@ function ConnectPhotonPanel({
           >
             Open Photon to approve
           </SetupButton>
-          <p className="text-text-soft text-label-xs flex items-center gap-1.5">
+          <p className="text-fg-muted text-label-xs flex items-center gap-1.5">
             <RiLoader4Line className="size-3 shrink-0 animate-spin" aria-hidden />
             Waiting for approval…
           </p>
@@ -194,7 +194,7 @@ function ConnectPhotonPanel({
       <button
         type="button"
         onClick={onOpenCredentials}
-        className="text-text-sub hover:text-text-strong w-fit text-label-xs font-medium underline"
+        className="text-fg-subtle hover:text-fg-base w-fit text-label-xs font-medium underline"
       >
         {isCredentialsSaved ? 'Edit credentials' : 'Enter credentials manually instead'}
       </button>
@@ -204,8 +204,8 @@ function ConnectPhotonPanel({
 
 const PHOTON_MANUAL_INSTRUCTIONS = (
   <>
-    In the Photon dashboard open your project's <strong className="text-text-sub">Webhooks</strong> settings, add a
-    webhook using the Callback URL from <strong className="text-text-sub">Edit credentials</strong> below, then paste
+    In the Photon dashboard open your project's <strong className="text-fg-subtle">Webhooks</strong> settings, add a
+    webhook using the Callback URL from <strong className="text-fg-subtle">Edit credentials</strong> below, then paste
     the signing secret Photon shows you into the credentials form.
   </>
 );
@@ -385,15 +385,15 @@ export function PhotonSetupGuide({
             {
               'Click Connect Photon and approve the request: Novu creates a Photon project for this agent and saves its '
             }
-            <strong className="text-text-sub">Project ID</strong>
+            <strong className="text-fg-subtle">Project ID</strong>
             {' and '}
-            <strong className="text-text-sub">Project Secret</strong>
+            <strong className="text-fg-subtle">Project Secret</strong>
             {' automatically. You can also paste them manually from '}
             <a
               href={PHOTON_DASHBOARD_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-text-sub underline"
+              className="text-fg-subtle underline"
             >
               app.photon.codes
             </a>

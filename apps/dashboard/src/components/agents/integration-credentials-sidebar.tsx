@@ -117,7 +117,7 @@ export function IntegrationCredentialsSidebar({
         />
       </div>
 
-      <div className="bg-background flex justify-end gap-2 border-t p-3">
+      <div className="bg-base flex justify-end gap-2 border-t p-3">
         <Button
           type="submit"
           form={`integration-configuration-form-${provider.id}`}

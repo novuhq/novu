@@ -22,7 +22,7 @@ const TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
 });
 
 const COLUMNS = ['Date', 'Actor', 'Event', 'Resource', 'Scope', 'IP address'];
-const CELL = 'h-11 px-3 py-0 border-b border-stroke-weak';
+const CELL = 'h-11 px-3 py-0 border-b border-neutral-100';
 
 type AuditLogsTableProps = {
   events: IAuditEventSummary[];
@@ -62,7 +62,7 @@ export function AuditLogsTable({
   footer,
 }: AuditLogsTableProps) {
   return (
-    <div className="border-stroke-soft bg-bg-white flex flex-col overflow-hidden rounded-lg border">
+    <div className="border-base bg-base flex flex-col overflow-hidden rounded-lg border">
       <Table
         isLoading={isLoading}
         loadingRow={<AuditLogSkeletonRow />}
@@ -72,7 +72,7 @@ export function AuditLogsTable({
         <TableHeader>
           <TableRow>
             {COLUMNS.map((column) => (
-              <TableHead key={column} className="text-text-sub text-label-xs h-9 px-3 font-medium">
+              <TableHead key={column} className="text-fg-subtle text-label-xs h-9 px-3 font-medium">
                 {column}
               </TableHead>
             ))}
@@ -137,8 +137,8 @@ function AuditLogRow({
         // A row that takes focus scrolls clear of the headings, which stay in view over the rows.
         'scroll-mt-9',
         // outline-none leaves Tailwind's outline style at none, so the focus outline names its style again.
-        'focus-visible:bg-neutral-50 focus-visible:outline-1 focus-visible:outline-solid focus-visible:-outline-offset-1 focus-visible:outline-stroke-strong',
-        isSelected && 'bg-bg-weak'
+        'focus-visible:bg-neutral-50 focus-visible:outline-1 focus-visible:outline-solid focus-visible:-outline-offset-1 focus-visible:outline-neutral-950',
+        isSelected && 'bg-subtle'
       )}
       onClick={() => onSelect(event)}
       onKeyDown={(keyEvent) => {
@@ -151,8 +151,8 @@ function AuditLogRow({
     >
       <TableCell className={cn(CELL, 'whitespace-nowrap')}>
         <AuditTimeHoverCard date={occurredAt}>
-          <span className="text-paragraph-xs text-text-sub">{DATE_FORMAT.format(occurredAt)}</span>
-          <span className="text-text-soft font-code text-label-xs ml-2 tracking-[-0.24px]">
+          <span className="text-paragraph-xs text-fg-subtle">{DATE_FORMAT.format(occurredAt)}</span>
+          <span className="text-fg-muted font-code text-label-xs ml-2 tracking-[-0.24px]">
             {TIME_FORMAT.format(occurredAt)}
           </span>
         </AuditTimeHoverCard>
@@ -183,12 +183,12 @@ function AuditLogRow({
         {event.ip ? (
           // Gives way, like the Resource cell, down to any IPv4 address in full; a cut IPv6 address shows on hover.
           <div className="grid min-w-[108px] grid-cols-[minmax(0,max-content)] justify-start">
-            <TruncatedText className="text-text-sub font-code text-label-xs tracking-[-0.24px]">
+            <TruncatedText className="text-fg-subtle font-code text-label-xs tracking-[-0.24px]">
               {event.ip}
             </TruncatedText>
           </div>
         ) : (
-          <span className="text-text-soft text-paragraph-xs">—</span>
+          <span className="text-fg-muted text-paragraph-xs">—</span>
         )}
       </TableCell>
     </TableRow>

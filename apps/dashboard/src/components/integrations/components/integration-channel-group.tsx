@@ -87,18 +87,18 @@ function ShowMoreDivider({
 
   return (
     <div className="flex items-center gap-2">
-      <div className="bg-stroke-soft h-px flex-1" />
+      <div className="bg-border-base h-px flex-1" />
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={isExpanded}
-        className="bg-bg-white text-label-xs text-text-strong flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-[5px] shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_8px_0_rgba(0,0,0,0.1)]"
+        className="bg-base text-label-xs text-fg-base flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-[5px] shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_8px_0_rgba(0,0,0,0.1)]"
       >
         {!isExpanded &&
           previews.map(({ key, provider }) => (
             <span
               key={key}
-              className="border-stroke-soft flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-[4px] border bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]"
+              className="border-base flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-[4px] border bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]"
             >
               <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-2.5" />
             </span>
@@ -106,7 +106,7 @@ function ShowMoreDivider({
         {isExpanded ? 'Show less' : `Show ${hiddenIntegrations.length} more`}
         {isExpanded ? <RiArrowUpSLine className="size-[15px]" /> : <RiArrowDownSLine className="size-[15px]" />}
       </button>
-      <div className="bg-stroke-soft h-px flex-1" />
+      <div className="bg-border-base h-px flex-1" />
     </div>
   );
 }
@@ -154,7 +154,7 @@ export function ChannelSectionIcon({ channel, size = 'md' }: { channel: ChannelT
     >
       <Icon
         className={cn(
-          'size-3 [filter:drop-shadow(0_0_0.5px_white)_drop-shadow(0_0_0.5px_white)_drop-shadow(0_0_0.25px_white)_drop-shadow(0_0.5px_0.5px_rgba(14,18,27,0.16))]',
+          'size-3 [filter:drop-shadow(0_0_0.5px_white)_drop-shadow(0_0_0.5px_white)_drop-shadow(0_0_0.25px_white)_drop-shadow(0_0.5px_0.5px_rgba(24,24,27,0.16))]',
           size === 'sm' && 'size-[11px]',
           color
         )}
@@ -174,8 +174,8 @@ export function ChannelSectionHeader({ channel, count }: { channel: ChannelTypeE
   return (
     <div className="flex h-7 items-center gap-2">
       <ChannelSectionIcon channel={channel} />
-      <h2 className="text-label-sm text-text-strong">{title}</h2>
-      <span className="text-paragraph-sm text-text-soft">{count}</span>
+      <h2 className="text-label-sm text-fg-base">{title}</h2>
+      <span className="text-paragraph-sm text-fg-muted">{count}</span>
       {canAddProvider && (
         <PermissionButton
           permission={PermissionsEnum.INTEGRATION_WRITE}

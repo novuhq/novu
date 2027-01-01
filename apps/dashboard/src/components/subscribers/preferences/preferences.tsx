@@ -85,10 +85,10 @@ export const Preferences = (props: PreferencesProps) => {
 
       <motion.div variants={itemVariants}>
         <div className="flex items-center gap-2 bg-neutral-50 px-4 py-2">
-          <span className="text-2xs line-height uppercase text-neutral-400">Global preferences</span>
+          <span className="text-2xs line-height uppercase text-fg-muted">Global preferences</span>
           <Tooltip>
             <TooltipTrigger className="cursor-pointer">
-              <RiQuestionLine className="size-3 text-neutral-400" />
+              <RiQuestionLine className="size-3 text-fg-muted" />
             </TooltipTrigger>
             <TooltipContent side="right" className="max-w-sm">
               <p>
@@ -97,7 +97,7 @@ export const Preferences = (props: PreferencesProps) => {
               </p>
             </TooltipContent>
           </Tooltip>
-          {isPending && <RiLoader4Line className="size-3 animate-spin text-neutral-400" />}
+          {isPending && <RiLoader4Line className="size-3 animate-spin text-fg-muted" />}
         </div>
 
         <SidebarContent size="md">
@@ -130,10 +130,10 @@ export const Preferences = (props: PreferencesProps) => {
 
       <motion.div variants={itemVariants}>
         <div className="flex items-center gap-2 bg-neutral-50 px-4 py-2">
-          <span className="text-2xs line-height uppercase text-neutral-400">Workflow Preferences</span>
+          <span className="text-2xs line-height uppercase text-fg-muted">Workflow Preferences</span>
           <Tooltip>
             <TooltipTrigger className="cursor-pointer">
-              <RiQuestionLine className="size-3 text-neutral-400" />
+              <RiQuestionLine className="size-3 text-fg-muted" />
             </TooltipTrigger>
             <TooltipContent side="right" className="max-w-sm">
               <p>
@@ -142,7 +142,7 @@ export const Preferences = (props: PreferencesProps) => {
               </p>
             </TooltipContent>
           </Tooltip>
-          {isPending && <RiLoader4Line className="size-3 animate-spin text-neutral-400" />}
+          {isPending && <RiLoader4Line className="size-3 animate-spin text-fg-muted" />}
         </div>
 
         <SidebarContent size="md">

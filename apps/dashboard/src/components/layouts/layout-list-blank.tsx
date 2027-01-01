@@ -16,10 +16,10 @@ export const LayoutListBlank = () => {
       <EmptyLayoutsIllustration />
 
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="text-text-sub text-label-md block font-medium">
+        <span className="text-fg-subtle text-label-md block font-medium">
           No layouts. Your emails deserve better than copy-paste
         </span>
-        <p className="text-text-soft text-paragraph-sm max-w-[48ch]">
+        <p className="text-fg-muted text-paragraph-sm max-w-[48ch]">
           Layouts let you reuse structure, stay consistent, and ship faster. Create once, plug anywhere: your emails
           (and teammates) will love you for it.{' '}
           <Link
@@ -37,10 +37,10 @@ export const LayoutListBlank = () => {
       <div className="flex flex-col items-center gap-1">
         <CreateLayoutButton text="Create your first layout" icon={RiAddCircleLine} />
         {IS_CLOUD && tier === ApiServiceLevelEnum.FREE && (
-          <p className="text-text-soft text-paragraph-xs mt-2 flex items-center gap-1">
+          <p className="text-fg-muted text-paragraph-xs mt-2 flex items-center gap-1">
             <RiInformation2Line />
             One layout is included in your plan,{' '}
-            <Link relative={'route'} to={ROUTES.SETTINGS_BILLING} className="text-text-sub underline">
+            <Link relative={'route'} to={ROUTES.SETTINGS_BILLING} className="text-fg-subtle underline">
               upgrade now
             </Link>{' '}
             to create more.

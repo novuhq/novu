@@ -14,7 +14,7 @@ export function PanelHeader({ icon: Icon, title, children, className, isLoading 
   return (
     <div className={cn('border-b border-neutral-200 p-3', className)}>
       <div className="flex h-full items-center justify-between">
-        <h3 className="text-label-sm text-text-strong flex items-center gap-2 font-medium">
+        <h3 className="text-label-sm text-fg-base flex items-center gap-2 font-medium">
           {Icon && <Icon className="size-3.5" />}
           {title}
           {isLoading && <LoadingIndicator size="sm" />}

@@ -91,7 +91,7 @@ export function UsageLimitsForm({ view, onClose }: UsageLimitsFormProps) {
             onSubmit={form.handleSubmit(onSubmit)}
             className="flex flex-col"
           >
-            <div className="flex flex-col gap-5 border-b border-stroke-weak px-4 pt-5 pb-[19px]">
+            <div className="flex flex-col gap-5 border-b border-neutral-100 px-4 pt-5 pb-[19px]">
               <FormField
                 control={form.control}
                 name="workflowRuns.onDemandLimit"
@@ -100,7 +100,7 @@ export function UsageLimitsForm({ view, onClose }: UsageLimitsFormProps) {
                     <div className="flex items-center justify-between gap-2">
                       <FormLabel>Workflow runs</FormLabel>
                       {onDemandCost && (
-                        <span className="text-label-xs text-text-sub">~Up to {onDemandCost} on-demand at limit</span>
+                        <span className="text-label-xs text-fg-subtle">~Up to {onDemandCost} on-demand at limit</span>
                       )}
                     </div>
                     <FormControl>
@@ -120,7 +120,7 @@ export function UsageLimitsForm({ view, onClose }: UsageLimitsFormProps) {
                 <TierSuggestionCard suggestion={tierSuggestion} billingInterval={plan.billingInterval} />
               )}
 
-              <Separator variant="line-spacing" className="before:bg-stroke-weak" />
+              <Separator variant="line-spacing" className="before:bg-neutral-100" />
 
               <FormField
                 control={form.control}
@@ -169,7 +169,7 @@ export function UsageLimitsForm({ view, onClose }: UsageLimitsFormProps) {
           </FormRoot>
         </Form>
       </SheetMain>
-      <SheetFooter className="flex-row items-center justify-between border-t border-stroke-soft bg-bg-weak px-3 pt-[9px] pb-2.5 sm:justify-between">
+      <SheetFooter className="flex-row items-center justify-between border-t border-base bg-subtle px-3 pt-[9px] pb-2.5 sm:justify-between">
         <LinkButton
           variant="gray"
           size="sm"

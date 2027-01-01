@@ -61,7 +61,7 @@ export function UsecasePlaygroundHeader({
 
         <div className="flex-1 py-2 pr-3 md:py-3 md:pt-3">
           <h2 className="text-base font-medium md:text-lg">{title}</h2>
-          <p className="text-foreground-400 pb-1.5 text-xs md:text-sm">{description}</p>
+          <p className="text-fg-muted pb-1.5 text-xs md:text-sm">{description}</p>
         </div>
       </div>
 
@@ -72,9 +72,7 @@ export function UsecasePlaygroundHeader({
               {Array.from({ length: totalSteps }, (_, index) => (
                 <div
                   key={index}
-                  className={`h-1 flex-1 rounded-full ${
-                    index < currentStep ? 'bg-foreground-950' : 'bg-foreground-950/10'
-                  }`}
+                  className={`h-1 flex-1 rounded-full ${index < currentStep ? 'bg-neutral-950' : 'bg-neutral-950/10'}`}
                 />
               ))}
             </div>
@@ -86,13 +84,13 @@ export function UsecasePlaygroundHeader({
                 variant="gray"
                 size="sm"
                 onClick={handleSkip}
-                className="text-foreground-600 h-4 text-xs! font-medium! leading-4! no-underline! hover:no-underline! focus:no-underline!"
+                className="text-fg-subtle h-4 text-xs! font-medium! leading-4! no-underline! hover:no-underline! focus:no-underline!"
               >
                 {skipButtonText}
               </LinkButton>
             )}
-            {skipButtonText && <span className="text-foreground-400">•</span>}
-            <span className="text-foreground-600 text-xs font-medium leading-4">
+            {skipButtonText && <span className="text-fg-muted">•</span>}
+            <span className="text-fg-subtle text-xs font-medium leading-4">
               {currentStep}/{totalSteps}
             </span>
           </div>

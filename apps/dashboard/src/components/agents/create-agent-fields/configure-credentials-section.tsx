@@ -49,7 +49,7 @@ type ConfigureCredentialsSectionProps = {
 function StatusRow({ status, message }: { status: VerifyStatus; message?: string }) {
   if (status === 'idle') {
     return (
-      <span className="text-text-soft inline-flex items-center gap-1 text-label-xs leading-4">
+      <span className="text-fg-muted inline-flex items-center gap-1 text-label-xs leading-4">
         <RiAlertLine className="text-warning-base min-w-3.5 size-3.5" aria-hidden />
         Missing
       </span>
@@ -58,8 +58,8 @@ function StatusRow({ status, message }: { status: VerifyStatus; message?: string
 
   if (status === 'verifying') {
     return (
-      <span className="text-text-soft inline-flex items-center gap-1 text-label-xs leading-4">
-        <RiLoader4Line className="text-text-soft min-w-3.5 size-3.5 animate-spin" aria-hidden />
+      <span className="text-fg-muted inline-flex items-center gap-1 text-label-xs leading-4">
+        <RiLoader4Line className="text-fg-muted min-w-3.5 size-3.5 animate-spin" aria-hidden />
         Verifying…
       </span>
     );
@@ -69,7 +69,7 @@ function StatusRow({ status, message }: { status: VerifyStatus; message?: string
     return (
       <span className="text-success-base inline-flex items-center gap-1 text-label-xs leading-4">
         <span className="bg-success-base flex min-w-3.5 size-3.5 items-center justify-center rounded-full">
-          <RiCheckLine className="text-static-white size-2.5" aria-hidden />
+          <RiCheckLine className="text-fg-on-color size-2.5" aria-hidden />
         </span>
         Valid
       </span>
@@ -134,10 +134,10 @@ export function ConfigureCredentialsSection({
     <Collapsible
       open={expanded}
       onOpenChange={onExpandedChange}
-      className="bg-bg-weak border-stroke-soft flex flex-col rounded-lg border"
+      className="bg-subtle border-base flex flex-col rounded-lg border"
     >
       <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <span className="text-text-strong text-label-xs font-medium leading-4">Configure credentials</span>
+        <span className="text-fg-base text-label-xs font-medium leading-4">Configure credentials</span>
         <div className="flex items-center gap-1.5">
           {expanded && showSaveButton ? (
             <Button
@@ -158,7 +158,7 @@ export function ConfigureCredentialsSection({
               type="button"
               variant="ghost"
               size="sm"
-              className="text-icon-soft"
+              className="text-fg-muted"
               icon={expanded ? RiArrowUpSLine : RiArrowDownSLine}
               aria-controls={contentId}
               aria-label={expanded ? 'Collapse credentials' : 'Expand credentials'}
@@ -170,10 +170,10 @@ export function ConfigureCredentialsSection({
       </div>
 
       <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-        <div className="bg-stroke-soft h-px w-full" />
+        <div className="bg-border-base h-px w-full" />
         <div id={contentId} className="flex flex-col gap-3 p-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor={integrationNameId} className="text-text-sub text-label-xs font-medium">
+            <label htmlFor={integrationNameId} className="text-fg-subtle text-label-xs font-medium">
               Integration name
             </label>
             <Input
@@ -224,7 +224,7 @@ export function ConfigureCredentialsSection({
           {isAwsProvider ? (
             <div className="flex items-center gap-1.5 overflow-hidden pt-1">
               <StatusRow status={status} message={statusMessage} />
-              <span className="text-text-soft text-label-xs leading-4" aria-hidden>
+              <span className="text-fg-muted text-label-xs leading-4" aria-hidden>
                 ·
               </span>
               <button
@@ -232,7 +232,7 @@ export function ConfigureCredentialsSection({
                 disabled={disabled || !verifyEnabled}
                 onClick={onVerify}
                 className={cn(
-                  'text-text-soft hover:text-text-sub inline-flex items-center gap-0.5 text-label-xs font-medium leading-4 disabled:opacity-60'
+                  'text-fg-muted hover:text-fg-subtle inline-flex items-center gap-0.5 text-label-xs font-medium leading-4 disabled:opacity-60'
                 )}
               >
                 Verify connection
@@ -280,7 +280,7 @@ function ClaudeCloudCredentialFields({
     <>
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-px">
-              <label htmlFor={apiKeyId} className="text-text-sub text-label-xs font-medium">
+              <label htmlFor={apiKeyId} className="text-fg-subtle text-label-xs font-medium">
                 {providerLabel} API key
               </label>
             </div>
@@ -300,7 +300,7 @@ function ClaudeCloudCredentialFields({
                   onClick={() => setShowSecret((prev) => !prev)}
                   aria-label={showSecret ? 'Hide API key' : 'Show API key'}
                 >
-                  {showSecret ? <RiEyeOffLine className="text-text-sub" /> : <RiEyeLine className="text-text-sub" />}
+                  {showSecret ? <RiEyeOffLine className="text-fg-subtle" /> : <RiEyeLine className="text-fg-subtle" />}
                 </button>
               }
             />
@@ -312,7 +312,7 @@ function ClaudeCloudCredentialFields({
 
             <div className="flex items-center gap-1.5 overflow-hidden pt-1">
               <StatusRow status={status} message={statusMessage} />
-              <span className="text-text-soft text-label-xs leading-4" aria-hidden>
+              <span className="text-fg-muted text-label-xs leading-4" aria-hidden>
                 ·
               </span>
               <button
@@ -320,7 +320,7 @@ function ClaudeCloudCredentialFields({
                 disabled={disabled || !verifyEnabled}
                 onClick={onVerify}
                 className={cn(
-                  'text-text-soft hover:text-text-sub inline-flex items-center gap-0.5 text-label-xs font-medium leading-4 disabled:opacity-60'
+                  'text-fg-muted hover:text-fg-subtle inline-flex items-center gap-0.5 text-label-xs font-medium leading-4 disabled:opacity-60'
                 )}
               >
                 Verify connection
@@ -330,8 +330,8 @@ function ClaudeCloudCredentialFields({
           </div>
 
           <div className="flex flex-col gap-1">
-            <label htmlFor={workspaceIdInputId} className="text-text-sub text-label-xs font-medium">
-              Workspace ID <span className="text-text-soft">(Optional)</span>
+            <label htmlFor={workspaceIdInputId} className="text-fg-subtle text-label-xs font-medium">
+              Workspace ID <span className="text-fg-muted">(Optional)</span>
             </label>
             <Input
               id={workspaceIdInputId}

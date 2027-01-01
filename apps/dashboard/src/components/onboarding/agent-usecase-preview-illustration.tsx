@@ -1,11 +1,11 @@
 export function AgentUsecasePreviewIllustration() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="440" height="246" fill="none" viewBox="0 0 440 246">
-      <rect width="151.976" height="38.776" x="144.012" y="4.359" stroke="#f2f5f8" strokeWidth=".968" rx="7.26" />
+      <rect width="151.976" height="38.776" x="144.012" y="4.359" stroke="#f4f4f5" strokeWidth=".968" rx="7.26" />
       <rect width="146.168" height="32.968" x="146.916" y="7.266" fill="#fff" rx="4.356" />
-      <rect width="146.168" height="32.968" x="146.916" y="7.266" stroke="#e1e4ea" strokeWidth=".968" rx="4.356" />
+      <rect width="146.168" height="32.968" x="146.916" y="7.266" stroke="#e4e4e7" strokeWidth=".968" rx="4.356" />
       <path
-        stroke="#cacfd8"
+        stroke="#d4d4d8"
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M163.4 21.08v-2.666h-2.667m-4 6.667h1.334m10.666 0h1.334m-4.667-.667v1.333m-4-1.333v1.333m-2-4.666h8c.736 0 1.333.597 1.333 1.333v5.333c0 .737-.597 1.334-1.333 1.334h-8a1.333 1.333 0 0 1-1.333-1.334v-5.333c0-.736.597-1.333 1.333-1.333"
@@ -14,9 +14,9 @@ export function AgentUsecasePreviewIllustration() {
       <rect width="30.728" height="5.808" x="253.872" y="16.445" fill="url(#b)" rx="2.904" />
       <rect width="88.088" height="5.808" x="177.4" y="25.25" fill="url(#c)" rx="2.904" />
       <rect width="64.776" height="18.904" x="235.965" y=".484" fill="#fff" rx="3.388" />
-      <rect width="64.776" height="18.904" x="235.965" y=".484" stroke="#f2f5f8" strokeWidth=".968" rx="3.388" />
+      <rect width="64.776" height="18.904" x="235.965" y=".484" stroke="#f4f4f5" strokeWidth=".968" rx="3.388" />
       <path
-        fill="#0e121b"
+        fill="#18181b"
         d="M241.735 12.938v-2.604l-2.101-4.463h1.084l1.249 2.672q.126.261.203.493.078.223.107.349.02-.126.097-.349.087-.232.203-.493l1.22-2.672h1.084l-2.101 4.463v2.604zm6.269.096q-.659 0-1.143-.242a1.8 1.8 0 0 1-.735-.716 2.3 2.3 0 0 1-.252-1.104V7.837q0-.64.252-1.103.261-.465.735-.707.484-.252 1.143-.252.657 0 1.132.252.484.242.736.707.261.465.261 1.093v3.147q0 .629-.261 1.103-.252.464-.736.716-.474.242-1.132.242m0-.929q.532 0 .803-.29.28-.3.281-.842V7.836q0-.551-.281-.842-.271-.29-.803-.29-.523 0-.804.29-.28.29-.281.842v3.137q0 .541.281.842.28.29.804.29m5.746.93q-1.017 0-1.568-.553-.552-.56-.552-1.52v-5.09h1.045v5.09q0 .533.262.843.27.31.813.31.533 0 .803-.31.271-.31.271-.842V5.87h1.046v5.092q0 .958-.552 1.52-.552.55-1.568.551m3.655-.098V5.872h2.217q.667 0 1.161.261.494.252.765.717.28.464.281 1.094 0 .705-.368 1.229a1.92 1.92 0 0 1-.978.726l1.443 3.04h-1.191l-1.287-2.905h-.998v2.905zm1.045-3.823h1.172q.522 0 .832-.31.31-.32.31-.842 0-.542-.31-.852t-.832-.31h-1.172zm10.05 3.823 1.801-7.066h1.374l1.801 7.067h-1.055l-.426-1.791h-2.004l-.426 1.79zm1.685-2.652h1.607l-.484-2.042a78 78 0 0 1-.213-.94q-.077-.405-.107-.551-.029.145-.106.552-.078.396-.213.929zm6.588 2.75q-.659 0-1.152-.243a1.84 1.84 0 0 1-.755-.716 2.25 2.25 0 0 1-.261-1.104V7.837q0-.64.261-1.103.271-.465.755-.707.494-.252 1.152-.252.659 0 1.142.252.484.252.746.716.27.455.271 1.094h-1.046q0-.551-.29-.842t-.823-.29-.832.29q-.291.29-.291.832v3.147q0 .541.291.842.3.3.832.3t.823-.3.29-.842v-.794h-1.316v-.92h2.362v1.713q0 .63-.271 1.094-.262.465-.746.717-.483.25-1.142.251m3.713-.098V5.872h4.153v.93h-3.127v2.003h2.788v.92h-2.788v2.284h3.127v.93zm5.621 0V5.872h1.316l2.062 5.876-.048-.668q-.03-.387-.049-.804-.009-.416-.009-.755V5.871h.968v7.067h-1.317l-2.052-5.876q.02.252.039.629.029.378.038.784.02.407.02.755v3.707zm7.343 0V6.83h-1.888v-.968h4.821v.968h-1.888v6.109z"
       />
       <path
@@ -106,9 +106,9 @@ export function AgentUsecasePreviewIllustration() {
         <circle cx="225.809" cy="132.627" r="2.178" fill="#b7b7b7" transform="rotate(-90 225.809 132.627)" />
       </g>
       <rect width="440" height="88.184" y="157.672" fill="#fbfbfb" rx="11.616" />
-      <rect width="140.536" height="36.88" x="4.356" y="162.031" stroke="#f2f5f8" strokeWidth=".968" rx="7.26" />
+      <rect width="140.536" height="36.88" x="4.356" y="162.031" stroke="#f4f4f5" strokeWidth=".968" rx="7.26" />
       <rect width="134.728" height="31.072" x="7.26" y="164.938" fill="#fff" rx="4.356" />
-      <rect width="134.728" height="31.072" x="7.26" y="164.938" stroke="#e1e4ea" strokeWidth=".968" rx="4.356" />
+      <rect width="134.728" height="31.072" x="7.26" y="164.938" stroke="#e4e4e7" strokeWidth=".968" rx="4.356" />
       <path
         fill="#2eb67d"
         d="M27.162 179.935a1.14 1.14 0 1 0-1.16-1.12l.02 1.14zm-3.192.056a1.14 1.14 0 0 0 1.12-1.16l-.056-3.192a1.14 1.14 0 0 0-2.28.04l.056 3.192a1.14 1.14 0 0 0 1.16 1.12"
@@ -128,9 +128,9 @@ export function AgentUsecasePreviewIllustration() {
       <rect width="58.08" height="5.808" x="33.147" y="173.164" fill="url(#p)" rx="2.904" />
       <rect width="40.597" height="5.808" x="93.162" y="173.164" fill="url(#q)" rx="2.904" />
       <rect width="52.272" height="5.808" x="33.147" y="181.969" fill="url(#r)" rx="2.904" />
-      <rect width="140.536" height="36.88" x="149.732" y="162.031" stroke="#f2f5f8" strokeWidth=".968" rx="7.26" />
+      <rect width="140.536" height="36.88" x="149.732" y="162.031" stroke="#f4f4f5" strokeWidth=".968" rx="7.26" />
       <rect width="134.728" height="31.072" x="152.636" y="164.938" fill="#fff" rx="4.356" />
-      <rect width="134.728" height="31.072" x="152.636" y="164.938" stroke="#e1e4ea" strokeWidth=".968" rx="4.356" />
+      <rect width="134.728" height="31.072" x="152.636" y="164.938" stroke="#e4e4e7" strokeWidth=".968" rx="4.356" />
       <g clipPath="url(#s)">
         <path
           fill="url(#t)"
@@ -150,9 +150,9 @@ export function AgentUsecasePreviewIllustration() {
       <rect width="38.72" height="5.808" x="178.522" y="173.164" fill="url(#u)" rx="2.904" />
       <rect width="35.816" height="5.808" x="219.179" y="173.164" fill="url(#v)" rx="2.904" />
       <rect width="90.024" height="5.808" x="178.522" y="181.969" fill="url(#w)" rx="2.904" />
-      <rect width="140.536" height="36.88" x="295.108" y="162.031" stroke="#f2f5f8" strokeWidth=".968" rx="7.26" />
+      <rect width="140.536" height="36.88" x="295.108" y="162.031" stroke="#f4f4f5" strokeWidth=".968" rx="7.26" />
       <rect width="134.728" height="31.072" x="298.012" y="164.938" fill="#fff" rx="4.356" />
-      <rect width="134.728" height="31.072" x="298.012" y="164.938" stroke="#e1e4ea" strokeWidth=".968" rx="4.356" />
+      <rect width="134.728" height="31.072" x="298.012" y="164.938" stroke="#e4e4e7" strokeWidth=".968" rx="4.356" />
       <path
         fill="url(#x)"
         d="M314.238 180.058a.33.33 0 0 1 .326-.337l4.154-.073a.33.33 0 0 1 .337.326l.042 2.398a2.41 2.41 0 0 1-4.817.084z"
@@ -194,9 +194,9 @@ export function AgentUsecasePreviewIllustration() {
       <rect width="65.824" height="5.808" x="323.898" y="173.164" fill="url(#F)" rx="2.904" />
       <rect width="32.853" height="5.808" x="391.658" y="173.164" fill="url(#G)" rx="2.904" />
       <rect width="74.536" height="5.808" x="323.898" y="181.969" fill="url(#H)" rx="2.904" />
-      <rect width="140.536" height="36.88" x="4.356" y="203.75" stroke="#f2f5f8" strokeWidth=".968" rx="7.26" />
+      <rect width="140.536" height="36.88" x="4.356" y="203.75" stroke="#f4f4f5" strokeWidth=".968" rx="7.26" />
       <rect width="134.728" height="31.072" x="7.26" y="206.657" fill="#fff" rx="4.356" />
-      <rect width="134.728" height="31.072" x="7.26" y="206.657" stroke="#e1e4ea" strokeWidth=".968" rx="4.356" />
+      <rect width="134.728" height="31.072" x="7.26" y="206.657" stroke="#e4e4e7" strokeWidth=".968" rx="4.356" />
       <path
         fill="#24292f"
         fillRule="evenodd"
@@ -206,9 +206,9 @@ export function AgentUsecasePreviewIllustration() {
       <rect width="28.072" height="5.808" x="33.147" y="214.883" fill="url(#I)" rx="2.904" />
       <rect width="31.944" height="5.808" x="63.154" y="214.883" fill="url(#J)" rx="2.904" />
       <rect width="84.216" height="5.808" x="33.147" y="223.688" fill="url(#K)" rx="2.904" />
-      <rect width="140.536" height="37.752" x="149.732" y="203.75" stroke="#f2f5f8" strokeWidth=".968" rx="7.26" />
+      <rect width="140.536" height="37.752" x="149.732" y="203.75" stroke="#f4f4f5" strokeWidth=".968" rx="7.26" />
       <rect width="134.728" height="31.944" x="152.636" y="206.657" fill="#fff" rx="4.356" />
-      <rect width="134.728" height="31.944" x="152.636" y="206.657" stroke="#e1e4ea" strokeWidth=".968" rx="4.356" />
+      <rect width="134.728" height="31.944" x="152.636" y="206.657" stroke="#e4e4e7" strokeWidth=".968" rx="4.356" />
       <g clipPath="url(#L)">
         <rect width="14.197" height="14.197" x="161.507" y="215.531" fill="url(#M)" rx="3.872" />
         <rect width="15.488" height="15.488" x="160.862" y="214.883" fill="#959595" rx="3.872" />
@@ -221,9 +221,9 @@ export function AgentUsecasePreviewIllustration() {
       <rect width="54.208" height="5.808" x="180.224" y="215.32" fill="url(#P)" rx="2.904" />
       <rect width="35.816" height="5.808" x="236.367" y="215.32" fill="url(#Q)" rx="2.904" />
       <rect width="79.376" height="5.808" x="180.224" y="224.125" fill="url(#R)" rx="2.904" />
-      <rect width="140.536" height="36.88" x="295.108" y="203.75" stroke="#f2f5f8" strokeWidth=".968" rx="7.26" />
+      <rect width="140.536" height="36.88" x="295.108" y="203.75" stroke="#f4f4f5" strokeWidth=".968" rx="7.26" />
       <rect width="134.728" height="31.072" x="298.012" y="206.657" fill="#fff" rx="4.356" />
-      <rect width="134.728" height="31.072" x="298.012" y="206.657" stroke="#e1e4ea" strokeWidth=".968" rx="4.356" />
+      <rect width="134.728" height="31.072" x="298.012" y="206.657" stroke="#e4e4e7" strokeWidth=".968" rx="4.356" />
       <path
         fill="url(#S)"
         d="M307.139 218.492a2.116 2.116 0 0 1 2.08-2.154l7.622-.133a2.12 2.12 0 0 1 2.154 2.08l.133 7.622a2.12 2.12 0 0 1-2.08 2.154l-7.622.133a2.116 2.116 0 0 1-2.154-2.08z"

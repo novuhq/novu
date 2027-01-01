@@ -16,7 +16,7 @@ const compactButtonVariants = tv({
       'relative flex shrink-0 items-center justify-center outline-hidden cursor-pointer',
       'transition duration-200 ease-out',
       // disabled
-      'disabled:pointer-events-none disabled:border-transparent disabled:bg-transparent disabled:text-text-disabled disabled:shadow-none',
+      'disabled:pointer-events-none disabled:border-transparent disabled:bg-transparent disabled:text-fg-disabled disabled:shadow-none',
       // focus
       'focus:outline-hidden',
     ],
@@ -27,31 +27,31 @@ const compactButtonVariants = tv({
       stroke: {
         root: [
           // base
-          'border border-stroke-soft bg-bg-white text-text-sub shadow-xs',
+          'border border-base bg-base text-fg-subtle shadow-xs',
           // hover
-          'hover:border-transparent hover:bg-bg-weak hover:text-text-strong hover:shadow-none',
+          'hover:border-transparent hover:bg-subtle hover:text-fg-base hover:shadow-none',
           // focus
-          'focus-visible:border-transparent focus-visible:bg-bg-strong focus-visible:text-text-white focus-visible:shadow-none',
+          'focus-visible:border-transparent focus-visible:bg-neutral-950 focus-visible:text-fg-on-color focus-visible:shadow-none',
         ],
       },
       ghost: {
         root: [
           // base
-          'bg-transparent text-text-sub',
+          'bg-transparent text-fg-subtle',
           // hover
-          'hover:bg-bg-weak hover:text-text-strong',
+          'hover:bg-subtle hover:text-fg-base',
           // focus
-          'focus-visible:bg-bg-strong focus-visible:text-text-white',
+          'focus-visible:bg-neutral-950 focus-visible:text-fg-on-color',
         ],
       },
       white: {
         root: [
           // base
-          'bg-bg-white text-text-sub shadow-xs',
+          'bg-base text-fg-subtle shadow-xs',
           // hover
-          'hover:bg-bg-weak hover:text-text-strong',
+          'hover:bg-subtle hover:text-fg-base',
           // focus
-          'focus-visible:bg-bg-strong focus-visible:text-text-white',
+          'focus-visible:bg-neutral-950 focus-visible:text-fg-on-color',
         ],
       },
       modifiable: {},

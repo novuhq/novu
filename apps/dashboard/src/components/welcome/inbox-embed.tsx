@@ -39,7 +39,7 @@ export function InboxEmbed(): JSX.Element | null {
   const isInAppConnected = foundIntegration?.connected ?? false;
 
   const primaryColor = searchParams.get('primaryColor') || '#DD2450';
-  const foregroundColor = searchParams.get('foregroundColor') || '#0E121B';
+  const foregroundColor = searchParams.get('foregroundColor') || '#18181b';
 
   const validateUrl = (urlString: string | null, allowedProtocols: string[]): string | undefined => {
     if (!urlString) return undefined;

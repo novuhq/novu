@@ -183,7 +183,7 @@ function WebChatSurface({
         <div className="relative flex min-h-0 flex-1 flex-col">
           {isRecovering ? (
             <div className="absolute top-3 left-1/2 z-20 w-[calc(100%-24px)] -translate-x-1/2">
-              <output className="border-stroke-soft bg-bg-white/90 text-text-sub text-label-xs block rounded-lg border px-3 py-2 text-center shadow-xs backdrop-blur">
+              <output className="border-base bg-base/90 text-fg-subtle text-label-xs block rounded-lg border px-3 py-2 text-center shadow-xs backdrop-blur">
                 Syncing missed messages…
               </output>
             </div>

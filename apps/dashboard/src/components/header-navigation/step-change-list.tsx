@@ -52,7 +52,7 @@ export function StepChangeList({
   environmentNames: EnvironmentNames;
 }) {
   return (
-    <div className="mt-1 flex min-w-0 flex-col overflow-hidden rounded-lg border border-stroke-soft bg-bg-white">
+    <div className="mt-1 flex min-w-0 flex-col overflow-hidden rounded-lg border border-base bg-base">
       {items.map((item, index) => {
         const itemKey = `${nodeKey}:${item.id}`;
 
@@ -65,7 +65,7 @@ export function StepChangeList({
             environments={environments}
             environmentNames={environmentNames}
             focusNonce={scrollRequest?.key === itemKey ? scrollRequest.nonce : 0}
-            className={cn(index > 0 && 'border-t border-stroke-weak')}
+            className={cn(index > 0 && 'border-t border-neutral-100')}
           />
         );
       })}
@@ -122,13 +122,13 @@ function StepChangeRow({
             {stepType && (
               <WorkflowStep
                 step={stepType}
-                className="size-6 justify-center rounded border-none bg-bg-weak p-1 shadow-none"
+                className="size-6 justify-center rounded border-none bg-subtle p-1 shadow-none"
               />
             )}
-            <span className="truncate text-label-xs text-text-strong">{item.name}</span>
+            <span className="truncate text-label-xs text-fg-base">{item.name}</span>
           </span>
           {step && (
-            <span className="truncate font-code text-[10px] italic leading-[15px] tracking-[-0.2px] text-text-disabled">
+            <span className="truncate font-code text-[10px] italic leading-[15px] tracking-[-0.2px] text-fg-disabled">
               {step.stepId}
             </span>
           )}
@@ -137,7 +137,7 @@ function StepChangeRow({
         {expanded && canPreview && (
           <SegmentedControl value={view} onValueChange={(value) => setView(value as StepView)} className="shrink-0">
             <SegmentedControlList
-              className="w-auto gap-px rounded-[7px] bg-bg-muted p-px"
+              className="w-auto gap-px rounded-[7px] bg-neutral-100 p-px"
               floatingBgClassName="inset-y-px"
             >
               <SegmentedControlTrigger value="preview" className="gap-1.5 px-2 text-label-xs">
@@ -154,7 +154,7 @@ function StepChangeRow({
 
         {(item.status === 'added' || item.status === 'deleted') && <ResourceStatusBadge status={item.status} />}
         {step?.action === 'moved' && (
-          <span className="shrink-0 text-paragraph-xs text-text-soft">{movedStepLabel(step)}</span>
+          <span className="shrink-0 text-paragraph-xs text-fg-muted">{movedStepLabel(step)}</span>
         )}
         {step && step.action !== 'moved' && <DiffStat stat={step.diffStat} showBars={false} />}
 
@@ -163,7 +163,7 @@ function StepChangeRow({
           onClick={toggle}
           disabled={!canExpand}
           aria-label={expanded ? `Collapse ${item.name}` : `Expand ${item.name}`}
-          className={cn('flex size-4 shrink-0 items-center justify-center text-text-soft', !canExpand && 'invisible')}
+          className={cn('flex size-4 shrink-0 items-center justify-center text-fg-muted', !canExpand && 'invisible')}
         >
           <Chevron className="size-4" />
         </button>
@@ -177,7 +177,7 @@ function StepChangeRow({
 
       {expanded && step && stepType && (
         <div className="min-w-0 px-3 pb-3">
-          <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-stroke-weak bg-bg-weak p-1.5">
+          <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-neutral-100 bg-subtle p-1.5">
             <div className="flex gap-1.5">
               <EnvironmentHeader name={environmentNames.target} tone="feature" />
               <EnvironmentHeader name={environmentNames.source} tone="warning" />

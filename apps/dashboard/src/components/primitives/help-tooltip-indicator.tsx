@@ -12,7 +12,7 @@ export function HelpTooltipIndicator({ text, className, size = '4' }: HelpToolti
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className={cn('text-foreground-400 hover:cursor inline-block', `size-${size}`, className)}>
+        <span className={cn('text-fg-muted hover:cursor inline-block', `size-${size}`, className)}>
           <RiQuestionLine className={`size-${size}`} />
         </span>
       </TooltipTrigger>

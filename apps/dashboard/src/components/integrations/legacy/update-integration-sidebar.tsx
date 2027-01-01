@@ -191,7 +191,7 @@ export function UpdateIntegrationSidebar({ isOpened }: UpdateIntegrationSidebarP
           />
         </div>
 
-        <div className="bg-background flex justify-between gap-2 border-t p-3">
+        <div className="bg-base flex justify-between gap-2 border-t p-3">
           {isIntegrationDeletionAllowed && (
             <Button
               variant="error"

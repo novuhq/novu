@@ -30,7 +30,7 @@ interface PlansRowProps {
 
 function PlanFeature({ text }: { text: string }) {
   return (
-    <li className="flex items-center gap-2 text-label-xs text-text-sub">
+    <li className="flex items-center gap-2 text-label-xs text-fg-subtle">
       <Check className="h-3 w-3" />
       <span>{text}</span>
     </li>
@@ -85,7 +85,7 @@ function PlanPricing({ planKey, planConfig }: PlanPricingProps) {
       <div className="flex items-baseline gap-1">
         <span className="text-2xl font-semibold leading-8">{planConfig.price}</span>
       </div>
-      <span className="text-label-xs text-text-soft">{subtitle}</span>
+      <span className="text-label-xs text-fg-muted">{subtitle}</span>
     </>
   );
 }
@@ -225,7 +225,7 @@ export function PlansRow({ selectedBillingInterval, currentPlan, plans, isOnTria
       {/* Invisible trigger element positioned before the sticky container */}
       <div ref={triggerRef} className="h-1 -mb-1" />
 
-      <div className="sticky top-[-10px] z-10 bg-background backdrop-blur-xs py-6 -my-6">
+      <div className="sticky top-[-10px] z-10 bg-base backdrop-blur-xs py-6 -my-6">
         <div className="grid grid-cols-4 gap-6">
           {Object.entries(plans).map(([planKey, planConfig]) => (
             <PlanCard

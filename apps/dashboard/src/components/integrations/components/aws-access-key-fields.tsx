@@ -208,7 +208,7 @@ export function AwsRegionField({
 
         return (
           <FormItem className="flex flex-col gap-1">
-            <span id={labelId} className="text-label-xs text-text-sub">
+            <span id={labelId} className="text-label-xs text-fg-subtle">
               {label} <span className="text-primary-base">*</span>
             </span>
             {isTyping ? (
@@ -248,7 +248,7 @@ export function AwsRegionField({
                     {value && !isListed && <SelectItem value={value}>{value}</SelectItem>}
                     {AWS_REGIONS.map((region) => (
                       <SelectItem key={region.value} value={region.value}>
-                        {region.name} <span className="text-text-soft font-code">{region.value}</span>
+                        {region.name} <span className="text-fg-muted font-code">{region.value}</span>
                       </SelectItem>
                     ))}
                     <SelectItem value={OTHER_REGION}>Other region…</SelectItem>

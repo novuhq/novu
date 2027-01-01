@@ -36,13 +36,13 @@ export function DetailsSidebar({ children, className }: DetailsSidebarProps) {
 }
 
 export function DetailsSidebarCard({ children, className }: DetailsSidebarProps) {
-  return <div className={cn('bg-bg-weak flex flex-col rounded p-1 py-1.5', className)}>{children}</div>;
+  return <div className={cn('bg-subtle flex flex-col rounded p-1 py-1.5', className)}>{children}</div>;
 }
 
 export function DetailsSidebarRow({ label, children, className }: DetailsSidebarRowProps) {
   return (
     <div className={cn('flex h-8 items-center justify-between px-1.5', className)}>
-      <span className="text-text-soft text-label-xs flex items-center gap-1 font-medium">{label}</span>
+      <span className="text-fg-muted text-label-xs flex items-center gap-1 font-medium">{label}</span>
       <div className="flex items-center gap-1.5">{children}</div>
     </div>
   );
@@ -132,7 +132,7 @@ export function ExpandableDetailsTextarea({
       <button
         type="button"
         onClick={toggleExpanded}
-        className="group text-text-soft hover:text-text-sub flex h-8 w-full cursor-pointer items-center justify-between rounded px-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-stroke-strong"
+        className="group text-fg-muted hover:text-fg-subtle flex h-8 w-full cursor-pointer items-center justify-between rounded px-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-950"
       >
         <span className="flex items-center gap-1.5 text-label-xs font-medium">
           {label}
@@ -144,14 +144,14 @@ export function ExpandableDetailsTextarea({
                 animate={savingAnimate}
                 exit={savingExit}
                 transition={{ duration: 0.15 }}
-                className="text-text-soft text-label-xs font-normal italic"
+                className="text-fg-muted text-label-xs font-normal italic"
               >
                 Saving…
               </motion.span>
             ) : null}
           </AnimatePresence>
         </span>
-        <span className="text-foreground-400 group-hover:text-foreground-600 flex min-w-8 shrink-0 items-center justify-end">
+        <span className="text-fg-muted group-hover:text-fg-subtle flex min-w-8 shrink-0 items-center justify-end">
           <motion.span
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}

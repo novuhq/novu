@@ -46,7 +46,7 @@ export function RegionPicker() {
       )}
     >
       {isAgentSetupOnboardingEnabled ? (
-        <div className="text-xs font-medium leading-4 text-[#99a0ae]">
+        <div className="text-xs font-medium leading-4 text-fg-muted">
           <TooltipProvider delayDuration={100}>
             <Tooltip>
               <TooltipTrigger className="underline decoration-dotted underline-offset-2">Data Residency</TooltipTrigger>
@@ -55,12 +55,12 @@ export function RegionPicker() {
           </TooltipProvider>
         </div>
       ) : (
-        <div className="text-xs font-medium leading-none text-neutral-400">
+        <div className="text-xs font-medium leading-none text-fg-muted">
           Data Residency
           <TooltipProvider delayDuration={100}>
             <Tooltip>
               <TooltipTrigger className="ml-1">
-                <BsFillInfoCircleFill className="text-foreground-300 -mt-0.5 inline size-3" />
+                <BsFillInfoCircleFill className="text-fg-disabled -mt-0.5 inline size-3" />
               </TooltipTrigger>
               <TooltipContent>{DATA_RESIDENCY_TOOLTIP}</TooltipContent>
             </Tooltip>

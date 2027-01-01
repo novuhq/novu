@@ -58,9 +58,9 @@ export const SeveritySelectItem = ({ severity }: { severity: SeverityLevelEnum }
           {capitalize(severity)}
         </SelectItem>
       </TooltipTrigger>
-      <TooltipContent className={'bg-background max-w-48 rounded-lg shadow-md whitespace-pre-wrap p-1'} side="left">
+      <TooltipContent className={'bg-base max-w-48 rounded-lg shadow-md whitespace-pre-wrap p-1'} side="left">
         <div className="flex flex-col gap-1">
-          <div className="border rounded-sm border-bg-soft">{TOOLTIP_IMAGE_LOOKUP[severity]}</div>
+          <div className="border rounded-sm border-neutral-200">{TOOLTIP_IMAGE_LOOKUP[severity]}</div>
           <div className="flex flex-col gap-2 p-[2px] items-start">
             <Badge
               variant="lighter"
@@ -70,7 +70,7 @@ export const SeveritySelectItem = ({ severity }: { severity: SeverityLevelEnum }
             >
               {TOOLTIP_BADGE_CONTENT_LOOKUP[severity]}
             </Badge>
-            <span className="text-text-sub text-2xs">{TOOLTIP_CONTENT_LOOKUP[severity]}</span>
+            <span className="text-fg-subtle text-2xs">{TOOLTIP_CONTENT_LOOKUP[severity]}</span>
           </div>
         </div>
       </TooltipContent>

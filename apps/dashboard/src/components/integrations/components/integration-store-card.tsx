@@ -95,7 +95,7 @@ export function IntegrationStoreCard({ integration, provider, onClick }: Integra
       role="button"
       tabIndex={0}
       className={cn(
-        'bg-bg-white group relative flex cursor-pointer flex-col overflow-hidden rounded-xl text-left transition-shadow',
+        'bg-base group relative flex cursor-pointer flex-col overflow-hidden rounded-xl text-left transition-shadow',
         CARD_SHADOW,
         CARD_HOVER_SHADOW
       )}
@@ -115,20 +115,18 @@ export function IntegrationStoreCard({ integration, provider, onClick }: Integra
     >
       <div className="flex flex-col gap-3 py-3.5 pl-3.5 pr-3">
         <div className="flex items-start gap-3">
-          <div className="border-stroke-soft flex size-8 shrink-0 items-center justify-center rounded-lg border bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]">
+          <div className="border-base flex size-8 shrink-0 items-center justify-center rounded-lg border bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]">
             <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-[19px]" />
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span
-                className={cn('text-label-sm truncate', status === 'inactive' ? 'text-text-sub' : 'text-text-strong')}
-              >
+              <span className={cn('text-label-sm truncate', status === 'inactive' ? 'text-fg-subtle' : 'text-fg-base')}>
                 {integration.name}
               </span>
               <IntegrationTitleTags integration={integration} provider={provider} />
             </div>
-            <span className="text-label-xs text-text-sub truncate opacity-85">
+            <span className="text-label-xs text-fg-subtle truncate opacity-85">
               {CHANNEL_LABELS[channel]} · {provider.displayName}
             </span>
           </div>
@@ -140,7 +138,7 @@ export function IntegrationStoreCard({ integration, provider, onClick }: Integra
         </div>
 
         <div className="flex">
-          <span className="bg-bg-weak border-stroke-soft text-text-sub max-w-full truncate rounded-md border px-1.5 py-[3px] font-mono text-[10px] leading-[15px] tracking-[-0.2px]">
+          <span className="bg-subtle border-base text-fg-subtle max-w-full truncate rounded-md border px-1.5 py-[3px] font-mono text-[10px] leading-[15px] tracking-[-0.2px]">
             {integration.identifier}
           </span>
         </div>
@@ -171,18 +169,18 @@ function CardFooter({
   else if (status === 'active') label = updatedLabel ?? 'Active';
 
   return (
-    <div className="bg-bg-weak border-stroke-soft mt-auto flex h-10 items-center justify-between gap-2 border-t pl-3 pr-2.5">
+    <div className="bg-subtle border-base mt-auto flex h-10 items-center justify-between gap-2 border-t pl-3 pr-2.5">
       <div className="flex min-w-0 items-center gap-1.5">
         <StatusDot tone={check?.tone ?? STATUS_TONE[status]} />
-        <span className="text-label-xs text-text-sub truncate">{label}</span>
+        <span className="text-label-xs text-fg-subtle truncate">{label}</span>
       </div>
       {status === 'inactive' ? (
         // Paused keeps the "Updated …" meta on the right, quieter, in place of an action.
-        updatedLabel && <span className="text-label-xs text-text-sub shrink-0 opacity-70">{updatedLabel}</span>
+        updatedLabel && <span className="text-label-xs text-fg-subtle shrink-0 opacity-70">{updatedLabel}</span>
       ) : (
         <span
           className={cn(
-            'text-label-xs text-text-strong flex shrink-0 items-center gap-0.5',
+            'text-label-xs text-fg-base flex shrink-0 items-center gap-0.5',
             // "Finish setup" is the fix, so it always shows; "Manage" only on hover.
             status === 'active' &&
               'opacity-0 transition-opacity group-focus-visible:opacity-100 group-hover:opacity-100'
@@ -215,9 +213,7 @@ function IntegrationTitleTags({ integration, provider }: { integration: IIntegra
           <TooltipContent>{getDemoIntegrationTooltipMessage(provider.id, provider.channel)}</TooltipContent>
         </Tooltip>
       )}
-      {hasRoutingConditions(integration) && (
-        <span className="text-text-soft shrink-0 text-[10px] leading-none">if</span>
-      )}
+      {hasRoutingConditions(integration) && <span className="text-fg-muted shrink-0 text-[10px] leading-none">if</span>}
       {integration.channel === ChannelTypeEnum.IN_APP && isFreePlan && (
         <UpgradeCTATooltip
           description="Remove the Novu branding and extend notification snooze beyond 24 hours in your Inbox component."
@@ -271,7 +267,7 @@ function PrimaryStarButton({ integration }: { integration: IIntegration }) {
             {isPrimary ? (
               <RiStarFill className="size-4 text-[#f6b51e]" />
             ) : (
-              <RiStarLine className="text-text-soft hover:text-text-sub size-4 transition-colors" />
+              <RiStarLine className="text-fg-muted hover:text-fg-subtle size-4 transition-colors" />
             )}
           </button>
         </TooltipTrigger>

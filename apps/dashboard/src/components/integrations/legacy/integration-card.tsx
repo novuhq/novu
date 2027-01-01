@@ -93,7 +93,7 @@ export function IntegrationCard({
         onClick={handleConfigureClick}
         data-test-id={`integration-${integration._id}-row`}
       >
-        <div className="border-stroke-soft relative flex min-h-20 items-center justify-center rounded-lg border bg-bg-white px-6 py-4 shadow-xs transition-shadow group-hover:shadow-md">
+        <div className="border-base relative flex min-h-20 items-center justify-center rounded-lg border bg-base px-6 py-4 shadow-xs transition-shadow group-hover:shadow-md">
           {integration.primary ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -118,12 +118,12 @@ export function IntegrationCard({
               </TooltipContent>
             </Tooltip>
           ) : null}
-          <div className="shadow-xs ring-stroke-soft/80 flex size-10 shrink-0 items-center justify-center rounded-full bg-bg-white p-2 ring-1">
+          <div className="shadow-xs ring-border-base/80 flex size-10 shrink-0 items-center justify-center rounded-full bg-base p-2 ring-1">
             <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-5" />
           </div>
         </div>
         <div className="flex min-h-4 max-w-full items-center gap-2">
-          <span className="text-text-strong text-label-xs truncate font-medium leading-4">{integration.name}</span>
+          <span className="text-fg-base text-label-xs truncate font-medium leading-4">{integration.name}</span>
         </div>
       </button>
     );
@@ -160,7 +160,7 @@ export function IntegrationCard({
           )}
           {((integration.rules && Object.keys(integration.rules).length > 0) ||
             (integration.conditions && integration.conditions.length > 0)) && (
-            <span className="text-foreground-400 text-[10px] leading-none">if</span>
+            <span className="text-fg-muted text-[10px] leading-none">if</span>
           )}
           {integration.channel === ChannelTypeEnum.IN_APP && isFreePlan && (
             <UpgradeCTATooltip

@@ -38,12 +38,12 @@ export function SavedSecretField({
       <div
         id={id}
         className={cn(
-          'border-stroke-soft bg-bg-weak shadow-xs flex min-w-0 flex-1 items-center overflow-hidden border',
+          'border-base bg-subtle shadow-xs flex min-w-0 flex-1 items-center overflow-hidden border',
           sizes.field
         )}
       >
-        <RiKey2Line className="text-text-sub size-4 shrink-0" aria-hidden />
-        <span className={cn('text-text-sub truncate', sizes.value)}>{maskedValue}</span>
+        <RiKey2Line className="text-fg-subtle size-4 shrink-0" aria-hidden />
+        <span className={cn('text-fg-subtle truncate', sizes.value)}>{maskedValue}</span>
       </div>
       {!isReadOnly && (
         <Button
@@ -80,11 +80,11 @@ export function MaskedSecretField({ id, maskedValue }: { id?: string; maskedValu
     <div className="flex flex-col gap-1.5">
       <div
         id={id}
-        className={cn('border-stroke-soft bg-bg-weak flex min-w-0 items-center overflow-hidden border', SIZES.md.field)}
+        className={cn('border-base bg-subtle flex min-w-0 items-center overflow-hidden border', SIZES.md.field)}
       >
-        <span className={cn('text-text-sub truncate', SIZES.md.value)}>{maskedValue}</span>
+        <span className={cn('text-fg-subtle truncate', SIZES.md.value)}>{maskedValue}</span>
       </div>
-      <p className="text-paragraph-xs text-text-soft">Stored encrypted.{visibleNote}</p>
+      <p className="text-paragraph-xs text-fg-muted">Stored encrypted.{visibleNote}</p>
     </div>
   );
 }
@@ -95,11 +95,11 @@ export function VerifyingSecretField({ id, hint }: { id?: string; hint: string }
     <div className="flex flex-col gap-1.5">
       <div
         id={id}
-        className={cn('border-stroke-soft bg-bg-weak flex min-w-0 items-center overflow-hidden border', SIZES.md.field)}
+        className={cn('border-base bg-subtle flex min-w-0 items-center overflow-hidden border', SIZES.md.field)}
       >
-        <span className={cn('text-text-disabled truncate', SIZES.md.value)}>{MASKED_SECRET_FILL}</span>
+        <span className={cn('text-fg-disabled truncate', SIZES.md.value)}>{MASKED_SECRET_FILL}</span>
       </div>
-      <p className="text-paragraph-xs text-text-soft" aria-live="polite">
+      <p className="text-paragraph-xs text-fg-muted" aria-live="polite">
         {hint}
       </p>
     </div>

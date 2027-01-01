@@ -155,7 +155,7 @@ export function CliSetupSignIn({ deviceCode, project, onboardingSessionId }: Cli
   if (isLoading || isConnectingWithoutConfirm) {
     return (
       <SignInCard title={TITLE} description={describeCliSetupProject(project)}>
-        <div className="text-text-sub flex h-[34px] items-center gap-2 text-xs font-medium" role="status">
+        <div className="text-fg-subtle flex h-[34px] items-center gap-2 text-xs font-medium" role="status">
           <RiLoader4Line aria-hidden className="size-4 animate-spin" />
           {isLoading ? 'Loading…' : 'Connecting…'}
         </div>
@@ -176,7 +176,7 @@ export function CliSetupSignIn({ deviceCode, project, onboardingSessionId }: Cli
         }
       >
         {blockedReason ? (
-          <div className="text-text-sub border-stroke-soft text-label-xs flex w-full items-start gap-2 rounded-lg border border-dashed p-3">
+          <div className="text-fg-subtle border-base text-label-xs flex w-full items-start gap-2 rounded-lg border border-dashed p-3">
             <RiLockLine aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span>{blockedReason}</span>
           </div>
@@ -214,7 +214,7 @@ export function CliSetupSignIn({ deviceCode, project, onboardingSessionId }: Cli
           </div>
         )}
       </SignInCard>
-      <p className="w-full text-center text-[13px] leading-5 text-[#525866]">
+      <p className="w-full text-center text-[13px] leading-5 text-fg-subtle">
         Not {organizationName}?{' '}
         <Link to={ROUTES.SIGNUP_ORGANIZATION_LIST} className="text-primary-base hover:underline">
           Switch organization
@@ -251,10 +251,10 @@ type SignInCardProps = {
 /** The card of the sign-in and sign-up forms, for the steps that are not forms. */
 function SignInCard({ title, description, children }: SignInCardProps) {
   return (
-    <div className="flex w-full flex-col items-center gap-7 rounded-xl bg-white px-9 py-10 shadow-[0px_0px_2px_0px_rgba(0,0,0,0.08),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_0px_1px_rgba(0,0,0,0.03)]">
+    <div className="flex w-full flex-col items-center gap-7 rounded-xl bg-white px-9 py-10 shadow-[0px_0px_2px_0px_rgba(0,0,0,0.08),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_0px_1px_rgba(0,0,0,0.03)]">
       <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="text-[17px] font-medium leading-6 text-[#232529]">{title}</h1>
-        <p className="text-xs font-medium leading-[18px] text-[#99a0ae]">{description}</p>
+        <h1 className="text-[17px] font-medium leading-6 text-fg-base">{title}</h1>
+        <p className="text-xs font-medium leading-[18px] text-fg-muted">{description}</p>
       </div>
       {children}
     </div>

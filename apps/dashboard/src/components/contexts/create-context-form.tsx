@@ -218,13 +218,13 @@ export const CreateContextForm = (props: CreateContextFormProps) => {
       <InlineToast
         description={
           <>
-            <span className="text-xs text-neutral-600">
+            <span className="text-xs text-fg-subtle">
               <strong>Tip:</strong> Learn how to effectively use contexts to organize and personalize your
               notifications.{' '}
             </span>
             <Link
               to="https://docs.novu.co/platform/workflow/advanced-features/contexts"
-              className="text-xs font-medium text-neutral-600 underline"
+              className="text-xs font-medium text-fg-subtle underline"
               target="_blank"
             >
               Learn more

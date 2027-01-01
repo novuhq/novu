@@ -164,8 +164,8 @@ const WorkflowCanvasChild = ({
             variant={BackgroundVariant.Dots}
             gap={24}
             size={1}
-            bgColor="hsl(var(--bg-weak))"
-            color="hsl(var(--bg-muted))"
+            bgColor="hsl(var(--bg-subtle))"
+            color="hsl(var(--neutral-100))"
           />
         </ReactFlow>
 

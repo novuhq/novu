@@ -33,7 +33,7 @@ export function ToolGroupTrigger({ count, active = false }: { count: number; act
   const label = `${count} tool ${count === 1 ? 'call' : 'calls'}`;
 
   return (
-    <CollapsibleTrigger className="text-text-soft hover:text-text-strong group flex items-center gap-2 py-1.5 text-sm">
+    <CollapsibleTrigger className="text-fg-muted hover:text-fg-base group flex items-center gap-2 py-1.5 text-sm">
       {active ? <RiLoader4Line className="size-3 shrink-0 animate-spin" /> : null}
       <span className="text-xs leading-none">{label}</span>
       <RiArrowDownSLine className="size-3 shrink-0 transition-transform group-data-[state=open]:rotate-180" />

@@ -134,7 +134,7 @@ export function AgentAccessRuleSheet({ agent, open, onOpenChange, readOnly }: Ag
                       </Select>
                     )}
                   />
-                  <span className="text-neutral-950">subscribers where</span>
+                  <span className="text-fg-base">subscribers where</span>
                 </PanelHeader>
                 <PanelContent className="flex flex-col gap-2 border-solid">
                   <FormField
@@ -157,15 +157,15 @@ export function AgentAccessRuleSheet({ agent, open, onOpenChange, readOnly }: Ag
                   />
                 </PanelContent>
               </Panel>
-              <p className="text-foreground-400 text-xs">{ACCESS_RULE_POLARITIES[polarity].outcome}</p>
+              <p className="text-fg-muted text-xs">{ACCESS_RULE_POLARITIES[polarity].outcome}</p>
             </>
           )}
         </div>
       </Form>
 
-      <div className="bg-background flex shrink-0 items-center justify-end gap-2 border-t p-3">
+      <div className="bg-base flex shrink-0 items-center justify-end gap-2 border-t p-3">
         {(emptyRuleError || error) && (
-          <p role="alert" className="text-destructive mr-auto text-xs">
+          <p role="alert" className="text-fg-error mr-auto text-xs">
             {emptyRuleError ?? error?.message}
           </p>
         )}

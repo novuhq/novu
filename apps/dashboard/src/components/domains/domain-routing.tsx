@@ -152,7 +152,7 @@ function InlineRouteForm({
                 disabled={isAddressLocked}
                 onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
               />
-              <span className="text-foreground-400 shrink-0 text-xs">@{domainName}</span>
+              <span className="text-fg-muted shrink-0 text-xs">@{domainName}</span>
             </div>
             {form.address.includes('+') && (
               <p className="text-warning text-label-xs max-w-[220px] leading-4">
@@ -219,7 +219,7 @@ function InlineRouteForm({
               disabled={isSaving}
               whileTap={tapAnimation}
               transition={{ duration: 0.08 }}
-              className="text-success hover:bg-success-lighter disabled:hover:bg-transparent disabled:text-foreground-400 flex size-7 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-stroke-strong focus-visible:ring-offset-1 disabled:cursor-not-allowed"
+              className="text-success hover:bg-success-lighter disabled:hover:bg-transparent disabled:text-fg-muted flex size-7 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-1 disabled:cursor-not-allowed"
               aria-label="Save route"
             >
               <RiCheckLine className="size-4" />
@@ -230,7 +230,7 @@ function InlineRouteForm({
               disabled={isSaving}
               whileTap={tapAnimation}
               transition={{ duration: 0.08 }}
-              className="text-destructive hover:bg-error-lighter disabled:hover:bg-transparent disabled:text-foreground-400 flex size-7 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-stroke-strong focus-visible:ring-offset-1 disabled:cursor-not-allowed"
+              className="text-fg-error hover:bg-error-lighter disabled:hover:bg-transparent disabled:text-fg-muted flex size-7 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-1 disabled:cursor-not-allowed"
               aria-label="Cancel editing"
             >
               <RiCloseLine className="size-4" />
@@ -245,7 +245,7 @@ function InlineRouteForm({
 
       <TableRow className="[&>td]:border-0">
         <TableCell colSpan={4} className="space-y-1 px-3 pb-4 pt-0">
-          <p className="text-foreground-500 text-2xs font-medium">Metadata (optional JSON)</p>
+          <p className="text-neutral-500 text-2xs font-medium">Metadata (optional JSON)</p>
           <Textarea
             value={form.dataJson}
             onChange={(e) => setForm((f) => ({ ...f, dataJson: e.target.value }))}
@@ -253,7 +253,7 @@ function InlineRouteForm({
             spellCheck={false}
             placeholder="{}"
           />
-          <p className="text-foreground-400 text-2xs">
+          <p className="text-fg-muted text-2xs">
             String keys and string values only. Max 10 keys; 500 characters total.
           </p>
         </TableCell>
@@ -310,7 +310,7 @@ function ExistingRouteRow({
           ) : null}
         </div>
       </TableCell>
-      <TableCell className="text-foreground-600 max-w-[200px] truncate px-3 py-4 text-sm">
+      <TableCell className="text-fg-subtle max-w-[200px] truncate px-3 py-4 text-sm">
         {isWebhook ? (
           <span className="flex items-center gap-1">
             <RiWebhookLine className="size-4 shrink-0" />
@@ -342,7 +342,7 @@ function ExistingRouteRow({
               </span>
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
+              className="text-fg-error focus:text-fg-error"
               onSelect={() => onDelete(route.address)}
               disabled={!canWrite || isDeleting}
             >
@@ -433,26 +433,26 @@ function RouteTestDialog({ open, onOpenChange, domainName, route, mutation }: Ro
           </DialogDescription>
         </DialogHeader>
 
-        <div className="text-foreground-600 space-y-3 text-xs">
-          <p className="font-code text-code-xs text-foreground-900">{route ? `${route.address}@${domainName}` : ''}</p>
+        <div className="text-fg-subtle space-y-3 text-xs">
+          <p className="font-code text-code-xs text-neutral-900">{route ? `${route.address}@${domainName}` : ''}</p>
 
           <div className="grid gap-2">
-            <p className="text-foreground-500 text-2xs font-medium uppercase tracking-wide">From email</p>
+            <p className="text-neutral-500 text-2xs font-medium uppercase tracking-wide">From email</p>
             <Input value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} className="h-8 text-sm" />
           </div>
 
           <div className="grid gap-2">
-            <p className="text-foreground-500 text-2xs font-medium uppercase tracking-wide">From name (optional)</p>
+            <p className="text-neutral-500 text-2xs font-medium uppercase tracking-wide">From name (optional)</p>
             <Input value={fromName} onChange={(e) => setFromName(e.target.value)} className="h-8 text-sm" />
           </div>
 
           <div className="grid gap-2">
-            <p className="text-foreground-500 text-2xs font-medium uppercase tracking-wide">Subject</p>
+            <p className="text-neutral-500 text-2xs font-medium uppercase tracking-wide">Subject</p>
             <Input value={subject} onChange={(e) => setSubject(e.target.value)} className="h-8 text-sm" />
           </div>
 
           <div className="grid gap-2">
-            <p className="text-foreground-500 text-2xs font-medium uppercase tracking-wide">Text body</p>
+            <p className="text-neutral-500 text-2xs font-medium uppercase tracking-wide">Text body</p>
             <Textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -469,7 +469,7 @@ function RouteTestDialog({ open, onOpenChange, domainName, route, mutation }: Ro
         </div>
 
         {lastResult ? (
-          <pre className="bg-bg-weak text-foreground-700 max-h-48 overflow-auto rounded-md border p-3 font-mono text-2xs">
+          <pre className="bg-subtle text-neutral-700 max-h-48 overflow-auto rounded-md border p-3 font-mono text-2xs">
             {JSON.stringify(lastResult, null, 2)}
           </pre>
         ) : null}
@@ -516,10 +516,10 @@ function AddRouteTypeDialog({
           <button
             type="button"
             onClick={onSelectAddressRoute}
-            className="hover:border-stroke-strong hover:bg-bg-weak rounded-lg border border-stroke-soft p-3 text-left transition-colors"
+            className="hover:border-neutral-950 hover:bg-subtle rounded-lg border border-base p-3 text-left transition-colors"
           >
-            <span className="text-text-strong block text-label-sm font-medium">Address route</span>
-            <span className="text-text-soft mt-1 block text-label-xs">
+            <span className="text-fg-base block text-label-sm font-medium">Address route</span>
+            <span className="text-fg-muted mt-1 block text-label-xs">
               Match one inbox address, like <span className="font-code">support@domain.com</span>.
             </span>
           </button>
@@ -528,17 +528,17 @@ function AddRouteTypeDialog({
             type="button"
             onClick={onSelectCatchAllRoute}
             disabled={hasCatchAllRoute || isCatchAllRouteLoading}
-            className="hover:border-stroke-strong hover:bg-bg-weak disabled:bg-bg-weak disabled:text-text-disabled rounded-lg border border-stroke-soft p-3 text-left transition-colors disabled:cursor-not-allowed"
+            className="hover:border-neutral-950 hover:bg-subtle disabled:bg-subtle disabled:text-fg-disabled rounded-lg border border-base p-3 text-left transition-colors disabled:cursor-not-allowed"
           >
-            <span className="text-text-strong block text-label-sm font-medium">Wildcard route</span>
-            <span className="text-text-soft mt-1 block text-label-xs">
+            <span className="text-fg-base block text-label-sm font-medium">Wildcard route</span>
+            <span className="text-fg-muted mt-1 block text-label-xs">
               Match every unmatched address with <span className="font-code">*@domain.com</span>.
             </span>
             {hasCatchAllRoute ? (
-              <span className="text-text-soft mt-2 block text-label-xs">A wildcard route already exists.</span>
+              <span className="text-fg-muted mt-2 block text-label-xs">A wildcard route already exists.</span>
             ) : null}
             {isCatchAllRouteLoading ? (
-              <span className="text-text-soft mt-2 block text-label-xs">Checking existing wildcard route...</span>
+              <span className="text-fg-muted mt-2 block text-label-xs">Checking existing wildcard route...</span>
             ) : null}
           </button>
         </div>
@@ -559,15 +559,15 @@ function WebhookForwardingBanner({ environmentSlug, webhooksEnabled }: WebhookFo
     return (
       <div className="flex items-center justify-between rounded-lg border border-dashed px-4 py-3">
         <div className="flex items-center gap-2">
-          <RiWebhookLine className="text-foreground-400 size-4 shrink-0" />
-          <p className="text-foreground-600 text-xs">
+          <RiWebhookLine className="text-fg-muted size-4 shrink-0" />
+          <p className="text-fg-subtle text-xs">
             Enable webhooks to receive inbound emails via the{' '}
             <code className="bg-neutral-alpha-100 rounded px-1 font-mono text-[11px]">email.received</code> event.
           </p>
         </div>
         <Link
           to={webhooksHref}
-          className="text-foreground-900 hover:text-foreground-600 shrink-0 text-xs font-medium transition-colors"
+          className="text-neutral-900 hover:text-fg-subtle shrink-0 text-xs font-medium transition-colors"
         >
           Enable Webhooks →
         </Link>
@@ -578,8 +578,8 @@ function WebhookForwardingBanner({ environmentSlug, webhooksEnabled }: WebhookFo
   return (
     <div className="flex items-center justify-between rounded-lg border bg-neutral-alpha-50 px-4 py-3">
       <div className="flex items-center gap-2">
-        <RiWebhookLine className="text-foreground-400 size-4 shrink-0" />
-        <p className="text-foreground-600 text-xs">
+        <RiWebhookLine className="text-fg-muted size-4 shrink-0" />
+        <p className="text-fg-subtle text-xs">
           Inbound emails with a webhook route fire the{' '}
           <code className="bg-neutral-alpha-100 rounded px-1 font-mono text-[11px]">email.received</code> event on your
           webhook endpoints.
@@ -587,7 +587,7 @@ function WebhookForwardingBanner({ environmentSlug, webhooksEnabled }: WebhookFo
       </div>
       <Link
         to={webhooksHref}
-        className="text-foreground-900 hover:text-foreground-600 shrink-0 text-xs font-medium transition-colors"
+        className="text-neutral-900 hover:text-fg-subtle shrink-0 text-xs font-medium transition-colors"
       >
         Configure Webhooks →
       </Link>
@@ -745,7 +745,7 @@ export const DomainRouting = forwardRef<DomainRoutingHandle, DomainRoutingProps>
       <div className="rounded-lg border bg-white p-3">
         <Table containerClassname="rounded-none border-0 shadow-none overflow-visible" isLoading={areRoutesLoading}>
           {!isEmpty && (
-            <TableHeader className="shadow-none [&>tr>th]:bg-bg-weak [&>tr>th]:border-stroke-weak [&>tr>th]:border-y [&>tr>th:first-child]:rounded-l-lg [&>tr>th:first-child]:border-l [&>tr>th:last-child]:rounded-r-lg [&>tr>th:last-child]:border-r">
+            <TableHeader className="shadow-none [&>tr>th]:bg-subtle [&>tr>th]:border-neutral-100 [&>tr>th]:border-y [&>tr>th:first-child]:rounded-l-lg [&>tr>th:first-child]:border-l [&>tr>th:last-child]:rounded-r-lg [&>tr>th:last-child]:border-r">
               <TableRow>
                 <TableHead className="h-8 px-3 text-label-xs">Address</TableHead>
                 <TableHead className="h-8 px-3 text-label-xs">Destination</TableHead>
@@ -809,8 +809,8 @@ export const DomainRouting = forwardRef<DomainRoutingHandle, DomainRoutingProps>
                   <div className="flex flex-col items-center gap-6">
                     <RoutingEmptyIllustration />
                     <div className="space-y-1 text-center">
-                      <p className="text-foreground-600 text-sm font-medium">No routes configured</p>
-                      <p className="text-foreground-400 text-xs">
+                      <p className="text-fg-subtle text-sm font-medium">No routes configured</p>
+                      <p className="text-fg-muted text-xs">
                         Configure routes to route incoming emails to relevant agents.
                       </p>
                     </div>

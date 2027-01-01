@@ -35,7 +35,7 @@ export function PreviewSubscriberSection({
                 variant="secondary"
                 mode="ghost"
                 size="2xs"
-                className="text-foreground-600 gap-1"
+                className="text-fg-subtle gap-1"
               >
                 <RiEdit2Line className="h-3 w-3" />
                 Edit subscriber
@@ -52,7 +52,7 @@ export function PreviewSubscriberSection({
                 variant="secondary"
                 mode="ghost"
                 size="2xs"
-                className="text-foreground-600 gap-1"
+                className="text-fg-subtle gap-1"
               >
                 <RiRefreshLine className="h-3 w-3" />
                 Reset defaults
@@ -67,7 +67,7 @@ export function PreviewSubscriberSection({
               Subscriber
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="text-foreground-400 inline-block hover:cursor-help">
+                  <span className="text-fg-muted inline-block hover:cursor-help">
                     <RiInformation2Line className="size-3" />
                   </span>
                 </TooltipTrigger>
@@ -98,10 +98,10 @@ export function PreviewSubscriberSection({
             className={ACCORDION_STYLES.jsonViewer}
             isReadOnly={!!onEditSubscriber}
           />
-          {error && <p className="text-destructive text-xs">{error}</p>}
+          {error && <p className="text-fg-error text-xs">{error}</p>}
         </div>
         {onEditSubscriber && (
-          <div className="text-text-soft flex items-center gap-1.5 text-[10px] font-normal leading-[13px]">
+          <div className="text-fg-muted flex items-center gap-1.5 text-[10px] font-normal leading-[13px]">
             <RiInformation2Line className="h-3 w-3 shrink-0" />
             <span>Click "Edit subscriber" above to modify subscriber details.</span>
           </div>

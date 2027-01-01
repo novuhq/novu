@@ -201,7 +201,7 @@ export function WhatsAppAgentIntegrationGuide({
         </p>
       </AgentIntegrationGuideSection>
       <div className="flex flex-col gap-3">
-        <p className="text-text-strong text-label-sm font-medium">Steps</p>
+        <p className="text-fg-base text-label-sm font-medium">Steps</p>
         <AgentIntegrationGuideStep
           step={1}
           title="Create a Meta app and get credentials"

@@ -115,7 +115,7 @@ export function AuditEventDrawer({
     <NonModalSheet
       open={isOpen}
       onOpenChange={(open) => !open && onClose()}
-      className="bg-bg-white flex w-full flex-col gap-0 p-0 sm:max-w-[560px]"
+      className="bg-base flex w-full flex-col gap-0 p-0 sm:max-w-[560px]"
       hideCloseButton
       // Focus moves into the drawer, so Esc, Tab and screen readers land in it: on its title, not the sheet's edge,
       // which sends Tab round to the last control.
@@ -133,18 +133,14 @@ export function AuditEventDrawer({
         <SheetTitle>Audit event</SheetTitle>
         <SheetDescription>Who made the change, from where, and what changed.</SheetDescription>
       </VisuallyHidden>
-      <header className="border-stroke-soft bg-bg-weak flex items-center gap-2 border-b pb-2.75 pt-3 pl-5 pr-3">
+      <header className="border-base bg-subtle flex items-center gap-2 border-b pb-2.75 pt-3 pl-5 pr-3">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           {/* Where focus lands when the drawer opens: Tab goes on to its controls, Shift+Tab round to the last. */}
-          <span
-            data-drawer-focus-start=""
-            tabIndex={-1}
-            className="text-label-md text-text-strong truncate outline-none"
-          >
+          <span data-drawer-focus-start="" tabIndex={-1} className="text-label-md text-fg-base truncate outline-none">
             {named ? formatAuditAction(named.action) : 'Audit event'}
           </span>
           {named && (
-            <span className="text-text-soft font-code text-label-xs truncate tracking-[-0.24px]">{named.action}</span>
+            <span className="text-fg-muted font-code text-label-xs truncate tracking-[-0.24px]">{named.action}</span>
           )}
         </div>
         <CompactButton
@@ -163,7 +159,7 @@ export function AuditEventDrawer({
           disabled={!onNext}
           aria-label="Older event"
         />
-        <span className="bg-stroke-soft mx-1 h-4 w-px" />
+        <span className="bg-border-base mx-1 h-4 w-px" />
         <CompactButton variant="ghost" size="md" icon={RiCloseLine} onClick={onClose} aria-label="Close" />
       </header>
       <div className="flex-1 overflow-y-auto">
@@ -183,8 +179,8 @@ export function AuditEventDrawer({
           {state === 'loading' && <AuditEventDetailSkeleton />}
           {state === 'missing' && (
             <div className="flex flex-col items-start gap-1">
-              <p className="text-label-sm text-text-strong">Event not found</p>
-              <p className="text-paragraph-xs text-text-soft">
+              <p className="text-label-sm text-fg-base">Event not found</p>
+              <p className="text-paragraph-xs text-fg-muted">
                 The link may be wrong, or the event is older than {AUDIT_EVENT_RETENTION_MONTHS} months.
               </p>
               <Button variant="secondary" mode="outline" size="2xs" className="mt-1" onClick={onClose}>
@@ -194,7 +190,7 @@ export function AuditEventDrawer({
           )}
           {state === 'error' && (
             <div className="flex flex-col items-start gap-2" role="alert">
-              <p className="text-paragraph-xs text-text-soft">Couldn’t load this event.</p>
+              <p className="text-paragraph-xs text-fg-muted">Couldn’t load this event.</p>
               <Button variant="secondary" mode="outline" size="2xs" onClick={onRetry}>
                 Try again
               </Button>
@@ -225,25 +221,25 @@ function EventSentence({ event }: { event: IAuditEvent }) {
   const objectGoneLabel = !resourceName && object === auditResourceName(event.resource) ? goneLabel : undefined;
 
   return (
-    <p className="text-label-sm text-text-sub wrap-anywhere">
+    <p className="text-label-sm text-fg-subtle wrap-anywhere">
       <AuditName
         name={formatAuditActorName(event.actor)}
         goneLabel={auditActorGoneLabelOf(event.actor)}
-        className="text-text-strong"
+        className="text-fg-base"
       />
-      {via && <span className="text-text-soft"> {via}</span>}
-      <span className="text-text-soft"> {verb}</span>
+      {via && <span className="text-fg-muted"> {via}</span>}
+      <span className="text-fg-muted"> {verb}</span>
       {object && (
         <>
           {' '}
-          <AuditName name={object} goneLabel={objectGoneLabel} className="text-text-strong" />
+          <AuditName name={object} goneLabel={objectGoneLabel} className="text-fg-base" />
         </>
       )}
-      {suffix && <span className="text-text-soft"> {suffix}</span>}
+      {suffix && <span className="text-fg-muted"> {suffix}</span>}
       {resourceName && (
         <>
           {' '}
-          <AuditName name={resourceName} goneLabel={goneLabel} className="text-text-soft" />
+          <AuditName name={resourceName} goneLabel={goneLabel} className="text-fg-muted" />
         </>
       )}
     </p>
@@ -278,7 +274,7 @@ function AuditEventDetail({
         <ActorAvatar event={event} size="md" />
         <div className="flex min-w-0 flex-col gap-1">
           <EventSentence event={event} />
-          <div className="text-paragraph-xs text-text-soft flex flex-wrap items-center gap-1">
+          <div className="text-paragraph-xs text-fg-muted flex flex-wrap items-center gap-1">
             <span>
               {isMerged && event.run
                 ? `${DAY.format(new Date(event.run.firstSaveAt))} · ${HOUR_MINUTE.format(
@@ -292,7 +288,7 @@ function AuditEventDetail({
       </div>
 
       <Section title="Details">
-        <dl className="divide-stroke-weak divide-y">
+        <dl className="divide-neutral-100 divide-y">
           <Row label="Event ID" value={event.id} code copy />
           <Row
             label="Event"
@@ -341,7 +337,7 @@ function AuditEventDetail({
                   isDeleted={event.resource.isDeleted}
                   goneLabel={goneLabel}
                 />
-                <span className="text-text-soft shrink-0 whitespace-nowrap">
+                <span className="text-fg-muted shrink-0 whitespace-nowrap">
                   {formatAuditResourceType(event.resource.type)}
                 </span>
               </span>
@@ -403,7 +399,7 @@ function AuditEventDetail({
         <Section
           title="Changed fields"
           action={
-            <span className="text-paragraph-xs text-text-soft pr-1">
+            <span className="text-paragraph-xs text-fg-muted pr-1">
               {changedFieldsCountLabel(event.changes)}
               {isMerged && event.run ? ` · net change of ${event.run.saves} saves` : ''}
             </span>
@@ -572,7 +568,7 @@ function ResourceName({
       className={cn(
         // The gray, underlined LinkButton, whose underline shows only once there is somewhere to go.
         'min-w-0 truncate underline underline-offset-[3px] outline-hidden transition duration-200 ease-out motion-reduce:transition-none',
-        linkedPath ? 'decoration-current focus-visible:text-text-strong' : 'decoration-transparent'
+        linkedPath ? 'decoration-current focus-visible:text-fg-base' : 'decoration-transparent'
       )}
     >
       {name}
@@ -632,12 +628,12 @@ function DetailValue({ lines }: { lines: string[] }) {
 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="bg-bg-weak flex flex-col gap-0.5 rounded-10 p-1">
+    <section className="bg-subtle flex flex-col gap-0.5 rounded-10 p-1">
       <div className="flex min-h-6 items-center gap-2 py-0.5 pl-1">
-        <span className="text-text-sub font-code text-label-xs flex-1 uppercase tracking-[-0.24px]">{title}</span>
+        <span className="text-fg-subtle font-code text-label-xs flex-1 uppercase tracking-[-0.24px]">{title}</span>
         {action}
       </div>
-      <div className="bg-bg-white overflow-hidden rounded-[6px] shadow-[0_0_0_1px_rgba(25,28,33,0.04),0_1px_2px_0_rgba(25,28,33,0.06),0_0_2px_0_rgba(0,0,0,0.08)]">
+      <div className="bg-base overflow-hidden rounded-[6px] shadow-[0_0_0_1px_rgba(24,24,27,0.04),0_1px_2px_0_rgba(24,24,27,0.06),0_0_2px_0_rgba(0,0,0,0.08)]">
         {children}
       </div>
     </section>
@@ -660,10 +656,10 @@ function Row({
 }) {
   return (
     <div className="group/row flex min-h-9 items-center gap-3 py-2 pl-3.5 pr-3">
-      <dt className="text-paragraph-xs text-text-soft w-[104px] shrink-0">{label}</dt>
+      <dt className="text-paragraph-xs text-fg-muted w-[104px] shrink-0">{label}</dt>
       <dd
         className={cn(
-          'text-text-sub flex min-w-0 flex-1 items-center gap-1 break-all',
+          'text-fg-subtle flex min-w-0 flex-1 items-center gap-1 break-all',
           code ? 'font-code text-label-xs tracking-[-0.24px]' : 'text-paragraph-xs'
         )}
       >

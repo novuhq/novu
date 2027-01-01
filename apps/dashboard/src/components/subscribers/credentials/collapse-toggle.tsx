@@ -10,7 +10,7 @@ export function CollapseToggle({ expanded, totalCount, onToggle }: CollapseToggl
   return (
     <button
       type="button"
-      className="text-label-xs text-text-sub hover:text-text-strong flex items-center justify-center gap-1 rounded-md py-1 transition duration-200 ease-out"
+      className="text-label-xs text-fg-subtle hover:text-fg-base flex items-center justify-center gap-1 rounded-md py-1 transition duration-200 ease-out"
       onClick={onToggle}
     >
       {expanded ? (

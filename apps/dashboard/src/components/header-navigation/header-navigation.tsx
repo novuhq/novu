@@ -40,7 +40,7 @@ export const HeaderNavigation = (props: HeaderNavigationProps) => {
   return (
     <div
       className={cn(
-        'bg-background flex h-12 w-full items-center justify-between border-b border-b-neutral-200 px-2.5 py-1.5',
+        'bg-base flex h-12 w-full items-center justify-between border-b border-b-neutral-200 px-2.5 py-1.5',
         className
       )}
       {...COPILOT_TOP_BAR_PROPS}
@@ -50,7 +50,7 @@ export const HeaderNavigation = (props: HeaderNavigationProps) => {
         {showMobileNav && <MobileSideNavigation />}
         {startItems}
       </div>
-      <div className="text-foreground-600 ml-auto flex items-center gap-2">
+      <div className="text-fg-subtle ml-auto flex items-center gap-2">
         <Button
           variant="secondary"
           mode="outline"
@@ -58,8 +58,8 @@ export const HeaderNavigation = (props: HeaderNavigationProps) => {
           size="2xs"
           onClick={openCommandPalette}
         >
-          <RiSearchLine className="size-3 text-text-sub" />
-          <Kbd className="bg-bg-weak rounded-4 h-[16px]">⌘K</Kbd>
+          <RiSearchLine className="size-3 text-fg-subtle" />
+          <Kbd className="bg-subtle rounded-4 h-[16px]">⌘K</Kbd>
         </Button>
         <Button
           variant="secondary"
@@ -68,7 +68,7 @@ export const HeaderNavigation = (props: HeaderNavigationProps) => {
           size="2xs"
           onClick={openCommandPalette}
         >
-          <RiSearchLine className="size-3 text-text-sub" />
+          <RiSearchLine className="size-3 text-fg-subtle" />
         </Button>
         <span className="hidden md:contents">
           {currentEnvironment?.type === EnvironmentTypeEnum.DEV && !hidePublish && <PublishButton />}

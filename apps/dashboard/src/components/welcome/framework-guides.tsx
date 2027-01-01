@@ -47,7 +47,7 @@ function StepNumber({ index }: { index: number }) {
       className="absolute -left-[47px] flex h-7 w-7 items-center justify-center rounded-full border border-neutral-200 p-[2px]"
     >
       <div className="flex h-full w-full items-center justify-center rounded-full bg-neutral-100">
-        <span className="text-sm font-medium text-neutral-950">{index + 1}</span>
+        <span className="text-sm font-medium text-fg-base">{index + 1}</span>
       </div>
     </motion.div>
   );
@@ -65,7 +65,7 @@ function StepContent({
   return (
     <div className="flex w-[344px] max-w-md flex-col gap-3">
       <span className="text-sm font-medium">{title}</span>
-      <p className="text-foreground-400 text-xs">{description}</p>
+      <p className="text-fg-muted text-xs">{description}</p>
       {tip && <InlineToast variant="tip" title={tip.title} description={tip.description} />}
     </div>
   );
@@ -98,7 +98,7 @@ function StepCodeBlock({
           <div className="flex items-center gap-1">
             <button
               onClick={handleCodeCopy}
-              className="rounded-md p-2 transition-all duration-200 active:scale-95 text-foreground-400 hover:text-foreground-50 hover:bg-[#32424a]"
+              className="rounded-md p-2 transition-all duration-200 active:scale-95 text-fg-muted hover:text-neutral-100 hover:bg-[#32424a]"
               title="Copy code"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -169,7 +169,7 @@ function StepButton({
               padding: '6px 4px 6px 6px',
               background: copied
                 ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 100%), #151A22'
-                : 'linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%), #0E121B',
+                : 'linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%), #18181b',
               boxShadow: '0px 1px 2px rgba(27, 28, 29, 0.48), 0px 0px 0px 1px #242628',
               borderRadius: '8px',
               fontFamily: 'Inter',
@@ -208,7 +208,7 @@ function StepButton({
             Open in Cursor
           </a>
         </div>
-        <p className="text-foreground-400 text-xs">(No terminal, no docs: just let your pair programmer handle it.)</p>
+        <p className="text-fg-muted text-xs">(No terminal, no docs: just let your pair programmer handle it.)</p>
       </div>
     </motion.div>
   );
@@ -305,7 +305,7 @@ export function FrameworkInstructions({
       transition={{ duration: 0.12 }}
       className="flex flex-col gap-7 pl-12"
     >
-      <div className="relative border-l border-[#eeeef0] p-8 pt-[12px] pb-12">
+      <div className="relative border-l border-base p-8 pt-[12px] pb-12">
         <InstallationStepsList framework={framework} showStepNumbers={showNumbers} hideCopyButton={hideCopyButton} />
       </div>
     </motion.div>

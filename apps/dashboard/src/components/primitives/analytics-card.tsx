@@ -44,7 +44,7 @@ function getTrendColor(direction: TrendDirection) {
       };
     default:
       return {
-        text: 'text-neutral-400',
+        text: 'text-fg-muted',
         icon: TrendLineUp,
       };
   }
@@ -92,14 +92,14 @@ export function AnalyticsCard({
     return (
       <div
         className={cn(
-          'bg-bg-white rounded-xl border-none p-2.5 shadow-box-xs w-full min-h-[88px] flex flex-col gap-1',
+          'bg-base rounded-xl border-none p-2.5 shadow-box-xs w-full min-h-[88px] flex flex-col gap-1',
           className
         )}
       >
         <div className="flex items-center justify-between shrink-0 gap-2 min-w-0">
           <div className="flex min-w-0 items-center gap-1">
-            {IconComponent && <IconComponent className="size-4 shrink-0 text-icon-sub" />}
-            <span className="font-code text-[12px] text-text-sub uppercase truncate" title={title}>
+            {IconComponent && <IconComponent className="size-4 shrink-0 text-fg-subtle" />}
+            <span className="font-code text-[12px] text-fg-subtle uppercase truncate" title={title}>
               {title}
             </span>
             {infoTooltip && <HelpTooltipIndicator text={infoTooltip} />}
@@ -113,12 +113,12 @@ export function AnalyticsCard({
   const trendColors = getTrendColor(trendDirection);
 
   return (
-    <div className={cn('bg-bg-white rounded-xl border-none p-2.5 shadow-box-xs w-full', className)}>
+    <div className={cn('bg-base rounded-xl border-none p-2.5 shadow-box-xs w-full', className)}>
       <div className="flex flex-col gap-1">
         <div className="flex min-w-0 items-center justify-between gap-2 overflow-hidden">
           <div className="flex min-w-0 items-center gap-1">
-            {IconComponent && <IconComponent className="size-4 shrink-0 text-icon-sub" />}
-            <span className="font-code text-[12px] text-text-sub uppercase truncate" title={title}>
+            {IconComponent && <IconComponent className="size-4 shrink-0 text-fg-subtle" />}
+            <span className="font-code text-[12px] text-fg-subtle uppercase truncate" title={title}>
               {title}
             </span>
             {infoTooltip && <HelpTooltipIndicator text={infoTooltip} />}
@@ -136,11 +136,11 @@ export function AnalyticsCard({
           )}
         </div>
 
-        <div className="text-title-h5 text-text-strong font-semibold">
+        <div className="text-title-h5 text-fg-base font-semibold">
           <AnimatedNumber value={value} isLoading={isLoading} />
         </div>
 
-        {description && <div className="text-paragraph-xs text-text-soft">{description}</div>}
+        {description && <div className="text-paragraph-xs text-fg-muted">{description}</div>}
       </div>
     </div>
   );

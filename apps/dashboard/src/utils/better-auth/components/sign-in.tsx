@@ -104,7 +104,7 @@ export function SignIn() {
       <h2 className="mb-6 text-center text-xl font-semibold">Sign In</h2>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
-          <label htmlFor={emailId} className="mb-1 block text-sm font-medium text-foreground-700">
+          <label htmlFor={emailId} className="mb-1 block text-sm font-medium text-neutral-700">
             Email
           </label>
           <Input
@@ -119,7 +119,7 @@ export function SignIn() {
         </div>
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <label htmlFor={passwordId} className="block text-sm font-medium text-foreground-700">
+            <label htmlFor={passwordId} className="block text-sm font-medium text-neutral-700">
               Password
             </label>
             <span
@@ -164,7 +164,7 @@ export function SignIn() {
         <Button type="submit" disabled={isLoading} variant="primary" mode="filled" className="w-full">
           {isLoading ? 'Signing In...' : 'Sign In'}
         </Button>
-        <p className="mt-4 text-center text-sm text-foreground-600">
+        <p className="mt-4 text-center text-sm text-fg-subtle">
           Don&apos;t have an account?{' '}
           <span
             role="button"
@@ -186,7 +186,7 @@ export function SignIn() {
               <div className="w-full border-t border-neutral-300"></div>
             </div>
             <div className="relative flex justify-center text-sm">
-              <span className="bg-white px-2 text-foreground-500">Or</span>
+              <span className="bg-white px-2 text-neutral-500">Or</span>
             </div>
           </div>
           <Button

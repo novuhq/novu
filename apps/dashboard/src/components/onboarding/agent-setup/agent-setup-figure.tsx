@@ -203,19 +203,19 @@ function InboxPreview({
   buttonColor?: string;
 }) {
   return (
-    <div className="flex h-[480px] w-[375px] flex-col overflow-hidden rounded-lg border border-[#e1e4ea] bg-white [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]">
-      <div className="flex w-full items-center justify-between bg-[#fbfbfb] px-4 pb-2 pt-3">
+    <div className="flex h-[480px] w-[375px] flex-col overflow-hidden rounded-lg border border-base bg-white [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]">
+      <div className="flex w-full items-center justify-between bg-subtle px-4 pb-2 pt-3">
         <div className="flex items-center gap-0.5">
-          <span className="text-base font-medium leading-6 tracking-[-0.011em] text-[#0e121b]">Inbox</span>
-          <RiArrowDownSFill className="size-5 text-[#0e121b]" />
+          <span className="text-base font-medium leading-6 tracking-[-0.011em] text-fg-base">Inbox</span>
+          <RiArrowDownSFill className="size-5 text-fg-base" />
         </div>
-        <div className="flex h-5 items-center gap-3 text-[#525866]">
+        <div className="flex h-5 items-center gap-3 text-fg-subtle">
           <RiMoreFill className="size-5" />
           <RiSettingsLine className="size-5" />
         </div>
       </div>
-      <div className="flex w-full items-center gap-6 border-b border-[#e1e4ea] bg-[#fbfbfb] px-4 py-2 text-sm font-medium leading-5 tracking-[-0.006em]">
-        <span className="relative flex items-center gap-1 text-[#0e121b]">
+      <div className="flex w-full items-center gap-6 border-b border-base bg-subtle px-4 py-2 text-sm font-medium leading-5 tracking-[-0.006em]">
+        <span className="relative flex items-center gap-1 text-fg-base">
           All
           {delivered ? (
             <span className="flex h-4 items-center justify-center overflow-hidden rounded-full bg-[#fb3748] p-0.5">
@@ -228,8 +228,8 @@ function InboxPreview({
             className="absolute -bottom-2 left-0 block h-0.5 w-full max-w-none"
           />
         </span>
-        <span className="text-[#646464]">Alerts</span>
-        <span className="text-[#646464]">Updates</span>
+        <span className="text-neutral-500">Alerts</span>
+        <span className="text-neutral-500">Updates</span>
       </div>
       {delivered ? (
         <DeliveredNotification title={delivered.title} body={delivered.body} />
@@ -240,10 +240,10 @@ function InboxPreview({
             alt=""
             className="size-4 animate-spin [animation-duration:3s] motion-reduce:animate-none"
           />
-          <p className="mt-2 text-sm font-medium leading-5 tracking-[-0.006em] text-[#0e121b]">
+          <p className="mt-2 text-sm font-medium leading-5 tracking-[-0.006em] text-fg-base">
             Listening for your first notification
           </p>
-          <p className="mt-1.5 text-xs leading-4 text-[#525866]">It shows up here the moment you send it.</p>
+          <p className="mt-1.5 text-xs leading-4 text-fg-subtle">It shows up here the moment you send it.</p>
         </div>
       ) : (
         <DemoNotification buttonColor={buttonColor} />
@@ -255,12 +255,12 @@ function InboxPreview({
 // The notification the user's app received. Its text is the text of the real message.
 function DeliveredNotification({ title, body }: { title: string; body?: string }) {
   return (
-    <div className="flex w-full items-start gap-3 border-b border-[#f2f5f8] bg-[#34786805] p-4">
-      <img src={`${ASSETS}/user-profile.svg`} alt="" className="size-8 shrink-0 rounded-full bg-[#e1e4ea]" />
+    <div className="flex w-full items-start gap-3 border-b border-neutral-100 bg-[#34786805] p-4">
+      <img src={`${ASSETS}/user-profile.svg`} alt="" className="size-8 shrink-0 rounded-full bg-neutral-200" />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex items-start justify-between gap-1.5">
-            <span className="line-clamp-2 min-w-0 text-sm font-medium leading-5 tracking-[-0.006em] text-[#0e121b]">
+            <span className="line-clamp-2 min-w-0 text-sm font-medium leading-5 tracking-[-0.006em] text-fg-base">
               {title}
             </span>
             <span className="flex h-5 shrink-0 items-center px-1">
@@ -268,12 +268,12 @@ function DeliveredNotification({ title, body }: { title: string; body?: string }
             </span>
           </div>
           {body ? (
-            <p className="line-clamp-3 break-words text-[13px] font-medium leading-[1.6] text-[#646464] opacity-90">
+            <p className="line-clamp-3 break-words text-[13px] font-medium leading-[1.6] text-neutral-500 opacity-90">
               {body}
             </p>
           ) : null}
         </div>
-        <span className="text-xs leading-4 text-[#646464] opacity-50">Just now</span>
+        <span className="text-xs leading-4 text-neutral-500 opacity-50">Just now</span>
       </div>
     </div>
   );
@@ -284,21 +284,19 @@ const DEFAULT_BUTTON_COLOR = '#347868';
 
 function DemoNotification({ buttonColor = DEFAULT_BUTTON_COLOR }: { buttonColor?: string }) {
   return (
-    <div className="flex w-full items-start gap-3 border-b border-[#f2f5f8] bg-[#34786805] p-4">
-      <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#f4f5f6]">
+    <div className="flex w-full items-start gap-3 border-b border-neutral-100 bg-[#34786805] p-4">
+      <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-100">
         <img src={`${ASSETS}/novu.svg`} alt="" className="size-6" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium leading-5 tracking-[-0.006em] text-[#0e121b]">
-              Welcome to Acme, Sam
-            </span>
+            <span className="text-sm font-medium leading-5 tracking-[-0.006em] text-fg-base">Welcome to Acme, Sam</span>
             <span className="flex items-center px-1">
               <img src={`${ASSETS}/unread.svg`} alt="" className="size-1.5" />
             </span>
           </div>
-          <p className="text-[13px] font-medium leading-[1.6] text-[#646464] opacity-90">
+          <p className="text-[13px] font-medium leading-[1.6] text-neutral-500 opacity-90">
             Your organization is ready. Invite your team to start working together.
           </p>
         </div>
@@ -313,11 +311,11 @@ function DemoNotification({ buttonColor = DEFAULT_BUTTON_COLOR }: { buttonColor?
           >
             {'Implement <Inbox />'}
           </span>
-          <span className="rounded-md border border-[#b0b0b01f] bg-white px-3 py-1 text-[#646464] shadow-[0_0_0_0.5px_#e1e4ea]">
+          <span className="rounded-md border border-[#b0b0b01f] bg-white px-3 py-1 text-neutral-500 shadow-[0_0_0_0.5px_#e4e4e7]">
             Read docs
           </span>
         </div>
-        <span className="text-xs leading-4 text-[#646464] opacity-50">Just now</span>
+        <span className="text-xs leading-4 text-neutral-500 opacity-50">Just now</span>
       </div>
     </div>
   );
@@ -353,13 +351,13 @@ export function AgentSetupFigure({
       <div className="relative h-[806.5px] w-[530px] shrink-0">
         <Label className="absolute left-5 top-[22px] w-[300px]">
           <span className="text-[#52525b]">IN NOVU</span>
-          <span className="text-[#a1a1aa]">WORKFLOW</span>
-          {workflow ? <span className="truncate text-[#a1a1aa]">{workflow.caption}</span> : null}
+          <span className="text-fg-muted">WORKFLOW</span>
+          {workflow ? <span className="truncate text-fg-muted">{workflow.caption}</span> : null}
           <span className="h-px min-w-px flex-1 bg-[#18181b14]" />
         </Label>
         <Label className="absolute left-[335px] top-[134.5px] w-[155px]">
           <span className="text-[#52525b]">IN YOUR APP</span>
-          <span className="text-[#a1a1aa]">{'<INBOX />'}</span>
+          <span className="text-fg-muted">{'<INBOX />'}</span>
         </Label>
         {workflow ? <AgentWorkflow workflow={workflow} /> : <DemoWorkflow />}
         <img
@@ -377,11 +375,11 @@ export function AgentSetupFigure({
           >
             <Label className="w-full">
               <span className="text-[#52525b]">IN YOUR APP</span>
-              <span className="text-[#a1a1aa]">{'<INBOX />'}</span>
+              <span className="text-fg-muted">{'<INBOX />'}</span>
               {inbox.status === 'not-connected' ? (
-                <span className="text-[#a1a1aa]">NOT CONNECTED</span>
+                <span className="text-fg-muted">NOT CONNECTED</span>
               ) : (
-                <span className="flex items-center gap-1.5 text-[#a1a1aa]">
+                <span className="flex items-center gap-1.5 text-fg-muted">
                   <img src={`${ASSETS}/status-dot.svg`} alt="" className="size-[5px] shrink-0" />
                   {inbox.status === 'delivered' ? '1 DELIVERED' : 'CONNECTED'}
                 </span>

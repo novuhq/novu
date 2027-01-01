@@ -14,7 +14,7 @@ export function HelpIcon({ hasError, errorMessage, helpText, contentWidth = 'w-[
   if (!helpText && !hasError) return null;
 
   const IconComponent = hasError ? RiErrorWarningLine : RiInformation2Line;
-  const iconColor = hasError ? 'text-destructive' : 'text-foreground-400 hover:text-foreground-600';
+  const iconColor = hasError ? 'text-fg-error' : 'text-fg-muted hover:text-fg-subtle';
 
   return (
     <HoverCard openDelay={100}>
@@ -42,14 +42,14 @@ export function HelpIcon({ hasError, errorMessage, helpText, contentWidth = 'w-[
                       💡 TIP
                     </Badge>
                   </div>
-                  <div className="text-label-xs mt-1 text-gray-600">{helpText.description}</div>
+                  <div className="text-label-xs mt-1 text-fg-subtle">{helpText.description}</div>
                 </div>
               </div>
               <div className="mt-1 space-y-1 pl-1.5">
                 {helpText.examples.map((example, idx) => (
                   <div key={idx} className="flex items-start gap-1.5">
-                    <div className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gray-400" />
-                    <div className="text-label-xs text-gray-600">{example}</div>
+                    <div className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-neutral-400" />
+                    <div className="text-label-xs text-fg-subtle">{example}</div>
                   </div>
                 ))}
               </div>

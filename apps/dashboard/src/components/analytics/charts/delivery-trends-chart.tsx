@@ -53,7 +53,7 @@ function DeliveryTick({ x, y, payload, index }: DeliveryTickProps) {
         y={0}
         dy={12}
         textAnchor={anchor}
-        className="fill-text-soft text-[10px] font-mono opacity-60 transition-opacity duration-200 group-hover/chart:opacity-100"
+        className="fill-fg-muted text-[10px] font-mono opacity-60 transition-opacity duration-200 group-hover/chart:opacity-100"
         style={{ fontFamily: 'JetBrains Mono, monospace' }}
       >
         {payload?.value}

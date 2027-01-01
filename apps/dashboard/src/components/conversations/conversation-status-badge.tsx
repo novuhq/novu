@@ -25,7 +25,7 @@ const STATUS_CONFIG: Record<string, StatusStyle> = {
   unknown: {
     label: 'UNKNOWN',
     bgClass: 'bg-neutral-100',
-    textClass: 'text-text-soft',
+    textClass: 'text-fg-muted',
   },
 };
 

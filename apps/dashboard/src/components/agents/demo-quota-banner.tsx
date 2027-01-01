@@ -54,19 +54,19 @@ export function DemoQuotaBanner({ quota, onUpgrade }: DemoQuotaBannerProps) {
     <div
       className={cn(
         'flex flex-col gap-3 rounded-lg border p-4',
-        isAlert ? 'border-warning/30 bg-warning/5' : 'border-stroke-weak bg-bg-weak'
+        isAlert ? 'border-warning/30 bg-warning/5' : 'border-neutral-100 bg-subtle'
       )}
     >
       <div className="flex items-start gap-2">
         {isAlert ? (
           <RiAlertLine className="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
         ) : (
-          <RiInformationLine className="text-text-soft mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <RiInformationLine className="text-fg-muted mt-0.5 size-4 shrink-0" aria-hidden="true" />
         )}
         <div className="flex flex-col gap-1">
-          <span className="text-text-strong text-label-sm font-medium">{title}</span>
-          <span className="text-text-sub text-paragraph-xs">{description}</span>
-          <span className="text-text-soft text-paragraph-xs">{helperText}</span>
+          <span className="text-fg-base text-label-sm font-medium">{title}</span>
+          <span className="text-fg-subtle text-paragraph-xs">{description}</span>
+          <span className="text-fg-muted text-paragraph-xs">{helperText}</span>
         </div>
       </div>
       <div>

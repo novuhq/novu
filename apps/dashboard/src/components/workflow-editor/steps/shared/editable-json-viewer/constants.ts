@@ -11,7 +11,7 @@ export const CUSTOM_THEME = {
     lineHeight: '1.5',
   },
   property: {
-    color: 'hsl(var(--foreground-950))',
+    color: 'hsl(var(--fg-base))',
     fontWeight: '500',
     cursor: 'pointer',
     transition: 'all 0.2s ease-in-out',
@@ -122,17 +122,17 @@ export const CUSTOM_THEME = {
     },
   },
   deleteIcon: {
-    color: 'hsl(var(--destructive))',
+    color: 'hsl(var(--red-600))',
     cursor: 'pointer',
     transition: 'all 0.2s ease-in-out',
     transform: 'scale(1)',
     '&:hover': {
-      color: 'hsl(var(--destructive))',
+      color: 'hsl(var(--red-600))',
       transform: 'scale(1.2)',
-      backgroundColor: 'hsl(var(--destructive) / 0.1)',
+      backgroundColor: 'hsl(var(--red-600) / 0.1)',
       borderRadius: '4px',
       padding: '2px',
-      boxShadow: '0 2px 8px hsl(var(--destructive) / 0.2)',
+      boxShadow: '0 2px 8px hsl(var(--red-600) / 0.2)',
     },
   },
   collapseIcon: {
@@ -158,13 +158,13 @@ export const CUSTOM_THEME = {
     },
   },
   input: {
-    backgroundColor: 'hsl(var(--background))',
+    backgroundColor: 'hsl(var(--bg-base))',
     border: '1px solid hsl(var(--neutral-300))',
     borderRadius: '4px',
     padding: '2px 4px',
     fontSize: '12px',
     fontFamily: 'JetBrains Mono, monospace',
-    color: 'hsl(var(--foreground-950))',
+    color: 'hsl(var(--fg-base))',
     transition: 'all 0.2s ease-in-out',
     '&:hover': {
       borderColor: 'hsl(var(--neutral-400))',
@@ -178,13 +178,13 @@ export const CUSTOM_THEME = {
     },
   },
   select: {
-    backgroundColor: 'hsl(var(--background))',
+    backgroundColor: 'hsl(var(--bg-base))',
     border: '1px solid hsl(var(--neutral-300))',
     borderRadius: '4px',
     padding: '2px 4px',
     fontSize: '12px',
     fontFamily: 'JetBrains Mono, monospace',
-    color: 'hsl(var(--foreground-950))',
+    color: 'hsl(var(--fg-base))',
     cursor: 'pointer',
     transition: 'all 0.2s ease-in-out',
     '&:hover': {
@@ -200,7 +200,7 @@ export const CUSTOM_THEME = {
     },
   },
   error: {
-    color: 'hsl(var(--destructive))',
+    color: 'hsl(var(--red-600))',
     fontSize: '11px',
     marginTop: '2px',
   },

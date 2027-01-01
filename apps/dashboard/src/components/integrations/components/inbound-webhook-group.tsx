@@ -28,11 +28,11 @@ function AutoConfigureStatus({ state, message }: { state: 'idle' | 'loading' | '
   }
 
   return (
-    <div className="flex h-4 items-center justify-start rounded-full bg-background -ml-[5px]">
+    <div className="flex h-4 items-center justify-start rounded-full bg-base -ml-[5px]">
       {state === 'loading' && (
         <div className="flex items-center gap-2">
           <LoadingIndicator size="sm" className="size-2.5" />
-          <span className="text-xs text-neutral-600">Enabling tracking…</span>
+          <span className="text-xs text-fg-subtle">Enabling tracking…</span>
         </div>
       )}
       {state === 'success' && (

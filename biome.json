@@ -24,7 +24,7 @@
       "!**/swagger-spec.json",
       "!playground/**/*",
       "!packages/novu/src/commands/connect/templates/web-chat",
-      "!libs/internal-sdk/**",
+      "!libs/internal-sdk",
       "!.github",
       "!scripts",
       "!packages/framework/scripts",

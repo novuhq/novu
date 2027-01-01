@@ -81,50 +81,50 @@ function UpgradeCard(props: AuditLogsUpgradeProps) {
   const copy = isCloud ? CLOUD : COMMUNITY;
 
   return (
-    <div className="border-stroke-soft bg-bg-white shadow-md flex flex-col overflow-hidden rounded-12 border">
+    <div className="border-base bg-base shadow-md flex flex-col overflow-hidden rounded-12 border">
       <div className="flex flex-col items-center gap-3 px-7 pb-5 pt-7 text-center">
         <span className="bg-feature-lighter text-feature-base flex size-10 items-center justify-center rounded-10">
           <RiShieldKeyholeLine className="size-5" />
         </span>
         <div className="flex items-center gap-2">
-          <h3 className="text-label-sm text-text-strong">Audit logs</h3>
+          <h3 className="text-label-sm text-fg-base">Audit logs</h3>
           <Badge color="purple" size="sm" variant="lighter" className="uppercase tracking-[0.22px]">
             Enterprise
           </Badge>
         </div>
-        <p className="text-paragraph-xs text-text-sub w-[400px] max-w-full">{copy.description}</p>
+        <p className="text-paragraph-xs text-fg-subtle w-[400px] max-w-full">{copy.description}</p>
       </div>
       <div className="px-7 pb-6">
-        <ul className="border-stroke-soft bg-bg-white flex flex-col rounded-10 border text-left">
+        <ul className="border-base bg-base flex flex-col rounded-10 border text-left">
           {copy.benefits.map((benefit) => (
             <li
               key={benefit.title}
-              className="border-stroke-weak flex items-start gap-2.5 px-3.5 py-2.5 [&:not(:last-child)]:border-b"
+              className="border-neutral-100 flex items-start gap-2.5 px-3.5 py-2.5 [&:not(:last-child)]:border-b"
             >
               <RiCheckboxCircleFill className="text-success-base size-4 shrink-0" />
               <span className="flex flex-1 flex-col gap-px">
-                <span className="text-label-xs text-text-strong">{benefit.title}</span>
-                <span className="text-paragraph-xs text-text-soft">{benefit.description}</span>
+                <span className="text-label-xs text-fg-base">{benefit.title}</span>
+                <span className="text-paragraph-xs text-fg-muted">{benefit.description}</span>
               </span>
             </li>
           ))}
         </ul>
       </div>
-      <div className="border-stroke-soft bg-bg-weak flex items-center gap-2 border-t py-3 pl-5 pr-4">
-        <p className="text-paragraph-xs text-text-soft flex flex-1 items-center gap-1">
+      <div className="border-base bg-subtle flex items-center gap-2 border-t py-3 pl-5 pr-4">
+        <p className="text-paragraph-xs text-fg-muted flex flex-1 items-center gap-1">
           {isCloud ? (
             // No plan while it's read again, after the API refused the log for it; the line fades in once it's known.
             props.apiServiceLevel && (
               <span className="animate-in fade-in-0 flex items-center gap-1 duration-150 ease-out motion-reduce:animate-none">
                 <span>You’re on the</span>
-                <span className="text-label-xs text-text-sub">{PLAN_NAMES[props.apiServiceLevel] ?? 'Free'}</span>
+                <span className="text-label-xs text-fg-subtle">{PLAN_NAMES[props.apiServiceLevel] ?? 'Free'}</span>
                 <span>plan</span>
               </span>
             )
           ) : (
             <>
               <span>You’re on</span>
-              <span className="text-label-xs text-text-sub">Community Edition</span>
+              <span className="text-label-xs text-fg-subtle">Community Edition</span>
               <span>self-hosted</span>
             </>
           )}

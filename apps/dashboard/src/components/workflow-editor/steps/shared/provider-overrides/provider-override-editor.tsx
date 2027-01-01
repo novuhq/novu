@@ -257,7 +257,7 @@ export function ProviderOverrideEditor({
   const resolvedNotice = typeof notice === 'function' ? notice({ parsedDraft }) : notice;
 
   return (
-    <div className="bg-bg-weak flex flex-col gap-1 rounded-lg border border-neutral-100 p-1">
+    <div className="bg-subtle flex flex-col gap-1 rounded-lg border border-neutral-100 p-1">
       <Controller
         control={control}
         name={getOverrideFormField(source)}
@@ -293,7 +293,7 @@ export function ProviderOverrideEditor({
                 <SectionHeader
                   label="Override fields"
                   tooltip={resolvedTooltip}
-                  rightSlot={<span className="text-paragraph-xs text-text-soft">0 keys</span>}
+                  rightSlot={<span className="text-paragraph-xs text-fg-muted">0 keys</span>}
                 />
                 <OverrideEmptyState
                   message={inheritance.emptyMessage}
@@ -330,7 +330,7 @@ export function ProviderOverrideEditor({
                 tooltip={resolvedTooltip}
                 rightSlot={
                   <div className="flex items-center gap-2">
-                    {schemaStatus && <span className="text-text-soft text-[11px]">{schemaStatus}</span>}
+                    {schemaStatus && <span className="text-fg-muted text-[11px]">{schemaStatus}</span>}
                     <OverrideSupportedFields
                       providerId={providerId}
                       displayName={displayName}
@@ -345,7 +345,7 @@ export function ProviderOverrideEditor({
                         <button
                           type="button"
                           aria-label="Format JSON"
-                          className="text-text-sub hover:text-text-strong flex items-center justify-center transition-colors disabled:opacity-50"
+                          className="text-fg-subtle hover:text-fg-base flex items-center justify-center transition-colors disabled:opacity-50"
                           onClick={formatJson}
                           disabled={isReadOnly}
                         >
@@ -392,8 +392,8 @@ export function ProviderOverrideEditor({
               </InputRoot>
               {parseError ? (
                 <div className="flex items-center gap-1 px-1">
-                  <RiErrorWarningLine className="text-destructive h-3 w-3 shrink-0" />
-                  <span className="text-destructive text-xs">{parseError}</span>
+                  <RiErrorWarningLine className="text-fg-error h-3 w-3 shrink-0" />
+                  <span className="text-fg-error text-xs">{parseError}</span>
                 </div>
               ) : (
                 <>
@@ -403,8 +403,8 @@ export function ProviderOverrideEditor({
 
                     return (
                       <div key={`${issuePath}:${issue.message}`} className="flex items-start gap-1 px-1">
-                        <RiErrorWarningLine className="text-destructive mt-0.5 h-3 w-3 shrink-0" />
-                        <span className="text-destructive text-xs">
+                        <RiErrorWarningLine className="text-fg-error mt-0.5 h-3 w-3 shrink-0" />
+                        <span className="text-fg-error text-xs">
                           {location && (
                             <>
                               <code className="text-[11px]">{location}</code>
@@ -418,8 +418,8 @@ export function ProviderOverrideEditor({
                   })}
                   {localUnsupportedPropertyMessages.map((message) => (
                     <div key={message} className="flex items-start gap-1 px-1">
-                      <RiErrorWarningLine className="text-destructive mt-0.5 h-3 w-3 shrink-0" />
-                      <span className="text-destructive text-xs">{message}</span>
+                      <RiErrorWarningLine className="text-fg-error mt-0.5 h-3 w-3 shrink-0" />
+                      <span className="text-fg-error text-xs">{message}</span>
                     </div>
                   ))}
                 </>
@@ -427,7 +427,7 @@ export function ProviderOverrideEditor({
               {(resolvedNotice || primaryKey) && (
                 <div className="px-1 py-0.5">
                   {resolvedNotice ?? (
-                    <div className="text-text-soft flex items-start gap-1">
+                    <div className="text-fg-muted flex items-start gap-1">
                       <RiLightbulbLine className="mt-0.5 size-3 shrink-0" />
                       <span className="min-w-0 flex-1 text-xs">
                         Fields merge over default content. <code className="text-[11px]">{primaryKey}</code> falls back

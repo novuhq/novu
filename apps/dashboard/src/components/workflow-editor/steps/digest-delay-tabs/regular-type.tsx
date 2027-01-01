@@ -28,7 +28,7 @@ export const RegularType = ({ isReadOnly, isDigest }: { isReadOnly: boolean; isD
 
   return (
     <div className="flex items-center justify-between">
-      <span className="text-foreground-600 text-xs font-medium">
+      <span className="text-fg-subtle text-xs font-medium">
         {isDigest ? 'Digest events for' : 'Delay execution by'}
       </span>
       <AmountInput

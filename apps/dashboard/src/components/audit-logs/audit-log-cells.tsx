@@ -67,11 +67,11 @@ export function ResourceIcon({ type, className }: { type: string; className?: st
   return (
     <span
       className={cn(
-        'border-stroke-soft bg-bg-white flex size-5 shrink-0 items-center justify-center rounded-md border',
+        'border-base bg-base flex size-5 shrink-0 items-center justify-center rounded-md border',
         className
       )}
     >
-      <Icon className="text-icon-strong size-3" />
+      <Icon className="text-fg-base size-3" />
     </span>
   );
 }
@@ -175,7 +175,7 @@ export function ActorAvatar({
       {actor.type === AuditActorTypeEnum.SERVICE ? (
         <span
           className={cn(
-            'bg-feature text-static-white flex items-center justify-center rounded-md font-medium',
+            'bg-feature text-fg-on-color flex items-center justify-center rounded-md font-medium',
             picture,
             sizes.initials
           )}
@@ -185,7 +185,7 @@ export function ActorAvatar({
       ) : SymbolIcon ? (
         <span
           className={cn(
-            'border-stroke-weak bg-bg-weak text-icon-sub flex items-center justify-center rounded-full border',
+            'border-neutral-100 bg-subtle text-fg-subtle flex items-center justify-center rounded-full border',
             picture
           )}
         >
@@ -202,7 +202,7 @@ export function ActorAvatar({
       {BadgeIcon && (
         <span
           className={cn(
-            'border-stroke-weak bg-bg-white text-text-strong absolute flex size-3.5 items-center justify-center rounded-full border-[0.5px]',
+            'border-neutral-100 bg-base text-fg-base absolute flex size-3.5 items-center justify-center rounded-full border-[0.5px]',
             sizes.badge
           )}
         >
@@ -223,9 +223,9 @@ export function ActorCell({ event }: { event: Pick<IAuditEvent, 'actor' | 'sourc
         <AuditName
           name={formatAuditActorName(event.actor)}
           goneLabel={auditActorGoneLabelOf(event.actor)}
-          className="text-label-xs text-text-strong max-w-[150px] truncate"
+          className="text-label-xs text-fg-base max-w-[150px] truncate"
         />
-        {detail && <span className="text-text-soft max-w-[150px] truncate text-[11px] leading-[14px]">{detail}</span>}
+        {detail && <span className="text-fg-muted max-w-[150px] truncate text-[11px] leading-[14px]">{detail}</span>}
       </div>
     </div>
   );
@@ -235,7 +235,7 @@ export function EventChip({ action, className }: { action: string; className?: s
   return (
     <span
       className={cn(
-        'bg-bg-weak text-text-sub font-code text-label-xs inline-block max-w-[226px] truncate rounded px-1.5 py-0.5 tracking-[-0.24px]',
+        'bg-subtle text-fg-subtle font-code text-label-xs inline-block max-w-[226px] truncate rounded px-1.5 py-0.5 tracking-[-0.24px]',
         className
       )}
     >
@@ -256,9 +256,9 @@ export function ResourceCell({ resource }: { resource: IAuditEvent['resource'] }
       <AuditName
         name={auditResourceName(resource)}
         goneLabel={auditResourceGoneLabelOf(resource)}
-        className="text-label-xs text-text-strong min-w-0 truncate"
+        className="text-label-xs text-fg-base min-w-0 truncate"
       />
-      <span className="text-paragraph-xs text-text-soft whitespace-nowrap">
+      <span className="text-paragraph-xs text-fg-muted whitespace-nowrap">
         {formatAuditResourceType(resource.type)}
       </span>
     </div>
@@ -273,8 +273,8 @@ export function OrganizationIcon({ size = 'sm' }: { size?: 'xs' | 'sm' }) {
   return (
     <span
       className={cn(
-        'text-icon-sub flex shrink-0 items-center justify-center rounded-[6px]',
-        size === 'sm' ? 'border-stroke-soft bg-bg-weak size-5 border p-1' : 'size-4'
+        'text-fg-subtle flex shrink-0 items-center justify-center rounded-[6px]',
+        size === 'sm' ? 'border-base bg-subtle size-5 border p-1' : 'size-4'
       )}
     >
       <RiBuildingLine className="size-3" />
@@ -289,7 +289,7 @@ export function OrganizationIcon({ size = 'sm' }: { size?: 'xs' | 'sm' }) {
 const SCOPE_CELL = 'grid min-w-[104px] grid-cols-[auto_minmax(0,max-content)] items-center justify-start gap-2';
 
 function ScopeName({ children }: { children: string }) {
-  return <TruncatedText className="text-paragraph-xs text-text-sub font-normal">{children}</TruncatedText>;
+  return <TruncatedText className="text-paragraph-xs text-fg-subtle font-normal">{children}</TruncatedText>;
 }
 
 /**

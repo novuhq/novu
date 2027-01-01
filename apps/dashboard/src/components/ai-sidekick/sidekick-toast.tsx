@@ -47,20 +47,18 @@ export function SidekickToast({
           transition={{ duration: 0.2 }}
           className="absolute bottom-4 left-8 right-8 z-10"
         >
-          <div className="flex justify-between items-center gap-3 rounded-lg border border-[#F2F5F8] bg-white p-2 shadow-[0px_0px_0px_1px_rgba(225,228,234,1),0px_1px_3px_0px_rgba(14,18,27,0.12)]">
+          <div className="flex justify-between items-center gap-3 rounded-lg border border-neutral-100 bg-white p-2 shadow-[0px_0px_0px_1px_rgba(228,228,231,1),0px_1px_3px_0px_rgba(24,24,27,0.12)]">
             {variant === 'generating' ? (
               <>
                 <div className="flex flex-1 items-center gap-1.5">
-                  <RiLoader3Line className="size-5 shrink-0 animate-spin text-[#99A0AE]" />
+                  <RiLoader3Line className="size-5 shrink-0 animate-spin text-fg-muted" />
                   <Shimmer className="text-label-xs">Drafting the best practices.</Shimmer>
                 </div>
                 {onCancel && (
                   <div className="flex items-center gap-2">
                     <Button variant="secondary" size="2xs" mode="outline" onClick={onCancel} disabled={isActionPending}>
                       Cancel
-                      <Kbd className="h-4 shrink-0 border border-[#E1E4EA] bg-[#FBFBFB] p-0 px-[3px] text-text-soft">
-                        esc
-                      </Kbd>
+                      <Kbd className="h-4 shrink-0 border border-base bg-subtle p-0 px-[3px] text-fg-muted">esc</Kbd>
                     </Button>
                   </div>
                 )}
@@ -68,8 +66,8 @@ export function SidekickToast({
             ) : (
               <>
                 <div className="flex items-center gap-2 overflow-hidden">
-                  <RiEyeLine className="size-3.5 shrink-0 text-[#99A0AE]" />
-                  <span className="text-label-xs text-[#525866] truncate">
+                  <RiEyeLine className="size-3.5 shrink-0 text-fg-muted" />
+                  <span className="text-label-xs text-fg-subtle truncate">
                     Reviewing changes. Discard will revert them.
                   </span>
                 </div>

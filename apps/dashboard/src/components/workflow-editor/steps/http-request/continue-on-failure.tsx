@@ -16,11 +16,11 @@ export function ContinueOnFailure() {
       render={({ field }) => (
         <FormItem className="m-0 flex flex-row items-center justify-between gap-2 space-y-0">
           <div className="flex items-center gap-1">
-            <span className="text-text-sub text-xs font-medium">Continue on failure</span>
+            <span className="text-fg-subtle text-xs font-medium">Continue on failure</span>
             <Tooltip>
               <TooltipTrigger asChild>
                 <button type="button" className="flex items-center">
-                  <RiInformation2Line className="text-text-soft size-3" />
+                  <RiInformation2Line className="text-fg-muted size-3" />
                 </button>
               </TooltipTrigger>
               <TooltipContent>

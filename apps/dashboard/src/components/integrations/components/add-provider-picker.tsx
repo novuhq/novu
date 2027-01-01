@@ -24,7 +24,7 @@ const HTTP_STEP_DOCS_URL =
 export type ChannelFilter = 'all' | ChannelTypeEnum;
 
 /** The design's compact 28px buttons: 13px label, 6px corners. */
-const COMPACT_BUTTON = 'text-text-strong shrink-0 rounded-md text-[13px] leading-[1.1]';
+const COMPACT_BUTTON = 'text-fg-base shrink-0 rounded-md text-[13px] leading-[1.1]';
 const NEUTRAL_BUTTON_SHADOW = 'shadow-[0_1px_2px_0_rgba(0,0,0,0.12),0_0_0_1px_rgba(0,0,0,0.08)] ring-0';
 
 function openHttpStepDocs() {
@@ -143,13 +143,13 @@ export function AddProviderPicker({
               <section key={channel} className="flex flex-col gap-2.5">
                 <div className="flex items-center gap-2">
                   <ChannelSectionIcon channel={channel} size="sm" />
-                  <h3 className="text-label-sm text-text-strong">{CHANNEL_LABELS[channel]}</h3>
-                  <span className="text-paragraph-sm text-text-soft">{providers.length}</span>
+                  <h3 className="text-label-sm text-fg-base">{CHANNEL_LABELS[channel]}</h3>
+                  <span className="text-paragraph-sm text-fg-muted">{providers.length}</span>
                   {isPreview && providers.length > shownProviders.length && (
                     <button
                       type="button"
                       onClick={() => setChannelFilter(channel)}
-                      className="text-label-xs text-text-strong hover:text-text-sub ml-auto flex items-center gap-0.5 transition-colors"
+                      className="text-label-xs text-fg-base hover:text-fg-subtle ml-auto flex items-center gap-0.5 transition-colors"
                     >
                       Show all {providers.length}
                       <RiArrowRightSLine className="size-3.5" />
@@ -176,7 +176,7 @@ export function AddProviderPicker({
             />
           )}
           {!isSearching && sections.length === 0 && (
-            <div className="text-paragraph-sm text-text-soft flex min-h-[200px] items-center justify-center text-center">
+            <div className="text-paragraph-sm text-fg-muted flex min-h-[200px] items-center justify-center text-center">
               No providers available
             </div>
           )}
@@ -184,7 +184,7 @@ export function AddProviderPicker({
         <div
           aria-hidden="true"
           className={cn(
-            'pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-linear-to-b from-transparent to-bg-white transition-opacity duration-200',
+            'pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-linear-to-b from-transparent to-bg-base transition-opacity duration-200',
             hasMoreBelow ? 'opacity-100' : 'opacity-0'
           )}
         />
@@ -207,9 +207,9 @@ export function AddProviderPicker({
 /** Ways out when the provider isn't in the catalog: ask for it, or call its API from an HTTP Request step. */
 function PickerFooter({ onRequestProvider }: { onRequestProvider: () => void }) {
   return (
-    <div className="bg-bg-weak border-stroke-soft flex items-center gap-2 border-t px-5 py-3">
+    <div className="bg-subtle border-base flex items-center gap-2 border-t px-5 py-3">
       <p className="text-label-xs flex min-w-0 flex-1 items-center gap-1 whitespace-nowrap">
-        <span className="text-text-sub">Can’t find yours?</span>
+        <span className="text-fg-subtle">Can’t find yours?</span>
         <button type="button" onClick={onRequestProvider} className="text-primary-base hover:underline">
           Request a provider
         </button>
@@ -242,16 +242,11 @@ function NoProvidersMatch({
 
   return (
     <div className="flex flex-col items-center gap-1.5 pb-14 pt-24 text-center">
-      <span
-        className={cn(
-          'bg-bg-white text-text-strong flex size-10 items-center justify-center rounded-[10px]',
-          CARD_SHADOW
-        )}
-      >
+      <span className={cn('bg-base text-fg-base flex size-10 items-center justify-center rounded-[10px]', CARD_SHADOW)}>
         <RiSearch2Line className="size-[18px]" />
       </span>
-      <h3 className="text-label-md text-text-strong mt-1.5 max-w-full truncate">No providers match “{query}”</h3>
-      <p className="text-paragraph-sm text-text-sub w-[380px] max-w-full">
+      <h3 className="text-label-md text-fg-base mt-1.5 max-w-full truncate">No providers match “{query}”</h3>
+      <p className="text-paragraph-sm text-fg-subtle w-[380px] max-w-full">
         Check the spelling or browse by channel. Still missing? Ask us to add it.
       </p>
       <div className="flex max-w-full items-start gap-2 pt-3">
@@ -272,21 +267,21 @@ function NoProvidersMatch({
         type="button"
         onClick={openHttpStepDocs}
         className={cn(
-          'bg-bg-white mt-3 flex w-[400px] max-w-full flex-col gap-3 rounded-[10px] py-3 pl-3 pr-3.5 text-left transition-shadow',
+          'bg-base mt-3 flex w-[400px] max-w-full flex-col gap-3 rounded-[10px] py-3 pl-3 pr-3.5 text-left transition-shadow',
           CARD_SHADOW,
           CARD_HOVER_SHADOW,
-          'focus-visible:ring-stroke-strong outline-none focus-visible:ring-2'
+          'focus-visible:ring-neutral-950 outline-none focus-visible:ring-2'
         )}
       >
         <span className="flex w-full items-start justify-between">
-          <span className="bg-bg-weak border-stroke-soft text-text-sub flex size-8 items-center justify-center rounded-lg border">
+          <span className="bg-subtle border-base text-fg-subtle flex size-8 items-center justify-center rounded-lg border">
             <RiBracesLine className="size-3.5" />
           </span>
-          <RiArrowRightSLine className="text-text-soft size-4" />
+          <RiArrowRightSLine className="text-fg-muted size-4" />
         </span>
         <span className="flex flex-col gap-0.5">
-          <span className="text-label-sm text-text-strong">Use an HTTP Request step</span>
-          <span className="text-paragraph-xs text-text-soft">
+          <span className="text-label-sm text-fg-base">Use an HTTP Request step</span>
+          <span className="text-paragraph-xs text-fg-muted">
             Call any API from a workflow with your own URL, headers and body. For logic in code, use a Custom step.
           </span>
         </span>
@@ -312,8 +307,8 @@ function ChannelChip({
       className={cn(
         'text-label-sm flex h-7 items-center gap-1.5 rounded-full px-2.5 transition-shadow',
         isActive
-          ? 'bg-bg-strong text-text-white'
-          : cn('bg-bg-white text-text-sub hover:text-text-strong', CARD_SHADOW, CARD_HOVER_SHADOW),
+          ? 'bg-neutral-950 text-fg-on-color'
+          : cn('bg-base text-fg-subtle hover:text-fg-base', CARD_SHADOW, CARD_HOVER_SHADOW),
         // The chip holds a channel tile; tighten the left side so the tile sits like an icon.
         !isActive && 'has-[span]:pl-1.5'
       )}
@@ -330,17 +325,17 @@ function ProviderCard({ provider, onClick }: { provider: IProviderConfig; onClic
       onClick={onClick}
       data-test-id={`add-provider-${provider.id}`}
       className={cn(
-        'bg-bg-white hover:bg-bg-weak flex min-w-0 items-center gap-2.5 rounded-[10px] py-2 pl-2.5 pr-3 text-left transition-[background-color,box-shadow]',
+        'bg-base hover:bg-subtle flex min-w-0 items-center gap-2.5 rounded-[10px] py-2 pl-2.5 pr-3 text-left transition-[background-color,box-shadow]',
         CARD_SHADOW,
         CARD_HOVER_SHADOW,
-        'focus-visible:ring-stroke-strong outline-none focus-visible:ring-2'
+        'focus-visible:ring-neutral-950 outline-none focus-visible:ring-2'
       )}
     >
       <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]">
         <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-[19px]" />
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
-        <span className="text-label-sm text-text-strong truncate">{provider.displayName}</span>
+        <span className="text-label-sm text-fg-base truncate">{provider.displayName}</span>
         <ProviderDeprecatedBadge provider={provider} className="shrink-0" />
       </span>
     </button>

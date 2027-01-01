@@ -43,11 +43,11 @@ export function InboundAddressConfig({
     <div className="flex w-full max-w-xl flex-col gap-3">
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-1">
-          <span className="text-text-sub text-label-xs font-medium leading-4">Agent email address</span>
+          <span className="text-fg-subtle text-label-xs font-medium leading-4">Agent email address</span>
           <Tooltip>
             <TooltipTrigger asChild>
               <button type="button" aria-label="About the agent email address">
-                <RiInformation2Line className="text-text-soft size-3.5" aria-hidden />
+                <RiInformation2Line className="text-fg-muted size-3.5" aria-hidden />
               </button>
             </TooltipTrigger>
             <TooltipContent className="max-w-xs">
@@ -64,15 +64,15 @@ export function InboundAddressConfig({
           return (
             <div
               key={`${addr.address}-${addr.domainId}`}
-              className="border-stroke-soft bg-bg-white flex items-center gap-2 rounded-lg border px-2 py-1.5 shadow-xs"
+              className="border-base bg-base flex items-center gap-2 rounded-lg border px-2 py-1.5 shadow-xs"
             >
-              <span className="text-text-sub text-label-xs flex-1 font-medium leading-4">
+              <span className="text-fg-subtle text-label-xs flex-1 font-medium leading-4">
                 {addr.address === '*' ? `*@${addr.domain}` : full}
               </span>
               <button
                 type="button"
                 aria-label={`Remove ${full}`}
-                className="text-text-soft hover:text-destructive"
+                className="text-fg-muted hover:text-fg-error"
                 onClick={() => onRemoveAddress(addr.address, addr.domainId)}
               >
                 <RiCloseLine className="size-3.5" />
@@ -81,7 +81,7 @@ export function InboundAddressConfig({
           );
         })}
 
-        <div className="text-text-soft flex items-center gap-1">
+        <div className="text-fg-muted flex items-center gap-1">
           <RiInformation2Line className="size-3.5 shrink-0" aria-hidden />
           <span className="text-label-xs font-normal leading-4">Custom domain and providers can be setup later.</span>
         </div>
@@ -101,8 +101,8 @@ export function InboundAddressConfig({
             }
           />
 
-          <p className="text-text-soft text-label-xs font-medium leading-4 max-w-[400px]">
-            <Link to={domainsPath} className="text-text-sub underline">
+          <p className="text-fg-muted text-label-xs font-medium leading-4 max-w-[400px]">
+            <Link to={domainsPath} className="text-fg-subtle underline">
               Configure custom domains
             </Link>
             {' by adding them to Novu. You can add multiple addresses across different domains.'}

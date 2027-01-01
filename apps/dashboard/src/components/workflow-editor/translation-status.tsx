@@ -73,7 +73,7 @@ export function TranslationStatus({
           <TooltipContent sideOffset={10}>
             <div className="max-w-xs">
               <p className="font-medium">Locales out of sync</p>
-              <p className="mt-1 text-xs text-neutral-400">
+              <p className="mt-1 text-xs text-fg-muted">
                 Translation keys were added or removed from the default language. Click to update target languages.
               </p>
             </div>

@@ -62,8 +62,8 @@ function CustomTick({ x, y, payload }: { x: number; y: number; payload: { value:
 
   return (
     <g transform={`translate(${x},${y})`}>
-      <RiRouteFill x={-16} y={-6} width={12} height={12} fill="#525866" />
-      <text x={-2} y={0} dy={4} textAnchor="start" fill="#525866" fontSize={12}>
+      <RiRouteFill x={-16} y={-6} width={12} height={12} fill="#52525b" />
+      <text x={-2} y={0} dy={4} textAnchor="start" fill="#52525b" fontSize={12}>
         {text}
       </text>
     </g>

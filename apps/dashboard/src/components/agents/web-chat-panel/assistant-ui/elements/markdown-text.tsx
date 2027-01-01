@@ -46,7 +46,7 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({ components }) => {
   return (
     <MarkdownTextPrimitive
       remarkPlugins={[remarkGfm]}
-      className="aui-md text-paragraph-sm text-text-strong leading-5"
+      className="aui-md text-paragraph-sm text-fg-base leading-5"
       components={markdownComponents}
       defer
     />
@@ -71,8 +71,8 @@ const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const { isCopied, copyToClipboard } = useCopyToClipboard();
 
   return (
-    <div className="border-stroke-soft bg-bg-weak mt-3 flex items-center justify-between rounded-t-xl border border-b-0 px-3.5 py-1.5 text-xs">
-      <span className="text-text-soft font-medium lowercase">{language}</span>
+    <div className="border-base bg-subtle mt-3 flex items-center justify-between rounded-t-xl border border-b-0 px-3.5 py-1.5 text-xs">
+      <span className="text-fg-muted font-medium lowercase">{language}</span>
       <TooltipIconButton
         tooltip="Copy"
         onClick={() => {
@@ -107,29 +107,26 @@ const defaultComponents = memoizeMarkdownComponents({
     />
   ),
   blockquote: ({ className, ...props }) => (
-    <blockquote className={cn('border-stroke-soft text-text-sub my-3 border-s-2 ps-4', className)} {...props} />
+    <blockquote className={cn('border-base text-fg-subtle my-3 border-s-2 ps-4', className)} {...props} />
   ),
   ul: ({ className, ...props }) => (
-    <ul className={cn('text-text-soft my-3 ms-5 list-disc marker:text-text-soft [&>li]:mt-1', className)} {...props} />
+    <ul className={cn('text-fg-muted my-3 ms-5 list-disc marker:text-fg-muted [&>li]:mt-1', className)} {...props} />
   ),
   ol: ({ className, ...props }) => (
-    <ol className={cn('my-3 ms-5 list-decimal marker:text-text-soft [&>li]:mt-1', className)} {...props} />
+    <ol className={cn('my-3 ms-5 list-decimal marker:text-fg-muted [&>li]:mt-1', className)} {...props} />
   ),
-  hr: ({ className, ...props }) => <hr className={cn('border-stroke-soft my-3', className)} {...props} />,
+  hr: ({ className, ...props }) => <hr className={cn('border-base my-3', className)} {...props} />,
   table: ({ className, ...props }) => (
     <table className={cn('my-3 w-full border-separate border-spacing-0 overflow-y-auto', className)} {...props} />
   ),
   th: ({ className, ...props }) => (
     <th
-      className={cn('bg-bg-weak px-3 py-1.5 text-start font-medium first:rounded-ss-lg last:rounded-se-lg', className)}
+      className={cn('bg-subtle px-3 py-1.5 text-start font-medium first:rounded-ss-lg last:rounded-se-lg', className)}
       {...props}
     />
   ),
   td: ({ className, ...props }) => (
-    <td
-      className={cn('border-stroke-soft border-s border-b px-3 py-1.5 text-start last:border-e', className)}
-      {...props}
-    />
+    <td className={cn('border-base border-s border-b px-3 py-1.5 text-start last:border-e', className)} {...props} />
   ),
   tr: ({ className, ...props }) => (
     <tr
@@ -145,7 +142,7 @@ const defaultComponents = memoizeMarkdownComponents({
   pre: ({ className, ...props }) => (
     <pre
       className={cn(
-        'border-stroke-soft bg-bg-weak overflow-x-auto rounded-t-none rounded-b-xl border border-t-0 p-3.5 text-[13px] leading-relaxed',
+        'border-base bg-subtle overflow-x-auto rounded-t-none rounded-b-xl border border-t-0 p-3.5 text-[13px] leading-relaxed',
         className
       )}
       {...props}
@@ -156,7 +153,7 @@ const defaultComponents = memoizeMarkdownComponents({
 
     return (
       <code
-        className={cn(!isCodeBlock && 'bg-bg-weak rounded-md px-1.5 py-0.5 font-mono text-[0.85em]', className)}
+        className={cn(!isCodeBlock && 'bg-subtle rounded-md px-1.5 py-0.5 font-mono text-[0.85em]', className)}
         {...props}
       />
     );

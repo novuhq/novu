@@ -133,11 +133,11 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
     return (
       <div
         className={cn(
-          'bg-bg-weak border-stroke-soft text-text-sub flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-label-xs',
+          'bg-subtle border-base text-fg-subtle flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-label-xs',
           className
         )}
       >
-        <RiRobot2Line className="text-text-soft size-4 shrink-0" />
+        <RiRobot2Line className="text-fg-muted size-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{value ? displayLabel : 'Select agent'}</span>
       </div>
     );
@@ -147,13 +147,13 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
     return (
       <div
         className={cn(
-          'bg-bg-white border-stroke-soft shadow-xs flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-label-xs',
+          'bg-base border-base shadow-xs flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-label-xs',
           className
         )}
       >
-        <RiRobot2Line className="text-text-soft size-4 shrink-0" />
-        <span className="text-text-soft min-w-0 flex-1 truncate">No agents available</span>
-        <RiExpandUpDownLine className="text-text-soft size-3 shrink-0" />
+        <RiRobot2Line className="text-fg-muted size-4 shrink-0" />
+        <span className="text-fg-muted min-w-0 flex-1 truncate">No agents available</span>
+        <RiExpandUpDownLine className="text-fg-muted size-3 shrink-0" />
       </div>
     );
   }
@@ -166,18 +166,18 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
             type="button"
             disabled={disabled}
             className={cn(
-              'bg-bg-white border-stroke-soft shadow-xs flex h-7 w-full items-center gap-1.5 overflow-hidden rounded-md border px-2 text-left text-label-xs transition-colors',
-              'hover:border-stroke-soft focus-visible:ring-stroke-soft/50 focus-visible:ring-[3px] focus-visible:outline-hidden',
+              'bg-base border-base shadow-xs flex h-7 w-full items-center gap-1.5 overflow-hidden rounded-md border px-2 text-left text-label-xs transition-colors',
+              'hover:border-base focus-visible:ring-border-base/50 focus-visible:ring-[3px] focus-visible:outline-hidden',
               disabled && 'cursor-not-allowed opacity-50',
               isUnavailable && 'text-warning-base',
               value && !disabled && 'pr-7'
             )}
           >
-            <RiRobot2Line className="text-text-soft size-4 shrink-0" />
-            <span className="text-text-strong min-w-0 flex-1 truncate font-medium">
-              {value ? displayLabel : <span className="text-text-soft">Select agent</span>}
+            <RiRobot2Line className="text-fg-muted size-4 shrink-0" />
+            <span className="text-fg-base min-w-0 flex-1 truncate font-medium">
+              {value ? displayLabel : <span className="text-fg-muted">Select agent</span>}
             </span>
-            {!value || disabled ? <RiExpandUpDownLine className="text-text-soft size-3 shrink-0" /> : null}
+            {!value || disabled ? <RiExpandUpDownLine className="text-fg-muted size-3 shrink-0" /> : null}
           </button>
         </PopoverTrigger>
         <PopoverContent
@@ -191,13 +191,13 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
               placeholder="Search agents..."
               value={search}
               onValueChange={handleSearchChange}
-              inputRootClassName="rounded-b-none before:ring-0 before:border-b before:border-gray-200 has-[input:focus]:shadow-none focus-within:shadow-none"
-              inlineLeadingNode={<RiSearchLine className="size-4 text-neutral-400" />}
+              inputRootClassName="rounded-b-none before:ring-0 before:border-b before:border-neutral-200 has-[input:focus]:shadow-none focus-within:shadow-none"
+              inlineLeadingNode={<RiSearchLine className="size-4 text-fg-muted" />}
               autoComplete="off"
             />
             <CommandList ref={listRef}>
               {listQuery.isLoading ? (
-                <div className="text-text-soft flex items-center justify-center gap-2 py-6 text-label-xs">
+                <div className="text-fg-muted flex items-center justify-center gap-2 py-6 text-label-xs">
                   <RiLoader4Line className="size-4 animate-spin" />
                   Loading agents…
                 </div>
@@ -211,13 +211,13 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
                         value={agent.identifier}
                         onSelect={() => handleSelect(agent.identifier)}
                         className={cn('cursor-pointer gap-1.5', {
-                          'bg-accent': value === agent.identifier,
+                          'bg-base-hover': value === agent.identifier,
                         })}
                       >
-                        <RiRobot2Line className="text-text-soft size-4 shrink-0" />
+                        <RiRobot2Line className="text-fg-muted size-4 shrink-0" />
                         <span className="min-w-0 flex-1 truncate">{agent.name}</span>
                         {!agent.active ? (
-                          <span className="text-text-soft shrink-0 text-[10px] font-medium uppercase">Paused</span>
+                          <span className="text-fg-muted shrink-0 text-[10px] font-medium uppercase">Paused</span>
                         ) : null}
                         <RiCheckLine
                           className={cn(
@@ -229,10 +229,10 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
                     ))}
                   </CommandGroup>
                   {listQuery.hasNextPage ? (
-                    <div className="border-stroke-weak border-t p-1">
+                    <div className="border-neutral-100 border-t p-1">
                       <button
                         type="button"
-                        className="text-text-sub hover:bg-bg-weak flex w-full items-center justify-center rounded px-2 py-1.5 text-label-xs font-medium disabled:opacity-50"
+                        className="text-fg-subtle hover:bg-subtle flex w-full items-center justify-center rounded px-2 py-1.5 text-label-xs font-medium disabled:opacity-50"
                         disabled={listQuery.isFetchingNextPage}
                         onClick={() => listQuery.fetchNextPage()}
                       >
@@ -250,7 +250,7 @@ export function WorkflowAgentSelect({ value, onChange, disabled, empty, classNam
         <button
           type="button"
           aria-label="Clear agent"
-          className="text-text-soft hover:text-text-sub absolute top-1/2 right-2 -translate-y-1/2"
+          className="text-fg-muted hover:text-fg-subtle absolute top-1/2 right-2 -translate-y-1/2"
           onClick={() => handleSelect(null)}
         >
           <RiCloseLine className="size-3.5" />

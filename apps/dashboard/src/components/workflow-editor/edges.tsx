@@ -63,7 +63,7 @@ export function AddNodeEdge({
       {!data.isLast && (
         <EdgeLabelRenderer>
           <div
-            className="bg-background rounded-lg border border-dashed border-bg-soft flex items-center justify-center gap-1"
+            className="bg-base rounded-lg border border-dashed border-neutral-200 flex items-center justify-center gap-1"
             style={{
               position: 'absolute',
               transition: 'opacity 0.2s ease-in-out',
@@ -78,8 +78,8 @@ export function AddNodeEdge({
             }}
             data-droppable-edge-id={id}
           >
-            <RiInsertRowTop className="size-3.5 text-text-soft" />
-            <span className="text-label-xs text-text-soft">Drop here</span>
+            <RiInsertRowTop className="size-3.5 text-fg-muted" />
+            <span className="text-label-xs text-fg-muted">Drop here</span>
           </div>
           <div
             style={{

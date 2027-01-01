@@ -5,13 +5,13 @@ export function AccessDeniedPage() {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center" data-error="true">
       <div className="flex w-full flex-col items-center gap-6">
-        <div className="border-stroke-soft bg-bg-white text-icon-strong flex size-10 items-center justify-center rounded-lg border">
+        <div className="border-base bg-base text-fg-base flex size-10 items-center justify-center rounded-lg border">
           <RiLock2Line className="size-5" />
         </div>
 
         <div className="flex flex-col items-center gap-1 text-center">
-          <h2 className="text-text-strong text-label-md">You don’t have access to this page</h2>
-          <p className="text-text-soft text-label-xs max-w-[367px]">Ask an owner or admin to change your role.</p>
+          <h2 className="text-fg-base text-label-md">You don’t have access to this page</h2>
+          <p className="text-fg-muted text-label-xs max-w-[367px]">Ask an owner or admin to change your role.</p>
         </div>
 
         <Button

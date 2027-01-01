@@ -31,12 +31,12 @@ export function SkipConditionsButton({ origin, step, className }: SkipConditions
       <Button
         variant="secondary"
         mode="ghost"
-        className={cn(SIDEPANEL_ACTION_ROW_BASE_CLASS, 'border-b border-stroke-soft', className)}
+        className={cn(SIDEPANEL_ACTION_ROW_BASE_CLASS, 'border-b border-base', className)}
         leadingIcon={RiGuideFill}
         trailingIcon={RiArrowRightSLine}
       >
         Step conditions
-        <span className="text-text-soft ml-auto">{conditionsCount > 0 ? conditionsCount : ''}</span>
+        <span className="text-fg-muted ml-auto">{conditionsCount > 0 ? conditionsCount : ''}</span>
       </Button>
     </Link>
   );

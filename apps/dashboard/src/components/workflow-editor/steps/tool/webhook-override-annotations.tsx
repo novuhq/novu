@@ -53,9 +53,7 @@ export const annotateWebhookField: AnnotateOverrideField = (key, fieldSchema) =>
       ) : undefined,
     footnote:
       sources.length > 0 ? (
-        <span className="text-text-soft text-[11px]">
-          From {sources.map(formatWebhookSchemaSourceLabel).join(', ')}
-        </span>
+        <span className="text-fg-muted text-[11px]">From {sources.map(formatWebhookSchemaSourceLabel).join(', ')}</span>
       ) : undefined,
   };
 };

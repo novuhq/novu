@@ -62,15 +62,15 @@ export function ChartWrapper<T extends ChartDataPoint = ChartDataPoint>({
     <Card className="shadow-box-xs border-none h-full flex flex-col min-h-0">
       <CardHeader className="bg-transparent p-2.5 pb-0 shrink-0">
         <div className="flex items-center justify-between gap-2">
-          <CardTitle className="font-code text-[12px] text-text-sub font-normal uppercase flex items-center gap-0.5 tracking-[normal] shrink-0">
+          <CardTitle className="font-code text-[12px] text-fg-subtle font-normal uppercase flex items-center gap-0.5 tracking-[normal] shrink-0">
             {title}
             {infoTooltip && <HelpTooltipIndicator text={infoTooltip} />}
           </CardTitle>
           <div className="flex items-center gap-3">
             {showCountBlock && (
-              <div className="text-title-h5 font-semibold text-text-sub tabular-nums shrink-0 text-right">
+              <div className="text-title-h5 font-semibold text-fg-subtle tabular-nums shrink-0 text-right">
                 <span>{count.toLocaleString()}</span>
-                <span className="text-label-sm text-text-soft font-normal ml-0.5">{countLabel}</span>
+                <span className="text-label-sm text-fg-muted font-normal ml-0.5">{countLabel}</span>
               </div>
             )}
             {headerExtra}
@@ -90,7 +90,7 @@ export function ChartWrapper<T extends ChartDataPoint = ChartDataPoint>({
             )
           ) : error ? (
             <div className="flex-1 min-h-0 w-full flex items-center justify-center">
-              <div className="text-sm text-text-soft">{errorMessage}</div>
+              <div className="text-sm text-fg-muted">{errorMessage}</div>
             </div>
           ) : !hasData ? (
             <ChartEmptyState title={emptyStateTitle} tooltip={emptyStateTooltip}>

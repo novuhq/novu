@@ -43,7 +43,7 @@ function RowStatus({ status }: { status: AgentProgressRowStatus }) {
     <span
       role="img"
       aria-label={status === 'completed' ? 'Done' : 'Not started'}
-      className="relative flex size-4 shrink-0 items-center justify-center rounded-full bg-[#f4f5f6] shadow-[0_0_0_0.8px_white,0_0_0_1.6px_#e1e4ea]"
+      className="relative flex size-4 shrink-0 items-center justify-center rounded-full bg-neutral-100 shadow-[0_0_0_0.8px_white,0_0_0_1.6px_#e4e4e7]"
     >
       {status === 'completed' ? (
         <span className="flex size-[14.4px] items-center justify-center rounded-full border-[0.8px] border-[#5ec269] bg-[#77db89] shadow-[inset_0_-2.4px_0_0_#64ce6e]">
@@ -69,7 +69,7 @@ function ChannelIcon({ type }: { type: StepTypeEnum }) {
       role="img"
       aria-label={label}
       title={label}
-      className="flex size-[19px] items-center justify-center rounded-[5px] border-[1.5px] border-white bg-[#f4f5f6] text-[#52525b]"
+      className="flex size-[19px] items-center justify-center rounded-[5px] border-[1.5px] border-white bg-neutral-100 text-[#52525b]"
     >
       <Icon className="size-2.5" />
     </span>
@@ -113,7 +113,7 @@ function DetailList({ total, children }: { total: number; children: ReactNode })
       <span aria-hidden className="w-px self-stretch bg-[#71717a] opacity-25" />
       <ul className="flex min-w-0 flex-1 flex-col pl-[18px]">
         {children}
-        {hidden > 0 ? <li className="py-1 text-xs leading-4 text-[#99a0ae]">and {hidden} more</li> : null}
+        {hidden > 0 ? <li className="py-1 text-xs leading-4 text-fg-muted">and {hidden} more</li> : null}
       </ul>
     </div>
   );
@@ -135,7 +135,7 @@ function ProgressRow({ row, workflows }: { row: AgentProgressRow; workflows: Age
         className={cn(
           'min-w-0 truncate text-[13px] font-medium leading-[1.1]',
           row.hint && 'shrink-0',
-          row.status === 'pending' && 'text-[#99a0ae]',
+          row.status === 'pending' && 'text-fg-muted',
           row.status === 'stalled' && 'text-[#18181b]',
           (row.status === 'completed' || row.status === 'current') && 'text-[#52525b]'
         )}
@@ -144,12 +144,12 @@ function ProgressRow({ row, workflows }: { row: AgentProgressRow; workflows: Age
       </span>
       {row.hint ? (
         // The hint takes the free space of the line, so the row keeps its height.
-        <span className="min-w-0 flex-1 truncate text-[13px] leading-[1.1] text-[#99a0ae]">{row.hint}</span>
+        <span className="min-w-0 flex-1 truncate text-[13px] leading-[1.1] text-fg-muted">{row.hint}</span>
       ) : (
         <span className="h-px min-w-0 flex-1" />
       )}
       {/* The time keeps its place when it is absent, so the row does not move when it comes. */}
-      <span className="font-code min-w-7 whitespace-nowrap text-right text-[11px] leading-4 text-[#99a0ae]">
+      <span className="font-code min-w-7 whitespace-nowrap text-right text-[11px] leading-4 text-fg-muted">
         {row.elapsed}
       </span>
       <img
@@ -210,10 +210,10 @@ export function AgentProgressCard({
   onPromptUse?: (use: SetupPromptUse) => void;
 }) {
   return (
-    <div className="flex w-full flex-col rounded-xl border border-[#f2f5f8] bg-[#fbfbfb] px-1 pt-1">
+    <div className="flex w-full flex-col rounded-xl border border-neutral-100 bg-subtle px-1 pt-1">
       <ol
         aria-label="Agent steps"
-        className="flex w-full flex-col overflow-hidden rounded-lg border border-[#e1e4ea] bg-white py-1.5"
+        className="flex w-full flex-col overflow-hidden rounded-lg border border-base bg-white py-1.5"
       >
         {rows.map((row) => (
           <ProgressRow key={row.id} row={row} workflows={workflows} />

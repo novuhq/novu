@@ -60,10 +60,10 @@ export function OrganizationSwitcher() {
                 className="w-full rounded px-3 py-2 text-left text-sm hover:bg-neutral-100"
               >
                 <div className="font-medium">{org.name}</div>
-                <div className="text-xs text-foreground-500">{org.slug}</div>
+                <div className="text-xs text-neutral-500">{org.slug}</div>
               </button>
             ))}
-            {organizations.length === 0 && <p className="px-3 py-2 text-sm text-foreground-500">No organizations</p>}
+            {organizations.length === 0 && <p className="px-3 py-2 text-sm text-neutral-500">No organizations</p>}
           </div>
         </div>
       )}

@@ -165,7 +165,7 @@ function CardHeader({ title, children, rightContent, titleInline = false }: Card
 
   return (
     <div
-      className={`flex justify-between self-stretch bg-bg-weak px-3 py-2.5 rounded-t-xl border-b border-neutral-200 h-[60px] ${containerClasses}`}
+      className={`flex justify-between self-stretch bg-subtle px-3 py-2.5 rounded-t-xl border-b border-neutral-200 h-[60px] ${containerClasses}`}
     >
       <div className={contentClasses}>
         <h3 className="text-sm font-medium leading-5 tracking-tight text-foreground">{title}</h3>
@@ -192,7 +192,7 @@ function UsageMetricRow({ metric, subscription, conversationUsage, organization 
     return (
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1 text-label-xs text-text-soft">
+          <div className="flex items-center gap-1 text-label-xs text-fg-muted">
             <Icon className="h-4 w-4" />
             <span>{metric.label}</span>
           </div>
@@ -206,18 +206,18 @@ function UsageMetricRow({ metric, subscription, conversationUsage, organization 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1 text-label-xs text-text-soft">
+        <div className="flex items-center gap-1 text-label-xs text-fg-muted">
           <Icon className="h-4 w-4" />
           <span>{metric.label}</span>
         </div>
         <span className="text-label-xs">
-          <span className="text-text-sub">{formatNumber(usageData.current)}</span> /{' '}
-          <span className="text-text-soft">
+          <span className="text-fg-subtle">{formatNumber(usageData.current)}</span> /{' '}
+          <span className="text-fg-muted">
             {formatLimit(usageData.included)}{' '}
             {tooltipContent ? (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="border-b border-dotted border-text-soft/40 cursor-help">{usageData.label}</span>
+                  <span className="border-b border-dotted border-fg-muted/40 cursor-help">{usageData.label}</span>
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{tooltipContent}</p>
@@ -246,9 +246,9 @@ interface FeatureListProps {
 }
 
 function FeatureList({ title, features, isIncluded }: FeatureListProps) {
-  const titleColor = isIncluded ? 'text-text-sub' : 'text-text-soft';
+  const titleColor = isIncluded ? 'text-fg-subtle' : 'text-fg-muted';
   const Icon = isIncluded ? Check : Minus;
-  const iconColor = isIncluded ? 'text-text-sub' : 'text-text-soft';
+  const iconColor = isIncluded ? 'text-fg-subtle' : 'text-fg-muted';
 
   return (
     <div>
@@ -257,7 +257,7 @@ function FeatureList({ title, features, isIncluded }: FeatureListProps) {
         {features.map((feature, index) => (
           <li key={index} className="flex items-center gap-2 text-label-xs">
             {!feature.isMore && <Icon className={`h-4 w-4 ${iconColor}`} />}
-            <span className={isIncluded ? (feature.isMore ? 'text-text-soft' : 'text-text-sub') : 'text-text-soft'}>
+            <span className={isIncluded ? (feature.isMore ? 'text-fg-muted' : 'text-fg-subtle') : 'text-fg-muted'}>
               {feature.text}
             </span>
           </li>
@@ -305,8 +305,8 @@ function UsageCard({
 }) {
   return (
     <Card className="flex h-full flex-col border shadow-none">
-      <CardHeader title="Usage" rightContent={<span className="text-label-xs text-text-soft">Updates hourly</span>}>
-        <div className="flex items-center gap-1 text-text-soft">
+      <CardHeader title="Usage" rightContent={<span className="text-label-xs text-fg-muted">Updates hourly</span>}>
+        <div className="flex items-center gap-1 text-fg-muted">
           <RiCalendarEventLine className="h-3.5 w-3.5" />
           {!subscription ? (
             <Skeleton className="h-4 w-32" />
@@ -405,7 +405,7 @@ export function ActivePlanBanner({ selectedBillingInterval }: ActivePlanBannerPr
       {usageLimits && <UsageLimitsDrawer view={usageLimits} />}
 
       <div className="flex justify-end">
-        <span className="text-paragraph-sm text-text-sub">
+        <span className="text-paragraph-sm text-fg-subtle">
           Have questions or need a custom plan?{' '}
           <LinkButton variant="primary">
             <button

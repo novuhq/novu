@@ -42,7 +42,7 @@ function IntegrationCardSkeleton() {
 function ConnectSheetTileSkeleton() {
   return (
     <div className="flex min-w-0 flex-1 basis-[calc(50%-0.5rem)] flex-col gap-1.5">
-      <Skeleton className="border-stroke-soft h-20 w-full rounded-lg border" />
+      <Skeleton className="border-base h-20 w-full rounded-lg border" />
       <Skeleton className="h-4 w-24" />
     </div>
   );

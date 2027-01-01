@@ -81,17 +81,17 @@ export function CollapsibleSection({
   };
 
   return (
-    <div className="border-stroke-soft overflow-auto rounded-md border bg-white">
+    <div className="border-base overflow-auto rounded-md border bg-white">
       <div
-        className="border-stroke-soft py-0.25 flex h-[30px] cursor-pointer items-center justify-between px-2"
+        className="border-base py-0.25 flex h-[30px] cursor-pointer items-center justify-between px-2"
         onClick={onToggle}
       >
-        <span className="text-text-sub font-mono text-xs font-medium tracking-[-0.24px]">{title}</span>
+        <span className="text-fg-subtle font-mono text-xs font-medium tracking-[-0.24px]">{title}</span>
         <div className="flex items-center gap-0.5">
-          <CopyButton valueToCopy={textToCopy} className="text-text-soft size-7 p-1" size="2xs" />
+          <CopyButton valueToCopy={textToCopy} className="text-fg-muted size-7 p-1" size="2xs" />
           <button className="rounded p-1 hover:bg-neutral-100">
             <RiArrowUpSLine
-              className={`size-3.5 text-neutral-400 transition-transform ${!isExpanded ? 'rotate-180' : ''}`}
+              className={`size-3.5 text-fg-muted transition-transform ${!isExpanded ? 'rotate-180' : ''}`}
             />
           </button>
         </div>
@@ -101,7 +101,7 @@ export function CollapsibleSection({
         <div className="relative">
           <div
             ref={handleContentRef}
-            className={`border-stroke-soft bg-bg-weak [&_.jer-editor-container]:px-4.5 overflow-y-auto border-t transition-all duration-300 [&_.jer-editor-container]:py-1 ${
+            className={`border-base bg-subtle [&_.jer-editor-container]:px-4.5 overflow-y-auto border-t transition-all duration-300 [&_.jer-editor-container]:py-1 ${
               isContentExpanded ? 'max-h-none' : 'h-[90px]'
             }`}
           >
@@ -110,10 +110,10 @@ export function CollapsibleSection({
 
           {isOverflowing && !isContentExpanded && (
             <div className="absolute bottom-0 left-0 right-0">
-              <div className="from-bg-weak via-bg-weak/70 flex items-center justify-center bg-gradient-to-t to-transparent pb-2 pt-8">
+              <div className="from-bg-subtle via-bg-subtle/70 flex items-center justify-center bg-gradient-to-t to-transparent pb-2 pt-8">
                 <button
                   onClick={() => setIsContentExpanded(true)}
-                  className="group flex items-center gap-1 rounded px-2 text-[11px] font-medium text-neutral-600 transition-all duration-200 hover:bg-white/20 hover:text-neutral-600"
+                  className="group flex items-center gap-1 rounded px-2 text-[11px] font-medium text-fg-subtle transition-all duration-200 hover:bg-white/20 hover:text-fg-subtle"
                 >
                   <span>Show More</span>
                   <RiArrowDownSLine className="size-3 transition-transform" />
@@ -123,10 +123,10 @@ export function CollapsibleSection({
           )}
 
           {isContentExpanded && (
-            <div className="to-bg-weak border-stroke-soft flex items-center justify-center border-t bg-gradient-to-b from-transparent">
+            <div className="to-bg-subtle border-base flex items-center justify-center border-t bg-gradient-to-b from-transparent">
               <button
                 onClick={() => setIsContentExpanded(false)}
-                className="group flex items-center gap-1 rounded px-2 text-[11px] font-medium text-neutral-600 transition-all duration-200 hover:bg-white/20 hover:text-neutral-600"
+                className="group flex items-center gap-1 rounded px-2 text-[11px] font-medium text-fg-subtle transition-all duration-200 hover:bg-white/20 hover:text-fg-subtle"
               >
                 <span>Show Less</span>
                 <RiArrowUpSLine className="size-3 transition-transform" />
@@ -153,17 +153,17 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
         <div className="mb-3">
           <div className="mb-3 flex items-center gap-2">
             <HttpStatusBadge statusCode={log.statusCode} className="text-xs" />
-            <span className="text-text-soft font-mono text-xs font-normal tracking-[-0.24px]">{log.method}</span>
-            <span className="text-text-sub flex-1 truncate font-mono text-xs font-medium tracking-[-0.24px]">
+            <span className="text-fg-muted font-mono text-xs font-normal tracking-[-0.24px]">{log.method}</span>
+            <span className="text-fg-subtle flex-1 truncate font-mono text-xs font-medium tracking-[-0.24px]">
               {log.path}
             </span>
-            <span className="text-text-soft font-mono text-[11px] font-normal">{log.id}</span>
+            <span className="text-fg-muted font-mono text-[11px] font-normal">{log.id}</span>
           </div>
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Received at</span>
-              <span className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px]">
+              <span className="text-fg-muted font-mono text-xs font-medium tracking-[-0.24px]">Received at</span>
+              <span className="text-fg-subtle font-mono text-xs font-normal tracking-[-0.24px]">
                 <TimeDisplayHoverCard date={new Date(log.createdAt)}>
                   {formatDateSimple(log.createdAt, {
                     year: 'numeric',
@@ -180,27 +180,27 @@ export function LogsDetailContent({ log }: LogsDetailContentProps) {
 
             {log.transactionId && (
               <div className="flex items-center justify-between">
-                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Transaction ID</span>
+                <span className="text-fg-muted font-mono text-xs font-medium tracking-[-0.24px]">Transaction ID</span>
                 <TransactionIdDisplay transactionId={log.transactionId} />
               </div>
             )}
 
             {apiKeyEnding && (
               <div className="flex items-center justify-between">
-                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Secret key</span>
-                <span className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px]">{apiKeyEnding}</span>
+                <span className="text-fg-muted font-mono text-xs font-medium tracking-[-0.24px]">Secret key</span>
+                <span className="text-fg-subtle font-mono text-xs font-normal tracking-[-0.24px]">{apiKeyEnding}</span>
               </div>
             )}
 
             {log.source === RequestLogSource.INBOUND_EMAIL ? (
               <div className="flex items-center justify-between">
-                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Type</span>
-                <span className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px]">Inbound email</span>
+                <span className="text-fg-muted font-mono text-xs font-medium tracking-[-0.24px]">Type</span>
+                <span className="text-fg-subtle font-mono text-xs font-normal tracking-[-0.24px]">Inbound email</span>
               </div>
             ) : (
               <div className="flex items-center justify-between">
-                <span className="text-text-soft font-mono text-xs font-medium tracking-[-0.24px]">Source</span>
-                <span className="text-text-sub font-mono text-xs font-normal tracking-[-0.24px]">
+                <span className="text-fg-muted font-mono text-xs font-medium tracking-[-0.24px]">Source</span>
+                <span className="text-fg-subtle font-mono text-xs font-normal tracking-[-0.24px]">
                   {log.authType === 'Bearer' ? 'Dashboard' : 'API'}
                 </span>
               </div>

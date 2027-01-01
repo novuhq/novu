@@ -19,14 +19,14 @@ export const EditStepConditionsLayout = (props: EditStepConditionsLayoutProps) =
         <Panel className="overflow-initial">
           <PanelHeader>
             <RiInputField className="text-feature size-4" />
-            <span className="text-neutral-950">Step conditions for {stepName}</span>
+            <span className="text-fg-base">Step conditions for {stepName}</span>
           </PanelHeader>
           <PanelContent className="flex flex-col gap-2 border-solid">{children}</PanelContent>
         </Panel>
         <Link
           target="_blank"
           to={'https://docs.novu.co/platform/workflow/step-conditions'}
-          className="mt-2 flex w-max items-center gap-1 text-xs text-neutral-600 hover:underline"
+          className="mt-2 flex w-max items-center gap-1 text-xs text-fg-subtle hover:underline"
         >
           <RiQuestionLine className="size-4" /> Learn more about conditional step execution
         </Link>

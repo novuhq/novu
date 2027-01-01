@@ -281,7 +281,7 @@ function useAgentEmoji() {
 function SectionHeader({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex items-center px-2 py-1.5">
-      <span className="text-text-soft font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
+      <span className="text-fg-muted font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
         {children}
       </span>
     </div>
@@ -300,7 +300,7 @@ function ToggleRow({
   return (
     <div className="flex items-center justify-between gap-2 py-1">
       <div className="flex flex-1 items-center gap-1">
-        <span className="text-text-sub text-label-sm font-medium">{label}</span>
+        <span className="text-fg-subtle text-label-sm font-medium">{label}</span>
         <HelpTooltipIndicator text={tooltip} size="5" />
       </div>
       {children}
@@ -325,16 +325,16 @@ function ResolvedEmojiPicker({ currentEmoji, emojiList, unicodeMap, disabled, on
       <PopoverTrigger asChild disabled={disabled}>
         <button
           type="button"
-          className="border-stroke-soft bg-bg-white flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-[3px] shadow-xs disabled:opacity-50"
+          className="border-base bg-base flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-[3px] shadow-xs disabled:opacity-50"
         >
           {currentEmoji === null ? (
-            <span className="text-text-soft text-label-sm leading-5">Off</span>
+            <span className="text-fg-muted text-label-sm leading-5">Off</span>
           ) : displayUnicode ? (
             <span className="text-label-sm leading-5">{displayUnicode}</span>
           ) : (
-            <span className="text-text-soft text-label-sm leading-5">{currentEmoji}</span>
+            <span className="text-fg-muted text-label-sm leading-5">{currentEmoji}</span>
           )}
-          <RiExpandUpDownLine className="text-text-soft size-3" />
+          <RiExpandUpDownLine className="text-fg-muted size-3" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto min-w-0 p-1.5" sideOffset={4}>
@@ -345,9 +345,9 @@ function ResolvedEmojiPicker({ currentEmoji, emojiList, unicodeMap, disabled, on
               onSelect(null);
               setOpen(false);
             }}
-            className="text-text-sub hover:bg-bg-weak flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors"
+            className="text-fg-subtle hover:bg-subtle flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors"
           >
-            <RiCloseCircleLine className="text-text-soft size-4" />
+            <RiCloseCircleLine className="text-fg-muted size-4" />
             <span>Disabled</span>
           </button>
           {emojiList.map((entry) => (
@@ -358,12 +358,12 @@ function ResolvedEmojiPicker({ currentEmoji, emojiList, unicodeMap, disabled, on
                 onSelect(entry.name);
                 setOpen(false);
               }}
-              className={`hover:bg-bg-weak flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors ${
-                currentEmoji === entry.name ? 'bg-bg-weak' : ''
+              className={`hover:bg-subtle flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors ${
+                currentEmoji === entry.name ? 'bg-subtle' : ''
               }`}
             >
               <span className="text-base leading-5">{entry.unicode}</span>
-              <span className="text-text-sub">{entry.name}</span>
+              <span className="text-fg-subtle">{entry.name}</span>
             </button>
           ))}
         </div>
@@ -491,9 +491,9 @@ export function AgentBehaviorSection({ agent }: AgentBehaviorSectionProps) {
   });
 
   return (
-    <div className="bg-bg-weak flex flex-col rounded-[10px] p-1">
+    <div className="bg-subtle flex flex-col rounded-[10px] p-1">
       <SectionHeader>Agent behavior</SectionHeader>
-      <div className="bg-bg-white flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
+      <div className="bg-base flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
         <div className="flex flex-col gap-2 p-3">
           <ToggleRow
             label="Acknowledge incoming messages"

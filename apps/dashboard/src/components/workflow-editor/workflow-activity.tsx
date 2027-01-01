@@ -22,7 +22,7 @@ export function WorkflowActivity() {
   if (!workflow) {
     return (
       <div className="flex h-full items-center justify-center">
-        <div className="text-foreground-600">Loading workflow...</div>
+        <div className="text-fg-subtle">Loading workflow...</div>
       </div>
     );
   }

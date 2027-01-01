@@ -65,7 +65,7 @@ function getSuggestionCopy(suggestion: TierSuggestion): SuggestionCopy {
         cardTitle: 'Team would cost less',
         bannerTitle: `Team would have saved you ${savings} this cycle`,
         cardCost: (
-          <span className={cn(MONO_PRICE_CLASS_NAME, 'text-text-soft line-through')}>
+          <span className={cn(MONO_PRICE_CLASS_NAME, 'text-fg-muted line-through')}>
             {formatCompactUsd(suggestion.monthlyCost)}
           </span>
         ),
@@ -116,7 +116,7 @@ function PlanLine({ copy, cost }: PlanLineProps) {
     <div className="flex items-center gap-1.5 whitespace-nowrap">
       <PlanBadge plan={copy.from} />
       {cost}
-      <span aria-hidden className={cn(MONO_PRICE_CLASS_NAME, 'text-text-disabled')}>
+      <span aria-hidden className={cn(MONO_PRICE_CLASS_NAME, 'text-fg-disabled')}>
         →
       </span>
       <PlanBadge plan={copy.to} />
@@ -135,7 +135,7 @@ function SuggestionSparkle({ layout }: { layout: TierSuggestionLayout }) {
   );
 }
 
-const TITLE_CLASS_NAME = 'text-text-strong text-[13px] font-medium leading-[18px]';
+const TITLE_CLASS_NAME = 'text-fg-base text-[13px] font-medium leading-[18px]';
 
 type SuggestionShellProps = {
   layout: TierSuggestionLayout;
@@ -154,7 +154,7 @@ function SuggestionShell({ layout, children }: SuggestionShellProps) {
     >
       <div
         className={cn(
-          'bg-bg-white flex items-center rounded-[11px] bg-[radial-gradient(55.56%_20.83%_at_0%_0%,rgba(255,224,232,0.7),rgba(255,242,245,0))]',
+          'bg-base flex items-center rounded-[11px] bg-[radial-gradient(55.56%_20.83%_at_0%_0%,rgba(255,224,232,0.7),rgba(255,242,245,0))]',
           inner
         )}
       >
@@ -271,7 +271,7 @@ export function TierSuggestionBanner({
         <div className="flex max-w-full shrink-0 flex-wrap items-center gap-x-3.5 gap-y-1">
           <SuggestionSparkle layout="inline" />
           <p className={TITLE_CLASS_NAME}>{copy.bannerTitle}</p>
-          <div aria-hidden className="bg-stroke-soft hidden h-3.5 w-px shrink-0 @min-[40rem]:block" />
+          <div aria-hidden className="bg-border-base hidden h-3.5 w-px shrink-0 @min-[40rem]:block" />
           <PlanLine
             copy={copy}
             cost={
@@ -283,7 +283,7 @@ export function TierSuggestionBanner({
           <LinkButton
             variant="modifiable"
             size="sm"
-            className="text-label-xs text-text-soft hover:text-text-sub"
+            className="text-label-xs text-fg-muted hover:text-fg-subtle"
             onClick={onComparePlans}
           >
             Compare plans
@@ -293,7 +293,7 @@ export function TierSuggestionBanner({
             variant="ghost"
             size="sm"
             icon={RiCloseLine}
-            className="text-text-soft"
+            className="text-fg-muted"
             aria-label="Dismiss"
             onClick={onDismiss}
           />

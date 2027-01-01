@@ -29,12 +29,12 @@ export function ExistingAgentFields({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-px">
-          <label htmlFor={agentIdInputId} className="text-text-strong text-label-xs font-medium">
+          <label htmlFor={agentIdInputId} className="text-fg-base text-label-xs font-medium">
             Claude Agent ID
           </label>
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="text-text-soft ml-0.5 inline-flex cursor-default items-center">
+              <span className="text-fg-muted ml-0.5 inline-flex cursor-default items-center">
                 <RiInformation2Line className="size-3.5" aria-hidden />
               </span>
             </TooltipTrigger>
@@ -45,7 +45,7 @@ export function ExistingAgentFields({
               href={CLAUDE_AGENT_ID_HREF}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-text-sub hover:text-text-strong inline-flex items-center gap-0.5 text-label-xs font-medium"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xs font-medium"
             >
               Get Agent ID
               <RiArrowRightUpLine className="size-3.5" aria-hidden />
@@ -73,12 +73,12 @@ export function ExistingAgentFields({
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-px">
-          <label htmlFor={environmentIdInputId} className="text-text-strong text-label-xs font-medium">
-            Claude Environment ID <span className="text-text-soft">(Optional)</span>
+          <label htmlFor={environmentIdInputId} className="text-fg-base text-label-xs font-medium">
+            Claude Environment ID <span className="text-fg-muted">(Optional)</span>
           </label>
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="text-text-soft ml-0.5 inline-flex cursor-default items-center">
+              <span className="text-fg-muted ml-0.5 inline-flex cursor-default items-center">
                 <RiInformation2Line className="size-3.5" aria-hidden />
               </span>
             </TooltipTrigger>
@@ -89,7 +89,7 @@ export function ExistingAgentFields({
               href={CLAUDE_ENVIRONMENT_ID_HREF}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-text-sub hover:text-text-strong inline-flex items-center gap-0.5 text-label-xs font-medium"
+              className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 text-label-xs font-medium"
             >
               Get Environment ID
               <RiArrowRightUpLine className="size-3.5" aria-hidden />

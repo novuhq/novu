@@ -18,11 +18,11 @@ export function ConfigureHttpRequestStepPreview({ controlValues, className }: Co
   const curlString = buildRawCurlString(url, method, headers, body);
 
   return (
-    <div className={`overflow-hidden rounded-lg border border-[#e1e4ea] ${className ?? ''}`}>
-      <div className="flex items-center justify-between border-b border-[#e1e4ea] bg-[#fbfbfb] px-2 py-1.5 shadow-[0px_1px_0px_0px_#d2d2d2]">
+    <div className={`overflow-hidden rounded-lg border border-base ${className ?? ''}`}>
+      <div className="flex items-center justify-between border-b border-base bg-subtle px-2 py-1.5 shadow-[0px_1px_0px_0px_#d2d2d2]">
         <div className="flex min-w-0 items-center gap-1">
-          <RiGlobalLine className="size-4 shrink-0 text-text-soft" />
-          <span className="truncate font-medium text-[10px] leading-[14px] text-text-soft">{urlDisplay}</span>
+          <RiGlobalLine className="size-4 shrink-0 text-fg-muted" />
+          <span className="truncate font-medium text-[10px] leading-[14px] text-fg-muted">{urlDisplay}</span>
         </div>
         <CopyButton valueToCopy={curlString} size="2xs" className="shrink-0 p-1" />
       </div>

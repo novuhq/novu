@@ -69,7 +69,7 @@ export const RegenerateApiKeysDialog = ({
 
           <div className="flex flex-col gap-1">
             <DialogTitle className="text-md font-medium">Regenerate API Keys</DialogTitle>
-            <DialogDescription className="text-foreground-600 space-y-3">
+            <DialogDescription className="text-fg-subtle space-y-3">
               <p>
                 This action will invalidate all existing API keys for the{' '}
                 <span className="font-semibold">{environment.name}</span> environment.
@@ -82,7 +82,7 @@ export const RegenerateApiKeysDialog = ({
           </div>
 
           <div className="w-full space-y-2">
-            <label htmlFor="environment-confirmation" className="text-foreground-700 text-sm font-medium">
+            <label htmlFor="environment-confirmation" className="text-neutral-700 text-sm font-medium">
               Type <span className="font-semibold">{environment.name}</span> to confirm
             </label>
             <Input

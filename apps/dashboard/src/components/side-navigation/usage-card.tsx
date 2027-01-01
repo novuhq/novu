@@ -65,7 +65,7 @@ export function FreeUsageCard({ subscription }: FreeUsageCardProps) {
   return (
     <Link
       to={ROUTES.SETTINGS_BILLING}
-      className="bg-bg-white group relative mb-2 flex min-h-[58px] cursor-pointer flex-col rounded-lg"
+      className="bg-base group relative mb-2 flex min-h-[58px] cursor-pointer flex-col rounded-lg"
       onClick={trackClick}
     >
       <FreeUsageCardContent metrics={metrics} resetDate={subscription.currentPeriodEnd} />
@@ -94,7 +94,7 @@ export function PausedUsageCard({ subscription, canEditUsageLimits }: PausedUsag
         You've reached your usage limit.
         <RiArrowRightSLine className="ml-auto size-3.5 shrink-0" />
       </span>
-      <div className="bg-bg-white space-y-2 rounded-lg p-2">
+      <div className="bg-base space-y-2 rounded-lg p-2">
         {metrics.map((metric) => (
           <UsageMetricRow key={metric.label} metric={metric} />
         ))}
@@ -124,8 +124,8 @@ function UsageMetricRow({ metric, showsLimitReached = false }: UsageMetricRowPro
         ) : (
           <span className="text-label-xs">{label}</span>
         )}
-        <span className="text-foreground-600 text-label-xs ml-auto text-[12px]">
-          {formatCompactNumber(current)} / <span className="text-text-soft">{formatCompactNumber(max)}</span>
+        <span className="text-fg-subtle text-label-xs ml-auto text-[12px]">
+          {formatCompactNumber(current)} / <span className="text-fg-muted">{formatCompactNumber(max)}</span>
         </span>
       </div>
       <Progress
@@ -148,7 +148,7 @@ function UpgradeButton() {
 
 function ResetDateLabel({ resetDate }: { resetDate: string }) {
   return (
-    <span className="text-text-soft text-label-xs flex items-center gap-1 leading-[16px]">
+    <span className="text-fg-muted text-label-xs flex items-center gap-1 leading-[16px]">
       <RiCalendarEventLine className="size-3.5" />
       Usage resets on {formatShortDate(resetDate)}
     </span>

@@ -156,7 +156,7 @@ const ChartTooltipContent = React.forwardRef<
       <div
         ref={ref}
         className={cn(
-          'grid min-w-[160px] items-start gap-1 rounded-xl border border-border/40 bg-background px-2.5 py-1.5 text-[12px] shadow-popover',
+          'grid min-w-[160px] items-start gap-1 rounded-xl border border-border/40 bg-base px-2.5 py-1.5 text-[12px] shadow-popover',
           className
         )}
       >
@@ -171,7 +171,7 @@ const ChartTooltipContent = React.forwardRef<
               <div
                 key={item.dataKey}
                 className={cn(
-                  'flex w-full flex-wrap items-stretch gap-2 [&>svg]:size-2.5 [&>svg]:text-text-soft',
+                  'flex w-full flex-wrap items-stretch gap-2 [&>svg]:size-2.5 [&>svg]:text-fg-muted',
                   indicator === 'dot' && 'items-center'
                 )}
               >
@@ -207,10 +207,10 @@ const ChartTooltipContent = React.forwardRef<
                     >
                       <div className="grid gap-1.5">
                         {nestLabel ? tooltipLabel : null}
-                        <span className="text-text-soft">{itemConfig?.label || item.name}</span>
+                        <span className="text-fg-muted">{itemConfig?.label || item.name}</span>
                       </div>
                       {item.value && (
-                        <span className="font-code font-medium tabular-nums text-text-strong">
+                        <span className="font-code font-medium tabular-nums text-fg-base">
                           {item.value.toLocaleString()}
                         </span>
                       )}
@@ -253,7 +253,7 @@ const ChartLegendContent = React.forwardRef<
         const itemConfig = getPayloadConfigFromPayload(config, item, key);
 
         return (
-          <div key={item.value} className={cn('flex items-center gap-1.5 [&>svg]:size-3 [&>svg]:text-text-soft')}>
+          <div key={item.value} className={cn('flex items-center gap-1.5 [&>svg]:size-3 [&>svg]:text-fg-muted')}>
             {itemConfig?.icon && !hideIcon ? (
               <itemConfig.icon />
             ) : (
@@ -351,10 +351,10 @@ const NovuTooltip = React.forwardRef<HTMLDivElement, NovuTooltipProps>(
     return (
       <div
         ref={ref}
-        className="min-w-[160px] overflow-hidden rounded-xl border border-border/40 bg-bg-white text-[12px] shadow-popover"
+        className="min-w-[160px] overflow-hidden rounded-xl border border-border/40 bg-base text-[12px] shadow-popover"
       >
-        <div className="bg-bg-weak px-2.5 py-1.5">
-          <p className="truncate font-medium tracking-tight text-text-soft">{displayTitle}</p>
+        <div className="bg-subtle px-2.5 py-1.5">
+          <p className="truncate font-medium tracking-tight text-fg-muted">{displayTitle}</p>
         </div>
         <div className="border-t border-border/30" />
         <div className="flex flex-col px-2.5 py-1.5">
@@ -369,13 +369,13 @@ const NovuTooltip = React.forwardRef<HTMLDivElement, NovuTooltipProps>(
                   style={{ backgroundColor: row.color }}
                 />
                 {row.icon && (
-                  <div className="flex shrink-0 items-center justify-center size-3 text-text-sub">
+                  <div className="flex shrink-0 items-center justify-center size-3 text-fg-subtle">
                     <row.icon className="size-full" />
                   </div>
                 )}
-                <p className="min-w-0 truncate font-medium capitalize text-text-sub">{row.label}</p>
+                <p className="min-w-0 truncate font-medium capitalize text-fg-subtle">{row.label}</p>
               </div>
-              <p className="shrink-0 font-mono text-right text-[11px] tabular-nums text-text-sub">
+              <p className="shrink-0 font-mono text-right text-[11px] tabular-nums text-fg-subtle">
                 {row.value.toLocaleString()}
               </p>
             </div>
@@ -384,9 +384,9 @@ const NovuTooltip = React.forwardRef<HTMLDivElement, NovuTooltipProps>(
         {shouldShowTotal && (
           <>
             <div className="border-t border-border/30" />
-            <div className="flex items-center justify-between gap-3 bg-bg-weak px-2.5 py-1.5">
-              <p className="font-semibold text-text-sub">Total</p>
-              <p className="shrink-0 font-mono text-right text-[11px] tabular-nums font-semibold text-text-sub">
+            <div className="flex items-center justify-between gap-3 bg-subtle px-2.5 py-1.5">
+              <p className="font-semibold text-fg-subtle">Total</p>
+              <p className="shrink-0 font-mono text-right text-[11px] tabular-nums font-semibold text-fg-subtle">
                 {total.toLocaleString()}
               </p>
             </div>

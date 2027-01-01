@@ -19,12 +19,12 @@ export function LegacyCopilotMigrationBanner({
   const isDisabled = !canResolve || isActionPending || isGenerating;
 
   return (
-    <div className="bg-bg-weak border-stroke-soft mx-3 mt-3 flex shrink-0 flex-col gap-2 rounded-lg border p-3">
+    <div className="bg-subtle border-base mx-3 mt-3 flex shrink-0 flex-col gap-2 rounded-lg border p-3">
       <div className="flex items-start gap-2">
-        <RiSparkling2Line className="text-icon-sub mt-0.5 size-4 shrink-0" aria-hidden />
+        <RiSparkling2Line className="text-fg-subtle mt-0.5 size-4 shrink-0" aria-hidden />
         <div className="flex flex-col gap-0.5">
-          <span className="text-label-xs text-text-strong font-medium">Novu Copilot has a new experience</span>
-          <span className="text-label-xs text-text-sub">
+          <span className="text-label-xs text-fg-base font-medium">Novu Copilot has a new experience</span>
+          <span className="text-label-xs text-fg-subtle">
             This workflow has changes from the previous Copilot waiting for your review. Keep or discard them to switch
             to the new Copilot.
           </span>

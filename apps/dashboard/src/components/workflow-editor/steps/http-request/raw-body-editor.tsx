@@ -52,7 +52,7 @@ export function RawBodyEditor({ rightSlot }: RawBodyEditorProps) {
   const jsonError = useMemo(() => validateJson(draft), [draft]);
 
   return (
-    <div className="bg-bg-weak flex flex-col gap-1 rounded-lg border border-neutral-100 p-1">
+    <div className="bg-subtle flex flex-col gap-1 rounded-lg border border-neutral-100 p-1">
       <SectionHeader
         label="Request body"
         tooltip="Paste or type raw JSON. Supports nested objects and LiquidJS variables."
@@ -90,8 +90,8 @@ export function RawBodyEditor({ rightSlot }: RawBodyEditorProps) {
             </InputRoot>
             {jsonError && (
               <div className="flex items-center gap-1 px-1">
-                <RiErrorWarningLine className="text-destructive h-3 w-3 shrink-0" />
-                <span className="text-destructive text-xs">{jsonError}</span>
+                <RiErrorWarningLine className="text-fg-error h-3 w-3 shrink-0" />
+                <span className="text-fg-error text-xs">{jsonError}</span>
               </div>
             )}
           </>

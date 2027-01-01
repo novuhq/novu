@@ -54,21 +54,21 @@ function EmptyState({
       <div className="my-auto flex flex-col gap-4">
         <CopilotEmptyHero title={copy.title} body={copy.body} />
         {suggestions.length > 0 && (
-          <div className="relative flex flex-col rounded-[10px] border border-stroke-white bg-bg-weak p-1">
-            <div className="px-2 py-1.5 font-code text-code-xs uppercase text-text-sub">Try asking</div>
-            <div className={cn('flex flex-col overflow-hidden rounded-md bg-bg-white', COPILOT_RAISED_SURFACE_SHADOW)}>
+          <div className="relative flex flex-col rounded-[10px] border border-neutral-0 bg-subtle p-1">
+            <div className="px-2 py-1.5 font-code text-code-xs uppercase text-fg-subtle">Try asking</div>
+            <div className={cn('flex flex-col overflow-hidden rounded-md bg-base', COPILOT_RAISED_SURFACE_SHADOW)}>
               {suggestions.map(({ label, icon: Icon }) => (
                 <button
                   key={label}
                   type="button"
                   title={label}
                   onClick={() => onSuggestion(label)}
-                  className="flex items-center gap-2.5 border-t border-stroke-weak py-2 pl-3 pr-2.5 text-left outline-none first:border-t-0 hover:bg-bg-weak focus-visible:bg-bg-weak focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-stroke-strong"
+                  className="flex items-center gap-2.5 border-t border-neutral-100 py-2 pl-3 pr-2.5 text-left outline-none first:border-t-0 hover:bg-subtle focus-visible:bg-subtle focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-neutral-950"
                 >
                   {/* Figma's 20px slot holds a 15px glyph, the size of a Remix icon drawn at 18px. */}
-                  {Icon && <Icon className="m-px size-[18px] shrink-0 text-text-sub" />}
-                  <span className="min-w-0 flex-1 truncate text-label-xs text-text-strong">{label}</span>
-                  <RiArrowRightSLine className="size-3.5 shrink-0 text-text-sub" />
+                  {Icon && <Icon className="m-px size-[18px] shrink-0 text-fg-subtle" />}
+                  <span className="min-w-0 flex-1 truncate text-label-xs text-fg-base">{label}</span>
+                  <RiArrowRightSLine className="size-3.5 shrink-0 text-fg-subtle" />
                 </button>
               ))}
             </div>
@@ -92,7 +92,7 @@ function SendFailureStrip({
   return (
     <div
       role="alert"
-      className="mx-2 -mb-px flex items-center gap-1 rounded-t-lg border-l border-r border-t border-stroke-soft bg-bg-weak p-2 shadow-xs"
+      className="mx-2 -mb-px flex items-center gap-1 rounded-t-lg border-l border-r border-t border-base bg-subtle p-2 shadow-xs"
     >
       <RiErrorWarningFill className="size-3.5 shrink-0 text-error-base" aria-hidden />
       <span className="min-w-0 flex-1 text-label-xs font-medium leading-4 text-error-base">
@@ -102,7 +102,7 @@ function SendFailureStrip({
         type="button"
         onClick={onRetry}
         disabled={disabled}
-        className="cursor-pointer text-label-xs font-medium leading-4 text-text-strong transition-opacity hover:opacity-80 disabled:opacity-50"
+        className="cursor-pointer text-label-xs font-medium leading-4 text-fg-base transition-opacity hover:opacity-80 disabled:opacity-50"
       >
         Retry
       </button>
@@ -110,7 +110,7 @@ function SendFailureStrip({
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="flex size-4 shrink-0 items-center justify-center text-text-soft transition-colors hover:text-text-sub"
+        className="flex size-4 shrink-0 items-center justify-center text-fg-muted transition-colors hover:text-fg-subtle"
       >
         <RiCloseLine className="size-4" aria-hidden />
       </button>
@@ -125,7 +125,7 @@ function ComposerChip({ chip }: { chip: CopilotPanelCopy['chip'] }) {
   const ChipIcon = chip.icon;
 
   return (
-    <span className="flex min-w-0 max-w-[260px] items-center gap-1 rounded-md bg-bg-weak py-1 pl-1.5 pr-2 text-label-xs text-text-sub">
+    <span className="flex min-w-0 max-w-[260px] items-center gap-1 rounded-md bg-subtle py-1 pl-1.5 pr-2 text-label-xs text-fg-subtle">
       {ChipIcon && <ChipIcon className="size-3 shrink-0" aria-hidden />}
       <span className="truncate">{chip.label}</span>
     </span>
@@ -219,8 +219,8 @@ function Composer({
       )}
       <div
         className={cn(
-          'relative flex flex-col rounded-md ring-1 ring-stroke-soft',
-          isLocked ? 'bg-bg-weak' : 'bg-bg-white shadow-[0_1px_3px_rgba(14,18,27,0.12)]'
+          'relative flex flex-col rounded-md ring-1 ring-border-base',
+          isLocked ? 'bg-subtle' : 'bg-base shadow-[0_1px_3px_rgba(24,24,27,0.12)]'
         )}
       >
         <textarea
@@ -234,14 +234,14 @@ function Composer({
           onKeyDown={onKeyDown}
           placeholder={lock?.placeholder ?? ghost?.followUp.text ?? idlePlaceholder}
           className={cn(
-            'w-full resize-none bg-transparent px-3 pt-3 text-label-xs text-text-strong outline-none placeholder:text-text-soft disabled:cursor-not-allowed',
+            'w-full resize-none bg-transparent px-3 pt-3 text-label-xs text-fg-base outline-none placeholder:text-fg-muted disabled:cursor-not-allowed',
             ghost && 'pr-12'
           )}
         />
         {ghost && (
           <kbd
             aria-hidden
-            className="pointer-events-none absolute right-2.5 top-2.5 rounded border border-stroke-soft bg-bg-weak px-1 font-code text-[10px] leading-4 text-text-soft"
+            className="pointer-events-none absolute right-2.5 top-2.5 rounded border border-base bg-subtle px-1 font-code text-[10px] leading-4 text-fg-muted"
           >
             Tab
           </kbd>
@@ -256,7 +256,7 @@ function Composer({
               // Stopping takes until the agent's current step ends, so a second click has nothing to add.
               disabled={chat?.isStopping}
               onClick={onStop}
-              className="flex size-6 items-center justify-center rounded-md bg-bg-strong text-text-white hover:opacity-90 disabled:pointer-events-none disabled:opacity-60"
+              className="flex size-6 items-center justify-center rounded-md bg-neutral-950 text-fg-on-color hover:opacity-90 disabled:pointer-events-none disabled:opacity-60"
             >
               <RiStopFill className="size-3.5" />
             </button>
@@ -268,7 +268,7 @@ function Composer({
               onClick={submit}
               className={cn(
                 'flex size-6 items-center justify-center rounded-md',
-                canSend ? 'bg-bg-strong text-text-white hover:opacity-90' : 'bg-bg-weak text-text-disabled'
+                canSend ? 'bg-neutral-950 text-fg-on-color hover:opacity-90' : 'bg-subtle text-fg-disabled'
               )}
             >
               <RiCornerDownLeftLine className="size-4" />
@@ -377,7 +377,7 @@ function Thread({ turns, followUps }: { turns: CopilotTurn[]; followUps: Copilot
             type="button"
             disabled={pagination.status === 'loading'}
             onClick={() => void pagination.fetchMore()}
-            className="self-center text-xs leading-4 text-text-sub hover:text-text-strong hover:underline disabled:opacity-60"
+            className="self-center text-xs leading-4 text-fg-subtle hover:text-fg-base hover:underline disabled:opacity-60"
           >
             {pagination.status === 'loading' ? 'Loading…' : 'Load earlier messages'}
           </button>
@@ -406,7 +406,7 @@ function Thread({ turns, followUps }: { turns: CopilotTurn[]; followUps: Copilot
           <CopilotErrorNotice onRetry={() => void retry()} />
         )}
       </div>
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-bg-white to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-bg-base to-transparent" />
     </div>
   );
 }
@@ -443,7 +443,7 @@ function ThreadBody({
   if (!isAvailable) {
     return (
       <CenteredStatus>
-        <span className="text-xs leading-4 text-text-soft">Copilot is off</span>
+        <span className="text-xs leading-4 text-fg-muted">Copilot is off</span>
       </CenteredStatus>
     );
   }

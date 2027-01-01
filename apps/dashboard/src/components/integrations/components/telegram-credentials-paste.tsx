@@ -112,8 +112,8 @@ export function TelegramCredentialsPaste({
   const canShowMobileSetup = Boolean(mobileSetup) && !hasApiTokenValue;
 
   return (
-    <div className="border-stroke-weak bg-bg-white mb-3 flex flex-col gap-2 overflow-hidden rounded-lg border p-3">
-      <Label className="text-label-xs text-text-strong font-medium">BotFather confirmation message</Label>
+    <div className="border-neutral-100 bg-base mb-3 flex flex-col gap-2 overflow-hidden rounded-lg border p-3">
+      <Label className="text-label-xs text-fg-base font-medium">BotFather confirmation message</Label>
       <Textarea
         value={draft}
         onChange={handleChange}
@@ -124,7 +124,7 @@ export function TelegramCredentialsPaste({
         rows={5}
         className={cn('font-mono text-xs', outcome?.recognized && 'border-success-base')}
       />
-      <p className="text-text-soft text-label-xs leading-4">
+      <p className="text-fg-muted text-label-xs leading-4">
         Copy the full confirmation message from BotFather and paste it here: the token is set automatically.
       </p>
 
@@ -150,10 +150,10 @@ export function TelegramCredentialsPaste({
 
 function OrDivider() {
   return (
-    <div className="text-text-soft my-1 flex items-center gap-2 text-label-xs">
-      <span className="bg-stroke-soft h-px flex-1" />
+    <div className="text-fg-muted my-1 flex items-center gap-2 text-label-xs">
+      <span className="bg-border-base h-px flex-1" />
       <span className="uppercase tracking-wide">or set up from your phone</span>
-      <span className="bg-stroke-soft h-px flex-1" />
+      <span className="bg-border-base h-px flex-1" />
     </div>
   );
 }
@@ -161,19 +161,19 @@ function OrDivider() {
 function PasteOutcome({ outcome, onDismiss }: { outcome: ApplyOutcome; onDismiss: () => void }) {
   if (!outcome.recognized) {
     return (
-      <div className="border-stroke-weak bg-bg-white flex items-start gap-2 rounded-md border p-2">
+      <div className="border-neutral-100 bg-base flex items-start gap-2 rounded-md border p-2">
         <span className="text-warning-base mt-0.5">
           <RiInformationLine className="size-4" />
         </span>
         <div className="flex flex-1 flex-col gap-0.5">
-          <p className="text-text-strong text-label-xs font-medium">Couldn't find a bot token in the pasted text.</p>
-          <p className="text-text-soft text-label-xs leading-4">
+          <p className="text-fg-base text-label-xs font-medium">Couldn't find a bot token in the pasted text.</p>
+          <p className="text-fg-muted text-label-xs leading-4">
             Paste the full message from BotFather, or enter the token manually in the field below.
           </p>
         </div>
         <button
           type="button"
-          className="text-text-soft hover:text-text-strong cursor-pointer"
+          className="text-fg-muted hover:text-fg-base cursor-pointer"
           aria-label="Dismiss"
           onClick={onDismiss}
         >
@@ -184,23 +184,23 @@ function PasteOutcome({ outcome, onDismiss }: { outcome: ApplyOutcome; onDismiss
   }
 
   return (
-    <div className="border-stroke-weak bg-bg-white flex items-start gap-2 rounded-md border p-2">
+    <div className="border-neutral-100 bg-base flex items-start gap-2 rounded-md border p-2">
       <span className="text-success-base mt-0.5">
         <RiCheckLine className="size-4" />
       </span>
       <div className="flex flex-1 flex-col gap-0.5">
-        <p className="text-text-strong text-label-xs font-medium">
+        <p className="text-fg-base text-label-xs font-medium">
           {outcome.token ? 'Bot token set.' : 'Token not found: fill it manually below.'}
         </p>
         {outcome.botUsername && (
-          <p className="text-text-soft text-label-xs leading-4">
-            Bot username set to <span className="text-text-strong font-medium">@{outcome.botUsername}</span>
+          <p className="text-fg-muted text-label-xs leading-4">
+            Bot username set to <span className="text-fg-base font-medium">@{outcome.botUsername}</span>
           </p>
         )}
       </div>
       <button
         type="button"
-        className="text-text-soft hover:text-text-strong cursor-pointer"
+        className="text-fg-muted hover:text-fg-base cursor-pointer"
         aria-label="Dismiss"
         onClick={onDismiss}
       >

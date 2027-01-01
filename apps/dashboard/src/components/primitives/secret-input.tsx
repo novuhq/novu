@@ -33,14 +33,14 @@ export function SecretInput({ className, value, onChange, copyButton = false, ..
           {revealed ? (
             <RiEyeOffLine
               className={cn(
-                'text-text-soft group-has-[disabled]:text-text-disabled',
+                'text-fg-muted group-has-[disabled]:text-fg-disabled',
                 ICON_SIZE_BY_INPUT_SIZE[props.size ?? 'sm']
               )}
             />
           ) : (
             <RiEyeLine
               className={cn(
-                'text-text-soft group-has-[disabled]:text-text-disabled',
+                'text-fg-muted group-has-[disabled]:text-fg-disabled',
                 ICON_SIZE_BY_INPUT_SIZE[props.size ?? 'sm']
               )}
             />

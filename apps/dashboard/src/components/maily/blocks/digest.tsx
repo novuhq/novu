@@ -32,7 +32,7 @@ export const createDigestBlock = (props: {
                 New
               </Badge>
             </p>
-            <p className="text-xs text-gray-400">Display digested notifications in list.</p>
+            <p className="text-xs text-fg-muted">Display digested notifications in list.</p>
           </div>
         </>
       );

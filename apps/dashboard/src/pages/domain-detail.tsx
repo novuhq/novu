@@ -348,7 +348,7 @@ export function DomainDetailPage() {
               <Skeleton className="inline-block h-5 w-[min(100%,16ch)]" />
             ) : (
               <BreadcrumbPage className="flex min-w-0 items-center gap-1.5">
-                <RiEarthLine className="text-text-sub size-4 shrink-0" aria-hidden />
+                <RiEarthLine className="text-fg-subtle size-4 shrink-0" aria-hidden />
                 <span className="truncate">{domain?.name ?? ''}</span>
               </BreadcrumbPage>
             )}
@@ -382,13 +382,13 @@ export function DomainDetailPage() {
         )}
 
       <div className="flex h-full flex-col">
-        <header className="border-stroke-soft border-b px-4 pt-2 pb-2 md:px-6">
+        <header className="border-base border-b px-4 pt-2 pb-2 md:px-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 flex-col gap-1">
               {isLoading ? (
                 <Skeleton className="h-6 w-40" />
               ) : (
-                <h1 className="text-text-strong text-[18px] font-medium leading-6 tracking-tight">{domain?.name}</h1>
+                <h1 className="text-fg-base text-[18px] font-medium leading-6 tracking-tight">{domain?.name}</h1>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -400,14 +400,14 @@ export function DomainDetailPage() {
                     size="xs"
                     leadingIcon={RiMore2Fill}
                     type="button"
-                    className="text-text-sub size-8 min-w-8 shrink-0 gap-0 rounded-md px-0"
+                    className="text-fg-subtle size-8 min-w-8 shrink-0 gap-0 rounded-md px-0"
                   >
                     <span className="sr-only">Open menu</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem
-                    className="text-destructive cursor-pointer"
+                    className="text-fg-error cursor-pointer"
                     onClick={() => {
                       setTimeout(() => handleRequestDelete(), 0);
                     }}
@@ -439,7 +439,7 @@ export function DomainDetailPage() {
                     {isLoading ? (
                       <Skeleton className="h-4 w-32" />
                     ) : (
-                      <span className="text-text-sub text-label-xs">{domain?.name}</span>
+                      <span className="text-fg-subtle text-label-xs">{domain?.name}</span>
                     )}
                   </DetailsSidebarRow>
                   <DetailsSidebarRow label="Provider">
@@ -450,7 +450,9 @@ export function DomainDetailPage() {
                       <Skeleton className="h-4 w-28" />
                     ) : domain ? (
                       <TimeDisplayHoverCard date={domain.createdAt}>
-                        <span className="text-text-sub font-code text-code-xs">{formatLongDate(domain.createdAt)}</span>
+                        <span className="text-fg-subtle font-code text-code-xs">
+                          {formatLongDate(domain.createdAt)}
+                        </span>
                       </TimeDisplayHoverCard>
                     ) : null}
                   </DetailsSidebarRow>
@@ -474,8 +476,8 @@ export function DomainDetailPage() {
 
                 {!isLoading && domain && (
                   <p className="text-label-xs font-medium">
-                    <span className="text-text-soft">Last updated </span>
-                    <span className="text-text-sub">
+                    <span className="text-fg-muted">Last updated </span>
+                    <span className="text-fg-subtle">
                       {formatDistanceToNow(new Date(domain.updatedAt), { addSuffix: true })}
                     </span>
                   </p>
@@ -553,10 +555,10 @@ export function DomainDetailPage() {
                   {/* Card header row */}
                   <div className="flex items-center gap-1 justify-between">
                     <div className="flex items-center gap-1">
-                      <p className="text-sm font-medium text-foreground-900">
-                        Receiving emails <span className="font-normal text-foreground-400">(MX)</span>
+                      <p className="text-sm font-medium text-neutral-900">
+                        Receiving emails <span className="font-normal text-fg-muted">(MX)</span>
                       </p>
-                      <RiInformationLine className="size-4 shrink-0 text-foreground-400" />
+                      <RiInformationLine className="size-4 shrink-0 text-fg-muted" />
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       <DnsActionButton
@@ -574,14 +576,14 @@ export function DomainDetailPage() {
                     domain?.status === DomainStatusEnum.PENDING &&
                     hasSubmittedDomainConnectReturn &&
                     !hasDomainConnectFailure && (
-                      <div className="border-stroke-soft bg-bg-weak flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+                      <div className="border-base bg-subtle flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
                         <div className="flex min-w-0 flex-1 items-center gap-3">
                           <LoadingIndicator size="md" />
                           <div className="flex min-w-0 flex-col gap-1">
-                            <p className="text-text-strong text-sm font-medium">
+                            <p className="text-fg-base text-sm font-medium">
                               Verifying DNS at {domainConnectProviderName}
                             </p>
-                            <p className="text-text-sub text-xs">
+                            <p className="text-fg-subtle text-xs">
                               We&apos;re checking the MX record now. This usually finishes within a minute while DNS
                               propagates.
                             </p>
@@ -616,7 +618,7 @@ export function DomainDetailPage() {
                         routingRef.current?.startAdding();
                       }}
                       disabled={!canWriteDomains}
-                      className="text-foreground-900 hover:text-foreground-600 flex items-center gap-1 text-xs font-medium transition-colors disabled:text-text-disabled"
+                      className="text-neutral-900 hover:text-fg-subtle flex items-center gap-1 text-xs font-medium transition-colors disabled:text-fg-disabled"
                     >
                       <RiAddLine className="size-3" />
                       Add new route
@@ -668,7 +670,7 @@ function DnsActionButton({ icon: Icon, isActive, onClick, disabled, children }: 
       disabled={disabled}
       whileTap={disabled || shouldReduceMotion ? undefined : { scale: 0.97 }}
       transition={{ duration: 0.08 }}
-      className="text-foreground-500 hover:text-foreground-900 disabled:hover:text-foreground-400 disabled:text-foreground-400 flex items-center gap-1 rounded text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-stroke-strong focus-visible:ring-offset-1 disabled:cursor-not-allowed"
+      className="text-neutral-500 hover:text-neutral-900 disabled:hover:text-fg-muted disabled:text-fg-muted flex items-center gap-1 rounded text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-1 disabled:cursor-not-allowed"
     >
       <Icon className={`size-3 ${isActive && !shouldReduceMotion ? 'animate-spin' : ''}`} />
       {children}
@@ -696,15 +698,15 @@ function AutoConfigureButton({ providerName, providerSlug, isLoading, disabled, 
       onClick={onClick}
       disabled={disabled}
       aria-label={`Auto configure with ${providerName}`}
-      className="text-text-strong hover:bg-bg-weak focus-visible:ring-stroke-strong flex items-center gap-1 rounded-md px-1.5 py-0.5 text-label-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+      className="text-fg-base hover:bg-subtle focus-visible:ring-neutral-950 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-label-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {ProviderIcon && (
         <ProviderIcon
           className={cn(
             'size-4 shrink-0',
             isCloudflare && 'text-[#f38020]',
-            isVercel && 'text-foreground-950',
-            !isCloudflare && !isVercel && 'text-text-strong'
+            isVercel && 'text-fg-base',
+            !isCloudflare && !isVercel && 'text-fg-base'
           )}
           aria-hidden
         />
@@ -730,9 +732,9 @@ function ProviderValue({ provider }: { provider?: string }) {
   const isVercel = provider?.toLowerCase() === 'vercel';
 
   return (
-    <span className="text-text-sub flex items-center gap-1.5 font-code text-code-xs">
+    <span className="text-fg-subtle flex items-center gap-1.5 font-code text-code-xs">
       {isCloudflare && <SiCloudflare className="size-4 shrink-0 text-[#f38020]" aria-hidden />}
-      {isVercel && <SiVercel className="size-4 shrink-0 text-text-strong" aria-hidden />}
+      {isVercel && <SiVercel className="size-4 shrink-0 text-fg-base" aria-hidden />}
       {label}
     </span>
   );

@@ -40,7 +40,7 @@ export const badgeVariants = tv({
     },
     variant: {
       filled: {
-        root: 'text-static-white',
+        root: 'text-fg-on-color',
       },
       light: {},
       lighter: {},
@@ -75,7 +75,7 @@ export const badgeVariants = tv({
       variant: 'filled',
       color: 'gray',
       class: {
-        root: 'bg-faded-base',
+        root: 'bg-neutral-500',
       },
     },
     {
@@ -148,7 +148,7 @@ export const badgeVariants = tv({
       variant: 'light',
       color: 'gray',
       class: {
-        root: 'bg-faded-light text-faded-dark',
+        root: 'bg-neutral-200 text-neutral-800',
       },
     },
     {
@@ -221,7 +221,7 @@ export const badgeVariants = tv({
       variant: 'lighter',
       color: 'gray',
       class: {
-        root: 'bg-faded-lighter text-faded-base',
+        root: 'bg-neutral-100 text-neutral-500',
       },
     },
     {
@@ -294,7 +294,7 @@ export const badgeVariants = tv({
       variant: 'stroke',
       color: 'gray',
       class: {
-        root: 'text-faded-base',
+        root: 'text-neutral-500',
       },
     },
     {
@@ -385,7 +385,7 @@ export const badgeVariants = tv({
       variant: ['stroke', 'filled', 'light', 'lighter'],
       color: ['red', 'gray', 'blue', 'orange', 'green', 'yellow', 'purple', 'sky', 'pink', 'teal'],
       class: {
-        root: ['ring-1 ring-inset ring-stroke-soft', 'bg-transparent text-text-disabled'],
+        root: ['ring-1 ring-inset ring-border-base', 'bg-transparent text-fg-disabled'],
       },
     },
     //#endregion
@@ -466,9 +466,9 @@ const COLOR_TO_BASE_CLASSES: Record<
   { text: string; base25: string; base15: string }
 > = {
   gray: {
-    text: 'text-faded-base',
-    base25: 'bg-faded-base/25',
-    base15: 'bg-faded-base/15',
+    text: 'text-neutral-500',
+    base25: 'bg-neutral-500/25',
+    base15: 'bg-neutral-500/15',
   },
   blue: {
     text: 'text-information-base',

@@ -55,7 +55,7 @@ const ContextNotFound = () => {
     <div className="mt-[100px] flex h-full w-full flex-col items-center justify-center gap-6">
       <div className="flex flex-col items-center gap-2 text-center">
         <h3 className="text-lg font-semibold">Context Not Found</h3>
-        <p className="text-text-soft text-paragraph-sm max-w-[60ch]">
+        <p className="text-fg-muted text-paragraph-sm max-w-[60ch]">
           The context you are looking for does not exist or has been deleted.
         </p>
       </div>
@@ -229,7 +229,7 @@ const ContextOverviewForm = ({ context, readOnly }: { context: GetContextRespons
         <div className="flex flex-col gap-1">
           {context.updatedAt && (
             <div className="flex justify-between pt-2">
-              <span className="text-2xs text-neutral-400">
+              <span className="text-2xs text-fg-muted">
                 <TimeDisplayHoverCard date={context.updatedAt}>
                   Updated at {formatDateSimple(context.updatedAt)}
                 </TimeDisplayHoverCard>

@@ -90,7 +90,7 @@ export function SSOSignIn() {
       <h2 className="mb-6 text-center text-xl font-semibold">Sign In with SSO</h2>
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
-          <label htmlFor={ssoEmailId} className="mb-1 block text-sm font-medium text-foreground-700">
+          <label htmlFor={ssoEmailId} className="mb-1 block text-sm font-medium text-neutral-700">
             Work Email
           </label>
           <Input
@@ -102,7 +102,7 @@ export function SSOSignIn() {
             required
             className="w-full"
           />
-          <p className="mt-1 text-xs text-foreground-500">
+          <p className="mt-1 text-xs text-neutral-500">
             Enter your work email to sign in with your organization&apos;s SSO provider
           </p>
         </div>
@@ -111,7 +111,7 @@ export function SSOSignIn() {
           {isLoading ? 'Redirecting...' : 'Continue with SSO'}
         </Button>
         {emailPasswordAuthEnabled && (
-          <p className="mt-4 text-center text-sm text-foreground-600">
+          <p className="mt-4 text-center text-sm text-fg-subtle">
             <span
               role="button"
               tabIndex={0}

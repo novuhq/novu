@@ -52,9 +52,9 @@ export const LayoutSelect = () => {
                   >
                     <SelectTrigger
                       size="2xs"
-                      className="bg-bg-weak border-transparent hover:border-transparent hover:bg-neutral-100 [&_span]:text-neutral-600"
+                      className="bg-subtle border-transparent hover:border-transparent hover:bg-neutral-100 [&_span]:text-fg-subtle"
                     >
-                      <RiLayout5Line className="text-text-soft mr-2 size-4" />
+                      <RiLayout5Line className="text-fg-muted mr-2 size-4" />
                       <SelectValue placeholder="Select layout" />
                     </SelectTrigger>
                     <SelectContent>

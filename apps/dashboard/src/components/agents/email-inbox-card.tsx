@@ -20,8 +20,8 @@ import { AgentCustomDomainSheet } from './agent-custom-domain-sheet';
 import { useEmailSetupCredentials } from './use-email-setup-credentials';
 
 const connectDomainButtonClassName = cn(
-  'text-text-sub hover:text-text-strong inline-flex items-center gap-0.5 self-start py-1 text-label-xs font-medium leading-4 transition-colors',
-  'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-text-sub'
+  'text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 self-start py-1 text-label-xs font-medium leading-4 transition-colors',
+  'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-fg-subtle'
 );
 
 export type EmailInboxCardProps = {
@@ -215,7 +215,7 @@ export function EmailInboxCardBody({
                       size="md"
                       icon={RiCloseLine}
                       aria-label={`Remove ${full}`}
-                      className="text-text-soft hover:text-destructive"
+                      className="text-fg-muted hover:text-fg-error"
                       onClick={() => removeAddress(addr.address, addr.domainId)}
                     />
                   }
@@ -283,7 +283,7 @@ function InboxRow({ address, badge, trailing }: InboxRowProps) {
       {badge || trailing ? (
         <div className="flex shrink-0 items-center gap-1.5">
           {badge ? (
-            <span className="text-text-soft text-[10px] font-medium uppercase leading-3 tracking-wide">{badge}</span>
+            <span className="text-fg-muted text-[10px] font-medium uppercase leading-3 tracking-wide">{badge}</span>
           ) : null}
           {trailing}
         </div>

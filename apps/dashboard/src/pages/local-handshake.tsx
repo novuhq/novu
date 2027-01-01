@@ -128,17 +128,17 @@ export const LocalHandshakePage = () => {
       <div className="flex w-[420px] flex-col items-center gap-4 rounded-xl border p-8 text-center shadow-sm">
         {state.phase === 'connecting' && (
           <>
-            <RiPlugLine className="text-foreground-600 size-8 animate-pulse" />
-            <span className="text-foreground-900 text-sm font-medium">Connecting to your local bridge…</span>
-            <span className="text-foreground-400 max-w-full truncate font-mono text-xs">{tunnelOrigin}</span>
+            <RiPlugLine className="text-fg-subtle size-8 animate-pulse" />
+            <span className="text-neutral-900 text-sm font-medium">Connecting to your local bridge…</span>
+            <span className="text-fg-muted max-w-full truncate font-mono text-xs">{tunnelOrigin}</span>
           </>
         )}
 
         {state.phase === 'pick-environment' && (
           <>
             <RiPlugLine className="text-warning size-8" />
-            <span className="text-foreground-900 text-sm font-medium">Pick the matching environment</span>
-            <span className="text-foreground-600 text-xs">
+            <span className="text-neutral-900 text-sm font-medium">Pick the matching environment</span>
+            <span className="text-fg-subtle text-xs">
               Your app's <code className="bg-neutral-alpha-100 rounded px-1 py-0.5">NOVU_SECRET_KEY</code> belongs to a
               different environment
               {state.failedEnvironmentName ? ` than “${state.failedEnvironmentName}”` : ''}. Select the environment
@@ -163,10 +163,10 @@ export const LocalHandshakePage = () => {
 
         {state.phase === 'error' && (
           <>
-            <RiTerminalBoxLine className="text-destructive size-8" />
-            <span className="text-foreground-900 text-sm font-medium">Could not connect to the local bridge</span>
-            <span className="text-foreground-600 break-words text-xs">{state.message}</span>
-            <span className="text-foreground-600 text-xs">
+            <RiTerminalBoxLine className="text-fg-error size-8" />
+            <span className="text-neutral-900 text-sm font-medium">Could not connect to the local bridge</span>
+            <span className="text-fg-subtle break-words text-xs">{state.message}</span>
+            <span className="text-fg-subtle text-xs">
               Make sure your app is running and retry with{' '}
               <code className="bg-neutral-alpha-100 rounded px-1 py-0.5">npx novu dev</code>.
             </span>
@@ -175,9 +175,9 @@ export const LocalHandshakePage = () => {
 
         {state.phase === 'missing-params' && (
           <>
-            <RiTerminalBoxLine className="text-foreground-600 size-8" />
-            <span className="text-foreground-900 text-sm font-medium">Start a local session</span>
-            <span className="text-foreground-600 text-xs">
+            <RiTerminalBoxLine className="text-fg-subtle size-8" />
+            <span className="text-neutral-900 text-sm font-medium">Start a local session</span>
+            <span className="text-fg-subtle text-xs">
               Run <code className="bg-neutral-alpha-100 rounded px-1 py-0.5">npx novu dev</code> in your app to preview
               your code-first workflows here.
             </span>

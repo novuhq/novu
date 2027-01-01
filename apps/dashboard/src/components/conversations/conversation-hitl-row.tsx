@@ -16,11 +16,11 @@ type HitlTimelineRowProps = {
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-3 py-0.5">
-      <span className="text-text-soft shrink-0 font-code text-[10px] font-medium tracking-tight">{label}</span>
+      <span className="text-fg-muted shrink-0 font-code text-[10px] font-medium tracking-tight">{label}</span>
       {isHiddenValue(value) ? (
         <HiddenValue />
       ) : (
-        <span className="text-text-sub min-w-0 text-right text-[11px] font-medium wrap-break-word">{value}</span>
+        <span className="text-fg-subtle min-w-0 text-right text-[11px] font-medium wrap-break-word">{value}</span>
       )}
     </div>
   );
@@ -35,7 +35,7 @@ function HitlStatusIcon({ isDenied, isPositive }: { isDenied: boolean; isPositiv
     return <RiCheckboxCircleFill className="text-success-base size-3.5 shrink-0" />;
   }
 
-  return <RiUserVoiceLine className="text-text-soft size-3.5 shrink-0" />;
+  return <RiUserVoiceLine className="text-fg-muted size-3.5 shrink-0" />;
 }
 
 function HitlDetails({
@@ -54,7 +54,7 @@ function HitlDetails({
   const optionId = activity.toolData?.optionId ?? human?.optionId;
 
   return (
-    <div className="border-stroke-soft bg-bg-weak mt-1.5 mr-1 rounded-md border px-2 py-1.5">
+    <div className="border-base bg-subtle mt-1.5 mr-1 rounded-md border px-2 py-1.5">
       {activity.toolData?.toolName && <DetailRow label="Tool" value={activity.toolData.toolName} />}
       {activity.toolData?.mcpServerName && <DetailRow label="MCP server" value={activity.toolData.mcpServerName} />}
       {human?.kind && <DetailRow label="Kind" value={human.kind} />}
@@ -66,7 +66,7 @@ function HitlDetails({
       {optionId && <DetailRow label="Option" value={optionId} />}
       {human?.text && <DetailRow label="Reply" value={human.text} />}
       {hasToolInput && (
-        <pre className="text-text-sub mt-1 max-h-40 overflow-auto font-mono text-[10px] leading-4 whitespace-pre-wrap">
+        <pre className="text-fg-subtle mt-1 max-h-40 overflow-auto font-mono text-[10px] leading-4 whitespace-pre-wrap">
           <JsonWithHiddenValues text={toolInput} />
         </pre>
       )}
@@ -115,13 +115,13 @@ export function HitlTimelineRow({ activity, formatTimestamp }: HitlTimelineRowPr
     <div className="flex flex-col py-0.5 pl-[11px]">
       <div className="flex items-center gap-1 overflow-hidden">
         <HitlStatusIcon isDenied={isDenied} isPositive={isPositive} />
-        <span className="text-text-sub text-label-xs min-w-0 truncate font-medium">
+        <span className="text-fg-subtle text-label-xs min-w-0 truncate font-medium">
           <HiddenTextParts parts={label} />
         </span>
-        <span className="text-text-soft font-code shrink-0 text-[11px] leading-normal">•</span>
+        <span className="text-fg-muted font-code shrink-0 text-[11px] leading-normal">•</span>
         <TimeDisplayHoverCard
           date={activity.createdAt}
-          className="text-text-soft shrink-0 text-[10px] font-medium leading-[14px]"
+          className="text-fg-muted shrink-0 text-[10px] font-medium leading-[14px]"
         >
           {formatTimestamp(activity.createdAt)}
         </TimeDisplayHoverCard>
@@ -131,7 +131,7 @@ export function HitlTimelineRow({ activity, formatTimestamp }: HitlTimelineRowPr
             aria-expanded={expanded}
             aria-controls={detailsId}
             onClick={() => setExpanded((current) => !current)}
-            className="text-text-soft hover:text-text-sub ml-auto flex shrink-0 cursor-pointer items-center gap-0.5 transition-colors"
+            className="text-fg-muted hover:text-fg-subtle ml-auto flex shrink-0 cursor-pointer items-center gap-0.5 transition-colors"
           >
             <RiExpandUpDownLine className="size-3.5" />
             <span className="text-[10px] font-medium leading-[14px]">{expanded ? 'Hide details' : 'Details'}</span>

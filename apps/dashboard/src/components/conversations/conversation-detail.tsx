@@ -16,15 +16,15 @@ export function ConversationDetail({ conversationId, onClose }: ConversationDeta
 
   return (
     <div className="flex h-full flex-col">
-      <div className="z-10 mb-4 flex h-8 shrink-0 items-center justify-between rounded-t-lg bg-bg-weak px-3 shadow-[0_0_0_1px_hsl(var(--neutral-alpha-200))] ">
-        <span className="text-text-strong text-label-sm font-medium">Conversation</span>
+      <div className="z-10 mb-4 flex h-8 shrink-0 items-center justify-between rounded-t-lg bg-subtle px-3 shadow-[0_0_0_1px_hsl(var(--neutral-alpha-200))] ">
+        <span className="text-fg-base text-label-sm font-medium">Conversation</span>
         <div className="flex items-center gap-0.5">
           {onClose && (
             <button
               type="button"
               aria-label="Close conversation"
               onClick={onClose}
-              className="text-text-soft hover:text-text-strong rounded p-0.5"
+              className="text-fg-muted hover:text-fg-base rounded p-0.5"
             >
               <RiCloseFill className="size-4" />
             </button>
@@ -66,7 +66,7 @@ function OverviewSkeleton() {
         <Skeleton className="h-4 w-36" />
         <Skeleton className="h-4 w-32" />
       </div>
-      <div className="border-stroke-soft flex flex-col gap-1 rounded-lg border p-2">
+      <div className="border-base flex flex-col gap-1 rounded-lg border p-2">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="flex items-center justify-between py-1">
             <Skeleton className="h-3.5 w-24" />
@@ -74,7 +74,7 @@ function OverviewSkeleton() {
           </div>
         ))}
       </div>
-      <div className="border-stroke-soft rounded-lg border p-2">
+      <div className="border-base rounded-lg border p-2">
         <div className="flex items-center gap-2">
           <Skeleton className="size-8 rounded-full" />
           <div className="flex flex-1 flex-col gap-1">

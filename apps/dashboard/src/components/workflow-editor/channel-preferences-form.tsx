@@ -210,7 +210,7 @@ export const ChannelPreferencesForm = (props: ConfigureWorkflowFormProps) => {
           </Link>
         </SidebarHeader>
         <SidebarContent size="md">
-          <p className="text-xs text-neutral-400">
+          <p className="text-xs text-fg-muted">
             Set default channel preferences for subscribers and specify which channels they can customize.
           </p>
         </SidebarContent>
@@ -286,8 +286,8 @@ export const ChannelPreferencesForm = (props: ConfigureWorkflowFormProps) => {
                           </Badge>
                           <div className="mt-2 flex flex-col gap-2">
                             <div>
-                              <span className="text-text-soft text-2xs">What it is:</span>
-                              <ul className="text-text-sub text-2xs list-disc pl-4">
+                              <span className="text-fg-muted text-2xs">What it is:</span>
+                              <ul className="text-fg-subtle text-2xs list-disc pl-4">
                                 <li>
                                   Severity is a way to classify the importance of a notification: from high-priority to
                                   low-priority messages.
@@ -295,8 +295,8 @@ export const ChannelPreferencesForm = (props: ConfigureWorkflowFormProps) => {
                               </ul>
                             </div>
                             <div>
-                              <span className="text-text-soft text-2xs">Why it matters:</span>
-                              <ul className="text-text-sub text-2xs list-disc pl-4">
+                              <span className="text-fg-muted text-2xs">Why it matters:</span>
+                              <ul className="text-fg-subtle text-2xs list-disc pl-4">
                                 <li>
                                   {
                                     'Helps your subscribers spot what’s urgent. Affects color coding, ordering, and behavior in <Inbox />.'
@@ -304,7 +304,7 @@ export const ChannelPreferencesForm = (props: ConfigureWorkflowFormProps) => {
                                 </li>
                               </ul>
                             </div>
-                            <span className="text-text-sub text-2xs">
+                            <span className="text-fg-subtle text-2xs">
                               This value is stored in the Workflow Properties and exposed via the Data Object.{' '}
                               <Link
                                 to="https://docs.novu.co/platform/concepts/workflows"
@@ -317,7 +317,7 @@ export const ChannelPreferencesForm = (props: ConfigureWorkflowFormProps) => {
                           </div>
                         </div>
                       }
-                      tooltipContentClassName="bg-background max-w-64 rounded-lg shadow-md"
+                      tooltipContentClassName="bg-base max-w-64 rounded-lg shadow-md"
                     >
                       Notification severity
                     </FormLabel>
@@ -355,7 +355,7 @@ export const ChannelPreferencesForm = (props: ConfigureWorkflowFormProps) => {
               />
             </SidebarContent>
             <div className="flex items-center justify-between gap-1.5 bg-neutral-50 px-3 py-0.5">
-              <span className="text-2xs uppercase text-neutral-400">All channels</span>
+              <span className="text-2xs uppercase text-fg-muted">All channels</span>
               <FormField
                 control={form.control}
                 name="user.all.enabled"

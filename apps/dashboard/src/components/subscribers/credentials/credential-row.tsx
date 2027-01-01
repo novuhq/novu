@@ -56,11 +56,11 @@ function ReadonlyCard({
   const actionPaddingClass = row.hideProviderHeader ? (showVisibilityToggle ? 'pr-16' : 'pr-12') : 'pr-7';
 
   return (
-    <div className="bg-bg-weak flex w-full flex-col gap-1.5 rounded-lg p-1.5">
+    <div className="bg-subtle flex w-full flex-col gap-1.5 rounded-lg p-1.5">
       {!row.hideProviderHeader && (
         <div className="flex min-h-7 items-center gap-1.5 px-0.5">
           <ProviderIcon providerId={row.providerId} providerDisplayName={row.displayName} className="size-5 shrink-0" />
-          <span className="text-label-xs truncate font-medium text-text-strong">{row.displayName}</span>
+          <span className="text-label-xs truncate font-medium text-fg-base">{row.displayName}</span>
           {showVisibilityToggle && (
             <div className="ml-auto flex shrink-0 items-center gap-1">
               <CredentialVisibilityToggle
@@ -112,8 +112,8 @@ function ReadonlyCard({
           </div>
         </div>
       ) : (
-        <div className="group/credential border-stroke-soft bg-bg-white flex items-center gap-1 rounded border border-dashed px-2 py-2">
-          <span className="text-[10px] leading-4 min-w-0 flex-1 text-text-soft">{emptyLabel}</span>
+        <div className="group/credential border-base bg-base flex items-center gap-1 rounded border border-dashed px-2 py-2">
+          <span className="text-[10px] leading-4 min-w-0 flex-1 text-fg-muted">{emptyLabel}</span>
           {!readOnly && (
             <EditButton
               size="2xs"

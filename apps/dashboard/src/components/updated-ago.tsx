@@ -43,8 +43,8 @@ export function UpdatedAgo({ lastUpdated, onRefresh, labelClassName }: UpdatedAg
   return (
     <div className="flex items-center gap-1.5">
       <div className={cn('whitespace-nowrap text-xs font-medium leading-4', labelClassName)}>
-        <span className="text-foreground-400">Updated </span>
-        <span className="text-foreground-600">{timeAgo}</span>
+        <span className="text-fg-muted">Updated </span>
+        <span className="text-fg-subtle">{timeAgo}</span>
       </div>
       <button
         onClick={async () => {

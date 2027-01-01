@@ -18,15 +18,15 @@ export type SetupMode = 'quick' | 'manual';
 
 /** Shared vertical rail gradient — fades at the top and bottom edges of the numbered-steps column. */
 const SETUP_STEPPER_RAIL_GRADIENT =
-  'linear-gradient(to bottom, transparent 0%, #E1E4EA 10%, #E1E4EA 90%, transparent 100%)';
+  'linear-gradient(to bottom, transparent 0%, #e4e4e7 10%, #e4e4e7 90%, transparent 100%)';
 
 function railGradient(solidTop: boolean, solidBottom: boolean) {
   if (!solidTop && !solidBottom) {
     return SETUP_STEPPER_RAIL_GRADIENT;
   }
 
-  const topStops = solidTop ? '#E1E4EA 0%' : 'transparent 0%, #E1E4EA 10%';
-  const bottomStops = solidBottom ? '#E1E4EA 100%' : '#E1E4EA 90%, transparent 100%';
+  const topStops = solidTop ? '#e4e4e7 0%' : 'transparent 0%, #e4e4e7 10%';
+  const bottomStops = solidBottom ? '#e4e4e7 100%' : '#e4e4e7 90%, transparent 100%';
 
   return `linear-gradient(to bottom, ${topStops}, ${bottomStops})`;
 }
@@ -77,7 +77,7 @@ export function ProviderSetupStepperRail({ children, className }: { children: Re
 
 export function SetupModeToggle({ mode, onChange }: { mode: SetupMode; onChange: (m: SetupMode) => void }) {
   return (
-    <div className="inline-flex w-fit items-start gap-px rounded-[5px] bg-bg-weak p-px">
+    <div className="inline-flex w-fit items-start gap-px rounded-[5px] bg-subtle p-px">
       <button
         type="button"
         aria-pressed={mode === 'quick'}
@@ -85,8 +85,8 @@ export function SetupModeToggle({ mode, onChange }: { mode: SetupMode; onChange:
         className={cn(
           'flex items-center gap-1.5 rounded-[4px] py-1 pl-1.5 pr-2 text-label-xs font-medium transition-colors',
           mode === 'quick'
-            ? 'bg-bg-white text-text-strong shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
-            : 'text-text-sub hover:text-text-strong'
+            ? 'bg-base text-fg-base shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
+            : 'text-fg-subtle hover:text-fg-base'
         )}
       >
         <RiFlashlightLine className="size-3.5" />
@@ -99,8 +99,8 @@ export function SetupModeToggle({ mode, onChange }: { mode: SetupMode; onChange:
         className={cn(
           'flex items-center gap-1.5 rounded-[4px] py-1 pl-1.5 pr-2 text-label-xs font-medium transition-colors',
           mode === 'manual'
-            ? 'bg-bg-white text-text-strong shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
-            : 'text-text-sub hover:text-text-strong'
+            ? 'bg-base text-fg-base shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]'
+            : 'text-fg-subtle hover:text-fg-base'
         )}
       >
         <RiListCheck2 className="size-3.5" />
@@ -112,7 +112,7 @@ export function SetupModeToggle({ mode, onChange }: { mode: SetupMode; onChange:
 
 export function CompletedStepIndicator() {
   return (
-    <div className="bg-bg-weak flex size-5 shrink-0 items-center justify-center rounded-full shadow-[0px_0px_0px_2px_#FFF,0px_0px_0px_3px_#E1E4EA]">
+    <div className="bg-subtle flex size-5 shrink-0 items-center justify-center rounded-full shadow-[0px_0px_0px_2px_#FFF,0px_0px_0px_3px_#e4e4e7]">
       <div className="flex size-full items-center justify-center rounded-full border border-[#5ec269] bg-[#77db89] shadow-[inset_0px_-3px_0px_0px_#64ce6e]">
         <svg width="8" height="10" viewBox="0 0 8 10" fill="none">
           <path d="M1.5 5.3125L3.5 7.8125L6.5 2.1875" stroke="white" strokeLinecap="round" strokeLinejoin="round" />
@@ -139,14 +139,14 @@ function StepIndicator({
 
   if (indicator === 'dot') {
     return (
-      <div className="bg-bg-weak flex size-5 shrink-0 items-center justify-center rounded-full shadow-[0px_0px_0px_1px_#FFF,0px_0px_0px_2px_#E1E4EA]">
-        <div className="bg-text-soft size-[2px] rounded-full" />
+      <div className="bg-subtle flex size-5 shrink-0 items-center justify-center rounded-full shadow-[0px_0px_0px_1px_#FFF,0px_0px_0px_2px_#e4e4e7]">
+        <div className="bg-fg-muted size-[2px] rounded-full" />
       </div>
     );
   }
 
   return (
-    <div className="bg-bg-weak text-text-strong flex size-5 shrink-0 items-center justify-center rounded-full text-[12px] font-medium leading-[10px] shadow-[0px_0px_0px_2px_#FFF,0px_0px_0px_3px_#E1E4EA]">
+    <div className="bg-subtle text-fg-base flex size-5 shrink-0 items-center justify-center rounded-full text-[12px] font-medium leading-[10px] shadow-[0px_0px_0px_2px_#FFF,0px_0px_0px_3px_#e4e4e7]">
       {index}
     </div>
   );
@@ -229,7 +229,7 @@ export function SetupStep({
             {sectionLabel && (
               <p
                 className={cn(
-                  'text-text-soft text-code-xs leading-4 tracking-[-0.24px]',
+                  'text-fg-muted text-code-xs leading-4 tracking-[-0.24px]',
                   isMedium ? 'font-code font-medium' : 'font-normal'
                 )}
               >
@@ -237,11 +237,11 @@ export function SetupStep({
               </p>
             )}
             {headerSlot}
-            <p className={cn('font-medium text-text-strong', isMedium ? 'text-label-md' : 'text-label-sm leading-5')}>
+            <p className={cn('font-medium text-fg-base', isMedium ? 'text-label-md' : 'text-label-sm leading-5')}>
               {title}
             </p>
             <div
-              className={cn('text-label-xs leading-4 text-text-soft', isMedium ? '-mt-1 font-medium' : 'font-normal')}
+              className={cn('text-label-xs leading-4 text-fg-muted', isMedium ? '-mt-1 font-medium' : 'font-normal')}
             >
               {description}
             </div>
@@ -282,7 +282,7 @@ export function SetupButton({
         rel={isDisabled ? undefined : 'noopener noreferrer'}
         className={buttonVariants({ variant: 'secondary', mode: 'outline', size: 'xs' }).root({
           class: cn(
-            'relative flex items-center justify-center text-text-sub gap-1.5 px-2 py-1.5',
+            'relative flex items-center justify-center text-fg-subtle gap-1.5 px-2 py-1.5',
             'inline-flex w-fit max-w-full',
             isDisabled && 'pointer-events-none cursor-default opacity-50',
             className
@@ -303,7 +303,7 @@ export function SetupButton({
       variant="secondary"
       mode="outline"
       size="xs"
-      className={cn('text-text-sub gap-1.5 px-2 py-1.5', className)}
+      className={cn('text-fg-subtle gap-1.5 px-2 py-1.5', className)}
       type="button"
       onClick={onClick}
       disabled={disabled}
@@ -318,16 +318,16 @@ export function SetupButton({
 export function ReadOnlyValueRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex w-full max-w-[320px] flex-col gap-1.5">
-      <p className="text-text-sub text-label-xs font-medium leading-5">{label}</p>
-      <div className="border-stroke-soft bg-bg-white flex h-7 items-center overflow-hidden rounded-md border shadow-xs">
+      <p className="text-fg-subtle text-label-xs font-medium leading-5">{label}</p>
+      <div className="border-base bg-base flex h-7 items-center overflow-hidden rounded-md border shadow-xs">
         <input
           type="text"
           readOnly
           value={value}
           aria-label={label}
-          className="text-text-soft min-w-0 flex-1 truncate bg-transparent px-2 font-mono text-[12px] leading-4 outline-none"
+          className="text-fg-muted min-w-0 flex-1 truncate bg-transparent px-2 font-mono text-[12px] leading-4 outline-none"
         />
-        <CopyButton valueToCopy={value} size="xs" className="border-stroke-soft shrink-0 border-l" />
+        <CopyButton valueToCopy={value} size="xs" className="border-base shrink-0 border-l" />
       </div>
     </div>
   );
@@ -359,7 +359,7 @@ export function ListeningStatusView({
           connected ? (
             <div className="flex items-center gap-1">
               <CheckCircle2 className="text-success-base size-3.5 shrink-0" />
-              <span className="text-text-strong text-label-sm font-medium">{connectedTitle}</span>
+              <span className="text-fg-base text-label-sm font-medium">{connectedTitle}</span>
             </div>
           ) : (
             <div className="flex items-center gap-1">
@@ -370,7 +370,7 @@ export function ListeningStatusView({
             </div>
           )
         ) : null}
-        <p className="text-text-soft text-label-xs font-medium leading-4">
+        <p className="text-fg-muted text-label-xs font-medium leading-4">
           {connected ? connectedMessage : listeningMessage}
         </p>
       </div>

@@ -24,8 +24,8 @@ const METHOD_COLORS: Record<HttpMethodEnum, string> = {
   [HttpMethodEnum.PUT]: 'text-[#3B82F6]',
   [HttpMethodEnum.PATCH]: 'text-[#A855F7]',
   [HttpMethodEnum.DELETE]: 'text-[#EF4444]',
-  [HttpMethodEnum.HEAD]: 'text-text-sub',
-  [HttpMethodEnum.OPTIONS]: 'text-text-sub',
+  [HttpMethodEnum.HEAD]: 'text-fg-subtle',
+  [HttpMethodEnum.OPTIONS]: 'text-fg-subtle',
 };
 
 export function RequestEndpoint() {
@@ -48,7 +48,7 @@ export function RequestEndpoint() {
   }, [getValues, editorValue, triggerTest]);
 
   return (
-    <div className="bg-bg-weak flex flex-col gap-1 rounded-lg border border-neutral-100 p-1">
+    <div className="bg-subtle flex flex-col gap-1 rounded-lg border border-neutral-100 p-1">
       <SectionHeader
         label="Request endpoint"
         tooltip="The URL to send the HTTP request to"
@@ -58,7 +58,7 @@ export function RequestEndpoint() {
             variant="secondary"
             mode="ghost"
             size="2xs"
-            className="gap-1 px-1 text-xs font-medium text-text-strong"
+            className="gap-1 px-1 text-xs font-medium text-fg-base"
             onClick={handleTestEndpoint}
             disabled={isTestPending || isReadOnly || !canTest}
           >
@@ -74,7 +74,7 @@ export function RequestEndpoint() {
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-1">
-          <RiCornerDownRightLine className="size-4 shrink-0 text-text-sub" />
+          <RiCornerDownRightLine className="size-4 shrink-0 text-fg-subtle" />
           <div className="shrink-0">
             <FormField
               control={control}
@@ -92,10 +92,10 @@ export function RequestEndpoint() {
                     >
                       <SelectTrigger
                         size="2xs"
-                        className="w-auto min-w-[72px] gap-1 border-stroke-soft bg-bg-white font-mono text-xs font-medium shadow-xs"
+                        className="w-auto min-w-[72px] gap-1 border-base bg-base font-mono text-xs font-medium shadow-xs"
                       >
                         <SelectValue>
-                          <span className={METHOD_COLORS[field.value as HttpMethodEnum] ?? 'text-text-strong'}>
+                          <span className={METHOD_COLORS[field.value as HttpMethodEnum] ?? 'text-fg-base'}>
                             {field.value}
                           </span>
                         </SelectValue>
@@ -120,7 +120,7 @@ export function RequestEndpoint() {
             render={({ field }) => (
               <FormItem className="m-0 min-w-0 flex-1">
                 <FormControl>
-                  <InputRoot className="h-7 flex-1 items-center border-stroke-soft shadow-xs">
+                  <InputRoot className="h-7 flex-1 items-center border-base shadow-xs">
                     <ControlInput
                       size="2xs"
                       multiline={false}

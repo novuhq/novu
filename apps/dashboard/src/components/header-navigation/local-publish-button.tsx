@@ -34,13 +34,13 @@ export const LocalPublishButton = () => {
         <DialogContent className="max-w-md gap-4 p-3">
           <div className="flex items-start justify-start">
             <div className="bg-neutral-alpha-50 flex h-8 w-8 items-center justify-center rounded-[10px]">
-              <RiTerminalBoxLine className="text-text-sub h-5 w-5" />
+              <RiTerminalBoxLine className="text-fg-subtle h-5 w-5" />
             </div>
           </div>
 
           <div>
-            <DialogTitle className="text-label-sm text-text-strong">Publishing from the Local environment</DialogTitle>
-            <DialogDescription className="text-text-soft text-paragraph-xs mt-1">
+            <DialogTitle className="text-label-sm text-fg-base">Publishing from the Local environment</DialogTitle>
+            <DialogDescription className="text-fg-muted text-paragraph-xs mt-1">
               Workflows here stream live from your machine and can't be published from the dashboard. To push them to
               Development or Production, deploy your bridge application and run the sync command from your CLI or CI
               against the deployed server.

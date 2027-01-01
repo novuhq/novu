@@ -328,7 +328,7 @@ export function ProviderDropdown({
     <button
       type="button"
       disabled={isBusy}
-      className="border-stroke-soft bg-bg-white flex h-7 w-full max-w-[320px] items-center justify-between overflow-hidden rounded-md border px-1.5 py-1 shadow-xs disabled:opacity-60"
+      className="border-base bg-base flex h-7 w-full max-w-[320px] items-center justify-between overflow-hidden rounded-md border px-1.5 py-1 shadow-xs disabled:opacity-60"
     >
       {selected ? (
         <div className="flex items-center gap-1">
@@ -338,39 +338,39 @@ export function ProviderDropdown({
             iconFileName={getProviderSquareIconFileName(selected.providerId)}
             className="size-4 shrink-0"
           />
-          <span className="text-text-strong text-label-xs font-medium leading-4">{selected.displayName}</span>
+          <span className="text-fg-base text-label-xs font-medium leading-4">{selected.displayName}</span>
         </div>
       ) : (
-        <span className="text-text-soft text-label-xs font-medium leading-4">Select channel...</span>
+        <span className="text-fg-muted text-label-xs font-medium leading-4">Select channel...</span>
       )}
       {isBusy ? (
-        <RiLoader4Line className="text-text-soft size-3 shrink-0 animate-spin" aria-hidden />
+        <RiLoader4Line className="text-fg-muted size-3 shrink-0 animate-spin" aria-hidden />
       ) : (
-        <RiExpandUpDownLine className="text-text-soft size-3" />
+        <RiExpandUpDownLine className="text-fg-muted size-3" />
       )}
     </button>
   );
 
   const groupHeadingClassName =
-    '**:[[cmdk-group-heading]]:text-text-soft **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
+    '**:[[cmdk-group-heading]]:text-fg-muted **:[[cmdk-group-heading]]:text-label-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:leading-4 **:[[cmdk-group-heading]]:px-1 **:[[cmdk-group-heading]]:py-1';
 
   /** Collapsed view — one row per provider type. */
   const collapsedList = (
     <Command>
-      <div className="bg-bg-weak border-stroke-weak flex items-center gap-2 border-b py-1.5 pl-3 pr-3">
+      <div className="bg-subtle border-neutral-100 flex items-center gap-2 border-b py-1.5 pl-3 pr-3">
         <CommandInput
           placeholder="Search channel"
           size="xs"
           disabled={isBusy}
           inputRootClassName="min-w-0 flex-1 rounded-none border-none bg-transparent shadow-none divide-none before:ring-0 has-[input:focus]:shadow-none has-[input:focus]:ring-0 focus-within:shadow-none focus-within:ring-0"
           inputWrapperClassName="h-4 min-h-4 bg-transparent px-0 py-0 hover:[&:not(&:has(input:focus))]:bg-transparent has-[input:disabled]:bg-transparent"
-          className="text-text-sub text-label-xs leading-4 placeholder:text-text-sub h-4 min-h-4 py-0"
+          className="text-fg-subtle text-label-xs leading-4 placeholder:text-fg-subtle h-4 min-h-4 py-0"
         />
-        <RiSearchLine className="text-text-soft size-3 shrink-0" />
+        <RiSearchLine className="text-fg-muted size-3 shrink-0" />
       </div>
 
       <CommandList className="max-h-[260px] p-1">
-        <CommandEmpty className="text-text-soft text-label-xs py-4">No channels found.</CommandEmpty>
+        <CommandEmpty className="text-fg-muted text-label-xs py-4">No channels found.</CommandEmpty>
 
         {supported.length > 0 && (
           <CommandGroup heading="Channels" className={groupHeadingClassName}>
@@ -390,7 +390,7 @@ export function ProviderDropdown({
                     iconFileName={getProviderSquareIconFileName(providerType.providerId)}
                     className="size-5 shrink-0"
                   />
-                  <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                  <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
                     {providerType.displayName}
                   </span>
 
@@ -412,7 +412,7 @@ export function ProviderDropdown({
                   )}
 
                   {!isLocked && hasInstances && !isNovuAgent && (
-                    <span className="text-text-soft flex items-center gap-0.5 text-[10px] leading-[15px] shrink-0">
+                    <span className="text-fg-muted flex items-center gap-0.5 text-[10px] leading-[15px] shrink-0">
                       {providerType.integrations.length === 1
                         ? '1 connected'
                         : `${providerType.integrations.length} connected`}
@@ -463,7 +463,7 @@ export function ProviderDropdown({
                   onSelect={handleTypeRowSelect}
                   className={cn(
                     'flex min-h-9 min-w-0 items-center gap-2 rounded-md px-2 py-2',
-                    isAnyInstanceSelected && 'bg-bg-muted',
+                    isAnyInstanceSelected && 'bg-neutral-100',
                     isLocked && '!pointer-events-auto opacity-60'
                   )}
                 >
@@ -545,9 +545,9 @@ export function ProviderDropdown({
                     iconFileName={getProviderSquareIconFileName(item.providerId)}
                     className="size-5 shrink-0"
                   />
-                  <span className="text-text-sub text-label-xs flex-1 font-medium leading-4">{item.displayName}</span>
+                  <span className="text-fg-subtle text-label-xs flex-1 font-medium leading-4">{item.displayName}</span>
                 </div>
-                <span className="font-code text-text-soft shrink-0 text-[10px] leading-[15px]">soon</span>
+                <span className="font-code text-fg-muted shrink-0 text-[10px] leading-[15px]">soon</span>
               </CommandItem>
             ))}
           </CommandGroup>
@@ -560,20 +560,20 @@ export function ProviderDropdown({
   const expandedList = expandedProvider && (
     <Command>
       {/* Back header */}
-      <div className="bg-bg-weak border-stroke-weak flex w-full items-center border-b">
+      <div className="bg-subtle border-neutral-100 flex w-full items-center border-b">
         <button
           type="button"
           onClick={() => setExpandedProviderId(null)}
-          className="hover:bg-bg-soft flex flex-1 items-center gap-1.5 px-2 py-1.5 transition-colors"
+          className="hover:bg-neutral-200 flex flex-1 items-center gap-1.5 px-2 py-1.5 transition-colors"
         >
-          <RiArrowLeftSLine className="text-text-soft size-3.5 shrink-0" />
+          <RiArrowLeftSLine className="text-fg-muted size-3.5 shrink-0" />
           <ProviderIcon
             providerId={expandedProvider.providerId}
             providerDisplayName={expandedProvider.displayName}
             iconFileName={getProviderSquareIconFileName(expandedProvider.providerId)}
             className="size-4 shrink-0"
           />
-          <span className="text-text-sub text-label-xs font-medium leading-4">{expandedProvider.displayName}</span>
+          <span className="text-fg-subtle text-label-xs font-medium leading-4">{expandedProvider.displayName}</span>
         </button>
         <button
           type="button"
@@ -590,18 +590,18 @@ export function ProviderDropdown({
               expandedProvider.integrations.length
             );
           }}
-          className="hover:bg-bg-soft flex items-center justify-center px-2 py-1.5 transition-colors disabled:opacity-60"
+          className="hover:bg-neutral-200 flex items-center justify-center px-2 py-1.5 transition-colors disabled:opacity-60"
         >
           {pendingItemKey === `${expandedProvider.providerId}-new-${expandedProvider.integrations.length}` ? (
-            <RiLoader4Line className="text-text-soft size-3.5 shrink-0 animate-spin" aria-hidden />
+            <RiLoader4Line className="text-fg-muted size-3.5 shrink-0 animate-spin" aria-hidden />
           ) : (
-            <RiAddLine className="text-text-soft size-3.5 shrink-0" aria-hidden />
+            <RiAddLine className="text-fg-muted size-3.5 shrink-0" aria-hidden />
           )}
         </button>
       </div>
 
       <CommandList className="max-h-[260px] p-1">
-        <CommandEmpty className="text-text-soft text-label-xs py-4">No integrations found.</CommandEmpty>
+        <CommandEmpty className="text-fg-muted text-label-xs py-4">No integrations found.</CommandEmpty>
 
         <CommandGroup heading="Existing" className={groupHeadingClassName}>
           {expandedProvider.integrations.map((integration, index) => {
@@ -627,18 +627,18 @@ export function ProviderDropdown({
                 onSelect={() => void handleSelect(item, index)}
                 className={cn(
                   'flex min-h-9 min-w-0 items-center gap-2 rounded-md px-2 py-2',
-                  integration._id === selectedIntegrationId && 'bg-bg-muted'
+                  integration._id === selectedIntegrationId && 'bg-neutral-100'
                 )}
               >
                 <div className="flex w-full min-w-0 items-center gap-1">
-                  <span className="text-text-sub text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
+                  <span className="text-fg-subtle text-label-xs min-w-0 flex-1 truncate font-medium leading-4">
                     {integrationDisplayName}
                   </span>
                   {isRowPending ? (
-                    <RiLoader4Line className="text-text-soft size-3 shrink-0 animate-spin" aria-hidden />
+                    <RiLoader4Line className="text-fg-muted size-3 shrink-0 animate-spin" aria-hidden />
                   ) : (
                     <span
-                      className="font-code text-text-soft max-w-[min(7.5rem,45%)] min-w-0 shrink truncate text-[10px] leading-[15px] tracking-[-0.2px]"
+                      className="font-code text-fg-muted max-w-[min(7.5rem,45%)] min-w-0 shrink truncate text-[10px] leading-[15px] tracking-[-0.2px]"
                       title={integration.identifier}
                     >
                       {integration.identifier}
@@ -651,7 +651,7 @@ export function ProviderDropdown({
         </CommandGroup>
 
         {/* Separator + Create another footer */}
-        <div className="bg-stroke-weak mx-1 my-1 h-px" role="presentation" />
+        <div className="bg-neutral-100 mx-1 my-1 h-px" role="presentation" />
 
         <CommandItem
           value={`create new ${expandedProvider.displayName}`}
@@ -670,11 +670,11 @@ export function ProviderDropdown({
           className="flex min-h-9 items-center gap-1.5 rounded-md px-2 py-2"
         >
           {pendingItemKey === `${expandedProvider.providerId}-new-${expandedProvider.integrations.length}` ? (
-            <RiLoader4Line className="text-text-soft size-3 shrink-0 animate-spin" aria-hidden />
+            <RiLoader4Line className="text-fg-muted size-3 shrink-0 animate-spin" aria-hidden />
           ) : (
-            <RiAddLine className="text-text-soft size-3 shrink-0" aria-hidden />
+            <RiAddLine className="text-fg-muted size-3 shrink-0" aria-hidden />
           )}
-          <span className="text-text-sub text-label-xs font-medium leading-4">
+          <span className="text-fg-subtle text-label-xs font-medium leading-4">
             Create another {expandedProvider.displayName} integration
           </span>
         </CommandItem>
@@ -703,10 +703,10 @@ export function ProviderDropdown({
   return (
     <div className="flex w-full flex-col gap-1 min-w-[300px]">
       <div className="flex items-center gap-px">
-        <span className="text-text-sub text-label-xs font-medium leading-4">
+        <span className="text-fg-subtle text-label-xs font-medium leading-4">
           What channel would you like to start with
         </span>
-        <span className="text-text-soft ml-0.5 text-[10px]">&#9432;</span>
+        <span className="text-fg-muted ml-0.5 text-[10px]">&#9432;</span>
       </div>
 
       <div className="w-full">

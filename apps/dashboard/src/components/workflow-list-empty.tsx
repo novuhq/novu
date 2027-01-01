@@ -56,8 +56,8 @@ const WorkflowListEmptyProd = ({ switchToDev }: { switchToDev: () => void }) => 
   <div className="flex h-full w-full flex-col items-center justify-center gap-6">
     <VersionControlProd />
     <div className="flex flex-col items-center gap-2 text-center">
-      <span className="text-foreground-900 block font-medium">No workflows in production</span>
-      <p className="text-foreground-400 max-w-[60ch] text-sm">
+      <span className="text-neutral-900 block font-medium">No workflows in production</span>
+      <p className="text-fg-muted max-w-[60ch] text-sm">
         To publish workflows to production, switch to Development and click 'Publish changes', or use the Novu CLI for
         code-first workflows.
       </p>
@@ -138,29 +138,29 @@ const ColoredTag = ({ label, icon: Icon, className, rotate }: EmptyStateTag) => 
 const NeutralTag = ({ label, icon: Icon, rotate }: EmptyStateTag) => (
   <span
     className={cn(
-      'inline-flex items-center gap-1 rounded border border-stroke-soft bg-bg-weak px-1 py-0.5 text-label-xs leading-4 text-text-strong',
+      'inline-flex items-center gap-1 rounded border border-base bg-subtle px-1 py-0.5 text-label-xs leading-4 text-fg-base',
       rotate
     )}
   >
-    <Icon className="size-3.5 shrink-0 text-text-sub" />
+    <Icon className="size-3.5 shrink-0 text-fg-subtle" />
     {label}
   </span>
 );
 
 const EmptyListRow = ({ children }: { children: ReactNode }) => (
   <div className="flex min-h-6 items-center gap-1.5">
-    <CheckIcon className="size-3 shrink-0 text-text-soft" />
-    <div className="flex flex-wrap items-center gap-1 text-label-xs text-text-sub">{children}</div>
+    <CheckIcon className="size-3 shrink-0 text-fg-muted" />
+    <div className="flex flex-wrap items-center gap-1 text-label-xs text-fg-subtle">{children}</div>
   </div>
 );
 
 const WorkflowsIllustration = (props: SVGProps<SVGSVGElement>) => {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 136 125" {...props}>
-      <rect width="135" height="45" x=".5" y="79.5" stroke="#cacfd8" strokeDasharray="5 3" rx="7.5" />
+      <rect width="135" height="45" x=".5" y="79.5" stroke="#d4d4d8" strokeDasharray="5 3" rx="7.5" />
       <rect width="127" height="37" x="4.5" y="83.5" fill="#fff" rx="5.5" />
-      <rect width="127" height="37" x="4.5" y="83.5" stroke="#f2f5f8" rx="5.5" />
-      <path fill="#99a0ae" d="M67.625 101.625v-2.25h.75v2.25h2.25v.75h-2.25v2.25h-.75v-2.25h-2.25v-.75z" />
+      <rect width="127" height="37" x="4.5" y="83.5" stroke="#f4f4f5" rx="5.5" />
+      <path fill="#a1a1aa" d="M67.625 101.625v-2.25h.75v2.25h2.25v.75h-2.25v2.25h-.75v-2.25h-2.25v-.75z" />
       <rect width="135" height="45" x=".5" y=".5" stroke="#dd2450" rx="7.5" />
       <rect width="128" height="38" x="4" y="4" fill="#fff" rx="6" />
       <rect width="127" height="37" x="4.5" y="4.5" stroke="#fb3748" strokeOpacity=".24" rx="5.5" />
@@ -168,7 +168,7 @@ const WorkflowsIllustration = (props: SVGProps<SVGSVGElement>) => {
         fill="#d82651"
         d="M63.2 24.802v-3.9a2.7 2.7 0 0 1 5.4 0v4.2a1.5 1.5 0 1 0 3 0V21.1a1.8 1.8 0 1 1 1.2 0v4.002a2.7 2.7 0 0 1-5.4 0v-4.2a1.5 1.5 0 1 0-3 0v3.9h1.8l-2.4 3-2.4-3z"
       />
-      <path stroke="#cacfd8" strokeDasharray="5 3" strokeLinejoin="bevel" strokeWidth="1.33" d="M68 49.164v26.67" />
+      <path stroke="#d4d4d8" strokeDasharray="5 3" strokeLinejoin="bevel" strokeWidth="1.33" d="M68 49.164v26.67" />
     </svg>
   );
 };
@@ -184,10 +184,8 @@ const WorkflowListEmptyDev = () => {
 
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <p className="text-text-strong text-label-md font-medium">
-              Send transactional notifications with Workflows
-            </p>
-            <p className="text-text-soft max-w-[500px] text-label-sm font-medium">
+            <p className="text-fg-base text-label-md font-medium">Send transactional notifications with Workflows</p>
+            <p className="text-fg-muted max-w-[500px] text-label-sm font-medium">
               Trigger product events, orchestrate delivery across channels, and optionally connect notifications to your
               agents for follow-up conversations.
             </p>
@@ -213,7 +211,7 @@ const WorkflowListEmptyDev = () => {
             </EmptyListRow>
             <EmptyListRow>
               <span>Embed</span>
-              <span className="border-stroke-soft bg-bg-weak text-text-strong inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-label-xs leading-4">
+              <span className="border-base bg-subtle text-fg-base inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-label-xs leading-4">
                 <LogoCircle className="size-4 shrink-0" />
                 {'<Inbox />'}
               </span>

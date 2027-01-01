@@ -250,7 +250,7 @@ export function CustomSmtpSetup({ credentials, control, setValue, isReadOnly }: 
               {renderField(CredentialsKeyEnum.Port)}
             </div>
             <div className="mb-2 flex flex-col gap-1">
-              <span id={encryptionLabelId} className="text-label-xs text-text-sub">
+              <span id={encryptionLabelId} className="text-label-xs text-fg-subtle">
                 Encryption
               </span>
               <SetupSegmentedControl
@@ -262,7 +262,7 @@ export function CustomSmtpSetup({ credentials, control, setValue, isReadOnly }: 
                 disabled={isReadOnly}
               />
               <p
-                className={cn('text-paragraph-xs', portMismatch ? 'text-warning-base' : 'text-text-soft')}
+                className={cn('text-paragraph-xs', portMismatch ? 'text-warning-base' : 'text-fg-muted')}
                 aria-live="polite"
               >
                 {portMismatch ?? ENCRYPTION_DESCRIPTIONS[encryption]}
@@ -272,8 +272,8 @@ export function CustomSmtpSetup({ credentials, control, setValue, isReadOnly }: 
             <div onBlur={handleUsernameBlur}>{renderField(CredentialsKeyEnum.User)}</div>
             {renderField(CredentialsKeyEnum.Password)}
             {hostHint && (
-              <p className="text-paragraph-xs text-text-sub flex items-start gap-1">
-                <RiInformationFill className="text-text-soft size-4 shrink-0" />
+              <p className="text-paragraph-xs text-fg-subtle flex items-start gap-1">
+                <RiInformationFill className="text-fg-muted size-4 shrink-0" />
                 <span>
                   {hostHint.text}
                   {hostHint.link && (
@@ -300,8 +300,8 @@ export function CustomSmtpSetup({ credentials, control, setValue, isReadOnly }: 
                   </SetupButton>
                 )}
             {foundFields.length > 0 && (
-              <p className="text-paragraph-xs text-text-sub flex items-center gap-1" aria-live="polite">
-                <RiInformationFill className="text-text-soft size-4 shrink-0" />
+              <p className="text-paragraph-xs text-fg-subtle flex items-center gap-1" aria-live="polite">
+                <RiInformationFill className="text-fg-muted size-4 shrink-0" />
                 Found {formatList(foundFields)}
               </p>
             )}

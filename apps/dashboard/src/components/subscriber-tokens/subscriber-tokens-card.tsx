@@ -69,9 +69,9 @@ function RequiredSubscriberTokensCard({ environment }: { environment: IEnvironme
         </span>
       </CardHeader>
       <CardContent className="flex items-center justify-between gap-3 rounded-b-xl border-t bg-white p-4">
-        <span className="text-foreground-500 text-xs">
+        <span className="text-neutral-500 text-xs">
           {`${environment.name} accepts only Inbox sessions signed by your backend. `}
-          <ExternalLink href={SUBSCRIBER_TOKENS_DOCS_URL} className="text-foreground-500">
+          <ExternalLink href={SUBSCRIBER_TOKENS_DOCS_URL} className="text-neutral-500">
             Learn more
           </ExternalLink>
         </span>
@@ -124,11 +124,11 @@ function SubscriberTokensSettingCard({ environment }: { environment: IEnvironmen
       <Card className="w-full overflow-hidden shadow-none">
         <CardHeader>
           Signed subscriber tokens
-          <p className="text-foreground-500 mt-1 text-xs font-normal">
+          <p className="text-neutral-500 mt-1 text-xs font-normal">
             {'Only let subscribers in with a subscriber token your backend signs. '}
             <ExternalLink
               href="https://docs.novu.co/platform/inbox/prepare-for-production"
-              className="text-foreground-500"
+              className="text-neutral-500"
             >
               Learn more
             </ExternalLink>
@@ -137,11 +137,11 @@ function SubscriberTokensSettingCard({ environment }: { environment: IEnvironmen
         <CardContent className="rounded-b-xl border-t bg-white p-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
-              <label htmlFor={SWITCH_ID} className="text-foreground-600 flex items-center gap-2 text-xs font-medium">
+              <label htmlFor={SWITCH_ID} className="text-fg-subtle flex items-center gap-2 text-xs font-medium">
                 Require signed subscriber tokens
                 {status && <ReadinessBadge status={status} />}
               </label>
-              <span className="text-foreground-500 text-xs">
+              <span className="text-neutral-500 text-xs">
                 {isProduction ? (
                   <ProductionLine
                     environmentName={environment.name}
@@ -189,7 +189,7 @@ function SubscriberTokensSettingCard({ environment }: { environment: IEnvironmen
                 before Production.
               </span>
             )}
-            <span className="text-foreground-400 text-xs">You can turn this off at any time.</span>
+            <span className="text-fg-muted text-xs">You can turn this off at any time.</span>
           </span>
         }
         confirmButtonText="Turn on"
@@ -250,7 +250,7 @@ function ProductionLine({
             type="button"
             onClick={onToggle}
             aria-expanded={isExpanded}
-            className="text-foreground-600 inline-flex items-center underline underline-offset-2"
+            className="text-fg-subtle inline-flex items-center underline underline-offset-2"
           >
             {viewClientsLabel(readiness)}
             <RiArrowRightSLine className={cn('size-3.5 transition-transform', isExpanded && 'rotate-90')} />
@@ -282,7 +282,7 @@ function TurnOnSummary({ readiness, isLoading }: { readiness: Readiness | undefi
           {readiness.clientsWithoutToken.slice(0, DIALOG_CLIENT_LIMIT).map((row) => (
             <span key={row.client} className="text-xs">
               <code className="bg-neutral-alpha-50 rounded px-1 font-mono text-[11px]">{row.client}</code>
-              <span className="text-foreground-400">
+              <span className="text-fg-muted">
                 {' · '}
                 {row.withoutToken.toLocaleString()} {row.withoutToken === 1 ? 'login' : 'logins'}, last seen{' '}
                 {formatLastSeen(row.lastSeenWithoutTokenDaysAgo ?? 0)}
@@ -290,7 +290,7 @@ function TurnOnSummary({ readiness, isLoading }: { readiness: Readiness | undefi
             </span>
           ))}
           {readiness.clientsWithoutToken.length > DIALOG_CLIENT_LIMIT && (
-            <span className="text-foreground-400 text-xs">
+            <span className="text-fg-muted text-xs">
               and {readiness.clientsWithoutToken.length - DIALOG_CLIENT_LIMIT} more (see the table on the card)
             </span>
           )}

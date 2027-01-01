@@ -130,8 +130,8 @@ function WorkflowAgentAssignmentSummary({ agentIdentifier }: WorkflowAgentAssign
 
   return (
     <div className="flex min-w-0 items-center gap-1">
-      <RiRobot2Line className="text-text-soft size-4 shrink-0" />
-      <span className="text-text-soft truncate text-label-xs font-medium">
+      <RiRobot2Line className="text-fg-muted size-4 shrink-0" />
+      <span className="text-fg-muted truncate text-label-xs font-medium">
         {agentQuery.data?.name ?? agentIdentifier}
       </span>
       {hasUnconfiguredChannel ? (
@@ -393,7 +393,7 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup className="*:cursor-pointer">
                       <DropdownMenuItem
-                        className="text-destructive"
+                        className="text-fg-error"
                         disabled={workflow.origin === ResourceOriginEnum.EXTERNAL}
                         onClick={() => {
                           setIsDeleteModalOpen(true);
@@ -421,8 +421,8 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                   <FormItem>
                     <div className="group flex h-6 items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        <CircleDot className="text-text-soft h-3.5 w-3.5 shrink-0" />
-                        <span className="text-text-soft font-code text-xs font-medium">STATUS</span>
+                        <CircleDot className="text-fg-muted h-3.5 w-3.5 shrink-0" />
+                        <span className="text-fg-muted font-code text-xs font-medium">STATUS</span>
                       </div>
                       <div className="flex items-center gap-2">
                         {field.value ? (
@@ -465,8 +465,8 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                   <FormItem>
                     <div className="group flex h-6 items-center justify-between gap-6">
                       <div className="flex items-center gap-1.5">
-                        <RouteFill className="text-text-soft h-3.5 w-3.5 shrink-0" />
-                        <span className="text-text-soft font-code text-xs font-medium">NAME</span>
+                        <RouteFill className="text-fg-muted h-3.5 w-3.5 shrink-0" />
+                        <span className="text-fg-muted font-code text-xs font-medium">NAME</span>
                       </div>
                       <div className="relative flex h-8 min-w-0 flex-1 items-center justify-end">
                         <AnimatePresence mode="wait">
@@ -539,8 +539,8 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                               whileHover={!isReadOnly ? { x: 2 } : {}}
                               whileTap={!isReadOnly ? { scale: 0.98 } : {}}
                               className={cn(
-                                'text-foreground-600 flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xs transition-colors',
-                                !isReadOnly && 'hover:text-foreground-800 cursor-pointer',
+                                'text-fg-subtle flex h-8 min-w-0 w-full items-center justify-end text-right text-label-xs transition-colors',
+                                !isReadOnly && 'hover:text-neutral-800 cursor-pointer',
                                 isReadOnly && 'cursor-default'
                               )}
                             >
@@ -566,8 +566,8 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                   <FormItem>
                     <div className="group flex h-6 items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        <Hash className="text-text-soft h-3.5 w-3.5 shrink-0" />
-                        <span className="text-text-soft font-code text-xs font-medium">ID</span>
+                        <Hash className="text-fg-muted h-3.5 w-3.5 shrink-0" />
+                        <span className="text-fg-muted font-code text-xs font-medium">ID</span>
                       </div>
                       <div className="relative flex items-center gap-2">
                         <div className="opacity-0 transition-opacity duration-200 group-hover:opacity-100">
@@ -576,7 +576,7 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                         <motion.span
                           whileHover={{ x: -2 }}
                           transition={{ duration: 0.15 }}
-                          className="text-foreground-600 text-right text-label-xs"
+                          className="text-fg-subtle text-right text-label-xs"
                         >
                           {field.value}
                         </motion.span>
@@ -596,18 +596,18 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                       <button
                         type="button"
                         onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
-                        className="group flex h-6 w-full cursor-pointer items-center justify-between transition-colors hover:text-foreground-800"
+                        className="group flex h-6 w-full cursor-pointer items-center justify-between transition-colors hover:text-neutral-800"
                       >
                         <div className="flex items-center gap-1.5">
-                          <FileText className="text-text-soft h-3.5 w-3.5 shrink-0" />
-                          <span className="text-text-soft font-code text-xs font-medium">DESCRIPTION</span>
+                          <FileText className="text-fg-muted h-3.5 w-3.5 shrink-0" />
+                          <span className="text-fg-muted font-code text-xs font-medium">DESCRIPTION</span>
                         </div>
                         <div className="relative flex items-center gap-2">
                           <motion.div
                             whileHover={{ scale: 1.05 }}
                             whileTap={{ scale: 0.95 }}
                             transition={{ duration: 0.15 }}
-                            className="bg-bg-white hover:bg-bg-weak text-foreground-400 hover:text-foreground-600 flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors"
+                            className="bg-base hover:bg-subtle text-fg-muted hover:text-fg-subtle flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors"
                           >
                             <ChevronsUpDown
                               className={cn(
@@ -687,18 +687,18 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                         <button
                           type="button"
                           onClick={() => setIsAddingTag(!isAddingTag)}
-                          className="group flex h-6 w-full cursor-pointer items-center justify-between transition-colors hover:text-foreground-800"
+                          className="group flex h-6 w-full cursor-pointer items-center justify-between transition-colors hover:text-neutral-800"
                         >
                           <div className="flex items-center gap-1.5">
-                            <Tags className="text-text-soft h-3.5 w-3.5 shrink-0" />
-                            <span className="text-text-soft font-code text-xs font-medium">TAGS</span>
+                            <Tags className="text-fg-muted h-3.5 w-3.5 shrink-0" />
+                            <span className="text-fg-muted font-code text-xs font-medium">TAGS</span>
                           </div>
                           <div className="relative flex items-center gap-2">
                             <motion.div
                               whileHover={{ scale: 1.05 }}
                               whileTap={{ scale: 0.95 }}
                               transition={{ duration: 0.15 }}
-                              className="bg-bg-white hover:bg-bg-weak text-foreground-400 hover:text-foreground-600 flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors"
+                              className="bg-base hover:bg-subtle text-fg-muted hover:text-fg-subtle flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors"
                             >
                               {isAddingTag ? <LuX className="size-3.5" /> : <LuPlus className="size-3.5" />}
                             </motion.div>
@@ -707,8 +707,8 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                       ) : (
                         <div className="group flex h-6 items-center justify-between">
                           <div className="flex items-center gap-1.5">
-                            <Tags className="text-text-soft h-3.5 w-3.5 shrink-0" />
-                            <span className="text-text-soft font-code text-xs font-medium">TAGS</span>
+                            <Tags className="text-fg-muted h-3.5 w-3.5 shrink-0" />
+                            <span className="text-fg-muted font-code text-xs font-medium">TAGS</span>
                           </div>
                         </div>
                       )}
@@ -763,14 +763,14 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
             </SidebarContent>
           </FormRoot>
         </Form>
-        <Separator className="bg-stroke-soft" />
+        <Separator className="bg-border-base" />
         <SidebarContent size="lg" className="gap-0 px-0 py-0">
           <Link to={ROUTES.EDIT_WORKFLOW_PREFERENCES} className="block">
             <Button
               variant="secondary"
               mode="ghost"
               leadingIcon={RiSettingsLine}
-              className="flex h-12 w-full justify-start gap-1.5 rounded-none border-b border-stroke-weak px-3 text-xs font-medium"
+              className="flex h-12 w-full justify-start gap-1.5 rounded-none border-b border-neutral-100 px-3 text-xs font-medium"
               type="button"
               trailingIcon={RiArrowRightSLine}
             >
@@ -783,7 +783,7 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
               variant="secondary"
               mode="ghost"
               leadingIcon={RiListView}
-              className="flex h-12 w-full justify-start gap-1.5 rounded-none border-b border-stroke-soft px-3 text-xs font-medium"
+              className="flex h-12 w-full justify-start gap-1.5 rounded-none border-b border-base px-3 text-xs font-medium"
               type="button"
               onClick={() => setIsPayloadSchemaDrawerOpen(true)}
               trailingIcon={RiArrowRightSLine}
@@ -811,7 +811,7 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
             )}
           />
           {isWorkflowAgentAssignmentEnabled ? (
-            <div className="border-t border-stroke-weak">
+            <div className="border-t border-neutral-100">
               <SetupRow
                 to={ROUTES.EDIT_WORKFLOW_AGENT}
                 title="Send & reply via agent"
@@ -824,7 +824,7 @@ export const ConfigureWorkflowForm = (props: ConfigureWorkflowFormProps) => {
                     'Let your user reply and continue with an agent'
                   )
                 }
-                className="px-3 py-4 transition-colors hover:bg-bg-weak"
+                className="px-3 py-4 transition-colors hover:bg-subtle"
               />
             </div>
           ) : null}

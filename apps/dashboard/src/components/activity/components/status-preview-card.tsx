@@ -81,7 +81,7 @@ export function StatusPreviewCard({ jobs }: StatusPreviewCardProps) {
                     className={cn(
                       'absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white',
                       status === JobStatusEnum.COMPLETED && 'bg-success text-white',
-                      status === JobStatusEnum.FAILED && 'bg-destructive text-white',
+                      status === JobStatusEnum.FAILED && 'bg-error-base text-white',
                       status === JobStatusEnum.PENDING && 'bg-warning text-white',
                       (status === JobStatusEnum.CANCELED || status === JobStatusEnum.SKIPPED) &&
                         'bg-neutral-400 text-white'
@@ -94,11 +94,11 @@ export function StatusPreviewCard({ jobs }: StatusPreviewCardProps) {
                 <div className="min-w-0 flex-1 space-y-1">
                   {/* Step Name and Status */}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-foreground-950 text-sm font-medium leading-tight">
+                    <span className="text-fg-base text-sm font-medium leading-tight">
                       {STEP_TYPE_LABELS[job.type!] || job.type}
                     </span>
                     {job.createdAt && (
-                      <span className="text-foreground-400 text-xs tabular-nums">
+                      <span className="text-fg-muted text-xs tabular-nums">
                         {format(new Date(job.createdAt), 'HH:mm:ss')}
                       </span>
                     )}
@@ -106,7 +106,7 @@ export function StatusPreviewCard({ jobs }: StatusPreviewCardProps) {
 
                   {/* Execution Detail */}
                   {lastExecutionDetail?.detail && (
-                    <div className="text-foreground-600 text-xs leading-relaxed">{lastExecutionDetail.detail}</div>
+                    <div className="text-fg-subtle text-xs leading-relaxed">{lastExecutionDetail.detail}</div>
                   )}
 
                   {/* Status Badge */}
@@ -137,7 +137,7 @@ export function StatusPreviewCard({ jobs }: StatusPreviewCardProps) {
 
       {jobs.length > 0 && (
         <div className="border-t border-neutral-100 p-2.5">
-          <div className="text-foreground-400 text-center text-xs">Click on the workflow run to see more details</div>
+          <div className="text-fg-muted text-center text-xs">Click on the workflow run to see more details</div>
         </div>
       )}
     </div>

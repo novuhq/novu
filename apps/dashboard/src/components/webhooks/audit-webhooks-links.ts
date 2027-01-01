@@ -2,7 +2,7 @@ import type { AuditLogsGate } from '@/hooks/use-audit-logs-gate';
 
 /** An inline text link, underlined so it reads as one inside a sentence. */
 export const INLINE_LINK_CLASS =
-  'text-text-sub underline underline-offset-[3px] transition-colors duration-200 ease-out hover:text-text-strong motion-reduce:transition-none';
+  'text-fg-subtle underline underline-offset-[3px] transition-colors duration-200 ease-out hover:text-fg-base motion-reduce:transition-none';
 
 /**
  * Whether an environment's Webhooks page points to the organization's audit log webhooks: only where they can be used,

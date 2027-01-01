@@ -15,13 +15,13 @@ export function IntegrationStoreAddCard({ provider }: { provider: IProviderConfi
   const canManage = useCanManageIntegrations();
 
   return (
-    <div className={cn('bg-bg-white flex items-center gap-3 rounded-xl py-3.5 pl-3.5 pr-3', CARD_SHADOW)}>
-      <div className="border-stroke-soft flex size-8 shrink-0 items-center justify-center rounded-lg border bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]">
+    <div className={cn('bg-base flex items-center gap-3 rounded-xl py-3.5 pl-3.5 pr-3', CARD_SHADOW)}>
+      <div className="border-base flex size-8 shrink-0 items-center justify-center rounded-lg border bg-[#f4f4f5] bg-[linear-gradient(180deg,rgba(255,255,255,0.2)_0%,rgba(255,255,255,0)_100%)]">
         <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} className="size-[19px]" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-label-sm text-text-strong truncate">{provider.displayName}</span>
-        <span className="text-label-xs text-text-sub truncate opacity-85">{CHANNEL_LABELS[provider.channel]}</span>
+        <span className="text-label-sm text-fg-base truncate">{provider.displayName}</span>
+        <span className="text-label-xs text-fg-subtle truncate opacity-85">{CHANNEL_LABELS[provider.channel]}</span>
       </div>
       <PermissionButton
         permission={PermissionsEnum.INTEGRATION_WRITE}

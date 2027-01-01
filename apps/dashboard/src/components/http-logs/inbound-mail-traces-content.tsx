@@ -9,7 +9,7 @@ type InboundMailTracesContentProps = {
 export function InboundMailTracesContent({ log }: InboundMailTracesContentProps) {
   return (
     <Tabs defaultValue="trace">
-      <TabsList variant="regular" className="bg-bg-weak">
+      <TabsList variant="regular" className="bg-subtle">
         <TabsTrigger variant="regular" size="md" value="trace" className="h-[36px]">
           Trace
         </TabsTrigger>

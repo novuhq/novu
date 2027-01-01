@@ -41,7 +41,7 @@ export function ConversationsEmptyState({ emptySearchResults, onClearFilters }: 
             transition={{ duration: 0.2, delay: 0.25 }}
             className="flex flex-col items-center gap-2 text-center"
           >
-            <h2 className="text-text-soft text-xs font-normal max-w-[400px]">
+            <h2 className="text-fg-muted text-xs font-normal max-w-[400px]">
               {emptySearchResults
                 ? 'No conversations match that filter.'
                 : 'No conversations, Agent conversations will appear here once the agent starts responding to messages.'}

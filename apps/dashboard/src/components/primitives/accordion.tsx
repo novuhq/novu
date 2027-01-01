@@ -40,7 +40,7 @@ const AccordionTrigger = React.forwardRef<React.ElementRef<typeof AccordionPrimi
       {rightSlot}
       {withChevron && (
         <AccordionPrimitive.Trigger className="flex h-4 w-4 shrink-0 items-center justify-center text-xs transition-all [&[data-state=open]>svg]:rotate-180">
-          <RiArrowDownSLine className="text-foreground-400 h-4 w-4 transition-transform duration-200" />
+          <RiArrowDownSLine className="text-fg-muted h-4 w-4 transition-transform duration-200" />
         </AccordionPrimitive.Trigger>
       )}
     </AccordionPrimitive.Header>

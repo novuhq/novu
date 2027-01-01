@@ -8,7 +8,7 @@ export const TranslationsPage = () => {
     <>
       <PageMeta title="Translations" />
       <DashboardLayout
-        headerStartItems={<h1 className="text-foreground-950 flex items-center gap-1">Translations</h1>}
+        headerStartItems={<h1 className="text-fg-base flex items-center gap-1">Translations</h1>}
       >
         <TranslationList />
         <AnimatedOutlet />

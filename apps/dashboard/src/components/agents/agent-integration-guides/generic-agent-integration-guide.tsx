@@ -43,8 +43,8 @@ export function GenericAgentIntegrationGuide({
       <AgentIntegrationGuideSection title="Get started">
         <p>
           Follow your provider&apos;s documentation to finish credentials and configuration for{' '}
-          <span className="text-text-strong">{displayName}</span> in the integration store. This agent can use the
-          linked integration once it is active.
+          <span className="text-fg-base">{displayName}</span> in the integration store. This agent can use the linked
+          integration once it is active.
         </p>
       </AgentIntegrationGuideSection>
     </AgentIntegrationGuideLayout>

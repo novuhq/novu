@@ -107,7 +107,7 @@ export const CreateSubscriberForm = () => {
                   <span className="ml-auto">
                     <Link
                       to="https://docs.novu.co/platform/concepts/subscribers"
-                      className="text-xs font-medium text-neutral-600 hover:underline"
+                      className="text-xs font-medium text-fg-subtle hover:underline"
                       target="_blank"
                     >
                       How it works?
@@ -267,13 +267,13 @@ export const CreateSubscriberForm = () => {
         <InlineToast
           description={
             <div className="flex flex-col gap-3">
-              <span className="text-xs text-neutral-600">
+              <span className="text-xs text-fg-subtle">
                 <strong>Tip:</strong> You can also Add subscriber via API, or create them on the fly when sending
                 notifications.
               </span>
               <Link
                 to="https://docs.novu.co/platform/concepts/subscribers#just-in-time"
-                className="text-xs font-medium text-neutral-600 underline"
+                className="text-xs font-medium text-fg-subtle underline"
                 target="_blank"
               >
                 Learn more

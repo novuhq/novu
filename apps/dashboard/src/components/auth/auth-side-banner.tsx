@@ -117,7 +117,7 @@ export function AuthSideBanner({ variant }: AuthSideBannerProps) {
         {IS_SELF_HOSTED ? (
           <div className="flex hidden flex-col items-start justify-start gap-4 md:block">
             <div className="flex flex-col items-start justify-start gap-1.5 self-stretch">
-              <div className="text-2xl font-medium leading-8 text-neutral-950">
+              <div className="text-2xl font-medium leading-8 text-fg-base">
                 {IS_SELF_HOSTED_EE ? 'Welcome to Novu Enterprise' : 'Welcome to Novu Self-Hosted!'}
               </div>
               <div className="text-sm leading-snug text-neutral-500">
@@ -131,12 +131,12 @@ export function AuthSideBanner({ variant }: AuthSideBannerProps) {
           <div className="flex flex-col items-start justify-start gap-4 md:block">
             <div className="flex flex-col items-start justify-start gap-1.5 self-stretch">
               <div className="text-2xl font-medium leading-8 tracking-tight">
-                <span className="text-neutral-950">The communication stack</span> <br />
-                <span className="text-neutral-400 font-normal">you'll never have to build again.</span>
+                <span className="text-fg-base">The communication stack</span> <br />
+                <span className="text-fg-muted font-normal">you'll never have to build again.</span>
               </div>
               <div className="inline-flex justify-start gap-1">
                 <CircleCheck className="h-3 w-3" color="#99a0ad" />
-                <div className="text-xs font-normal leading-none text-neutral-400">
+                <div className="text-xs font-normal leading-none text-fg-muted">
                   Takes 30 seconds. No credit card required.
                 </div>
               </div>
@@ -146,9 +146,9 @@ export function AuthSideBanner({ variant }: AuthSideBannerProps) {
       </div>
       {IS_SELF_HOSTED ? <SelfHostedFeatureRows /> : <CloudFeatureRows />}
       {IS_SELF_HOSTED_CE && (
-        <div className="border-stroke-soft rounded-8 hidden flex-col items-start justify-start gap-3 self-stretch border from-blue-50/80 to-transparent p-6 shadow-md md:flex">
+        <div className="border-base rounded-8 hidden flex-col items-start justify-start gap-3 self-stretch border from-blue-50/80 to-transparent p-6 shadow-md md:flex">
           <h3 className="text-lg font-semibold text-neutral-900">Looking for a Managed Solution?</h3>
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-fg-subtle">
             Explore Novu Cloud for a fully managed experience with dedicated support, advanced features, and seamless
             scalability.
           </p>
@@ -170,7 +170,7 @@ export function AuthSideBanner({ variant }: AuthSideBannerProps) {
 
 function BannerPill({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-[#e8ebef] bg-[#f8f9fa] px-1 py-0.5 align-middle text-xs font-medium text-[#3a3f47]">
+    <span className="inline-flex items-center gap-1 rounded border border-base bg-subtle px-1 py-0.5 align-middle text-xs font-medium text-neutral-700">
       {icon}
       {children}
     </span>
@@ -180,10 +180,10 @@ function BannerPill({ icon, children }: { icon?: ReactNode; children: ReactNode 
 function AgentsCheckRow({ children }: { children: ReactNode }) {
   return (
     <div className="flex items-start gap-2">
-      <RiCheckLine className="mt-[3px] size-3 shrink-0 text-[#b0b8c4]" />
+      <RiCheckLine className="mt-[3px] size-3 shrink-0 text-fg-muted" />
       {/* Inline text flow (not flex) so the copy wraps word-by-word and fills each line; inline-flex
        * pills sit mid-line via align-middle. */}
-      <span className="text-sm leading-relaxed text-[#525866]">{children}</span>
+      <span className="text-sm leading-relaxed text-fg-subtle">{children}</span>
     </div>
   );
 }
@@ -198,12 +198,12 @@ function AgentsSideBanner() {
         <div className="flex flex-col items-start justify-start gap-4 md:block">
           <div className="flex flex-col items-start justify-start gap-1.5 self-stretch">
             <div className="text-2xl font-medium leading-8 tracking-tight">
-              <span className="text-neutral-950">Your AI agents belong</span> <br />
-              <span className="text-neutral-400 font-normal">where your users already are.</span>
+              <span className="text-fg-base">Your AI agents belong</span> <br />
+              <span className="text-fg-muted font-normal">where your users already are.</span>
             </div>
             <div className="inline-flex justify-start gap-1">
               <CircleCheck className="h-3 w-3" color="#99a0ad" />
-              <div className="text-xs font-normal leading-none text-neutral-400">
+              <div className="text-xs font-normal leading-none text-fg-muted">
                 Takes 30 seconds. No credit card required.
               </div>
             </div>
@@ -241,7 +241,7 @@ function AgentsSideBanner() {
         </AgentsCheckRow>
         <AgentsCheckRow>
           Access conversation history{' '}
-          <BannerPill icon={<MessagesSquare className="size-3 text-[#99a0ae]" />}>5</BannerPill> and state via unified
+          <BannerPill icon={<MessagesSquare className="size-3 text-fg-muted" />}>5</BannerPill> and state via unified
           agent() handler.
         </AgentsCheckRow>
       </div>

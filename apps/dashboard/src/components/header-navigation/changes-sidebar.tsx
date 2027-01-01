@@ -136,7 +136,7 @@ export function ChangesSidebar({
   };
 
   return (
-    <div className="flex h-full min-h-0 w-[300px] shrink-0 flex-col gap-3 border-r border-stroke-soft bg-bg-white px-2.5 py-3">
+    <div className="flex h-full min-h-0 w-[300px] shrink-0 flex-col gap-3 border-r border-base bg-base px-2.5 py-3">
       <Input
         size="xs"
         leadingIcon={RiSearchLine}
@@ -266,11 +266,11 @@ function ChangeGroupHeaderRow({
 
       <TreeChevron label={group.label} isExpanded={isExpanded} onToggle={onToggleExpanded} />
 
-      <Icon className="size-3.5 shrink-0 text-text-sub" />
+      <Icon className="size-3.5 shrink-0 text-fg-subtle" />
 
-      <span className="shrink-0 text-[13px] font-medium leading-5 text-text-strong">{group.label}</span>
+      <span className="shrink-0 text-[13px] font-medium leading-5 text-fg-base">{group.label}</span>
 
-      <span className="shrink-0 text-[13px] font-medium leading-5 text-text-soft">
+      <span className="shrink-0 text-[13px] font-medium leading-5 text-fg-muted">
         {selectedCount} of {total}
       </span>
 
@@ -302,9 +302,9 @@ function TreeRowShell({
         if (event.key === 'Enter' || event.key === ' ') onSelect();
       }}
       className={cn(
-        'flex h-7 shrink-0 items-center gap-1.5 rounded-md pl-1.5 pr-2 hover:bg-bg-weak',
-        isActive && 'bg-bg-muted hover:bg-bg-muted',
-        pointed && !isActive && 'bg-bg-weak ring-1 ring-inset ring-stroke-strong'
+        'flex h-7 shrink-0 items-center gap-1.5 rounded-md pl-1.5 pr-2 hover:bg-subtle',
+        isActive && 'bg-neutral-100 hover:bg-neutral-100',
+        pointed && !isActive && 'bg-subtle ring-1 ring-inset ring-neutral-950'
       )}
     >
       {children}
@@ -320,7 +320,7 @@ function TreeChevron({ label, isExpanded, onToggle }: { label: string; isExpande
         event.stopPropagation();
         onToggle();
       }}
-      className="flex size-4 shrink-0 items-center justify-center text-text-soft"
+      className="flex size-4 shrink-0 items-center justify-center text-fg-muted"
       aria-label={isExpanded ? `Collapse ${label}` : `Expand ${label}`}
       aria-expanded={isExpanded}
     >
@@ -332,7 +332,7 @@ function TreeChevron({ label, isExpanded, onToggle }: { label: string; isExpande
 function TreeIcon({ icon: Icon }: { icon: IconType }) {
   return (
     <span className="flex size-4 shrink-0 items-center justify-center">
-      <Icon className="size-3.5 text-text-sub" />
+      <Icon className="size-3.5 text-fg-subtle" />
     </span>
   );
 }
@@ -348,7 +348,7 @@ function groupIcon(resourceType: string): IconType {
 function RequiredByList({ resources, onFocus }: { resources: RequiredByResource[]; onFocus: (id: string) => void }) {
   if (resources.length === 0) {
     return (
-      <p className="px-1.5 py-1 text-label-xs text-text-sub">
+      <p className="px-1.5 py-1 text-label-xs text-fg-subtle">
         This stays selected because another selected change needs it.
       </p>
     );
@@ -356,7 +356,7 @@ function RequiredByList({ resources, onFocus }: { resources: RequiredByResource[
 
   return (
     <div className="flex flex-col">
-      <p className="px-1.5 pb-0.5 pt-1 text-label-xs text-text-soft">Required by</p>
+      <p className="px-1.5 pb-0.5 pt-1 text-label-xs text-fg-muted">Required by</p>
       <div className="flex max-h-36 flex-col overflow-y-auto">
         {resources.map((resource) => {
           const Icon = groupIcon(resource.resourceType);
@@ -369,15 +369,15 @@ function RequiredByList({ resources, onFocus }: { resources: RequiredByResource[
                 event.stopPropagation();
                 onFocus(resource.id);
               }}
-              className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left hover:bg-bg-weak"
+              className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left hover:bg-subtle"
             >
-              <Icon className="size-3.5 shrink-0 text-text-sub" />
-              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-text-strong">{resource.name}</span>
+              <Icon className="size-3.5 shrink-0 text-fg-subtle" />
+              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg-base">{resource.name}</span>
             </button>
           );
         })}
       </div>
-      <p className="px-1.5 pb-1 pt-0.5 text-[11px] leading-4 text-text-soft">They publish together.</p>
+      <p className="px-1.5 pb-1 pt-0.5 text-[11px] leading-4 text-fg-muted">They publish together.</p>
     </div>
   );
 }
@@ -454,7 +454,7 @@ function ResourceTreeRow({
       <span
         className={cn(
           'min-w-0 flex-1 truncate text-[13px] font-medium leading-5',
-          selected ? 'text-text-strong' : 'text-text-soft'
+          selected ? 'text-fg-base' : 'text-fg-muted'
         )}
       >
         {row.name}
@@ -533,8 +533,8 @@ function TreeNodeLabel({ label, isActive, dimmed }: { label: string; isActive: b
     <span
       className={cn(
         'min-w-0 flex-1 truncate text-[13px] leading-5',
-        isActive ? 'font-medium text-text-strong' : 'text-text-sub',
-        dimmed && 'text-text-soft'
+        isActive ? 'font-medium text-fg-base' : 'text-fg-subtle',
+        dimmed && 'text-fg-muted'
       )}
     >
       {label}

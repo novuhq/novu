@@ -255,7 +255,7 @@ export const WorkflowsPage = () => {
   return (
     <>
       <PageMeta title="Workflows" />
-      <DashboardLayout headerStartItems={<h1 className="text-foreground-950 flex items-center gap-1">Workflows</h1>}>
+      <DashboardLayout headerStartItems={<h1 className="text-fg-base flex items-center gap-1">Workflows</h1>}>
         <div className="flex h-full w-full flex-col">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2 py-2.5">
@@ -301,7 +301,7 @@ export const WorkflowsPage = () => {
                   <Button variant="secondary" mode="ghost" size="2xs" onClick={clearFilters}>
                     Reset
                   </Button>
-                  {isFetching && !isPending && <RiLoader4Line className="h-3 w-3 animate-spin text-neutral-400" />}
+                  {isFetching && !isPending && <RiLoader4Line className="h-3 w-3 animate-spin text-fg-muted" />}
                 </div>
               )}
             </div>
@@ -310,7 +310,7 @@ export const WorkflowsPage = () => {
           {shouldShowStartWithTemplatesSection && (
             <div className="mb-2">
               <div className="my-2 flex items-center justify-between">
-                <div className="text-label-xs text-text-soft">Start with</div>
+                <div className="text-label-xs text-fg-muted">Start with</div>
                 <LinkButton
                   size="sm"
                   variant="gray"
@@ -336,14 +336,14 @@ export const WorkflowsPage = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8, scale: 0.98, filter: 'blur(4px)' }}
                     transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
-                    className="bg-bg-white border border-border-sub shadow-sm rounded-12 flex items-start gap-3 px-3 py-3"
+                    className="bg-base border border-border-sub shadow-sm rounded-12 flex items-start gap-3 px-3 py-3"
                   >
                     <div className="flex flex-col gap-2">
-                      <span className="flex items-center gap-1 text-label-sm text-text-strong">
-                        <Broom fill="#525866" className="text-text-sub h-3 w-3 shrink-0 animate-pulse" />
+                      <span className="flex items-center gap-1 text-label-sm text-fg-base">
+                        <Broom fill="#52525b" className="text-fg-subtle h-3 w-3 shrink-0 animate-pulse" />
                         <Shimmer className="text-label-xs">Generating personal suggestions for you...</Shimmer>
                       </span>
-                      <span className="text-paragraph-xs text-text-soft">
+                      <span className="text-paragraph-xs text-fg-muted">
                         Identifying common notification flows used by similar products. View{' '}
                         <LinkButton
                           size="sm"
@@ -377,7 +377,7 @@ export const WorkflowsPage = () => {
                   >
                     <ScrollArea className="w-full">
                       <motion.div
-                        className="bg-bg-weak rounded-12 flex gap-4 p-3"
+                        className="bg-subtle rounded-12 flex gap-4 p-3"
                         initial="hidden"
                         animate="visible"
                         variants={startWithCardsRowVariants}
@@ -433,7 +433,7 @@ export const WorkflowsPage = () => {
                     className="w-full"
                   >
                     <ScrollArea className="w-full">
-                      <div className="bg-bg-weak rounded-12 flex flex-col gap-3 p-3">
+                      <div className="bg-subtle rounded-12 flex flex-col gap-3 p-3">
                         <div className="flex gap-4">
                           {isLoadingQuickStart && (
                             <>
@@ -486,15 +486,12 @@ export const WorkflowsPage = () => {
                           )}
                         </div>
                         {onboardingStatus === 'skipped' && (
-                          <div className="text-paragraph-xs text-text-soft flex items-center gap-1.5 px-1">
-                            <RiInformation2Line className="text-icon-strong h-3 w-3 shrink-0" />
+                          <div className="text-paragraph-xs text-fg-muted flex items-center gap-1.5 px-1">
+                            <RiInformation2Line className="text-fg-base h-3 w-3 shrink-0" />
                             <p>
-                              <span className="text-icon-strong">Tip: </span>Generate suggestions tailored to your
-                              product. Add your{' '}
-                              <Link
-                                to={ROUTES.SETTINGS_ORGANIZATION}
-                                className="inline cursor-pointer text-icon-strong"
-                              >
+                              <span className="text-fg-base">Tip: </span>Generate suggestions tailored to your product.
+                              Add your{' '}
+                              <Link to={ROUTES.SETTINGS_ORGANIZATION} className="inline cursor-pointer text-fg-base">
                                 domain →
                               </Link>
                             </p>
@@ -509,7 +506,7 @@ export const WorkflowsPage = () => {
             </div>
           )}
           {shouldShowStartWithTemplatesSection && (
-            <div className="text-label-xs text-text-soft my-2">Your Workflows</div>
+            <div className="text-label-xs text-fg-muted my-2">Your Workflows</div>
           )}
           <WorkflowList
             // The templates above leave little room on a small screen, so there the page scrolls instead of the rows.

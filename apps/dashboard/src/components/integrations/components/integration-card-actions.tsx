@@ -204,7 +204,7 @@ export function IntegrationCardActions({ integration, onEdit }: IntegrationCardA
             aria-label="Integration actions"
             // Always shown, so the menu is discoverable and the star next to it never moves.
             className={cn(
-              'text-text-sub hover:text-text-strong flex size-7 shrink-0 items-center justify-center rounded-lg',
+              'text-fg-subtle hover:text-fg-base flex size-7 shrink-0 items-center justify-center rounded-lg',
               'transition-colors hover:bg-[#f4f4f5] data-[state=open]:bg-[#f4f4f5]'
             )}
             onClick={(event) => event.stopPropagation()}
@@ -213,7 +213,7 @@ export function IntegrationCardActions({ integration, onEdit }: IntegrationCardA
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className={cn(MENU_CLASS, 'min-w-[220px]')}>
-          <DropdownMenuItem className={cn(MENU_ITEM_CLASS, 'text-text-strong')} onSelect={onEdit}>
+          <DropdownMenuItem className={cn(MENU_ITEM_CLASS, 'text-fg-base')} onSelect={onEdit}>
             <RiEditBoxLine />
             Edit configuration
           </DropdownMenuItem>
@@ -247,7 +247,7 @@ export function IntegrationCardActions({ integration, onEdit }: IntegrationCardA
           )}
           {canWrite && canDelete && (
             <>
-              <DropdownMenuSeparator className="bg-stroke-soft -mx-1 my-[3.5px]" />
+              <DropdownMenuSeparator className="bg-border-base -mx-1 my-[3.5px]" />
               <DropdownMenuItem
                 className={cn(MENU_ITEM_CLASS, 'text-error-base focus:text-error-base')}
                 onSelect={() => setIsDeleteOpen(true)}

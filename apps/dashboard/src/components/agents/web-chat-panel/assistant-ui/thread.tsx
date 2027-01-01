@@ -129,8 +129,8 @@ function WebChatUserMessage() {
       <div className="col-start-2 min-w-0">
         <div
           className={cn(
-            'text-paragraph-sm text-text-strong rounded-xl px-4 py-2 leading-5 wrap-break-word',
-            failed ? 'border-error-light bg-red-alpha-10 border' : 'bg-bg-weak'
+            'text-paragraph-sm text-fg-base rounded-xl px-4 py-2 leading-5 wrap-break-word',
+            failed ? 'border-error-light bg-red-alpha-10 border' : 'bg-subtle'
           )}
         >
           <MessagePrimitive.Parts />
@@ -163,11 +163,11 @@ function WebChatComposer({ autoFocus }: { autoFocus: boolean }) {
   return (
     <ComposerPrimitive.Root className="relative flex w-full flex-col">
       {showChannelPromo ? (
-        <div className="border-stroke-soft bg-bg-weak mx-2.5 flex h-8 items-center gap-1 rounded-t-lg border border-b-0 pr-2">
+        <div className="border-base bg-subtle mx-2.5 flex h-8 items-center gap-1 rounded-t-lg border border-b-0 pr-2">
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex min-w-0 flex-1 cursor-default items-center gap-2 px-2 py-1">
-                <p className="text-label-xs text-text-sub min-w-0 flex-1 truncate font-medium leading-4">
+                <p className="text-label-xs text-fg-subtle min-w-0 flex-1 truncate font-medium leading-4">
                   Talk to your agent from wherever you work
                 </p>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -184,7 +184,7 @@ function WebChatComposer({ autoFocus }: { autoFocus: boolean }) {
           <button
             type="button"
             onClick={() => setShowChannelPromo(false)}
-            className="text-text-soft hover:text-text-sub shrink-0"
+            className="text-fg-muted hover:text-fg-subtle shrink-0"
             aria-label="Dismiss"
           >
             <RiCloseFill className="size-4" />
@@ -194,7 +194,7 @@ function WebChatComposer({ autoFocus }: { autoFocus: boolean }) {
 
       <div
         className={cn(
-          'bg-bg-white relative flex min-h-[108px] flex-col overflow-hidden rounded-xl',
+          'bg-base relative flex min-h-[108px] flex-col overflow-hidden rounded-xl',
           'shadow-[0px_8px_12px_0px_rgba(25,25,25,0.03),0px_2px_6px_0px_rgba(25,25,25,0.03),0px_0px_0px_1px_rgba(42,28,0,0.07)]',
           'transition-[box-shadow] duration-150 ease-out',
           'focus-within:shadow-[0px_8px_12px_0px_rgba(25,25,25,0.03),0px_2px_6px_0px_rgba(25,25,25,0.03),0px_0px_0px_1px_rgba(42,28,0,0.14)]'
@@ -208,7 +208,7 @@ function WebChatComposer({ autoFocus }: { autoFocus: boolean }) {
 
         <ComposerPrimitive.Input
           placeholder={`Message ${agentName}...`}
-          className="text-text-strong placeholder:text-text-soft relative min-h-[60px] w-full flex-1 resize-none bg-transparent px-4 pt-3 text-[13px] font-medium leading-[1.1] outline-hidden"
+          className="text-fg-base placeholder:text-fg-muted relative min-h-[60px] w-full flex-1 resize-none bg-transparent px-4 pt-3 text-[13px] font-medium leading-[1.1] outline-hidden"
           rows={1}
           autoFocus={autoFocus}
           enterKeyHint="send"
@@ -219,10 +219,10 @@ function WebChatComposer({ autoFocus }: { autoFocus: boolean }) {
             <span className="text-warning-base font-code text-xs font-medium uppercase leading-3">Preview</span>
             {showAddToAppCallouts && addToAppHref ? (
               <>
-                <span className="bg-text-soft size-0.5 shrink-0 rounded-full" aria-hidden />
+                <span className="bg-fg-muted size-0.5 shrink-0 rounded-full" aria-hidden />
                 <Link
                   to={addToAppHref}
-                  className="text-label-xs text-text-strong hover:text-text-sub truncate font-medium leading-4"
+                  className="text-label-xs text-fg-base hover:text-fg-subtle truncate font-medium leading-4"
                 >
                   Add web chat to your app →
                 </Link>
@@ -245,7 +245,7 @@ function WebChatComposer({ autoFocus }: { autoFocus: boolean }) {
             />
           </AuiIf>
           <AuiIf condition={(s) => s.thread.isRunning || s.thread.isDisabled}>
-            <output className="text-text-soft flex size-7 items-center justify-center">
+            <output className="text-fg-muted flex size-7 items-center justify-center">
               <RiLoader4Line className="size-4 animate-spin" aria-hidden />
               <span className="sr-only">Agent is responding</span>
             </output>

@@ -106,7 +106,7 @@ function ClaudeAgentPreviewIllustration({
       <motion.div
         animate={{ opacity: isCardDimmed ? 0.6 : 1 }}
         transition={TRANSITION}
-        className="flex flex-col gap-1 p-1 bg-bg-weak rounded-[8px] border border-stroke-weak"
+        className="flex flex-col gap-1 p-1 bg-subtle rounded-[8px] border border-neutral-100"
       >
         <ChannelsCard
           agentCreated={agentCreated}
@@ -160,15 +160,15 @@ export function AgentCard({
   const isCustomCode = connector === 'custom';
 
   return (
-    <div className="flex flex-col gap-1 p-1 bg-bg-weak rounded-[8px] border border-stroke-weak">
-      <div className="border-stroke-soft bg-bg-white relative overflow-hidden rounded-lg border shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="flex h-8 items-center justify-between px-2 bg-bg-weak">
+    <div className="flex flex-col gap-1 p-1 bg-subtle rounded-[8px] border border-neutral-100">
+      <div className="border-base bg-base relative overflow-hidden rounded-lg border shadow-[0_1px_2px_rgba(24,24,27,0.04)]">
+        <div className="flex h-8 items-center justify-between px-2 bg-subtle">
           <div className="flex min-w-0 items-center gap-1.5">
             <ConnectorBrandIcon connector={connector} className="size-4 shrink-0" />
             <AnimatedField as="span" enabled={agentCreated} signature={displayName}>
               <span
                 className={`truncate text-label-xs font-normal leading-4 ${
-                  isPlaceholderName ? 'text-text-sub' : 'text-text-strong'
+                  isPlaceholderName ? 'text-fg-subtle' : 'text-fg-base'
                 }`}
                 title={displayName}
               >
@@ -182,7 +182,7 @@ export function AgentCard({
         <div className="flex flex-col gap-5 px-2 pb-3 pt-2">
           {description ? (
             <AnimatedField enabled={agentCreated} signature={description}>
-              <p className="text-label-xs font-normal text-text-soft line-clamp-2 leading-4" title={description}>
+              <p className="text-label-xs font-normal text-fg-muted line-clamp-2 leading-4" title={description}>
                 {description}
               </p>
             </AnimatedField>
@@ -191,7 +191,7 @@ export function AgentCard({
           {isCustomCode ? (
             identifier && (
               <PreviewSection label="Identifier">
-                <span className="text-text-sub font-mono text-[12px] leading-4" title={identifier}>
+                <span className="text-fg-subtle font-mono text-[12px] leading-4" title={identifier}>
                   {identifier}
                 </span>
               </PreviewSection>
@@ -293,7 +293,7 @@ function ConnectorBrandIcon({ connector, className }: ConnectorBrandIconProps) {
 
   if (connector === 'custom') {
     return (
-      <span className={`bg-bg-weak text-text-sub flex items-center justify-center rounded-full ${className ?? ''}`}>
+      <span className={`bg-subtle text-fg-subtle flex items-center justify-center rounded-full ${className ?? ''}`}>
         <RiFileCodeLine className="size-3" />
       </span>
     );
@@ -391,7 +391,7 @@ function PreviewBadge() {
   return (
     <span className="bg-[rgba(118,118,132,0.04)] inline-flex items-center rounded px-1.5 py-[2px]">
       <span
-        className="text-text-soft text-[9px] font-medium uppercase leading-3 tracking-[0.54px]"
+        className="text-fg-muted text-[9px] font-medium uppercase leading-3 tracking-[0.54px]"
         style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
       >
         PREVIEW
@@ -409,8 +409,8 @@ function PreviewSection({ label, children }: PreviewSectionProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <span className="text-text-soft text-[11px] font-medium leading-3">{label}</span>
-        <span className="bg-[#F2F4F7] h-px flex-1" />
+        <span className="text-fg-muted text-[11px] font-medium leading-3">{label}</span>
+        <span className="bg-neutral-100 h-px flex-1" />
       </div>
       <div>{children}</div>
     </div>
@@ -418,7 +418,7 @@ function PreviewSection({ label, children }: PreviewSectionProps) {
 }
 
 function NotConfiguredLabel() {
-  return <span className="text-label-xs font-normal text-text-disabled leading-4">Not configured</span>;
+  return <span className="text-label-xs font-normal text-fg-disabled leading-4">Not configured</span>;
 }
 
 type McpTagRowProps = {
@@ -453,11 +453,11 @@ function McpTag({ id }: McpTagProps) {
   const [hasIconError, setHasIconError] = useState(false);
 
   return (
-    <span className="border border-stroke-soft bg-bg-weak inline-flex h-5 items-center gap-1 rounded px-1 py-0.5">
+    <span className="border border-base bg-subtle inline-flex h-5 items-center gap-1 rounded px-1 py-0.5">
       {iconPath && !hasIconError ? (
         <img src={iconPath} alt={label} className="size-3.5" aria-hidden onError={() => setHasIconError(true)} />
       ) : null}
-      <span className="text-text-sub text-[12px] font-medium leading-4">{label}</span>
+      <span className="text-fg-subtle text-[12px] font-medium leading-4">{label}</span>
     </span>
   );
 }
@@ -502,7 +502,7 @@ function ToolTag({ id }: ToolTagProps) {
 
   return (
     <span
-      className="border border-stroke-soft bg-bg-weak text-text-sub inline-flex h-5 items-center rounded px-1 text-[12px] font-medium leading-4"
+      className="border border-base bg-subtle text-fg-subtle inline-flex h-5 items-center rounded px-1 text-[12px] font-medium leading-4"
       title={tool?.description}
     >
       {tool?.name}
@@ -518,7 +518,7 @@ type OverflowTagProps = {
 function OverflowTag({ count, title }: OverflowTagProps) {
   return (
     <span
-      className="border-stroke-soft bg-bg-weak text-text-soft inline-flex h-5 items-center rounded px-1 text-[12px] font-medium leading-4"
+      className="border-base bg-subtle text-fg-muted inline-flex h-5 items-center rounded px-1 text-[12px] font-medium leading-4"
       title={title}
     >
       +{count}
@@ -532,7 +532,7 @@ type InstructionsBlockProps = {
 
 function InstructionsBlock({ value }: InstructionsBlockProps) {
   return (
-    <p className="text-text-sub line-clamp-3 whitespace-pre-wrap text-[12px] leading-4" title={value}>
+    <p className="text-fg-subtle line-clamp-3 whitespace-pre-wrap text-[12px] leading-4" title={value}>
       {value}
     </p>
   );
@@ -555,7 +555,7 @@ function ConnectorFooter({ connector, isDemoCredential }: ConnectorFooterProps) 
   return (
     <div className="flex h-7 items-center gap-1 px-1">
       <ConnectorBrandIcon connector={connector} className="size-4 shrink-0" />
-      <span className="text-text-strong text-label-xs font-normal leading-4">{label}</span>
+      <span className="text-fg-base text-label-xs font-normal leading-4">{label}</span>
       <AnimatePresence initial={false}>
         {isDemoCredential ? (
           <motion.span
@@ -564,7 +564,7 @@ function ConnectorFooter({ connector, isDemoCredential }: ConnectorFooterProps) 
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -4 }}
             transition={TRANSITION}
-            className="text-label-xs font-normal ml-1 inline-flex items-center gap-1.5 text-[12px] leading-4 border bg-bg-white border-stroke-weak rounded-lg px-1.5 py-[2px]"
+            className="text-label-xs font-normal ml-1 inline-flex items-center gap-1.5 text-[12px] leading-4 border bg-base border-neutral-100 rounded-lg px-1.5 py-[2px]"
           >
             <span className="inline-block size-[6px] rounded-full bg-[#1fc16b]" />
             Demo credential
@@ -593,9 +593,9 @@ type ConnectorLineProps = {
 function ConnectorLine({ direction }: ConnectorLineProps) {
   return (
     <div className="relative flex h-10 w-px items-center justify-center">
-      <div className="bg-stroke-soft h-full w-px" />
+      <div className="bg-border-base h-full w-px" />
       <span
-        className={`bg-stroke-soft absolute left-1/2 size-[5px] -translate-x-1/2 rounded-full ${
+        className={`bg-border-base absolute left-1/2 size-[5px] -translate-x-1/2 rounded-full ${
           direction === 'down' ? 'top-6' : 'top-3'
         }`}
       />
@@ -682,10 +682,10 @@ function ChannelsCard({ agentCreated, selectedProviderId, connectedProviderIds }
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="border-stroke-soft bg-bg-white flex flex-col gap-3 rounded-lg border p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="border-base bg-base flex flex-col gap-3 rounded-lg border p-2 shadow-[0_1px_2px_rgba(24,24,27,0.04)]">
         <div className="flex h-3 items-center gap-2">
-          <span className="text-text-soft text-[11px] font-medium leading-3">Channels</span>
-          <span className="bg-[#F2F4F7] h-px flex-1" />
+          <span className="text-fg-muted text-[11px] font-medium leading-3">Channels</span>
+          <span className="bg-neutral-100 h-px flex-1" />
         </div>
         <div className="flex items-stretch gap-[11px]">
           {channelIds.map((providerId, index) => (
@@ -716,7 +716,7 @@ function ChannelCard({ providerId, status }: ChannelCardProps) {
   const name = getChannelDisplayName(providerId);
 
   return (
-    <div className="border-stroke-soft bg-bg-white flex min-w-0 flex-1 flex-col gap-2 rounded-md border p-2">
+    <div className="border-base bg-base flex min-w-0 flex-1 flex-col gap-2 rounded-md border p-2">
       <motion.div animate={{ opacity: isDimmed ? 0.5 : 1 }} transition={TRANSITION} className="relative h-5 min-w-0">
         <AnimatePresence initial={false} mode="wait">
           <motion.div
@@ -728,7 +728,7 @@ function ChannelCard({ providerId, status }: ChannelCardProps) {
             className="absolute inset-0 flex min-w-0 items-center gap-1"
           >
             <ProviderIcon providerId={providerId} providerDisplayName={name} className="size-4 shrink-0" />
-            <span className="text-text-sub truncate text-[12px] font-medium leading-4">{name}</span>
+            <span className="text-fg-subtle truncate text-[12px] font-medium leading-4">{name}</span>
           </motion.div>
         </AnimatePresence>
       </motion.div>
@@ -801,11 +801,11 @@ function ChannelStatusPill({ status }: ChannelStatusPillProps) {
           animate={{ opacity: 0.6, y: 0 }}
           exit={{ opacity: 0, y: 3 }}
           transition={PILL_TRANSITION}
-          className="bg-bg-weak inline-flex h-5 min-w-0 items-center justify-center gap-1 self-stretch rounded px-1.5"
+          className="bg-subtle inline-flex h-5 min-w-0 items-center justify-center gap-1 self-stretch rounded px-1.5"
         >
-          <span className="bg-text-soft size-[5px] shrink-0 rounded-full" />
+          <span className="bg-fg-muted size-[5px] shrink-0 rounded-full" />
           <span
-            className="text-text-soft truncate text-[9px] font-medium uppercase leading-3 tracking-[0.54px]"
+            className="text-fg-muted truncate text-[9px] font-medium uppercase leading-3 tracking-[0.54px]"
             style={PILL_LABEL_STYLE}
           >
             NOT CONNECTED
@@ -820,7 +820,7 @@ function NovuConnectFooter() {
   return (
     <div className="mt-1 flex h-7 items-center gap-1 px-1">
       <LogoCircle className="size-4" />
-      <span className="text-text-strong text-label-xs font-normal leading-4">Novu</span>
+      <span className="text-fg-base text-label-xs font-normal leading-4">Novu</span>
     </div>
   );
 }

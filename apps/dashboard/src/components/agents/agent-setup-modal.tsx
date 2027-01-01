@@ -40,23 +40,19 @@ export function AgentSetupModal({ isOpen, onClose, onSetupClick }: AgentSetupMod
         </VisuallyHidden>
 
         {/* Header — grey background */}
-        <div className="border-stroke-weak flex flex-col gap-2 border-b bg-[#fbfbfb] p-3">
+        <div className="border-neutral-100 flex flex-col gap-2 border-b bg-subtle p-3">
           <div className="flex items-start justify-between">
             <div className="bg-warning-lighter rounded-lg p-2">
               <RiInformation2Fill className="text-warning-base size-6" />
             </div>
-            <button
-              onClick={onClose}
-              className="text-text-soft hover:text-text-strong transition-colors"
-              aria-label="Close"
-            >
+            <button onClick={onClose} className="text-fg-muted hover:text-fg-base transition-colors" aria-label="Close">
               <RiCloseLine className="size-4" />
             </button>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <h2 className="text-label-sm font-medium text-text-strong">Agent published to production</h2>
-            <p className="text-label-xs font-medium text-text-soft">
+            <h2 className="text-label-sm font-medium text-fg-base">Agent published to production</h2>
+            <p className="text-label-xs font-medium text-fg-muted">
               Your agent is live in production, but not active yet. Complete the setup by configuring integrations and
               adding an inbound domain to start sending and receiving messages.
             </p>
@@ -77,8 +73,8 @@ export function AgentSetupModal({ isOpen, onClose, onSetupClick }: AgentSetupMod
             <div className="flex flex-col gap-2 pl-8">
               {PUBLISHED_ITEMS.map((item) => (
                 <div key={item} className="flex items-center gap-2">
-                  <RiCheckLine className="text-text-sub size-3 shrink-0" />
-                  <span className="text-label-xs font-medium text-text-sub">{item}</span>
+                  <RiCheckLine className="text-fg-subtle size-3 shrink-0" />
+                  <span className="text-label-xs font-medium text-fg-subtle">{item}</span>
                 </div>
               ))}
             </div>
@@ -96,8 +92,8 @@ export function AgentSetupModal({ isOpen, onClose, onSetupClick }: AgentSetupMod
             <div className="flex flex-col gap-2 pl-8">
               {MISSING_ITEMS.map((item) => (
                 <div key={item} className="flex items-center gap-2">
-                  <RiCloseLine className="text-text-sub size-3 shrink-0" />
-                  <span className="text-label-xs font-medium text-text-sub">{item}</span>
+                  <RiCloseLine className="text-fg-subtle size-3 shrink-0" />
+                  <span className="text-label-xs font-medium text-fg-subtle">{item}</span>
                 </div>
               ))}
             </div>
@@ -105,12 +101,12 @@ export function AgentSetupModal({ isOpen, onClose, onSetupClick }: AgentSetupMod
         </div>
 
         {/* Footer — grey background with top border */}
-        <div className="border-stroke-weak flex items-center gap-3 border-t bg-[#fbfbfb] p-3">
+        <div className="border-neutral-100 flex items-center gap-3 border-t bg-subtle p-3">
           <a
             href={AGENTS_DOCS_SETUP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-label-xs text-text-sub hover:text-text-strong inline-flex items-center gap-1 font-medium underline transition-colors"
+            className="text-label-xs text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 font-medium underline transition-colors"
           >
             <RiBookMarkedLine className="size-5" />
             View docs

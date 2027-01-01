@@ -58,15 +58,15 @@ export const ConfigureStepTemplateIssueCta = (props: ConfigureStepTemplateIssueC
         className="flex h-full w-full justify-start gap-3 py-2 text-xs"
         type="button"
       >
-        <span className={cn(`h-full min-w-1 rounded-full`, { 'bg-destructive': isError, 'bg-bg-sub': !isError })} />
+        <span className={cn(`h-full min-w-1 rounded-full`, { 'bg-error-base': isError, 'bg-neutral-300': !isError })} />
         <div className="flex flex-col items-start gap-0.5 overflow-hidden">
           <TruncatedText className="w-full text-left font-medium">{truncatedTextContent}</TruncatedText>
-          <p className="text-text-soft text-left text-wrap">{issue.message}</p>
+          <p className="text-fg-muted text-left text-wrap">{issue.message}</p>
         </div>
         <RiArrowRightUpLine
           className={cn(`mb-auto ml-auto size-4 shrink-0`, {
-            'text-destructive': isError,
-            'text-text-sub': !isError,
+            'text-fg-error': isError,
+            'text-fg-subtle': !isError,
           })}
         />
       </Button>

@@ -186,7 +186,7 @@ export function AnalyticsPage() {
       <PageMeta title="Usage" />
       <DashboardLayout
         headerStartItems={
-          <h1 className="text-foreground-950 flex items-center gap-1">
+          <h1 className="text-fg-base flex items-center gap-1">
             <span>Usage</span>
             {isDevMockMode && (
               <Badge variant="filled" color="orange" className="text-xs">

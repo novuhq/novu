@@ -18,8 +18,8 @@ export const STYLES = {
     },
   },
   input: {
-    base: 'border-neutral-200 placeholder:text-neutral-400 focus:border-stroke-soft focus:ring-stroke-soft/50 focus:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive',
-    text: 'text-neutral-600',
+    base: 'border-neutral-200 placeholder:text-fg-muted focus:border-base focus:ring-border-base/50 focus:ring-[3px] aria-invalid:ring-border-error/20 dark:aria-invalid:ring-border-error/40 aria-invalid:border-error',
+    text: 'text-fg-subtle',
   },
-  clearButton: 'justify-center px-0 text-xs text-foreground-500 hover:bg-neutral-50 hover:text-foreground-800',
+  clearButton: 'justify-center px-0 text-xs text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800',
 } as const;

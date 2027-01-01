@@ -15,8 +15,8 @@ import { FacetedFilterProps, FilterOption, SizeType } from './types';
 
 function getTriggerClassName(size: SizeType, isEmpty: boolean, className: string | undefined) {
   return cn(
-    'h-10 border-neutral-300 bg-white px-3 text-neutral-600',
-    'hover:border-neutral-300 hover:bg-neutral-50/30 hover:text-neutral-700',
+    'h-10 border-neutral-300 bg-white px-3 text-fg-subtle',
+    'hover:border-neutral-300 hover:bg-neutral-50/30 hover:text-fg-base',
     'rounded-lg border-neutral-200 ring-0 ring-offset-0 transition-colors duration-200 ease-out',
     STYLES.size[size].trigger,
     isEmpty && 'border border-dashed px-1.5 hover:border-neutral-300',
@@ -52,8 +52,8 @@ export function LockedFilter({
           )}
         >
           <div className="flex items-center gap-1">
-            <RiLockLine className="text-icon-disabled h-4 w-4" aria-hidden />
-            <span className="text-text-disabled text-xs font-normal">{title}</span>
+            <RiLockLine className="text-fg-disabled h-4 w-4" aria-hidden />
+            <span className="text-fg-disabled text-xs font-normal">{title}</span>
           </div>
         </Button>
       </TooltipTrigger>
@@ -254,12 +254,10 @@ export function FacetedFormFilter({
           disabled={disabled}
         >
           <div className="flex items-center gap-1">
-            {Icon && <Icon className="h-4 w-4 text-neutral-600" />}
-            {isEmpty && !hidePlusIcon && <PlusCircle className="h-4 w-4 text-neutral-300" />}
+            {Icon && <Icon className="h-4 w-4 text-fg-subtle" />}
+            {isEmpty && !hidePlusIcon && <PlusCircle className="h-4 w-4 text-fg-disabled" />}
             {(isEmpty || !hideTitle) && (
-              <span className={cn('text-xs font-normal', isEmpty ? 'text-neutral-400' : 'text-neutral-600')}>
-                {title}
-              </span>
+              <span className={cn('text-xs font-normal', isEmpty ? 'text-fg-muted' : 'text-fg-subtle')}>{title}</span>
             )}
             {!isEmpty && renderTriggerContent()}
             {trailingNode}

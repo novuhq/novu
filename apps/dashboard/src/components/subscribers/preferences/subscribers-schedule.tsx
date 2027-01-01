@@ -67,11 +67,11 @@ export const SubscribersSchedule = (props: SubscribersScheduleProps) => {
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="flex items-center gap-1">
-          <RiCalendarScheduleLine className="text-foreground-400 size-3" />
-          <span className="text-foreground-600 text-xs">Subscriber's schedule</span>
+          <RiCalendarScheduleLine className="text-fg-muted size-3" />
+          <span className="text-fg-subtle text-xs">Subscriber's schedule</span>
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="text-foreground-400 inline-block hover:cursor-help">
+              <span className="text-fg-muted inline-block hover:cursor-help">
                 <RiInformation2Line className="size-3" />
               </span>
             </TooltipTrigger>
@@ -80,7 +80,7 @@ export const SubscribersSchedule = (props: SubscribersScheduleProps) => {
               critical notifications are always delivered.
             </TooltipContent>
           </Tooltip>
-          {isPending && <RiLoader4Line className="size-3 animate-spin text-neutral-400" />}
+          {isPending && <RiLoader4Line className="size-3 animate-spin text-fg-muted" />}
         </div>
         <div className="mt-0! flex items-center gap-1.5">
           <Switch
@@ -107,9 +107,9 @@ export const SubscribersSchedule = (props: SubscribersScheduleProps) => {
           />
 
           {isExpanded ? (
-            <RiContractUpDownLine className="text-foreground-400 h-3 w-3" />
+            <RiContractUpDownLine className="text-fg-muted h-3 w-3" />
           ) : (
-            <RiExpandUpDownLine className="text-foreground-400 h-3 w-3" />
+            <RiExpandUpDownLine className="text-fg-muted h-3 w-3" />
           )}
         </div>
       </CardHeader>
@@ -129,14 +129,14 @@ export const SubscribersSchedule = (props: SubscribersScheduleProps) => {
         className="overflow-hidden"
       >
         <CardContent className="space-y-2 rounded-lg bg-white p-2">
-          <span className="text-xs text-text-sub text-start">Allow notifications between:</span>
+          <span className="text-xs text-fg-subtle text-start">Allow notifications between:</span>
           <ScheduleTable
             globalPreference={globalPreference}
             onScheduleUpdate={async (schedule) => {
               await updateSchedule(schedule);
             }}
           />
-          <div className="flex items-center gap-1 text-text-soft pt-2">
+          <div className="flex items-center gap-1 text-fg-muted pt-2">
             <RiInformation2Line className="size-3" />
             <span className="text-xs">Critical and In-app notifications still reach you outside your schedule.</span>
           </div>

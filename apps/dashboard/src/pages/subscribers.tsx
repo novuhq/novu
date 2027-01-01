@@ -24,7 +24,7 @@ export const SubscribersPage = () => {
   return (
     <>
       <PageMeta title="Subscribers" />
-      <DashboardLayout headerStartItems={<h1 className="text-foreground-950 flex items-center gap-1">Subscribers</h1>}>
+      <DashboardLayout headerStartItems={<h1 className="text-fg-base flex items-center gap-1">Subscribers</h1>}>
         <SubscriberList />
         <AnimatePresence mode="wait" initial>
           <ProtectedDrawer

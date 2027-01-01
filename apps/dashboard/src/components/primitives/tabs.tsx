@@ -76,13 +76,13 @@ const TabsList = React.forwardRef<React.ElementRef<typeof TabsPrimitive.List>, T
 TabsList.displayName = TabsPrimitive.List.displayName;
 
 const tabsTriggerVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-background transition-all text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed',
+  'inline-flex items-center justify-center whitespace-nowrap rounded-md font-medium ring-offset-bg-base transition-all text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed',
   {
     variants: {
       variant: {
-        default: 'py-1 data-[state=active]:text-foreground-950 data-[state=inactive]:text-foreground-400',
+        default: 'py-1 data-[state=active]:text-fg-base data-[state=inactive]:text-fg-muted',
         regular:
-          'text-foreground-600 data-[state=active]:text-foreground-950 relative py-3.5 transition-colors duration-300 ease-out px-1',
+          'text-fg-subtle data-[state=active]:text-fg-base relative py-3.5 transition-colors duration-300 ease-out px-1',
       },
       size: {
         xl: 'h-12.5 text-label-sm',

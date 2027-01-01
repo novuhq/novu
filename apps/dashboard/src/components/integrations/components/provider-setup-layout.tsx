@@ -20,11 +20,11 @@ export type ProviderSetupMode = 'quick' | 'manual';
 export function SetupEnvironment({ environment }: { environment?: IEnvironment }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-label-xs text-text-strong min-w-0 flex-1">Environment</span>
+      <span className="text-label-xs text-fg-base min-w-0 flex-1">Environment</span>
       {environment && (
         <span
           className={cn(
-            'bg-bg-white text-label-xs text-text-strong flex h-7 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg pl-1.5 pr-2.5',
+            'bg-base text-label-xs text-fg-base flex h-7 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg pl-1.5 pr-2.5',
             CARD_SHADOW
           )}
         >
@@ -54,12 +54,12 @@ export function SetupCard({
   footer?: ReactNode;
 }) {
   return (
-    <section className="bg-bg-weak border-stroke-weak flex flex-col gap-0.5 rounded-[10px] border p-1">
+    <section className="bg-subtle border-neutral-100 flex flex-col gap-0.5 rounded-[10px] border p-1">
       <div className="text-code-xs font-code flex items-start px-2 py-1.5 uppercase tracking-[-0.24px]">
-        <span className="text-text-sub flex-1">{title}</span>
-        {duration && <span className="text-text-soft shrink-0">{duration}</span>}
+        <span className="text-fg-subtle flex-1">{title}</span>
+        {duration && <span className="text-fg-muted shrink-0">{duration}</span>}
       </div>
-      <div className={cn('bg-bg-white flex flex-col overflow-hidden rounded-md', CARD_SHADOW)}>
+      <div className={cn('bg-base flex flex-col overflow-hidden rounded-md', CARD_SHADOW)}>
         {mode && onModeChange && (
           <div className="px-5 pt-4">
             <SetupModeSwitch mode={mode} onChange={onModeChange} />
@@ -130,10 +130,10 @@ export function SetupSegmentedControl<T extends string>({
           key={option.value}
           value={option.value}
           className={cn(
-            'text-text-sub hover:text-text-strong flex h-7 items-center justify-center whitespace-nowrap rounded-md px-2 text-[13px] font-medium leading-[1.1] transition-colors disabled:cursor-not-allowed',
-            'data-[state=checked]:bg-bg-white data-[state=checked]:text-text-strong',
+            'text-fg-subtle hover:text-fg-base flex h-7 items-center justify-center whitespace-nowrap rounded-md px-2 text-[13px] font-medium leading-[1.1] transition-colors disabled:cursor-not-allowed',
+            'data-[state=checked]:bg-base data-[state=checked]:text-fg-base',
             'data-[state=checked]:shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_1px_2px_-1px_rgba(0,0,0,0.08),0_2px_4px_0_rgba(0,0,0,0.04)]',
-            'focus-visible:ring-stroke-strong outline-none focus-visible:ring-2'
+            'focus-visible:ring-neutral-950 outline-none focus-visible:ring-2'
           )}
         >
           {option.label}
@@ -147,10 +147,10 @@ export function SetupSegmentedControl<T extends string>({
 export function SetupTip({ children }: { children: ReactNode }) {
   return (
     <div className="px-5 pb-2">
-      <div className="bg-bg-weak border-stroke-weak flex items-stretch gap-3 rounded-lg border px-3 py-2.5">
-        <span className="w-1 shrink-0 rounded-full bg-[#717784]" aria-hidden="true" />
-        <p className="text-label-xs text-text-sub">
-          <span className="text-text-strong">Tip:</span> {children}
+      <div className="bg-subtle border-neutral-100 flex items-stretch gap-3 rounded-lg border px-3 py-2.5">
+        <span className="w-1 shrink-0 rounded-full bg-neutral-500" aria-hidden="true" />
+        <p className="text-label-xs text-fg-subtle">
+          <span className="text-fg-base">Tip:</span> {children}
         </p>
       </div>
     </div>
@@ -164,7 +164,7 @@ export function SetupDocsLink({ href }: { href: string }) {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-label-xs text-text-sub hover:text-text-strong inline-flex items-center gap-1.5 underline"
+        className="text-label-xs text-fg-subtle hover:text-fg-base inline-flex items-center gap-1.5 underline"
       >
         Learn more in docs
         <RiShareBoxLine className="size-3" />
@@ -176,16 +176,16 @@ export function SetupDocsLink({ href }: { href: string }) {
 /** Collapsed by default: the name, identifier and the rest of the general settings. */
 export function AdvancedSettings({ children }: { children: ReactNode }) {
   return (
-    <Collapsible className="bg-bg-weak border-stroke-weak group/advanced rounded-[10px] border p-1">
-      <div className={cn('bg-bg-white overflow-hidden rounded-md', CARD_SHADOW)}>
+    <Collapsible className="bg-subtle border-neutral-100 group/advanced rounded-[10px] border p-1">
+      <div className={cn('bg-base overflow-hidden rounded-md', CARD_SHADOW)}>
         <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-label-sm text-text-strong">Advanced settings</span>
-            <span className="text-paragraph-xs text-text-soft">Name, identifier and advanced settings.</span>
+            <span className="text-label-sm text-fg-base">Advanced settings</span>
+            <span className="text-paragraph-xs text-fg-muted">Name, identifier and advanced settings.</span>
           </span>
-          <RiArrowDownSLine className="text-text-sub size-4 shrink-0 transition-transform group-data-[state=open]/advanced:rotate-180" />
+          <RiArrowDownSLine className="text-fg-subtle size-4 shrink-0 transition-transform group-data-[state=open]/advanced:rotate-180" />
         </CollapsibleTrigger>
-        <CollapsibleContent className="border-stroke-soft border-t p-3">{children}</CollapsibleContent>
+        <CollapsibleContent className="border-base border-t p-3">{children}</CollapsibleContent>
       </div>
     </Collapsible>
   );
@@ -210,25 +210,25 @@ export function SettingsSection({
   return (
     <Collapsible
       defaultOpen={defaultOpen}
-      className="bg-bg-weak border-stroke-weak group/section rounded-[10px] border p-1"
+      className="bg-subtle border-neutral-100 group/section rounded-[10px] border p-1"
     >
       <div className="flex items-center gap-3">
-        <CollapsibleTrigger className="text-code-xs font-code text-text-sub flex flex-1 items-center gap-2 px-2 py-1.5 text-left uppercase tracking-[-0.24px]">
+        <CollapsibleTrigger className="text-code-xs font-code text-fg-subtle flex flex-1 items-center gap-2 px-2 py-1.5 text-left uppercase tracking-[-0.24px]">
           <span className="flex-1">{title}</span>
           {summary && (
-            <span className="text-paragraph-xs text-text-soft min-w-0 truncate font-sans normal-case tracking-normal group-data-[state=open]/section:hidden">
+            <span className="text-paragraph-xs text-fg-muted min-w-0 truncate font-sans normal-case tracking-normal group-data-[state=open]/section:hidden">
               {summary}
             </span>
           )}
           {!action && (
-            <RiArrowRightSLine className="text-text-soft size-4 shrink-0 transition-transform group-data-[state=open]/section:rotate-90" />
+            <RiArrowRightSLine className="text-fg-muted size-4 shrink-0 transition-transform group-data-[state=open]/section:rotate-90" />
           )}
         </CollapsibleTrigger>
         {action && (
           <div className="flex items-center gap-3 pr-2">
             {action}
             <CollapsibleTrigger aria-label={`Toggle ${title.toLowerCase()}`} className="flex items-center">
-              <RiArrowRightSLine className="text-text-soft size-4 shrink-0 transition-transform group-data-[state=open]/section:rotate-90" />
+              <RiArrowRightSLine className="text-fg-muted size-4 shrink-0 transition-transform group-data-[state=open]/section:rotate-90" />
             </CollapsibleTrigger>
           </div>
         )}
@@ -236,7 +236,7 @@ export function SettingsSection({
       {/* Kept mounted while collapsed: react-hook-form skips the rules of unmounted fields, so a collapsed section
           could otherwise be saved with a required field left empty. Radix hides it while closed. */}
       <CollapsibleContent forceMount className="data-[state=closed]:hidden">
-        <div className={cn('bg-bg-white mt-0.5 rounded-md p-3.5', CARD_SHADOW)}>{children}</div>
+        <div className={cn('bg-base mt-0.5 rounded-md p-3.5', CARD_SHADOW)}>{children}</div>
       </CollapsibleContent>
     </Collapsible>
   );
@@ -258,11 +258,11 @@ export function ProviderSetupFooter({
   canSubmit: boolean;
 }) {
   return (
-    <div className="bg-bg-weak border-stroke-soft flex items-center gap-2 border-t px-5 py-3">
+    <div className="bg-subtle border-base flex items-center gap-2 border-t px-5 py-3">
       <button
         type="button"
         onClick={onPickDifferentProvider}
-        className="text-label-xs text-text-sub hover:text-text-strong flex-1 text-left underline"
+        className="text-label-xs text-fg-subtle hover:text-fg-base flex-1 text-left underline"
       >
         Pick a different provider
       </button>
@@ -271,7 +271,7 @@ export function ProviderSetupFooter({
         variant="secondary"
         mode="ghost"
         size="2xs"
-        className="text-text-strong h-7 rounded-md px-2 text-[13px] leading-[1.1]"
+        className="text-fg-base h-7 rounded-md px-2 text-[13px] leading-[1.1]"
         onClick={onCancel}
       >
         Cancel

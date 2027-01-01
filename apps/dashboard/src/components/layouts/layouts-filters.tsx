@@ -66,7 +66,7 @@ export function LayoutsFilters(props: LayoutsFiltersProps) {
             <Button variant="secondary" mode="ghost" size="2xs" onClick={handleReset}>
               Reset
             </Button>
-            {isFetching && <RiLoader4Line className="h-3 w-3 animate-spin text-neutral-400" />}
+            {isFetching && <RiLoader4Line className="h-3 w-3 animate-spin text-fg-muted" />}
           </div>
         )}
       </FormRoot>

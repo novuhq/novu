@@ -36,23 +36,23 @@ type ActivitySubscriber = NonNullable<IActivity['subscriber']> & Pick<ISubscribe
  */
 function HiddenSubscriberCard({ subscriber }: { subscriber: ActivitySubscriber }) {
   return (
-    <div className="border-stroke-soft rounded-lg border bg-white p-1">
-      <div className="bg-bg-weak flex items-center gap-2 overflow-hidden rounded p-1">
+    <div className="border-base rounded-lg border bg-white p-1">
+      <div className="bg-subtle flex items-center gap-2 overflow-hidden rounded p-1">
         <HiddenAvatar size={32} />
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center justify-between gap-2">
             {[subscriber.firstName, subscriber.lastName].some(isHiddenValue) ? (
               <HiddenValue />
             ) : (
-              <span className="text-text-strong text-label-xs truncate">{getSubscriberFullName(subscriber)}</span>
+              <span className="text-fg-base text-label-xs truncate">{getSubscriberFullName(subscriber)}</span>
             )}
             {isHiddenValue(subscriber.email) ? (
               <HiddenValue />
             ) : (
-              <span className="text-text-sub text-label-xs truncate">{subscriber.email}</span>
+              <span className="text-fg-subtle text-label-xs truncate">{subscriber.email}</span>
             )}
           </div>
-          <span className="text-text-soft text-label-2xs truncate font-medium" title={subscriber.subscriberId}>
+          <span className="text-fg-muted text-label-2xs truncate font-medium" title={subscriber.subscriberId}>
             {subscriber.subscriberId}
           </span>
         </div>
@@ -73,13 +73,13 @@ export function ActivityOverview({ activity }: ActivityOverviewProps) {
 
   const renderTopicsContent = () => {
     if (!activity.topics?.length) {
-      return <span className="text-foreground-400 text-[10px] leading-[14px]">-</span>;
+      return <span className="text-fg-muted text-[10px] leading-[14px]">-</span>;
     }
 
     if (activity.topics.length === 1) {
       return (
         <TopicDrawerButton topicKey={activity.topics[0].topicKey} readOnly className="w-full text-start">
-          <span className="text-foreground-600 cursor-pointer font-mono text-xs group-hover:underline">
+          <span className="text-fg-subtle cursor-pointer font-mono text-xs group-hover:underline">
             {activity.topics[0].topicKey}
           </span>
         </TopicDrawerButton>
@@ -92,7 +92,7 @@ export function ActivityOverview({ activity }: ActivityOverviewProps) {
     return (
       <Tooltip>
         <TooltipTrigger>
-          <span className="text-foreground-600 cursor-help font-mono text-xs">
+          <span className="text-fg-subtle cursor-help font-mono text-xs">
             "{firstTopic}" + {othersCount} {othersCount === 1 ? 'other' : 'others'}
           </span>
         </TooltipTrigger>
@@ -118,13 +118,13 @@ export function ActivityOverview({ activity }: ActivityOverviewProps) {
 
   const renderContextKeysContent = () => {
     if (!activity.contextKeys?.length) {
-      return <span className="text-foreground-400 text-[10px] leading-[14px]">-</span>;
+      return <span className="text-fg-muted text-[10px] leading-[14px]">-</span>;
     }
 
     if (activity.contextKeys.length === 1) {
       return (
         <ContextDrawerButton contextKey={activity.contextKeys[0]} readOnly className="group w-full text-start">
-          <span className="text-foreground-600 cursor-pointer font-mono text-xs group-hover:underline">
+          <span className="text-fg-subtle cursor-pointer font-mono text-xs group-hover:underline">
             {activity.contextKeys[0]}
           </span>
         </ContextDrawerButton>
@@ -137,7 +137,7 @@ export function ActivityOverview({ activity }: ActivityOverviewProps) {
     return (
       <Popover>
         <PopoverTrigger asChild>
-          <span className="text-foreground-600 cursor-pointer font-mono text-xs hover:underline">
+          <span className="text-fg-subtle cursor-pointer font-mono text-xs hover:underline">
             {firstContextKey} + {othersCount} {othersCount === 1 ? 'other' : 'others'}
           </span>
         </PopoverTrigger>
@@ -166,8 +166,8 @@ export function ActivityOverview({ activity }: ActivityOverviewProps) {
         >
           <Link
             to={activity.template?._id ? workflowPath : '#'}
-            className={cn('text-foreground-600 cursor-pointer font-mono text-xs group-hover:underline', {
-              'text-foreground-300 cursor-not-allowed': !activity.template?._id,
+            className={cn('text-fg-subtle cursor-pointer font-mono text-xs group-hover:underline', {
+              'text-fg-disabled cursor-not-allowed': !activity.template?._id,
             })}
           >
             {activity.template?.triggers?.[0]?.identifier || 'Deleted workflow'}
@@ -200,8 +200,8 @@ export function ActivityOverview({ activity }: ActivityOverviewProps) {
               isCopyable
             >
               <span
-                className={cn('text-foreground-600 cursor-pointer font-mono text-xs group-hover:underline', {
-                  'text-foreground-300 cursor-not-allowed': !activity.subscriber,
+                className={cn('text-fg-subtle cursor-pointer font-mono text-xs group-hover:underline', {
+                  'text-fg-disabled cursor-not-allowed': !activity.subscriber,
                 })}
               >
                 {(activity.subscriber?.subscriberId || activity._subscriberId) ?? ''}
@@ -213,7 +213,7 @@ export function ActivityOverview({ activity }: ActivityOverviewProps) {
         <OverviewItem label="Triggered at" value={format(new Date(activity.createdAt), 'MMM d yyyy, HH:mm:ss')}>
           <TimeDisplayHoverCard
             date={new Date(activity.createdAt)}
-            className="text-foreground-600 font-mono text-xs leading-none"
+            className="text-fg-subtle font-mono text-xs leading-none"
           >
             {format(new Date(activity.createdAt), 'MMM d yyyy, HH:mm:ss')}
           </TimeDisplayHoverCard>
@@ -221,7 +221,7 @@ export function ActivityOverview({ activity }: ActivityOverviewProps) {
 
         <OverviewItem label="Status">
           <span
-            className={cn('font-mono text-xs uppercase', 'text-' + JOB_STATUS_CONFIG[status]?.color)}
+            className={cn('font-mono text-xs uppercase', JOB_STATUS_CONFIG[status]?.textClassName)}
             data-testid="activity-status"
           >
             {status || 'QUEUED'}

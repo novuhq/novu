@@ -73,7 +73,7 @@ export function PermissionProtectedRoute({
     }
   }, [hasAccess, isDrawerRoute, navigate, parentUrl]);
 
-  const headerStartItems = <h1 className="text-foreground-950">{pageTitle}</h1>;
+  const headerStartItems = <h1 className="text-fg-base">{pageTitle}</h1>;
 
   if (isAccessPending) {
     return isDrawerRoute ? null : <DashboardLayout headerStartItems={headerStartItems}>{null}</DashboardLayout>;

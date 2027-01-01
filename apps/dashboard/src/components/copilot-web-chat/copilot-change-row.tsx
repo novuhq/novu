@@ -39,7 +39,7 @@ function StepGlyph({ stepType }: { stepType: string }) {
   const color = STEP_TYPE_TO_COLOR[type] ?? STEP_TYPE_TO_COLOR[StepTypeEnum.IN_APP];
 
   return (
-    <NodeIcon variant={color as NodeIconProps['variant']} className="size-5 shrink-0 bg-bg-white p-0">
+    <NodeIcon variant={color as NodeIconProps['variant']} className="size-5 shrink-0 bg-base p-0">
       <Icon className="size-3" />
     </NodeIcon>
   );
@@ -60,20 +60,18 @@ export function CopilotChangeRow({
     <div
       className={cn(
         'flex h-8 flex-col justify-center px-0.5',
-        variant === 'standalone'
-          ? 'rounded-lg border border-stroke-soft'
-          : 'border-t border-stroke-weak first:border-t-0'
+        variant === 'standalone' ? 'rounded-lg border border-base' : 'border-t border-neutral-100 first:border-t-0'
       )}
     >
       <div
         className={cn(
           'flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1.5 pr-1',
-          variant === 'standalone' ? 'bg-bg-weak' : 'bg-bg-white'
+          variant === 'standalone' ? 'bg-subtle' : 'bg-base'
         )}
       >
         <StepGlyph stepType={change.stepType} />
-        <span className="truncate text-label-xs text-text-sub">{change.stepName}</span>
-        <span className="min-w-0 flex-1 truncate font-code text-xs italic leading-4 text-text-soft">
+        <span className="truncate text-label-xs text-fg-subtle">{change.stepName}</span>
+        <span className="min-w-0 flex-1 truncate font-code text-xs italic leading-4 text-fg-muted">
           {change.stepId}
         </span>
         <CopilotChangeBadge kind={change.kind} />

@@ -209,7 +209,7 @@ export function ApnsEnvironmentField({
 
         return (
           <FormItem className="flex flex-col gap-1">
-            <span id={labelId} className="text-label-xs text-text-sub">
+            <span id={labelId} className="text-label-xs text-fg-subtle">
               {label}
             </span>
             <FormControl>

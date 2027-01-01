@@ -19,22 +19,22 @@ export function GoLiveCards({ prompts, onPromptCopied }: GoLiveCardsProps) {
   return (
     <section className="flex flex-col p-1">
       <div className="flex items-center gap-1 px-2 py-1.5">
-        <LinkIcon className="text-text-soft size-4" aria-hidden />
-        <h2 className="text-text-soft text-code-xs font-code font-medium uppercase leading-4 tracking-wider">
+        <LinkIcon className="text-fg-muted size-4" aria-hidden />
+        <h2 className="text-fg-muted text-code-xs font-code font-medium uppercase leading-4 tracking-wider">
           After you go live
         </h2>
       </div>
       <ul className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         {prompts.map((item) => (
-          <li key={item.id} className="bg-bg-white border-stroke-soft flex min-h-[280px] rounded-xl border p-2">
+          <li key={item.id} className="bg-base border-base flex min-h-[280px] rounded-xl border p-2">
             <div
               className="relative flex min-w-0 flex-1 flex-col gap-3 overflow-hidden rounded-lg p-2"
               style={PANEL_STYLE}
             >
               <div className="flex flex-1 flex-col">
-                <span className="text-text-sub text-label-xs">{item.label}</span>
-                <h3 className="text-text-strong text-label-sm mt-3">{item.title}</h3>
-                <p className="text-text-sub text-paragraph-xs mt-1 leading-4">{item.description}</p>
+                <span className="text-fg-subtle text-label-xs">{item.label}</span>
+                <h3 className="text-fg-base text-label-sm mt-3">{item.title}</h3>
+                <p className="text-fg-subtle text-paragraph-xs mt-1 leading-4">{item.description}</p>
               </div>
               <GoLiveIllustration id={item.id} className="shrink-0 self-center" />
               <CopyPromptButton prompt={item.prompt} onCopied={() => onPromptCopied(item.id)} className="relative" />

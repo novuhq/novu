@@ -16,8 +16,8 @@ const tooltipContentVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-neutral-950 text-foreground-0',
-        light: 'border border-neutral-alpha-400 bg-background shadow-xs',
+        default: 'bg-neutral-950 text-fg-on-color',
+        light: 'border border-neutral-alpha-400 bg-base shadow-xs',
       },
       size: {
         default: 'rounded-md',
@@ -53,7 +53,7 @@ const tooltipArrowVariants = cva(``, {
   variants: {
     variant: {
       default: 'fill-primary',
-      light: 'fill-background drop-shadow-[0_0_0_rgb(0,0,0)]',
+      light: 'fill-bg-base drop-shadow-[0_0_0_rgb(0,0,0)]',
     },
   },
   defaultVariants: {

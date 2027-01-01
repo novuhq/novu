@@ -86,7 +86,7 @@ function TranslationTable({ children, data, ...props }: TranslationTableProps) {
           <TableRow>
             <TableCell colSpan={4}>
               <div className="flex items-center justify-between">
-                <span className="text-foreground-600 block text-sm font-normal">
+                <span className="text-fg-subtle block text-sm font-normal">
                   Page {currentPage} of {totalPages}
                 </span>
                 <DefaultPagination

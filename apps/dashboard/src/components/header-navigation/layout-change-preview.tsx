@@ -31,7 +31,7 @@ export function LayoutContentCompare({
   const [view, setView] = useState<LayoutView>('preview');
 
   return (
-    <div className="mt-1 flex min-w-0 flex-col gap-1.5 rounded-lg border border-stroke-soft bg-bg-white p-1.5">
+    <div className="mt-1 flex min-w-0 flex-col gap-1.5 rounded-lg border border-base bg-base p-1.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 gap-1.5">
           <EnvironmentHeader name={environmentNames.target} tone="feature" />
@@ -39,7 +39,7 @@ export function LayoutContentCompare({
         </div>
         <SegmentedControl value={view} onValueChange={(value) => setView(value as LayoutView)} className="shrink-0">
           <SegmentedControlList
-            className="w-auto gap-px rounded-[7px] bg-bg-muted p-px"
+            className="w-auto gap-px rounded-[7px] bg-neutral-100 p-px"
             floatingBgClassName="inset-y-px"
           >
             <SegmentedControlTrigger value="preview" className="gap-1.5 px-2 text-label-xs">
@@ -275,7 +275,7 @@ function LayoutPreviewPane({
 
   if (isPending) {
     return (
-      <div className="min-w-0 flex-1 rounded-md border border-stroke-soft bg-bg-white p-3">
+      <div className="min-w-0 flex-1 rounded-md border border-base bg-base p-3">
         <Skeleton className="h-40 w-full" />
       </div>
     );
@@ -287,7 +287,7 @@ function LayoutPreviewPane({
   }
 
   return (
-    <div className="max-h-[400px] min-w-0 flex-1 self-stretch overflow-auto rounded-md border border-stroke-soft bg-bg-white">
+    <div className="max-h-[400px] min-w-0 flex-1 self-stretch overflow-auto rounded-md border border-base bg-base">
       <EmailPreviewBody body={body} resourceOrigin={ResourceOriginEnum.NOVU_CLOUD} readOnlyBranding />
     </div>
   );
@@ -295,8 +295,8 @@ function LayoutPreviewPane({
 
 function PaneMessage({ children }: { children: string }) {
   return (
-    <div className="flex min-h-24 min-w-0 flex-1 items-center justify-center self-stretch rounded-md border border-stroke-soft bg-bg-white p-3">
-      <span className="text-center text-paragraph-xs text-text-soft">{children}</span>
+    <div className="flex min-h-24 min-w-0 flex-1 items-center justify-center self-stretch rounded-md border border-base bg-base p-3">
+      <span className="text-center text-paragraph-xs text-fg-muted">{children}</span>
     </div>
   );
 }

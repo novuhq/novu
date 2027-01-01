@@ -34,19 +34,19 @@ function SensitiveMatchText({ match, codeClassName }: { match: SensitiveProperty
 /** The short form under the row's label: where the property matches, or that nothing does. */
 function SensitiveMatchLine({ match }: { match: SensitivePropertyMatch | undefined }) {
   if (!match) {
-    return <span className="text-paragraph-xs text-text-soft">No match</span>;
+    return <span className="text-paragraph-xs text-fg-muted">No match</span>;
   }
 
   return (
-    <span className="text-paragraph-xs text-text-sub truncate">
+    <span className="text-paragraph-xs text-fg-subtle truncate">
       {match.isInsideMatch ? (
         <>
-          In Production, inside <Code className="text-text-strong">{match.key}</Code>, which matches{' '}
-          <Code className="text-text-strong">{match.word}</Code>
+          In Production, inside <Code className="text-fg-base">{match.key}</Code>, which matches{' '}
+          <Code className="text-fg-base">{match.word}</Code>
         </>
       ) : (
         <>
-          In Production, matches <Code className="text-text-strong">{match.word}</Code>
+          In Production, matches <Code className="text-fg-base">{match.word}</Code>
         </>
       )}
     </span>
@@ -60,7 +60,7 @@ function SettingsLink() {
       to={`${ROUTES.SETTINGS_ORGANIZATION}#${DATA_PRIVACY_SETTINGS_ANCHOR}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-label-xs text-text-strong flex shrink-0 items-center gap-0.5 hover:underline"
+      className="text-label-xs text-fg-base flex shrink-0 items-center gap-0.5 hover:underline"
     >
       Settings
       <RiArrowRightUpLine className="size-3" />
@@ -82,7 +82,7 @@ export function SensitiveFieldRow({ propertyPath }: { propertyPath: readonly str
   return (
     <div className="flex flex-col gap-1">
       <div className="flex h-5 items-center gap-0.5">
-        <span className="text-label-xs text-text-sub">Sensitive field</span>
+        <span className="text-label-xs text-fg-subtle">Sensitive field</span>
         <DataPrivacyInfo
           title="Sensitive field"
           description={
@@ -125,7 +125,7 @@ export function SensitiveFieldMarker({ propertyPath }: { propertyPath: readonly 
           <Tooltip>
             <TooltipTrigger asChild>
               <span role="img" aria-label="Sensitive field" className="flex">
-                <HiddenMarkerIcon className="text-icon-soft size-3.5 opacity-50" aria-hidden />
+                <HiddenMarkerIcon className="text-fg-muted size-3.5 opacity-50" aria-hidden />
               </span>
             </TooltipTrigger>
             <DataPrivacyTooltipContent side="top">
@@ -160,10 +160,10 @@ export function SensitiveFieldNudge({
           transition={shouldReduceMotion ? NO_TRANSITION : NUDGE_TRANSITION}
           className="overflow-hidden"
         >
-          <div className={cn('text-paragraph-xs text-text-sub flex items-center gap-1.5 pl-2', className)}>
-            <RiEyeLine className="text-icon-soft size-3.5 shrink-0" aria-hidden />
+          <div className={cn('text-paragraph-xs text-fg-subtle flex items-center gap-1.5 pl-2', className)}>
+            <RiEyeLine className="text-fg-muted size-3.5 shrink-0" aria-hidden />
             <span className="min-w-0 truncate">
-              <SensitiveMatchText match={match} codeClassName="text-text-strong" />
+              <SensitiveMatchText match={match} codeClassName="text-fg-base" />
             </span>
             {canManage && <SettingsLink />}
           </div>

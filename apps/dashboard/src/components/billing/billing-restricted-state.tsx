@@ -8,14 +8,14 @@ const BILLING_ROLES_DOCS_URL = 'https://docs.novu.co/platform/account/roles-and-
 export function BillingRestrictedState() {
   return (
     <div className="flex w-full flex-col items-center justify-center gap-6 px-4 py-16 text-center">
-      <div className="bg-bg-weak text-text-soft flex size-12 items-center justify-center rounded-full">
+      <div className="bg-subtle text-fg-muted flex size-12 items-center justify-center rounded-full">
         <RiLockLine className="size-6" />
       </div>
 
       <div className="flex max-w-[420px] flex-col gap-2">
-        <h2 className="text-foreground-900 text-label-md">Billing is limited to organization owners</h2>
-        <p className="text-text-soft text-paragraph-sm">
-          Only users with the <span className="text-text-strong font-medium">Owner</span> role can view plans, change
+        <h2 className="text-neutral-900 text-label-md">Billing is limited to organization owners</h2>
+        <p className="text-fg-muted text-paragraph-sm">
+          Only users with the <span className="text-fg-base font-medium">Owner</span> role can view plans, change
           subscriptions, and manage payment methods. Admins, Authors, and Viewers can use the rest of the dashboard but
           cannot access billing settings.
         </p>
@@ -32,9 +32,9 @@ export function BillingRestrictedState() {
         </Button>
       </div>
 
-      <p className="text-text-soft text-paragraph-xs max-w-[420px]">
+      <p className="text-fg-muted text-paragraph-xs max-w-[420px]">
         Need billing access? Ask an organization owner to update your role from{' '}
-        <span className="text-text-strong">Settings → Team</span>.
+        <span className="text-fg-base">Settings → Team</span>.
       </p>
     </div>
   );

@@ -62,10 +62,10 @@ function SidebarButton({
       <motion.div variants={iconVariants} className={`rounded-lg p-[5px] ${bgColor}`}>
         {icon}
       </motion.div>
-      <span className="text-label-sm text-strong">{label}</span>
+      <span className="text-label-sm">{label}</span>
       {hasExternalLink && (
         <motion.div whileHover={{ x: 2 }} transition={{ type: 'spring', stiffness: 300 }} className="ml-auto">
-          <ExternalLink className="text-foreground-600 h-3 w-3" />
+          <ExternalLink className="text-fg-subtle h-3 w-3" />
         </motion.div>
       )}
     </div>
@@ -79,8 +79,8 @@ function SidebarButton({
       whileTap="tap"
       type="button"
       onClick={onClick}
-      className={`flex w-full items-center gap-2 rounded-xl border border-transparent p-1.5 transition-colors hover:cursor-pointer hover:bg-gray-100 ${
-        isActive ? 'border-[#EEEFF1]! bg-white' : ''
+      className={`flex w-full items-center gap-2 rounded-xl border border-transparent p-1.5 transition-colors hover:cursor-pointer hover:bg-neutral-100 ${
+        isActive ? 'border-base! bg-white' : ''
       }`}
     >
       {content}
@@ -175,8 +175,8 @@ function getTagCategoryConfig(tag: string): TemplateCategory {
     tagConfigs[tag] || {
       id: tag,
       label: tag.charAt(0).toUpperCase() + tag.slice(1),
-      icon: <LayoutGrid className="h-3 w-3 text-gray-700" />,
-      bgColor: 'bg-gray-50',
+      icon: <LayoutGrid className="h-3 w-3 text-neutral-700" />,
+      bgColor: 'bg-neutral-50',
       tag: tag,
     }
   );
@@ -215,7 +215,7 @@ export function WorkflowSidebar({ selectedCategory, onCategorySelect, extraCateg
   }> = [
     {
       key: 'blank',
-      icon: <FileText className="h-3 w-3 text-gray-700" />,
+      icon: <FileText className="h-3 w-3 text-neutral-700" />,
       label: 'Blank workflow',
       bgColor: 'bg-green-50',
       onClick: handleCreateWorkflow,
@@ -251,7 +251,7 @@ export function WorkflowSidebar({ selectedCategory, onCategorySelect, extraCateg
       </div>
       <section className="p-2">
         <div className="mb-2">
-          <span className="text-subheading-2xs text-gray-500">EXPLORE</span>
+          <span className="text-subheading-2xs text-neutral-500">EXPLORE</span>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -274,7 +274,7 @@ export function WorkflowSidebar({ selectedCategory, onCategorySelect, extraCateg
           initial="initial"
           whileHover="hover"
           whileTap="tap"
-          className="border-stroke-soft flex flex-col items-start rounded-xl border bg-white p-3 hover:cursor-pointer"
+          className="border-base flex flex-col items-start rounded-xl border bg-white p-3 hover:cursor-pointer"
           onClick={() => {
             const newWindow = window.open(
               'https://docs.novu.co/platform/workflow/overview',
@@ -287,13 +287,13 @@ export function WorkflowSidebar({ selectedCategory, onCategorySelect, extraCateg
           }}
         >
           <div className="mb-1 flex items-center gap-1.5">
-            <motion.div variants={iconVariants} className="rounded-lg bg-gray-50 p-1.5">
-              <FileCode2 className="h-3 w-3 text-gray-700" />
+            <motion.div variants={iconVariants} className="rounded-lg bg-neutral-50 p-1.5">
+              <FileCode2 className="h-3 w-3 text-neutral-700" />
             </motion.div>
-            <span className="text-label-sm text-strong">Documentation</span>
+            <span className="text-label-sm">Documentation</span>
           </div>
 
-          <p className="text-paragraph-xs text-neutral-400">Find out more about how to best setup workflows</p>
+          <p className="text-paragraph-xs text-fg-muted">Find out more about how to best setup workflows</p>
         </motion.div>
       </div>
     </div>

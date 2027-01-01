@@ -29,7 +29,7 @@ export const JSON_EDITOR_ICONS = {
   ),
   delete: asButton(
     'Delete',
-    <RiDeleteBin2Line className="hover:text-destructive size-4 transition-all duration-200 hover:scale-110" />
+    <RiDeleteBin2Line className="hover:text-fg-error size-4 transition-all duration-200 hover:scale-110" />
   ),
   copy: asButton(
     'Copy',

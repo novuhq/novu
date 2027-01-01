@@ -7,8 +7,8 @@ import { RiInformation2Line } from 'react-icons/ri';
 export function PreviewInfoHint() {
   return (
     <div className="flex items-start gap-0.5 pt-0.5 pb-6">
-      <RiInformation2Line className="text-text-sub size-4 shrink-0" />
-      <p className="text-text-sub text-[12px] font-normal leading-4">
+      <RiInformation2Line className="text-fg-subtle size-4 shrink-0" />
+      <p className="text-fg-subtle text-[12px] font-normal leading-4">
         This preview shows how your message will appear. Actual rendering may vary by provider.
       </p>
     </div>

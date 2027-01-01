@@ -146,21 +146,21 @@ export function WorkflowChecklist({ steps, workflow }: WorkflowChecklistProps) {
       >
         <div className="flex items-start justify-between">
           <div>
-            <h3 className="text-foreground-900 text-label-sm mb-1 font-medium">Actions Recommended</h3>
-            <p className="text-text-soft text-paragraph-xs mb-3">
+            <h3 className="text-neutral-900 text-label-sm mb-1 font-medium">Actions Recommended</h3>
+            <p className="text-fg-muted text-paragraph-xs mb-3">
               Let's make sure you have everything you need to send notifications to your users
             </p>
           </div>
           <PopoverClose asChild>
             <button
               type="button"
-              className="text-text-soft hover:text-text-sub -mr-1 -mt-1 rounded-sm p-1 transition-colors"
+              className="text-fg-muted hover:text-fg-subtle -mr-1 -mt-1 rounded-sm p-1 transition-colors"
             >
               <RiCloseLine className="h-4 w-4" />
             </button>
           </PopoverClose>
         </div>
-        <div className="bg-bg-weak rounded-8 flex flex-col gap-3 p-1.5">
+        <div className="bg-subtle rounded-8 flex flex-col gap-3 p-1.5">
           {checklistItems.map((item, index) => (
             <ChecklistItemButton key={index} item={item} steps={steps} />
           ))}
@@ -286,7 +286,7 @@ function ChecklistItemButton({ item, steps }: { item: ChecklistItem; steps: Step
   return (
     <button
       type="button"
-      className="hover:bg-background group flex w-full items-center gap-1 rounded-md transition-colors duration-200"
+      className="hover:bg-base group flex w-full items-center gap-1 rounded-md transition-colors duration-200"
       onClick={item.onClick}
     >
       <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-xs">
@@ -294,15 +294,15 @@ function ChecklistItemButton({ item, steps }: { item: ChecklistItem; steps: Step
           {item.isCompleted(steps) ? (
             <RiCheckboxCircleFill className="text-success h-4 w-4" />
           ) : (
-            <RiLoader3Line className="text-text-soft h-4 w-4" />
+            <RiLoader3Line className="text-fg-muted h-4 w-4" />
           )}
         </div>
       </div>
-      <div className="text-label-xs text-text-sub">
+      <div className="text-label-xs text-fg-subtle">
         <span className={cn(item.isCompleted(steps) && 'line-through')}>{item.title}</span>
       </div>
 
-      <RiArrowRightDoubleFill className="text-text-soft ml-auto h-4 w-4 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
+      <RiArrowRightDoubleFill className="text-fg-muted ml-auto h-4 w-4 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
     </button>
   );
 }

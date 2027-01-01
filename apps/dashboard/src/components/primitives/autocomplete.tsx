@@ -203,7 +203,7 @@ export function Autocomplete<T extends AutocompleteItem>({
                 <Separator variant="solid-text" className="px-1.5 py-1">
                   <div className="flex w-full justify-between rounded-t-md bg-neutral-50">
                     <div className="text-[11px] text-xs uppercase leading-[16px]">{sectionTitle}</div>
-                    {isLoading && <RiLoader4Line className="h-3 w-3 animate-spin text-neutral-400" />}
+                    {isLoading && <RiLoader4Line className="h-3 w-3 animate-spin text-fg-muted" />}
                   </div>
                 </Separator>
 
@@ -211,8 +211,8 @@ export function Autocomplete<T extends AutocompleteItem>({
                   {/* No results state */}
                   {!isLoading && items.length === 0 && hasSearched && (
                     <CommandEmpty className="mt-4 py-6 text-center">
-                      <div className="text-foreground-300 mb-1 text-sm">{emptyStateTitle}</div>
-                      {value.length > 0 && <div className="text-foreground-200 text-xs">{emptyStateDescription}</div>}
+                      <div className="text-fg-disabled mb-1 text-sm">{emptyStateTitle}</div>
+                      {value.length > 0 && <div className="text-neutral-200 text-xs">{emptyStateDescription}</div>}
                     </CommandEmpty>
                   )}
 
@@ -242,16 +242,16 @@ export function Autocomplete<T extends AutocompleteItem>({
 
                 <div className="flex justify-between rounded-b-md border-t border-neutral-100 bg-white p-1">
                   <div className="flex items-center gap-0.5">
-                    <div className="pointer-events-none shrink-0 rounded-[6px] border border-neutral-200 bg-white p-1 shadow-[0px_0px_0px_1px_rgba(14,18,27,0.02)_inset,0px_1px_4px_0px_rgba(14,18,27,0.12)]">
-                      <RiArrowUpLine className="h-3 w-3 text-neutral-400" />
+                    <div className="pointer-events-none shrink-0 rounded-[6px] border border-neutral-200 bg-white p-1 shadow-[0px_0px_0px_1px_rgba(24,24,27,0.02)_inset,0px_1px_4px_0px_rgba(24,24,27,0.12)]">
+                      <RiArrowUpLine className="h-3 w-3 text-fg-muted" />
                     </div>
-                    <div className="pointer-events-none shrink-0 rounded-[6px] border border-neutral-200 bg-white p-1 shadow-[0px_0px_0px_1px_rgba(14,18,27,0.02)_inset,0px_1px_4px_0px_rgba(14,18,27,0.12)]">
-                      <RiArrowDownLine className="h-3 w-3 text-neutral-400" />
+                    <div className="pointer-events-none shrink-0 rounded-[6px] border border-neutral-200 bg-white p-1 shadow-[0px_0px_0px_1px_rgba(24,24,27,0.02)_inset,0px_1px_4px_0px_rgba(24,24,27,0.12)]">
+                      <RiArrowDownLine className="h-3 w-3 text-fg-muted" />
                     </div>
-                    <span className="text-foreground-500 ml-1.5 text-xs font-normal">Navigate</span>
+                    <span className="text-neutral-500 ml-1.5 text-xs font-normal">Navigate</span>
                   </div>
-                  <div className="pointer-events-none shrink-0 rounded-[6px] border border-neutral-200 bg-white p-1 shadow-[0px_0px_0px_1px_rgba(14,18,27,0.02)_inset,0px_1px_4px_0px_rgba(14,18,27,0.12)]">
-                    <EnterLineIcon className="h-3 w-3 text-neutral-400" />
+                  <div className="pointer-events-none shrink-0 rounded-[6px] border border-neutral-200 bg-white p-1 shadow-[0px_0px_0px_1px_rgba(24,24,27,0.02)_inset,0px_1px_4px_0px_rgba(24,24,27,0.12)]">
+                    <EnterLineIcon className="h-3 w-3 text-fg-muted" />
                   </div>
                 </div>
               </CommandList>

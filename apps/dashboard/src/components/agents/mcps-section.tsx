@@ -41,21 +41,21 @@ function SectionShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-bg-weak flex flex-col rounded-[10px] p-1">
+    <div className="bg-subtle flex flex-col rounded-[10px] p-1">
       <div className="flex items-center justify-between px-2 pt-1 pb-1.5">
-        <span className="text-text-soft font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
+        <span className="text-fg-muted font-code text-[11px] font-medium uppercase leading-4 tracking-wider">
           {title}
         </span>
         {isManagedExternally ? (
           <div className="flex items-center gap-2">
-            <span className="text-text-soft text-label-xs font-normal">Managed externally</span>
-            <span className="text-text-soft text-label-xs">·</span>
+            <span className="text-fg-muted text-label-xs font-normal">Managed externally</span>
+            <span className="text-fg-muted text-label-xs">·</span>
             {consoleUrl ? (
               <a
                 href={consoleUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="text-text-sub hover:text-text-strong inline-flex items-center gap-0.5 rounded-lg p-0 text-label-xs font-medium transition-colors"
+                className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 rounded-lg p-0 text-label-xs font-medium transition-colors"
               >
                 View in Claude
                 <RiArrowRightUpLine className="size-4" />
@@ -64,7 +64,7 @@ function SectionShell({
           </div>
         ) : null}
       </div>
-      <div className="bg-bg-white flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
+      <div className="bg-base flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
         {children}
       </div>
     </div>
@@ -186,9 +186,9 @@ export function McpsSection({ agent }: McpsSectionProps) {
             ))}
           </div>
         ) : isError ? (
-          <div className="text-text-soft text-label-xs p-3">Could not load MCP servers. Try again later.</div>
+          <div className="text-fg-muted text-label-xs p-3">Could not load MCP servers. Try again later.</div>
         ) : enabledServers.length === 0 ? (
-          <div className="text-text-soft text-label-xs p-3 h-11">No MCP servers connected yet.</div>
+          <div className="text-fg-muted text-label-xs p-3 h-11">No MCP servers connected yet.</div>
         ) : (
           <ul className="flex flex-col">
             {enabledServers.map((enablement) => {
@@ -202,13 +202,15 @@ export function McpsSection({ agent }: McpsSectionProps) {
                 <li
                   key={enablement.id}
                   className={cn(
-                    'border-stroke-soft/60 flex items-center gap-2 p-3 not-last:border-b transition-opacity',
+                    'border-base/60 flex items-center gap-2 p-3 not-last:border-b transition-opacity',
                     (isRowPending || isRowVaultOpening) && 'opacity-60'
                   )}
                   aria-busy={isRowPending || isRowVaultOpening || undefined}
                 >
                   <McpIcon mcpId={catalog?.id ?? enablement.mcpId} />
-                  <span className="text-text-sub text-label-sm min-w-0 flex-1 truncate font-medium">{displayName}</span>
+                  <span className="text-fg-subtle text-label-sm min-w-0 flex-1 truncate font-medium">
+                    {displayName}
+                  </span>
                   {isProviderManaged ? (
                     <div className="flex shrink-0 items-center gap-0.5">
                       <Button
@@ -227,7 +229,7 @@ export function McpsSection({ agent }: McpsSectionProps) {
                         className="h-5 min-w-[8.5rem] shrink-0 justify-center gap-1 px-2 disabled:bg-transparent"
                       >
                         {isRowVaultOpening ? (
-                          <RiLoader4Line className="text-text-sub size-4 shrink-0 animate-spin" aria-hidden />
+                          <RiLoader4Line className="text-fg-subtle size-4 shrink-0 animate-spin" aria-hidden />
                         ) : (
                           <>
                             <span>Added from Claude</span>
@@ -280,7 +282,7 @@ export function McpsSection({ agent }: McpsSectionProps) {
             isLoading={isMutating}
             disabled={isMutating}
             onClick={() => setIsSheetOpen(true)}
-            className="border-stroke-soft w-[calc(100%-16px)] justify-center m-2"
+            className="border-base w-[calc(100%-16px)] justify-center m-2"
           >
             Add MCPs
           </Button>

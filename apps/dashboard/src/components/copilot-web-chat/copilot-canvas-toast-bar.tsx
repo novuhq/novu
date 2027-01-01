@@ -47,15 +47,15 @@ export function CopilotCanvasToastBar({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.2 }}
-            className="flex h-11 items-center gap-3 rounded-8 border border-stroke-weak bg-bg-white p-2"
+            className="flex h-11 items-center gap-3 rounded-8 border border-neutral-100 bg-base p-2"
           >
             {variant === 'running' ? (
               <>
                 <div className="flex min-w-0 flex-1 items-center gap-1">
                   <span className="flex size-6 shrink-0 items-center justify-center">
-                    <RiLoader4Line className="size-[18px] animate-spin text-text-sub" />
+                    <RiLoader4Line className="size-[18px] animate-spin text-fg-subtle" />
                   </span>
-                  <span className="truncate text-label-xs text-text-strong">Copilot is editing this workflow…</span>
+                  <span className="truncate text-label-xs text-fg-base">Copilot is editing this workflow…</span>
                 </div>
                 <Button
                   variant="secondary"
@@ -72,9 +72,9 @@ export function CopilotCanvasToastBar({
               <>
                 <div className="flex min-w-0 flex-1 items-center gap-1">
                   <span className="flex size-6 shrink-0 items-center justify-center">
-                    <ScanEye className="size-5 text-text-sub" strokeWidth={1.5} />
+                    <ScanEye className="size-5 text-fg-subtle" strokeWidth={1.5} />
                   </span>
-                  <span className="truncate text-label-xs text-text-strong">{getReviewingLabel(changeCount)}</span>
+                  <span className="truncate text-label-xs text-fg-base">{getReviewingLabel(changeCount)}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {onDiscard && (

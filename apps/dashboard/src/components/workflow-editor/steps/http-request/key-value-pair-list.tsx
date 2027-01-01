@@ -57,7 +57,7 @@ function FieldArrayKeyValuePairList({ fieldName, label, tooltip, rightSlot }: Ke
   };
 
   return (
-    <div className="bg-bg-weak flex flex-col gap-1 rounded-lg border border-neutral-100 p-1">
+    <div className="bg-subtle flex flex-col gap-1 rounded-lg border border-neutral-100 p-1">
       <SectionHeader label={label} tooltip={tooltip} rightSlot={rightSlot} />
       <div className="flex flex-col gap-1">
         {fieldName === 'headers' && <NovuSignatureHeader />}
@@ -88,7 +88,7 @@ function FieldArrayKeyValuePairList({ fieldName, label, tooltip, rightSlot }: Ke
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span className="inline-flex cursor-default items-center justify-center pl-1 pr-1">
-                            <RiErrorWarningLine className="text-destructive h-4 w-4 shrink-0" />
+                            <RiErrorWarningLine className="text-fg-error h-4 w-4 shrink-0" />
                           </span>
                         </TooltipTrigger>
                         <TooltipContent side="top" sideOffset={5}>
@@ -125,7 +125,7 @@ function FieldArrayKeyValuePairList({ fieldName, label, tooltip, rightSlot }: Ke
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span className="inline-flex cursor-default items-center justify-center pl-1 pr-1">
-                            <RiErrorWarningLine className="text-destructive h-4 w-4 shrink-0" />
+                            <RiErrorWarningLine className="text-fg-error h-4 w-4 shrink-0" />
                           </span>
                         </TooltipTrigger>
                         <TooltipContent side="top" sideOffset={5}>
@@ -160,7 +160,7 @@ function FieldArrayKeyValuePairList({ fieldName, label, tooltip, rightSlot }: Ke
               variant="secondary"
               mode="ghost"
               size="2xs"
-              className="w-fit gap-1 px-1 text-xs text-text-sub"
+              className="w-fit gap-1 px-1 text-xs text-fg-subtle"
               onClick={handleAdd}
               disabled={isReadOnly}
             >
@@ -214,7 +214,7 @@ function BodyKeyValuePairList({
   };
 
   return (
-    <div className="bg-bg-weak flex flex-col gap-1 rounded-lg border border-neutral-100 p-1">
+    <div className="bg-subtle flex flex-col gap-1 rounded-lg border border-neutral-100 p-1">
       <SectionHeader label={label} tooltip={tooltip} rightSlot={rightSlot} />
       <div className="flex flex-col gap-1">
         {fields.map((field, index) => (
@@ -270,7 +270,7 @@ function BodyKeyValuePairList({
           variant="secondary"
           mode="ghost"
           size="2xs"
-          className="w-fit gap-1 px-1 text-xs text-text-sub"
+          className="w-fit gap-1 px-1 text-xs text-fg-subtle"
           onClick={handleAdd}
           disabled={isReadOnly}
         >

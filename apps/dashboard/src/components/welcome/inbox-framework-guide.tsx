@@ -143,7 +143,7 @@ export function InboxFrameworkGuide({
                   });
                   navigate(buildRoute(ROUTES.WELCOME, { environmentSlug: currentEnvironment?.slug ?? '' }));
                 }}
-                className="text-foreground-400 hover:text-foreground-600 cursor-pointer text-sm transition-colors"
+                className="text-fg-muted hover:text-fg-subtle cursor-pointer text-sm transition-colors"
               >
                 Skip, I'll set up later
               </button>

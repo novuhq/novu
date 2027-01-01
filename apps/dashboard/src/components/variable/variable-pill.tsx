@@ -43,8 +43,8 @@ export const VariablePill = React.forwardRef<
         className={cn(
           // Keep an opaque hover fill — translucent error tints reveal the parent
           // control (e.g. primary/black card buttons) and look like a black hover state.
-          'bg-bg-white border-stroke-soft font-code relative m-0 box-border inline-flex h-full cursor-pointer items-center gap-[0.25em] rounded-lg border px-1.5 py-px align-middle font-medium leading-[inherit] text-inherit',
-          { 'hover:bg-bg-weak': !!issues || (isNotInSchema && !issues) },
+          'bg-base border-base font-code relative m-0 box-border inline-flex h-full cursor-pointer items-center gap-[0.25em] rounded-lg border px-1.5 py-px align-middle font-medium leading-[inherit] text-inherit',
+          { 'hover:bg-subtle': !!issues || (isNotInSchema && !issues) },
           className
         )}
       >
@@ -54,7 +54,7 @@ export const VariablePill = React.forwardRef<
           isNotInSchema={isPayloadSchemaEnabled ? isNotInSchema : false}
         />
         {/* INFO: Keep the color defined on the span to avoid overriding it in maily components for example button */}
-        <span className="text-label-xs text-text-sub max-w-[24ch] truncate" title={displayVariableName}>
+        <span className="text-label-xs text-fg-subtle max-w-[24ch] truncate" title={displayVariableName}>
           {displayVariableName}
         </span>
         <FiltersSection filters={filters} />
@@ -80,20 +80,20 @@ const FiltersSection = ({ filters }: { filters?: string[] }) => {
     <div className="flex flex-col gap-2">
       {filters?.length > 0 && (
         <span className="flex items-center whitespace-nowrap">
-          <span className="text-text-soft">{hasArgs ? `| ${firstFilterName}:\u00A0` : `| ${firstFilterName}`}</span>
+          <span className="text-fg-muted">{hasArgs ? `| ${firstFilterName}:\u00A0` : `| ${firstFilterName}`}</span>
           {hasArgs && (
-            <span className="text-text-sub max-w-[24ch] truncate" title={finalParam}>
+            <span className="text-fg-subtle max-w-[24ch] truncate" title={finalParam}>
               {finalParam}
             </span>
           )}
           {filters && filters?.length > 1 && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="text-text-soft italic">, +{filters.length - 1} more</span>
+                <span className="text-fg-muted italic">, +{filters.length - 1} more</span>
               </TooltipTrigger>
               <TooltipPortal>
-                <TooltipContent side="top" className="border-bg-soft bg-bg-weak border p-0.5 shadow-sm">
-                  <div className="border-stroke-soft/70 text-label-2xs text-text-soft rounded-sm border bg-white p-1">
+                <TooltipContent side="top" className="border-neutral-200 bg-subtle border p-0.5 shadow-sm">
+                  <div className="border-base/70 text-label-2xs text-fg-muted rounded-sm border bg-white p-1">
                     <span>
                       Other filters: <span className="text-feature">{getFilterNames}</span>
                     </span>

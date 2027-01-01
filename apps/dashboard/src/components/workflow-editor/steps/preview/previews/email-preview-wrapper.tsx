@@ -75,9 +75,9 @@ export function EmailCorePreview({
   );
 
   return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className="bg-bg-weak h-full">
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="bg-subtle h-full">
       <div className="">
-        <div className="bg-bg-white overflow-auto rounded-lg border border-neutral-200">
+        <div className="bg-base overflow-auto rounded-lg border border-neutral-200">
           <div className="flex w-full items-center justify-between px-3 pb-0 pt-3">
             <EmailPreviewHeader previewFrom={emailPreviewContent?.from} />
             <div>
@@ -114,7 +114,7 @@ export function EmailCorePreview({
                         <div className={cn(isCustomHtmlEditor ? '' : 'w-full bg-neutral-50 py-8')}>
                           <EmailPreviewContentMobile className="mx-auto">
                             <EmailPreviewBodyMobile
-                              className="bg-background"
+                              className="bg-base"
                               body={emailPreviewContent.body}
                               resourceOrigin={resourceOrigin}
                               isStepResolver={isStepResolver}
@@ -131,7 +131,7 @@ export function EmailCorePreview({
                             body={emailPreviewContent.body}
                             resourceOrigin={resourceOrigin}
                             isStepResolver={isStepResolver}
-                            className={isCustomHtmlEditor ? 'bg-background max-w-auto max-w-none rounded-lg' : ''}
+                            className={isCustomHtmlEditor ? 'bg-base max-w-auto max-w-none rounded-lg' : ''}
                           />
                         </div>
                       </TabsContent>

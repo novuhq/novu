@@ -71,7 +71,7 @@ TableHeader.displayName = 'TableHeader';
 const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
   ({ className, children, sortable, sortDirection, onSort, ...props }, ref) => {
     const content = (
-      <div className={cn('flex items-center gap-1', sortable && 'hover:text-foreground-900 cursor-pointer')}>
+      <div className={cn('flex items-center gap-1', sortable && 'hover:text-neutral-900 cursor-pointer')}>
         {children}
         {sortable && (
           <>
@@ -87,7 +87,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
       <th
         ref={ref}
         className={cn(
-          'text-foreground-600 h-10 px-6 py-2 text-left align-middle font-medium [&:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-[2px]',
+          'text-fg-subtle h-10 px-6 py-2 text-left align-middle font-medium [&:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-[2px]',
           className
         )}
         {...props}
@@ -113,7 +113,7 @@ TableBody.displayName = 'TableBody';
 const TableFooter = React.forwardRef<HTMLTableSectionElement, TableFooterProps>(({ className, ...props }, ref) => (
   <tfoot
     ref={ref}
-    className={cn('bg-background sticky bottom-0 shadow-[0_0_0_1px_hsl(var(--neutral-alpha-200))]', className)}
+    className={cn('bg-base sticky bottom-0 shadow-[0_0_0_1px_hsl(var(--neutral-alpha-200))]', className)}
     {...props}
   />
 ));

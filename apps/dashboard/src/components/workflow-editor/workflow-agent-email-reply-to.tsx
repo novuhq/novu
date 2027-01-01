@@ -27,12 +27,12 @@ export function WorkflowAgentEmailReplyTo({
   const isStale = Boolean(value) && !addresses.includes(value ?? '');
 
   return (
-    <div className="border-stroke-soft flex flex-col gap-1.5 border-t border-b px-3 py-3">
+    <div className="border-base flex flex-col gap-1.5 border-t border-b px-3 py-3">
       <div className="flex items-center">
-        <span className="text-text-sub text-label-xs font-medium leading-4">Email Reply-to</span>
+        <span className="text-fg-subtle text-label-xs font-medium leading-4">Email Reply-to</span>
         <Tooltip>
           <TooltipTrigger asChild>
-            <button type="button" className="text-text-soft inline-flex size-5 items-center justify-center">
+            <button type="button" className="text-fg-muted inline-flex size-5 items-center justify-center">
               <RiInformation2Line className="size-3" />
               <span className="sr-only">About email reply-to</span>
             </button>
@@ -48,12 +48,12 @@ export function WorkflowAgentEmailReplyTo({
         <SelectTrigger
           size="2xs"
           rightIcon={
-            <span className="bg-bg-white text-text-soft relative z-10 flex! h-full w-7 shrink-0 items-center justify-center before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-stroke-soft">
+            <span className="bg-base text-fg-muted relative z-10 flex! h-full w-7 shrink-0 items-center justify-center before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border-base">
               <RiExpandUpDownLine className="size-3" />
             </span>
           }
           className={cn(
-            'bg-bg-weak border-stroke-soft text-text-sub shadow-xs relative w-full max-w-[400px] overflow-hidden rounded-md p-0 font-medium after:pointer-events-none after:absolute after:inset-y-0 after:right-7 after:w-11 after:bg-linear-to-r after:from-transparent after:to-bg-weak [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1 [&>span:first-child]:truncate [&>span:first-child]:px-2',
+            'bg-subtle border-base text-fg-subtle shadow-xs relative w-full max-w-[400px] overflow-hidden rounded-md p-0 font-medium after:pointer-events-none after:absolute after:inset-y-0 after:right-7 after:w-11 after:bg-linear-to-r after:from-transparent after:to-bg-subtle [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1 [&>span:first-child]:truncate [&>span:first-child]:px-2',
             isStale && 'border-warning-base'
           )}
         >

@@ -63,12 +63,12 @@ function TranslationStatusSection({ updatedAt, outdatedLocales }: TranslationSta
   return (
     <div className="flex flex-col items-start gap-3 self-stretch border-b border-neutral-100 p-4">
       <div className="flex w-full items-center justify-between">
-        <span className="text-sm text-neutral-600">Status</span>
+        <span className="text-sm text-fg-subtle">Status</span>
         <TranslationStatus outdatedLocales={outdatedLocales} className="text-xs" />
       </div>
       <div className="flex w-full items-center justify-between">
-        <span className="text-sm text-neutral-600">Last updated at</span>
-        <TimeDisplayHoverCard date={updatedAt} className="font-code text-xs text-neutral-400">
+        <span className="text-sm text-fg-subtle">Last updated at</span>
+        <TimeDisplayHoverCard date={updatedAt} className="font-code text-xs text-fg-muted">
           {formatTranslationDate(updatedAt, DATE_FORMAT_OPTIONS)}{' '}
           {formatTranslationTime(updatedAt, TIME_FORMAT_OPTIONS)} UTC
         </TimeDisplayHoverCard>

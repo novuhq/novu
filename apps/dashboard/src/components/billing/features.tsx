@@ -35,7 +35,7 @@ function FeatureItem({ featureName, plan }: { featureName: FeatureNameEnum; plan
   const { content, disabled } = getFeatureDisplay(featureName, plan);
 
   return (
-    <div className={`flex items-center gap-2 text-label-xs ${disabled ? 'text-text-disabled' : 'text-text-sub'}`}>
+    <div className={`flex items-center gap-2 text-label-xs ${disabled ? 'text-fg-disabled' : 'text-fg-subtle'}`}>
       {typeof content === 'string' ? (
         <>
           {disabled ? <Minus className="h-3 w-3" /> : <Check className="h-3 w-3" />}
@@ -55,9 +55,9 @@ export function Features() {
       {FEATURE_SECTIONS.map((section) => (
         <div
           key={section.title}
-          className="flex flex-col items-start gap-6 self-stretch p-6 border-t border-stroke-weak"
+          className="flex flex-col items-start gap-6 self-stretch p-6 border-t border-neutral-100"
         >
-          <h3 className="text-text-sub text-sm font-medium">{section.title}</h3>
+          <h3 className="text-fg-subtle text-sm font-medium">{section.title}</h3>
 
           <div className="grid grid-cols-4 gap-6 self-stretch">
             {PLAN_ORDER.map((plan) => (

@@ -43,8 +43,8 @@ export function IntegrationStoreZeroState({
     // light-on-colour text (the mock's buttons, the bubble) look heavier than in Figma.
     <div className="flex flex-col items-center gap-7 pt-4 antialiased [font-feature-settings:'cv09'_1,'ss11'_1,'calt'_0,'liga'_0]">
       <h2 className="text-center text-2xl font-medium leading-8 tracking-[-0.36px]">
-        <span className="text-text-strong block">One integration per channel.</span>
-        <span className="text-text-soft block">Novu delivers every notification.</span>
+        <span className="text-fg-base block">One integration per channel.</span>
+        <span className="text-fg-muted block">Novu delivers every notification.</span>
       </h2>
       <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
         {isInboxConnected ? <InboxConnectedCard /> : <InboxCard isHmacEnabled={isInboxHmacEnabled} />}
@@ -70,8 +70,8 @@ function ZeroStateCard({
   actions: ReactNode;
 }) {
   return (
-    <div className="border-stroke-soft bg-bg-white flex flex-col overflow-hidden rounded-[10px] border">
-      <div className="border-stroke-soft bg-bg-weak relative h-[280px] overflow-hidden border-b" aria-hidden="true">
+    <div className="border-base bg-base flex flex-col overflow-hidden rounded-[10px] border">
+      <div className="border-base bg-subtle relative h-[280px] overflow-hidden border-b" aria-hidden="true">
         <div className="absolute inset-0 bg-[radial-gradient(#d4d4d8_1px,transparent_1px)] bg-[size:12px_12px]" />
         {/* Fixed-size stage, centred, so the scattered art keeps its layout at any card width. */}
         <div className="absolute left-1/2 top-0 h-[280px] w-[576px] -translate-x-1/2">
@@ -80,12 +80,12 @@ function ZeroStateCard({
         </div>
       </div>
       <div className="flex flex-col items-start gap-2.5 p-5">
-        <span className="border-stroke-soft text-label-sm text-text-sub flex items-center gap-1 rounded-md border py-[3px] pl-1.5 pr-2">
+        <span className="border-base text-label-sm text-fg-subtle flex items-center gap-1 rounded-md border py-[3px] pl-1.5 pr-2">
           <TagIcon className="size-3.5" />
           {tag}
         </span>
-        <h3 className="text-label-md text-text-strong">{title}</h3>
-        <p className="text-paragraph-sm text-text-soft">{description}</p>
+        <h3 className="text-label-md text-fg-base">{title}</h3>
+        <p className="text-paragraph-sm text-fg-muted">{description}</p>
         <div className="flex flex-wrap items-center gap-1.5 pt-1.5">{actions}</div>
       </div>
     </div>
@@ -110,7 +110,7 @@ function OrbitRing({ size, className }: { size: number; className: string }) {
         cx={size / 2}
         cy={size / 2}
         r={size / 2 - 0.5}
-        stroke="hsl(var(--stroke-soft))"
+        stroke="hsl(var(--border-base))"
         strokeWidth="1"
         strokeDasharray="6 4"
       />
@@ -146,7 +146,7 @@ function InboxCard({ isHmacEnabled }: { isHmacEnabled?: boolean }) {
           <button
             type="button"
             onClick={copyPrompt}
-            className="text-label-xs flex h-7 items-center justify-center rounded-md bg-[#0e121b] bg-[linear-gradient(180deg,rgba(255,255,255,0.16)_0%,rgba(255,255,255,0)_100%)] px-3 text-white shadow-[0_1px_2px_0_rgba(27,28,29,0.48),0_0_0_1px_#242628]"
+            className="text-label-xs flex h-7 items-center justify-center rounded-md bg-neutral-950 bg-[linear-gradient(180deg,rgba(255,255,255,0.16)_0%,rgba(255,255,255,0)_100%)] px-3 text-white shadow-[0_1px_2px_0_rgba(27,28,29,0.48),0_0_0_1px_#242628]"
           >
             {isCopied ? 'Copied!' : 'Copy prompt'}
           </button>
@@ -154,7 +154,7 @@ function InboxCard({ isHmacEnabled }: { isHmacEnabled?: boolean }) {
             href={buildCursorPromptLink(prompt)}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-label-xs text-text-sub flex h-7 items-center gap-1 rounded-md bg-white px-2 shadow-[0_1px_3px_0_rgba(14,18,27,0.12),0_0_0_1px_hsl(var(--stroke-soft))]"
+            className="text-label-xs text-fg-subtle flex h-7 items-center gap-1 rounded-md bg-white px-2 shadow-[0_1px_3px_0_rgba(24,24,27,0.12),0_0_0_1px_hsl(var(--border-base))]"
           >
             <img src="/images/cursor-icon.svg" alt="" className="size-4" />
             Open in Cursor
@@ -224,15 +224,15 @@ function InboxIllustration() {
     <>
       <div className={cn('absolute left-[125px] top-[54px] w-[340px] rotate-2 rounded-[10px] bg-white', CARD_SHADOW)}>
         <div className="flex items-center gap-1 pl-3.5 pr-3 pt-3.5">
-          <span className="text-text-strong text-[15px] font-medium leading-5 tracking-[-0.09px]">Inbox</span>
-          <ChevronDownIcon className="text-text-sub size-3.5" />
+          <span className="text-fg-base text-[15px] font-medium leading-5 tracking-[-0.09px]">Inbox</span>
+          <ChevronDownIcon className="text-fg-subtle size-3.5" />
           <span className="flex-1" />
-          <EllipsisIcon className="text-text-sub size-4" />
-          <RiSettings4Line className="text-text-sub ml-2 size-4" />
+          <EllipsisIcon className="text-fg-subtle size-4" />
+          <RiSettings4Line className="text-fg-subtle ml-2 size-4" />
         </div>
-        <div className="border-stroke-soft flex gap-5 border-b pl-3.5 pt-3">
+        <div className="border-base flex gap-5 border-b pl-3.5 pt-3">
           <span className="flex flex-col gap-2">
-            <span className="text-label-sm text-text-strong flex items-center gap-[5px]">
+            <span className="text-label-sm text-fg-base flex items-center gap-[5px]">
               All
               <span className="bg-error-base flex size-4 items-center justify-center rounded-full text-[10px] leading-3 text-white">
                 1
@@ -240,16 +240,16 @@ function InboxIllustration() {
             </span>
             <span className="bg-[#dd2450] h-0.5" />
           </span>
-          <span className="text-label-sm text-text-sub pb-2.5">Alerts</span>
-          <span className="text-label-sm text-text-sub pb-2.5">Newsletter</span>
+          <span className="text-label-sm text-fg-subtle pb-2.5">Alerts</span>
+          <span className="text-label-sm text-fg-subtle pb-2.5">Newsletter</span>
         </div>
-        <div className="bg-bg-weak flex gap-2.5 rounded-b-[10px] p-3.5 pb-24">
-          <span className="border-stroke-soft flex size-7 shrink-0 items-center justify-center rounded-full border bg-white text-sm">
+        <div className="bg-subtle flex gap-2.5 rounded-b-[10px] p-3.5 pb-24">
+          <span className="border-base flex size-7 shrink-0 items-center justify-center rounded-full border bg-white text-sm">
             🎉
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-            <span className="text-label-sm text-text-strong">Looks good, doesn’t it?</span>
-            <span className="text-paragraph-sm text-text-sub">
+            <span className="text-label-sm text-fg-base">Looks good, doesn’t it?</span>
+            <span className="text-paragraph-sm text-fg-subtle">
               Now imagine this inside your app. Next: embed the inbox with 2 lines of code.
             </span>
             <span className="flex gap-2 pb-1 pt-2">
@@ -260,7 +260,7 @@ function InboxIllustration() {
                 Read docs
               </span>
             </span>
-            <span className="text-paragraph-xs text-text-soft">Today at 9:42 AM</span>
+            <span className="text-paragraph-xs text-fg-muted">Today at 9:42 AM</span>
           </div>
           <span className="bg-[#dd2450] mt-1.5 size-1.5 shrink-0 rounded-full" />
         </div>
@@ -271,7 +271,7 @@ function InboxIllustration() {
           CARD_SHADOW
         )}
       >
-        <BellAlertIcon className="text-text-sub size-[18px]" />
+        <BellAlertIcon className="text-fg-subtle size-[18px]" />
         <span className="bg-error-base absolute -right-1.5 -top-2.5 flex h-[18px] min-w-5 items-center justify-center rounded-full border-2 border-white px-1 text-[10px] leading-[14px] text-white">
           2
         </span>
@@ -377,7 +377,7 @@ function ChannelsIllustration() {
           <span
             key={label}
             className={cn(
-              'text-label-xs text-text-sub absolute flex items-center gap-1 rounded-md bg-white py-1 pl-1.5 pr-2',
+              'text-label-xs text-fg-subtle absolute flex items-center gap-1 rounded-md bg-white py-1 pl-1.5 pr-2',
               CARD_SHADOW,
               className
             )}

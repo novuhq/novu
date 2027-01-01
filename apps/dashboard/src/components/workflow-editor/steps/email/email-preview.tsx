@@ -62,21 +62,21 @@ export const EmailPreviewHeader = (props: EmailPreviewHeaderProps) => {
               <button
                 type="button"
                 onClick={onEditSenderClick}
-                className="group flex items-center gap-1 text-left hover:text-foreground-950 focus:outline-none"
+                className="group flex items-center gap-1 text-left hover:text-fg-base focus:outline-none"
               >
                 {displaySenderName}
-                <span className="text-foreground-600 text-xs">
+                <span className="text-fg-subtle text-xs">
                   {'<'}
-                  <span className="text-foreground-600 text-xs underline decoration-dotted">{displaySenderEmail}</span>
+                  <span className="text-fg-subtle text-xs underline decoration-dotted">{displaySenderEmail}</span>
                   {'>'}
                 </span>
 
-                {onEditSenderClick && <RiEdit2Line className="text-foreground-600 size-3.5" />}
+                {onEditSenderClick && <RiEdit2Line className="text-fg-subtle size-3.5" />}
               </button>
             )}
           </div>
           {!minimalHeader && (
-            <div className="text-foreground-600 flex items-center gap-1 text-xs">
+            <div className="text-fg-subtle flex items-center gap-1 text-xs">
               to me <RiArrowDownSFill />
             </div>
           )}
@@ -171,10 +171,7 @@ export const EmailPreviewBody = (props: EmailPreviewBodyProps) => {
   }, [processBody, body]);
 
   return (
-    <div
-      {...rest}
-      className={cn(`bg-background mx-auto flex w-full flex-col max-w-[${MAILY_EMAIL_WIDTH}px]`, className)}
-    >
+    <div {...rest} className={cn(`bg-base mx-auto flex w-full flex-col max-w-[${MAILY_EMAIL_WIDTH}px]`, className)}>
       <div
         className={cn(`shadow-xs min-h-80 w-full overflow-auto p-0`)}
         ref={(node) => {

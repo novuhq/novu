@@ -58,7 +58,7 @@ function CopyRequestLinkButton() {
 function AdminFooter({ onEnable, onDismiss }: { onEnable: () => void; onDismiss: () => void }) {
   return (
     <>
-      <span className="min-w-0 flex-1 truncate text-label-xs text-text-soft">Admins and Owners</span>
+      <span className="min-w-0 flex-1 truncate text-label-xs text-fg-muted">Admins and Owners</span>
       <Button type="button" size="2xs" variant="secondary" mode="outline" onClick={onDismiss}>
         Not now
       </Button>
@@ -75,9 +75,7 @@ function MemberFooter() {
 
   return (
     <>
-      <span className="min-w-0 flex-1 truncate text-label-xs text-text-soft">
-        {formatCopilotAdminCount(adminCount)}
-      </span>
+      <span className="min-w-0 flex-1 truncate text-label-xs text-fg-muted">{formatCopilotAdminCount(adminCount)}</span>
       <CopyRequestLinkButton />
     </>
   );
@@ -107,18 +105,15 @@ function CopilotOptInCard({
   });
 
   return (
-    <section
-      aria-label="Copilot is off"
-      className="flex flex-col rounded-[10px] border border-stroke-white bg-bg-weak p-1"
-    >
+    <section aria-label="Copilot is off" className="flex flex-col rounded-[10px] border border-neutral-0 bg-subtle p-1">
       <div className="flex items-center gap-1.5 px-2 py-1.5 font-code text-code-xs uppercase">
         <BroomSparkle className="size-3.5 shrink-0" aria-hidden />
-        <span className="shrink-0 text-text-sub">Novu Copilot</span>
-        <span className="min-w-0 flex-1 truncate text-right text-text-soft">Off for {organizationName}</span>
+        <span className="shrink-0 text-fg-subtle">Novu Copilot</span>
+        <span className="min-w-0 flex-1 truncate text-right text-fg-muted">Off for {organizationName}</span>
       </div>
-      <div className={cn('flex flex-col gap-1 rounded-md bg-bg-white p-3', COPILOT_RAISED_SURFACE_SHADOW)}>
-        {title && <p className="text-xs font-medium leading-4 text-text-strong">{title}</p>}
-        <p className="text-xs leading-4 text-text-strong">{body}</p>
+      <div className={cn('flex flex-col gap-1 rounded-md bg-base p-3', COPILOT_RAISED_SURFACE_SHADOW)}>
+        {title && <p className="text-xs font-medium leading-4 text-fg-base">{title}</p>}
+        <p className="text-xs leading-4 text-fg-base">{body}</p>
       </div>
       <div className="flex items-center gap-1.5 px-2 py-1.5">
         {canChange ? <AdminFooter onEnable={onEnable} onDismiss={onDismiss} /> : <MemberFooter />}
@@ -179,7 +174,7 @@ export function CopilotOptInThreadView({
           )
         )}
       </div>
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-bg-white to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-bg-base to-transparent" />
     </div>
   );
 }

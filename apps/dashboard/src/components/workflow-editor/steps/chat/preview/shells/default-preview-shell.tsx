@@ -23,27 +23,24 @@ function DefaultPreviewFrame({ children, variant = 'default' }: DefaultPreviewFr
 
   return (
     <div
-      className={cn(
-        'border-stroke-soft pointer-events-none flex w-full max-w-full flex-col overflow-clip rounded-md border',
-        {
-          'max-h-40': isMini,
-        }
-      )}
+      className={cn('border-base pointer-events-none flex w-full max-w-full flex-col overflow-clip rounded-md border', {
+        'max-h-40': isMini,
+      })}
     >
-      <div className="border-stroke-weak bg-bg-weak flex w-full shrink-0 items-center justify-between border-b px-2.5 py-2">
+      <div className="border-neutral-100 bg-subtle flex w-full shrink-0 items-center justify-between border-b px-2.5 py-2">
         <div className="flex items-center gap-1">
-          <span className="text-text-strong text-[14px] font-medium leading-5 tracking-[-0.084px]">Novu</span>
-          <span className="text-text-sub rounded-[3px] bg-[#f4f5f6] px-1 py-px text-[10px] font-normal leading-3.5 opacity-70">
+          <span className="text-fg-base text-[14px] font-medium leading-5 tracking-[-0.084px]">Novu</span>
+          <span className="text-fg-subtle rounded-[3px] bg-neutral-100 px-1 py-px text-[10px] font-normal leading-3.5 opacity-70">
             APP
           </span>
-          <span className="text-text-sub text-[10px] font-normal leading-3.5 opacity-70">12:45</span>
+          <span className="text-fg-subtle text-[10px] font-normal leading-3.5 opacity-70">12:45</span>
         </div>
-        <span className="text-text-sub rounded-[3px] bg-[#f4f5f6] px-1 py-px text-[10px] font-normal leading-3.5 opacity-70">
+        <span className="text-fg-subtle rounded-[3px] bg-neutral-100 px-1 py-px text-[10px] font-normal leading-3.5 opacity-70">
           DEFAULT PREVIEW
         </span>
       </div>
       <div
-        className={cn('bg-bg-white flex w-full min-w-0 flex-col p-2.5', {
+        className={cn('bg-base flex w-full min-w-0 flex-col p-2.5', {
           'min-h-0 overflow-hidden': isMini,
         })}
       >

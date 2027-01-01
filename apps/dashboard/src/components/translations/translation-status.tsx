@@ -24,7 +24,7 @@ export function TranslationStatus({ outdatedLocales, className }: TranslationSta
         <TooltipContent>
           <div className="max-w-xs">
             <p className="font-medium">Translation requires update</p>
-            <p className="mt-1 text-xs text-neutral-400">
+            <p className="mt-1 text-xs text-fg-muted">
               Some target languages have missing or extra translation keys compared to the default language. Review and
               update translations to ensure all keys are consistent.
             </p>

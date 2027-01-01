@@ -98,14 +98,14 @@ export function SystemPromptSection({ agent }: SystemPromptSectionProps) {
   let body: React.ReactNode = (
     <div className="relative max-h-[96px] overflow-hidden">
       {systemPrompt ? (
-        <p className="text-text-sub text-label-xs leading-4 font-medium whitespace-pre-wrap break-words">
+        <p className="text-fg-subtle text-label-xs leading-4 font-medium whitespace-pre-wrap break-words">
           {systemPrompt}
         </p>
       ) : (
-        <p className="text-text-soft text-label-xs italic">No system prompt set.</p>
+        <p className="text-fg-muted text-label-xs italic">No system prompt set.</p>
       )}
       {systemPrompt ? (
-        <div className="bg-linear-to-b from-transparent via-bg-white/40 to-bg-white pointer-events-none absolute inset-x-0 bottom-0 h-14" />
+        <div className="bg-linear-to-b from-transparent via-bg-base/40 to-bg-base pointer-events-none absolute inset-x-0 bottom-0 h-14" />
       ) : null}
     </div>
   );
@@ -121,7 +121,7 @@ export function SystemPromptSection({ agent }: SystemPromptSectionProps) {
   }
 
   if (configQuery.isError) {
-    body = <div className="text-text-soft text-label-xs">Could not load system prompt. Try again later.</div>;
+    body = <div className="text-fg-muted text-label-xs">Could not load system prompt. Try again later.</div>;
   }
 
   if (isEditing) {
@@ -132,7 +132,7 @@ export function SystemPromptSection({ agent }: SystemPromptSectionProps) {
         onChange={(event) => setDraft(event.target.value)}
         disabled={isMutating}
         rows={6}
-        className="text-text-sub text-label-xs placeholder:text-text-soft w-full resize-y bg-transparent font-medium leading-4 whitespace-pre-wrap outline-hidden disabled:opacity-50"
+        className="text-fg-subtle text-label-xs placeholder:text-fg-muted w-full resize-y bg-transparent font-medium leading-4 whitespace-pre-wrap outline-hidden disabled:opacity-50"
         placeholder="Describe what this agent should do…"
         aria-label="System prompt instructions"
       />
@@ -140,9 +140,9 @@ export function SystemPromptSection({ agent }: SystemPromptSectionProps) {
   }
 
   return (
-    <div className="bg-bg-weak flex flex-col rounded-[10px] p-1">
+    <div className="bg-subtle flex flex-col rounded-[10px] p-1">
       <div className="flex items-center justify-between gap-1 px-2 pt-1 pb-1.5">
-        <span className="text-text-soft font-code text-[11px] font-medium uppercase leading-4 tracking-wider truncate">
+        <span className="text-fg-muted font-code text-[11px] font-medium uppercase leading-4 tracking-wider truncate">
           System prompt
         </span>
         {consoleUrl ? (
@@ -150,18 +150,18 @@ export function SystemPromptSection({ agent }: SystemPromptSectionProps) {
             href={consoleUrl}
             target="_blank"
             rel="noreferrer noopener"
-            className="text-text-sub hover:text-text-strong inline-flex items-center gap-0.5 rounded-lg p-0 text-label-xs font-medium transition-colors truncate"
+            className="text-fg-subtle hover:text-fg-base inline-flex items-center gap-0.5 rounded-lg p-0 text-label-xs font-medium transition-colors truncate"
           >
             View in Claude
             <RiArrowRightUpLine className="size-4" />
           </a>
         ) : null}
       </div>
-      <div className="bg-bg-white flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(25,28,33,0.04),0px_1px_2px_0px_rgba(25,28,33,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
+      <div className="bg-base flex flex-col overflow-hidden rounded-md shadow-[0px_0px_0px_1px_rgba(24,24,27,0.04),0px_1px_2px_0px_rgba(24,24,27,0.06),0px_0px_2px_0px_rgba(0,0,0,0.08)]">
         <div className="flex flex-col gap-2 p-3">
           <div className="flex items-center gap-2">
-            <span className="text-text-soft text-[11px] font-medium leading-3 tracking-wider">Instructions</span>
-            <span className="bg-stroke-soft h-px flex-1" />
+            <span className="text-fg-muted text-[11px] font-medium leading-3 tracking-wider">Instructions</span>
+            <span className="bg-border-base h-px flex-1" />
             {showInstructionsActions ? (
               <InstructionsActions
                 isEditing={isEditing}
@@ -220,7 +220,7 @@ function InstructionsActions({ isEditing, canEdit, isMutating, onEdit, onCancel,
       <button
         type="button"
         aria-label="Edit system prompt"
-        className="text-text-soft hover:text-text-strong inline-flex size-4 items-center justify-center rounded transition-colors"
+        className="text-fg-muted hover:text-fg-base inline-flex size-4 items-center justify-center rounded transition-colors"
         onClick={onEdit}
       >
         <RiPencilLine className="size-4" />
@@ -231,7 +231,7 @@ function InstructionsActions({ isEditing, canEdit, isMutating, onEdit, onCancel,
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="text-text-disabled inline-flex size-4 items-center justify-center rounded">
+        <span className="text-fg-disabled inline-flex size-4 items-center justify-center rounded">
           <RiPencilLine className="size-4" aria-hidden />
         </span>
       </TooltipTrigger>

@@ -13,7 +13,7 @@ export function ConversationDetailSheet({ conversationId, isOpen, onOpenChange }
     <NonModalSheet
       open={isOpen}
       onOpenChange={onOpenChange}
-      className="bg-bg-weak flex w-full flex-col gap-0 p-0 sm:max-w-[640px]"
+      className="bg-subtle flex w-full flex-col gap-0 p-0 sm:max-w-[640px]"
       hideCloseButton
       onOpenAutoFocus={(e) => e.preventDefault()}
     >

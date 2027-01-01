@@ -76,9 +76,7 @@ export const TestWorkflowActivityDrawer = forwardRef<HTMLDivElement, TestWorkflo
     return (
       <Sheet open={isOpen} onOpenChange={onOpenChange}>
         <SheetContent ref={forwardedRef} className="w-[490px]">
-          <SheetTitle className="text-label-sm text-text-strong border-b border-neutral-200 p-3">
-            Workflow run
-          </SheetTitle>
+          <SheetTitle className="text-label-sm text-fg-base border-b border-neutral-200 p-3">Workflow run</SheetTitle>
 
           <div className="flex h-full max-h-full flex-1 flex-col overflow-auto">
             {localTransactionId ? (
@@ -96,14 +94,14 @@ export const TestWorkflowActivityDrawer = forwardRef<HTMLDivElement, TestWorkflo
                   )}
                   {!workflow?.lastTriggeredAt && !isPending && !error && (
                     <div className="border-t border-neutral-100 p-3">
-                      <div className="border-stroke-soft bg-bg-weak rounded-8 flex items-center justify-between gap-3 border p-3 py-2">
+                      <div className="border-base bg-subtle rounded-8 flex items-center justify-between gap-3 border p-3 py-2">
                         <div className="flex items-center gap-3">
                           <div className="bg-success-100 flex size-6 items-center justify-center rounded-full">
                             <RiCheckboxCircleFill className="text-success size-5" />
                           </div>
                           <div>
                             <div className="text-success text-label-xs">You have triggered the workflow!</div>
-                            <div className="text-text-sub text-label-xs">
+                            <div className="text-fg-subtle text-label-xs">
                               Now integrate the workflow in your application.
                             </div>
                           </div>
@@ -119,7 +117,7 @@ export const TestWorkflowActivityDrawer = forwardRef<HTMLDivElement, TestWorkflo
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-6 p-6 text-center">
                 <div className="flex flex-col gap-2">
-                  <p className="text-foreground-400 max-w-[30ch] text-sm">No activity data available</p>
+                  <p className="text-fg-muted max-w-[30ch] text-sm">No activity data available</p>
                 </div>
               </div>
             )}

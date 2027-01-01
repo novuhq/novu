@@ -103,7 +103,7 @@ export function SlackManualSetup({
               type="button"
               aria-expanded={showManifest}
               onClick={() => setShowManifest((prev) => !prev)}
-              className="text-label-xs text-text-sub hover:text-text-strong flex items-center gap-1 transition-colors"
+              className="text-label-xs text-fg-subtle hover:text-fg-base flex items-center gap-1 transition-colors"
             >
               <span className="flex size-4 items-center justify-center">
                 <RiFileCopyLine className="size-3" />

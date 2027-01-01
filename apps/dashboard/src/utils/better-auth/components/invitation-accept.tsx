@@ -95,8 +95,8 @@ export function InvitationAccept() {
       <div className="flex min-h-[400px] items-center justify-center">
         <div className="text-center">
           <RiLoader4Line className="mx-auto size-12 animate-spin text-primary-base" />
-          <h2 className="mt-6 text-xl font-semibold text-foreground-950">Accepting Invitation</h2>
-          <p className="mt-2 text-sm text-foreground-600">Please wait while we add you to the organization...</p>
+          <h2 className="mt-6 text-xl font-semibold text-fg-base">Accepting Invitation</h2>
+          <p className="mt-2 text-sm text-fg-subtle">Please wait while we add you to the organization...</p>
         </div>
       </div>
     );
@@ -106,11 +106,11 @@ export function InvitationAccept() {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
         <div className="max-w-md text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-            <RiCloseLine className="size-8 text-destructive" />
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error-base/10">
+            <RiCloseLine className="size-8 text-fg-error" />
           </div>
-          <h2 className="mb-2 text-xl font-semibold text-foreground-950">Failed to Accept Invitation</h2>
-          <p className="mb-6 text-sm text-foreground-600">{error}</p>
+          <h2 className="mb-2 text-xl font-semibold text-fg-base">Failed to Accept Invitation</h2>
+          <p className="mb-6 text-sm text-fg-subtle">{error}</p>
           <Button variant="secondary" mode="outline" onClick={() => navigate(ROUTES.INBOX_USECASE)}>
             Go to Dashboard
           </Button>

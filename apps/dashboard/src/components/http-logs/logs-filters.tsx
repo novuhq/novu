@@ -155,7 +155,7 @@ export function RequestsFilters({
         />
       )}
       {hasActiveFilters && (
-        <button onClick={onClearFilters} className="text-foreground-600 hover:text-foreground-950 text-sm font-medium">
+        <button onClick={onClearFilters} className="text-fg-subtle hover:text-fg-base text-sm font-medium">
           Clear filters
         </button>
       )}

@@ -118,7 +118,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, aut
   } = useContext(ThreadComponentsContext);
 
   return (
-    <ThreadPrimitive.Root className="aui-root aui-thread-root bg-bg-white @container flex h-full flex-col">
+    <ThreadPrimitive.Root className="aui-root aui-thread-root bg-base @container flex h-full flex-col">
       <ThreadPrimitive.Viewport
         data-slot="aui_thread-viewport"
         className="aui-thread-viewport relative flex flex-1 flex-col overflow-x-auto overflow-y-auto [overflow-anchor:none]"
@@ -136,10 +136,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean }> = ({ isEmpty, aut
           </div>
 
           <ThreadPrimitive.ViewportFooter
-            className={cn(
-              'bg-bg-white flex flex-col gap-3 overflow-visible pb-4',
-              !isEmpty && 'sticky bottom-0 mt-auto'
-            )}
+            className={cn('bg-base flex flex-col gap-3 overflow-visible pb-4', !isEmpty && 'sticky bottom-0 mt-auto')}
           >
             <ThreadViewportBottomStateSync />
             <ThreadScrollToBottom />
@@ -223,7 +220,7 @@ const ThreadScrollToBottom: FC = () => {
       render={
         <TooltipIconButton
           tooltip="Scroll to bottom"
-          className="border-stroke-soft bg-bg-white/90 absolute -top-12 z-10 self-center size-8 rounded-full border shadow-xs backdrop-blur disabled:invisible"
+          className="border-base bg-base/90 absolute -top-12 z-10 self-center size-8 rounded-full border shadow-xs backdrop-blur disabled:invisible"
         />
       }
     >
@@ -235,7 +232,7 @@ const ThreadScrollToBottom: FC = () => {
 const ThreadWelcome: FC = () => {
   return (
     <div className="mb-6 flex flex-col items-center px-4 text-center">
-      <h1 className="text-text-strong fade-in slide-in-from-bottom-1 animate-in text-xl font-medium tracking-tight duration-200">
+      <h1 className="text-fg-base fade-in slide-in-from-bottom-1 animate-in text-xl font-medium tracking-tight duration-200">
         How can I help you today?
       </h1>
     </div>
@@ -281,10 +278,10 @@ const ThreadSuggestionItem: FC = () => {
 const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
   return (
     <ComposerPrimitive.Root className="relative flex w-full flex-col">
-      <div className="border-stroke-soft bg-bg-white focus-within:border-stroke-strong flex w-full flex-col gap-2 rounded-xl border p-2 transition-[border-color]">
+      <div className="border-base bg-base focus-within:border-neutral-950 flex w-full flex-col gap-2 rounded-xl border p-2 transition-[border-color]">
         <ComposerPrimitive.Input
           placeholder="Send a message..."
-          className="placeholder:text-text-soft max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-[13px] leading-5 outline-none"
+          className="placeholder:text-fg-muted max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-[13px] leading-5 outline-none"
           rows={1}
           autoFocus={autoFocus}
           enterKeyHint="send"
@@ -307,7 +304,7 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
             />
           </AuiIf>
           <AuiIf condition={(s) => s.thread.isRunning || s.thread.isDisabled}>
-            <output className="text-text-soft flex size-7 items-center justify-center">
+            <output className="text-fg-muted flex size-7 items-center justify-center">
               <RiLoader4Line className="size-4 animate-spin" aria-hidden />
               <span className="sr-only">Agent is working</span>
             </output>
@@ -363,7 +360,7 @@ const AssistantMessage: FC = () => {
     >
       <div
         data-slot="aui_assistant-message-content"
-        className="text-paragraph-sm text-text-strong px-2 leading-5 wrap-break-word"
+        className="text-paragraph-sm text-fg-base px-2 leading-5 wrap-break-word"
       >
         <MessagePrimitive.GroupedParts groupBy={groupBy}>
           {({ part, children }) => {
@@ -427,7 +424,7 @@ const AssistantActionBar: FC = () => {
     <ActionBarPrimitive.Root
       hideWhenRunning
       autohide="not-last"
-      className="text-text-soft animate-in fade-in -ms-1 flex gap-1 duration-200"
+      className="text-fg-muted animate-in fade-in -ms-1 flex gap-1 duration-200"
     >
       <ActionBarPrimitive.Copy render={<TooltipIconButton tooltip="Copy" />}>
         <AuiIf condition={(s) => s.message.isCopied}>
@@ -445,11 +442,11 @@ const AssistantActionBar: FC = () => {
           side="bottom"
           align="start"
           sideOffset={6}
-          className="bg-bg-white text-text-strong z-50 min-w-[8rem] overflow-hidden rounded-xl border border-stroke-soft p-1.5 shadow-md"
+          className="bg-base text-fg-base z-50 min-w-[8rem] overflow-hidden rounded-xl border border-base p-1.5 shadow-md"
         >
           <ActionBarPrimitive.ExportMarkdown
             render={
-              <ActionBarMorePrimitive.Item className="hover:bg-bg-weak flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none" />
+              <ActionBarMorePrimitive.Item className="hover:bg-subtle flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none" />
             }
           >
             <RiDownloadLine className="size-4" />
@@ -469,7 +466,7 @@ const UserMessage: FC = () => {
       data-role="user"
     >
       <div className="relative col-start-2 min-w-0">
-        <div className="bg-bg-weak text-paragraph-sm text-text-strong rounded-xl px-4 py-2 leading-5 wrap-break-word empty:hidden">
+        <div className="bg-subtle text-paragraph-sm text-fg-base rounded-xl px-4 py-2 leading-5 wrap-break-word empty:hidden">
           <MessagePrimitive.Parts />
         </div>
       </div>

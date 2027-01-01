@@ -20,43 +20,43 @@ const Textarea = React.forwardRef<
       className={cn(
         [
           // base
-          'text-paragraph-xs text-text-strong block w-full resize-none outline-hidden',
+          'text-paragraph-xs text-fg-base block w-full resize-none outline-hidden',
           !simple && ['pointer-events-auto h-full min-h-[82px] bg-transparent pl-3 pr-2.5 pt-2.5'],
           simple && [
-            'bg-bg-white shadow-regular-xs min-h-28 rounded-xl px-3 py-2.5',
-            'ring-stroke-soft ring-1 ring-inset',
+            'bg-base shadow-regular-xs min-h-28 rounded-xl px-3 py-2.5',
+            'ring-border-base ring-1 ring-inset',
             'transition duration-200 ease-out',
             // hover
-            'hover:not-focus:bg-bg-weak',
+            'hover:not-focus:bg-subtle',
             !hasError && [
               // hover
               'hover:not-focus:ring-transparent',
               // focus
-              'focus:border-stroke-soft focus:ring-stroke-soft/50 focus:ring-[3px]',
+              'focus:border-base focus:ring-border-base/50 focus:ring-[3px]',
             ],
             hasError && [
               // base
               'ring-error-base',
               // focus
-              'focus:border-destructive focus:ring-destructive/20 dark:focus:ring-destructive/40',
+              'focus:border-error focus:ring-border-error/20 dark:focus:ring-border-error/40',
             ],
-            disabled && ['bg-bg-weak ring-transparent'],
+            disabled && ['bg-subtle ring-transparent'],
             // aria-invalid
-            'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive',
+            'aria-invalid:ring-border-error/20 dark:aria-invalid:ring-border-error/40 aria-invalid:border-error',
           ],
           !disabled && [
             // placeholder
-            'placeholder:text-text-soft placeholder:select-none placeholder:transition placeholder:duration-200 placeholder:ease-out',
+            'placeholder:text-fg-muted placeholder:select-none placeholder:transition placeholder:duration-200 placeholder:ease-out',
             // hover placeholder
-            'group-hover/textarea:placeholder:text-text-sub',
+            'group-hover/textarea:placeholder:text-fg-subtle',
             // focus
             'focus:outline-hidden',
             // focus placeholder
-            'focus:placeholder:text-text-sub',
+            'focus:placeholder:text-fg-subtle',
           ],
           disabled && [
             // disabled: no text cursor either, so a click doesn't look like the value can still be edited
-            'text-text-disabled placeholder:text-text-disabled caret-transparent',
+            'text-fg-disabled placeholder:text-fg-disabled caret-transparent',
           ],
         ],
         className
@@ -73,7 +73,7 @@ function ResizeHandle() {
   return (
     <div className="pointer-events-none size-3 cursor-s-resize">
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M9.11111 2L2 9.11111M10 6.44444L6.44444 10" className="stroke-text-soft" />
+        <path d="M9.11111 2L2 9.11111M10 6.44444L6.44444 10" className="stroke-fg-muted" />
       </svg>
     </div>
   );
@@ -115,25 +115,25 @@ const TextareaRoot = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         className={cn(
           [
             // base
-            'group/textarea bg-bg-white shadow-regular-xs relative flex w-full flex-col rounded-md pb-2.5',
-            'ring-stroke-soft ring-1 ring-inset',
+            'group/textarea bg-base shadow-regular-xs relative flex w-full flex-col rounded-md pb-2.5',
+            'ring-border-base ring-1 ring-inset',
             'transition duration-200 ease-out',
             // hover
-            'hover:not-focus-within:bg-bg-weak',
+            'hover:not-focus-within:bg-subtle',
             // disabled
-            'has-[[disabled]]:bg-bg-weak has-[[disabled]]:pointer-events-none has-[[disabled]]:ring-transparent',
+            'has-[[disabled]]:bg-subtle has-[[disabled]]:pointer-events-none has-[[disabled]]:ring-transparent',
             // aria-invalid
-            'aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive',
+            'aria-invalid:ring-border-error/20 dark:aria-invalid:ring-border-error/40 aria-invalid:border-error',
           ],
           !hasError && [
             // focus
-            'focus-within:border-stroke-soft focus-within:ring-stroke-soft/50 focus-within:ring-[3px]',
+            'focus-within:border-base focus-within:ring-border-base/50 focus-within:ring-[3px]',
           ],
           hasError && [
             // base
             'ring-error-base',
             // focus
-            'focus-within:border-destructive focus-within:ring-destructive/20 dark:focus-within:ring-destructive/40',
+            'focus-within:border-error focus-within:ring-border-error/20 dark:focus-within:ring-border-error/40',
           ],
           containerClassName
         )}
@@ -169,9 +169,9 @@ function CharCounter({
   return (
     <span
       className={cn(
-        'text-subheading-2xs text-text-soft',
+        'text-subheading-2xs text-fg-muted',
         // disabled
-        'group-has-[[disabled]]/textarea:text-text-disabled',
+        'group-has-[[disabled]]/textarea:text-fg-disabled',
         {
           'text-error-base': isError,
         },

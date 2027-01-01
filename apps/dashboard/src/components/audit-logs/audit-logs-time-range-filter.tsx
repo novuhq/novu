@@ -26,14 +26,14 @@ const KEPT_FOR_DAYS = 365;
 const TYPING_SETTLES_MS = 600;
 
 const TRIGGER_CLASS_NAME = cn(
-  'h-7 rounded-lg border border-neutral-200 bg-white px-1 py-1 pl-1.5 text-neutral-600',
-  'hover:border-neutral-300 hover:bg-neutral-50/30 hover:text-neutral-700',
+  'h-7 rounded-lg border border-neutral-200 bg-white px-1 py-1 pl-1.5 text-fg-subtle',
+  'hover:border-neutral-300 hover:bg-neutral-50/30 hover:text-fg-base',
   'ring-0 ring-offset-0 transition-colors duration-200 ease-out'
 );
 
 const FIELD_CLASS_NAME = cn(
-  'h-8 rounded-lg border border-stroke-soft bg-bg-white px-2 font-mono text-label-xs text-text-strong shadow-xs',
-  'outline-none transition duration-200 ease-out focus:ring-[3px] focus:ring-stroke-soft/50',
+  'h-8 rounded-lg border border-base bg-base px-2 font-mono text-label-xs text-fg-base shadow-xs',
+  'outline-none transition duration-200 ease-out focus:ring-[3px] focus:ring-border-base/50',
   // The calendar below picks days, so the fields don't open the browser's own picker.
   '[&::-webkit-calendar-picker-indicator]:hidden'
 );
@@ -129,7 +129,7 @@ export function AuditLogsTimeRangeFilter({ value, onChange, className }: AuditLo
       <PopoverTrigger asChild>
         <Button variant="secondary" mode="outline" size="sm" className={cn(TRIGGER_CLASS_NAME, className)}>
           <div className="flex items-center gap-1">
-            <CalendarIcon className="h-4 w-4 text-neutral-600" />
+            <CalendarIcon className="h-4 w-4 text-fg-subtle" />
             <FilterBadge content={timeRangeLabelOf(value)} size="small" />
           </div>
         </Button>
@@ -146,7 +146,7 @@ export function AuditLogsTimeRangeFilter({ value, onChange, className }: AuditLo
           }
         }}
       >
-        <div className="flex w-[148px] shrink-0 flex-col gap-0.5 border-r border-stroke-soft p-1.5">
+        <div className="flex w-[148px] shrink-0 flex-col gap-0.5 border-r border-base p-1.5">
           {AUDIT_LOG_DATE_RANGES.map((preset) => {
             const isSelected = value.dateRange === preset.value;
 
@@ -158,7 +158,7 @@ export function AuditLogsTimeRangeFilter({ value, onChange, className }: AuditLo
                 className={cn(
                   'flex h-8 w-full shrink-0 items-center gap-1.5 rounded-lg px-2 text-left text-label-xs font-medium',
                   'transition-colors duration-200 ease-out',
-                  isSelected ? 'bg-bg-weak text-text-strong' : 'text-text-sub hover:bg-bg-weak'
+                  isSelected ? 'bg-subtle text-fg-base' : 'text-fg-subtle hover:bg-subtle'
                 )}
               >
                 <RiCheckLine
@@ -210,9 +210,9 @@ export function AuditLogsTimeRangeFilter({ value, onChange, className }: AuditLo
             className="px-3 pb-2 pt-2.5"
           />
 
-          <div className="flex items-center justify-end gap-2 border-t border-stroke-soft px-3 py-2.5">
+          <div className="flex items-center justify-end gap-2 border-t border-base px-3 py-2.5">
             {/* Where the retention limit matters: the calendar stops there. */}
-            <span className="mr-auto text-paragraph-xs text-text-soft">
+            <span className="mr-auto text-paragraph-xs text-fg-muted">
               Up to {AUDIT_EVENT_RETENTION_MONTHS} months back
             </span>
             <Button type="button" variant="secondary" mode="outline" size="2xs" onClick={() => setOpen(false)}>
@@ -241,7 +241,7 @@ type TimeRangeFieldProps = {
 function TimeRangeField({ label, date, time, minDate, maxDate, onDateChange, onTimeChange }: TimeRangeFieldProps) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-8 shrink-0 text-label-xs font-medium text-text-sub">{label}</span>
+      <span className="w-8 shrink-0 text-label-xs font-medium text-fg-subtle">{label}</span>
       <input
         type="date"
         aria-label={`${label} date`}

@@ -25,7 +25,7 @@ function shortenIdentifier(value: string | undefined): string {
 function ProviderBrand({ providerId }: { providerId: string }) {
   if (isClaudePlatformConsoleProvider(providerId)) {
     return (
-      <span className="text-text-sub inline-flex items-center gap-1 text-label-xs font-medium">
+      <span className="text-fg-subtle inline-flex items-center gap-1 text-label-xs font-medium">
         <ClaudeIcon className="size-3.5 shrink-0" aria-hidden />
         <span>Claude</span>
       </span>
@@ -34,22 +34,18 @@ function ProviderBrand({ providerId }: { providerId: string }) {
 
   const provider = AGENT_RUNTIME_PROVIDERS.find((p) => p.providerId === providerId);
 
-  return <span className="text-text-sub text-label-xs font-medium">{provider?.displayName ?? providerId}</span>;
+  return <span className="text-fg-subtle text-label-xs font-medium">{provider?.displayName ?? providerId}</span>;
 }
 
 function Row({ label, tooltip, children }: { label: string; tooltip?: string; children: React.ReactNode }) {
   return (
     <div className="flex h-8 items-center justify-between gap-2 px-1.5">
-      <span className="text-text-soft text-label-xs flex shrink-0 items-center gap-0.5 font-medium">
+      <span className="text-fg-muted text-label-xs flex shrink-0 items-center gap-0.5 font-medium">
         {label}
         {tooltip ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label={tooltip}
-                className="text-foreground-400 inline-flex cursor-help rounded-sm"
-              >
+              <button type="button" aria-label={tooltip} className="text-fg-muted inline-flex cursor-help rounded-sm">
                 <RiInformationFill className="size-3.5" />
               </button>
             </TooltipTrigger>
@@ -103,7 +99,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
       </Row>
 
       <Row label="API key">
-        <span className="text-text-sub min-w-0 truncate text-label-xs font-medium">
+        <span className="text-fg-subtle min-w-0 truncate text-label-xs font-medium">
           {integration?.name ?? 'Loading…'}
         </span>
       </Row>
@@ -111,7 +107,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
       <Row label="Workspace ID">
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="text-text-sub font-code text-label-xs cursor-default tracking-tight">
+            <span className="text-fg-subtle font-code text-label-xs cursor-default tracking-tight">
               {shortenIdentifier(managed.externalWorkspaceId || 'default')}
             </span>
           </TooltipTrigger>
@@ -122,7 +118,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
       <Row label="Connector ID">
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="text-text-sub font-code text-label-xs cursor-default tracking-tight">
+            <span className="text-fg-subtle font-code text-label-xs cursor-default tracking-tight">
               {shortenIdentifier(managed.externalAgentId)}
             </span>
           </TooltipTrigger>
@@ -134,7 +130,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
         <Row label="Environment ID">
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="text-text-sub font-code text-label-xs cursor-default tracking-tight">
+              <span className="text-fg-subtle font-code text-label-xs cursor-default tracking-tight">
                 {shortenIdentifier(managed.externalEnvironmentId)}
               </span>
             </TooltipTrigger>
@@ -161,7 +157,7 @@ export function ConnectorSection({ agent }: ConnectorSectionProps) {
             disabled={!isProvisioned || testConnectionMutation.isPending}
             onClick={() => testConnectionMutation.mutate()}
             className={cn(
-              'text-text-sub hover:text-text-strong inline-flex items-center gap-1 text-label-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+              'text-fg-subtle hover:text-fg-base inline-flex items-center gap-1 text-label-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
               testConnectionMutation.isPending && 'opacity-60'
             )}
           >

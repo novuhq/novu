@@ -93,7 +93,7 @@ function TraceEvent({ trace }: { trace: ApiTrace }) {
               {hasHoverContent ? (
                 <HoverCard openDelay={200}>
                   <HoverCardTrigger asChild>
-                    <p className="text-label-xs font-medium text-text-sub whitespace-pre border-b border-dotted border-text-sub cursor-help">
+                    <p className="text-label-xs font-medium text-fg-subtle whitespace-pre border-b border-dotted border-fg-subtle cursor-help">
                       {trace.title}
                     </p>
                   </HoverCardTrigger>
@@ -101,16 +101,16 @@ function TraceEvent({ trace }: { trace: ApiTrace }) {
                     <div className="space-y-2">
                       {hasMessage && (
                         <>
-                          <div className="text-xs font-medium text-text-strong">Message</div>
-                          <pre className="text-xs bg-neutral-50 rounded p-2 overflow-auto font-mono text-text-sub whitespace-pre-wrap">
+                          <div className="text-xs font-medium text-fg-base">Message</div>
+                          <pre className="text-xs bg-neutral-50 rounded p-2 overflow-auto font-mono text-fg-subtle whitespace-pre-wrap">
                             {trace.message}
                           </pre>
                         </>
                       )}
                       {hasRawData && (
                         <>
-                          <div className="text-xs font-medium text-text-strong">Raw Data</div>
-                          <pre className="text-xs bg-neutral-50 rounded p-2 overflow-auto font-mono text-text-sub">
+                          <div className="text-xs font-medium text-fg-base">Raw Data</div>
+                          <pre className="text-xs bg-neutral-50 rounded p-2 overflow-auto font-mono text-fg-subtle">
                             <JsonWithHiddenValues text={formatRawData(trace.rawData ?? '')} />
                           </pre>
                         </>
@@ -119,14 +119,14 @@ function TraceEvent({ trace }: { trace: ApiTrace }) {
                   </HoverCardContent>
                 </HoverCard>
               ) : (
-                <p className="text-label-xs font-medium text-text-sub whitespace-pre">{trace.title}</p>
+                <p className="text-label-xs font-medium text-fg-subtle whitespace-pre">{trace.title}</p>
               )}
             </div>
           </div>
           <div>
             <TimeDisplayHoverCard
               date={new Date(trace.createdAt)}
-              className="text-right text-text-soft text-[10px] font-code h-4"
+              className="text-right text-fg-muted text-[10px] font-code h-4"
             >
               {formatDateSimple(trace.createdAt, {
                 year: 'numeric',
@@ -175,7 +175,7 @@ export function ApiTracesContent({ log }: ApiTracesContentProps) {
   if (error) {
     return (
       <div className="flex h-48 items-center justify-center">
-        <p className="text-foreground-600 text-sm">Failed to load API traces</p>
+        <p className="text-fg-subtle text-sm">Failed to load API traces</p>
       </div>
     );
   }
@@ -183,7 +183,7 @@ export function ApiTracesContent({ log }: ApiTracesContentProps) {
   if (traces.length === 0) {
     return (
       <div className="flex h-48 items-center justify-center">
-        <p className="text-foreground-600 text-sm">No traces available</p>
+        <p className="text-fg-subtle text-sm">No traces available</p>
       </div>
     );
   }

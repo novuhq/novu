@@ -46,7 +46,7 @@ function CopilotDetails({ children, node: _node, ...props }: MarkdownElementProp
   return (
     <details
       {...props}
-      className="group/details mb-2 [&>:not(summary)]:ml-[7px] [&>:not(summary)]:mt-1 [&>:not(summary)]:border-l [&>:not(summary)]:border-stroke-soft [&>:not(summary)]:pl-2.5 [&>:not(summary)]:text-text-sub"
+      className="group/details mb-2 [&>:not(summary)]:ml-[7px] [&>:not(summary)]:mt-1 [&>:not(summary)]:border-l [&>:not(summary)]:border-base [&>:not(summary)]:pl-2.5 [&>:not(summary)]:text-fg-subtle"
     >
       {children}
     </details>
@@ -57,7 +57,7 @@ function CopilotDetailsSummary({ children, node: _node, ...props }: MarkdownElem
   return (
     <summary
       {...props}
-      className="flex w-fit cursor-pointer list-none items-center gap-1 text-text-soft hover:text-text-sub [&::-webkit-details-marker]:hidden"
+      className="flex w-fit cursor-pointer list-none items-center gap-1 text-fg-muted hover:text-fg-subtle [&::-webkit-details-marker]:hidden"
     >
       <RiArrowRightSLine className="size-3.5 shrink-0 transition-transform group-open/details:rotate-90" aria-hidden />
       {children}

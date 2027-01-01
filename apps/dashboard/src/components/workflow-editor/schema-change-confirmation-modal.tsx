@@ -34,26 +34,26 @@ function VariableChangeSection({ title, changes, icon }: VariableChangeSectionPr
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         {icon}
-        <span className="text-text-strong text-sm font-medium">{title}</span>
+        <span className="text-fg-base text-sm font-medium">{title}</span>
       </div>
 
       <div className="space-y-1.5">
         {changes.map((change, index) => (
           <div
             key={index}
-            className="border-stroke-soft bg-bg-weak/30 hover:bg-bg-weak/50 rounded-lg border px-3 py-2.5 transition-colors"
+            className="border-base bg-subtle/30 hover:bg-subtle/50 rounded-lg border px-3 py-2.5 transition-colors"
           >
             <div className="flex items-center justify-between">
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 {change.originalKey && (
-                  <code className="bg-bg-weak text-text-strong rounded px-2 py-0.5 font-mono text-xs">
+                  <code className="bg-subtle text-fg-base rounded px-2 py-0.5 font-mono text-xs">
                     {change.originalKey}
                   </code>
                 )}
 
                 {change.newKey && change.originalKey && (
                   <>
-                    <span className="text-text-soft">→</span>
+                    <span className="text-fg-muted">→</span>
                     <code className="bg-primary-alpha-10 text-primary-base rounded px-2 py-0.5 font-mono text-xs">
                       {change.newKey}
                     </code>
@@ -67,7 +67,7 @@ function VariableChangeSection({ title, changes, icon }: VariableChangeSectionPr
                 )}
 
                 {change.type === 'typeChanged' && (
-                  <div className="text-text-sub flex items-center gap-1.5 text-xs">
+                  <div className="text-fg-subtle flex items-center gap-1.5 text-xs">
                     <span>{change.originalType}</span>
                     <span>→</span>
                     <span className="text-information-base">{change.newType}</span>
@@ -75,7 +75,7 @@ function VariableChangeSection({ title, changes, icon }: VariableChangeSectionPr
                 )}
 
                 {change.type === 'requiredChanged' && (
-                  <div className="text-text-sub text-xs">
+                  <div className="text-fg-subtle text-xs">
                     {change.originalRequired ? 'Required' : 'Optional'} → {change.newRequired ? 'Required' : 'Optional'}
                   </div>
                 )}
@@ -134,7 +134,7 @@ export function SchemaChangeConfirmationModal({
 
           <div className="flex flex-col gap-1">
             <DialogTitle className="text-md font-medium">Confirm Schema Changes</DialogTitle>
-            <DialogDescription className="text-foreground-600">
+            <DialogDescription className="text-fg-subtle">
               {totalChanges} change{totalChanges === 1 ? '' : 's'} detected
               {usedChanges > 0 && <span className="text-warning"> • {usedChanges} affecting existing steps</span>}
             </DialogDescription>

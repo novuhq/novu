@@ -214,7 +214,7 @@ function OrganizationAvatar({ imageUrl, name, className }: OrganizationAvatarPro
   return (
     <Avatar className={cn('size-8 rounded-full', className)}>
       {imageUrl ? <AvatarImage src={imageUrl} alt={name} /> : null}
-      <AvatarFallback className="bg-linear-to-br from-primary-base via-primary-base to-error-base text-static-white text-xs font-medium">
+      <AvatarFallback className="bg-linear-to-br from-primary-base via-primary-base to-error-base text-fg-on-color text-xs font-medium">
         {getInitials(name)}
       </AvatarFallback>
     </Avatar>
@@ -242,16 +242,16 @@ function OrganizationRow({ membership, onSelect, isBusy, busyId }: OrganizationR
       disabled={isBusy}
       className={cn(
         'group flex w-full items-center gap-3 px-2.5 py-3 text-left transition-colors',
-        'border-t border-stroke-soft first:border-t-0',
-        'hover:bg-bg-weak disabled:cursor-default disabled:opacity-60'
+        'border-t border-base first:border-t-0',
+        'hover:bg-subtle disabled:cursor-default disabled:opacity-60'
       )}
     >
       <OrganizationAvatar imageUrl={membership.organization.imageUrl} name={membership.organization.name} />
-      <span className="text-label-sm text-text-strong min-w-0 flex-1 truncate">{membership.organization.name}</span>
+      <span className="text-label-sm text-fg-base min-w-0 flex-1 truncate">{membership.organization.name}</span>
       {isCurrentlySelecting ? (
-        <RiLoader4Line className="text-text-sub size-4 shrink-0 animate-spin" />
+        <RiLoader4Line className="text-fg-subtle size-4 shrink-0 animate-spin" />
       ) : (
-        <RiArrowRightSLine className="text-text-soft size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+        <RiArrowRightSLine className="text-fg-muted size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
       )}
     </motion.button>
   );
@@ -280,15 +280,15 @@ function OrganizationSuggestionRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: 0.15 }}
-      className="border-stroke-soft flex w-full items-center gap-3 border-t px-2.5 py-3 first:border-t-0"
+      className="border-base flex w-full items-center gap-3 border-t px-2.5 py-3 first:border-t-0"
     >
       <OrganizationAvatar imageUrl={organization.imageUrl} name={organization.name} />
       <div className="min-w-0 flex-1">
-        <p className="text-label-sm text-text-strong truncate">{organization.name}</p>
-        <p className="text-label-xs text-text-sub">Suggested for your verified email domain</p>
+        <p className="text-label-sm text-fg-base truncate">{organization.name}</p>
+        <p className="text-label-xs text-fg-subtle">Suggested for your verified email domain</p>
       </div>
       {isAccepted ? (
-        <span className="text-label-xs text-text-sub shrink-0">Request sent</span>
+        <span className="text-label-xs text-fg-subtle shrink-0">Request sent</span>
       ) : (
         <Button
           type="button"
@@ -347,12 +347,12 @@ function OrganizationListView({
       <SignedInHeader title="Choose an organization" />
 
       <div className="flex flex-col gap-3">
-        <div className="border-stroke-soft bg-bg-white flex min-h-0 flex-col overflow-hidden rounded-lg border shadow-xs">
+        <div className="border-base bg-base flex min-h-0 flex-col overflow-hidden rounded-lg border shadow-xs">
           <ScrollArea className={cn('w-full', shouldScroll && ORG_LIST_SCROLL_HEIGHT)}>
             <div className="flex flex-col">
               {suggestions.length > 0 ? (
                 <div className="flex flex-col">
-                  <p className="text-label-xs text-text-sub px-2.5 pt-2.5 pb-1">Suggested organizations</p>
+                  <p className="text-label-xs text-fg-subtle px-2.5 pt-2.5 pb-1">Suggested organizations</p>
                   <AnimatePresence initial={false} mode="popLayout">
                     {suggestions.map((suggestion) => (
                       <OrganizationSuggestionRow
@@ -381,12 +381,9 @@ function OrganizationListView({
               </AnimatePresence>
 
               {isLoadingMore ? (
-                <div
-                  className="border-stroke-soft flex items-center justify-center gap-2 border-t py-3"
-                  aria-live="polite"
-                >
-                  <RiLoader4Line className="text-text-sub size-4 animate-spin" />
-                  <span className="text-label-xs text-text-sub">Loading more organizations…</span>
+                <div className="border-base flex items-center justify-center gap-2 border-t py-3" aria-live="polite">
+                  <RiLoader4Line className="text-fg-subtle size-4 animate-spin" />
+                  <span className="text-label-xs text-fg-subtle">Loading more organizations…</span>
                 </div>
               ) : null}
             </div>
@@ -398,14 +395,14 @@ function OrganizationListView({
             disabled={isBusy}
             className={cn(
               'group flex w-full shrink-0 items-center gap-3 px-2.5 py-3 text-left transition-colors',
-              'border-t border-stroke-soft',
-              'hover:bg-bg-weak disabled:cursor-default disabled:opacity-60'
+              'border-t border-base',
+              'hover:bg-subtle disabled:cursor-default disabled:opacity-60'
             )}
           >
-            <span className="border-stroke-soft flex size-8 items-center justify-center rounded-full border border-dashed">
-              <RiAddCircleLine className="text-text-sub size-4" />
+            <span className="border-base flex size-8 items-center justify-center rounded-full border border-dashed">
+              <RiAddCircleLine className="text-fg-subtle size-4" />
             </span>
-            <span className="text-label-sm text-text-sub flex-1">Create organization</span>
+            <span className="text-label-sm text-fg-subtle flex-1">Create organization</span>
           </button>
         </div>
         <HelpAndExitLinks exitLabel="Sign out" onExit={() => void onSignOut()} disabled={isBusy} />
@@ -429,18 +426,18 @@ function LegacyOrganizationRow({ membership, onSelect, isBusy, busyId }: Organiz
       disabled={isBusy}
       className={cn(
         'group flex w-full items-center gap-3 px-1 py-3 text-left transition-colors',
-        'border-t border-stroke-soft first:border-t-0',
-        'hover:bg-bg-weak/40 disabled:cursor-default disabled:opacity-60'
+        'border-t border-base first:border-t-0',
+        'hover:bg-subtle/40 disabled:cursor-default disabled:opacity-60'
       )}
     >
       <OrganizationAvatar imageUrl={membership.organization.imageUrl} name={membership.organization.name} />
-      <span className="text-label-sm text-text-strong min-w-0 flex-1 truncate font-medium">
+      <span className="text-label-sm text-fg-base min-w-0 flex-1 truncate font-medium">
         {membership.organization.name}
       </span>
       {isCurrentlySelecting ? (
-        <RiLoader4Line className="text-text-sub size-4 shrink-0 animate-spin" />
+        <RiLoader4Line className="text-fg-subtle size-4 shrink-0 animate-spin" />
       ) : (
-        <RiArrowRightSLine className="text-text-soft size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+        <RiArrowRightSLine className="text-fg-muted size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
       )}
     </motion.button>
   );
@@ -461,15 +458,15 @@ function LegacyOrganizationSuggestionRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: 0.15 }}
-      className="border-stroke-soft flex w-full items-center gap-3 border-t px-1 py-3 first:border-t-0"
+      className="border-base flex w-full items-center gap-3 border-t px-1 py-3 first:border-t-0"
     >
       <OrganizationAvatar imageUrl={organization.imageUrl} name={organization.name} />
       <div className="min-w-0 flex-1">
-        <p className="text-label-sm text-text-strong truncate font-medium">{organization.name}</p>
-        <p className="text-label-xs text-text-sub">Suggested for your verified email domain</p>
+        <p className="text-label-sm text-fg-base truncate font-medium">{organization.name}</p>
+        <p className="text-label-xs text-fg-subtle">Suggested for your verified email domain</p>
       </div>
       {isAccepted ? (
-        <span className="text-label-xs text-text-sub shrink-0">Request sent</span>
+        <span className="text-label-xs text-fg-subtle shrink-0">Request sent</span>
       ) : (
         <Button
           type="button"
@@ -511,8 +508,8 @@ function LegacyOrganizationListView({
   return (
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="text-label-md text-text-strong font-medium">Choose an organization</h1>
-        <p className="text-label-sm text-text-sub">to continue to {productLabel}</p>
+        <h1 className="text-label-md text-fg-base font-medium">Choose an organization</h1>
+        <p className="text-label-sm text-fg-subtle">to continue to {productLabel}</p>
       </div>
 
       <div className="flex min-h-0 flex-col">
@@ -521,7 +518,7 @@ function LegacyOrganizationListView({
           <div className="flex flex-col pr-2">
             {suggestions.length > 0 ? (
               <div className="flex flex-col">
-                <p className="text-label-xs text-text-sub px-1 pb-1 font-medium">Suggested organizations</p>
+                <p className="text-label-xs text-fg-subtle px-1 pb-1 font-medium">Suggested organizations</p>
                 <AnimatePresence initial={false} mode="popLayout">
                   {suggestions.map((suggestion) => (
                     <LegacyOrganizationSuggestionRow
@@ -550,12 +547,9 @@ function LegacyOrganizationListView({
             </AnimatePresence>
 
             {isLoadingMore ? (
-              <div
-                className="border-stroke-soft flex items-center justify-center gap-2 border-t py-3"
-                aria-live="polite"
-              >
-                <RiLoader4Line className="text-text-sub size-4 animate-spin" />
-                <span className="text-label-xs text-text-sub">Loading more organizations…</span>
+              <div className="border-base flex items-center justify-center gap-2 border-t py-3" aria-live="polite">
+                <RiLoader4Line className="text-fg-subtle size-4 animate-spin" />
+                <span className="text-label-xs text-fg-subtle">Loading more organizations…</span>
               </div>
             ) : null}
           </div>
@@ -567,14 +561,14 @@ function LegacyOrganizationListView({
           disabled={isBusy}
           className={cn(
             'group flex w-full shrink-0 items-center gap-3 px-1 py-3 text-left transition-colors',
-            'border-t border-stroke-soft',
-            'hover:bg-bg-weak/40 disabled:cursor-default disabled:opacity-60'
+            'border-t border-base',
+            'hover:bg-subtle/40 disabled:cursor-default disabled:opacity-60'
           )}
         >
-          <span className="border-stroke-soft flex size-8 items-center justify-center rounded-full border border-dashed">
-            <RiAddCircleLine className="text-text-sub size-4" />
+          <span className="border-base flex size-8 items-center justify-center rounded-full border border-dashed">
+            <RiAddCircleLine className="text-fg-subtle size-4" />
           </span>
-          <span className="text-label-sm text-text-sub flex-1 font-medium">Create organization</span>
+          <span className="text-label-sm text-fg-subtle flex-1 font-medium">Create organization</span>
         </button>
       </div>
     </div>
@@ -602,12 +596,12 @@ function SignedInHeader({ title }: { title: string }) {
   return (
     <div className="flex flex-col gap-1">
       {email ? (
-        <p className="text-label-xs text-text-sub">
-          <span className="text-text-soft">Signed in as </span>
+        <p className="text-label-xs text-fg-subtle">
+          <span className="text-fg-muted">Signed in as </span>
           {email}
         </p>
       ) : null}
-      <h1 className="text-label-lg tracking-[-0.27px] text-[#232529]">{title}</h1>
+      <h1 className="text-label-lg tracking-[-0.27px] text-fg-base">{title}</h1>
     </div>
   );
 }
@@ -621,9 +615,9 @@ type HelpAndExitLinksProps = {
 function HelpAndExitLinks({ exitLabel, onExit, disabled }: HelpAndExitLinksProps) {
   return (
     <div className="text-label-xs flex items-center justify-center gap-2">
-      <p className="text-text-sub">
+      <p className="text-fg-subtle">
         Need help?{' '}
-        <a href={`mailto:${SUPPORT_EMAIL}`} className="text-text-strong hover:underline">
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="text-fg-base hover:underline">
           Contact support
         </a>
       </p>
@@ -632,7 +626,7 @@ function HelpAndExitLinks({ exitLabel, onExit, disabled }: HelpAndExitLinksProps
         type="button"
         onClick={onExit}
         disabled={disabled}
-        className="text-text-strong hover:underline disabled:opacity-60"
+        className="text-fg-base hover:underline disabled:opacity-60"
       >
         {exitLabel}
       </button>
@@ -646,9 +640,9 @@ type CreateOrganizationActionsProps = {
   onCancel: () => void;
 };
 
-// The design's dark button: #0E121B with a 16% white sheen, a hairline border and white text.
+// The design's dark button: #18181b with a 16% white sheen, a hairline border and white text.
 export const DARK_BUTTON_CLASS =
-  'text-static-white h-[34px] w-full gap-2 border border-white/[0.12] bg-linear-to-b [background-color:#0e121b] from-white/16 to-white/0 shadow-[0px_1px_2px_0px_#1b1c1d7a,0px_0px_0px_1px_#242628]';
+  'text-fg-on-color h-[34px] w-full gap-2 border border-white/[0.12] bg-linear-to-b [background-color:#18181b] from-white/16 to-white/0 shadow-[0px_1px_2px_0px_#1b1c1d7a,0px_0px_0px_1px_#242628]';
 
 function CreateOrganizationActions({ isSubmitting, cancelLabel, onCancel }: CreateOrganizationActionsProps) {
   return (
@@ -741,19 +735,19 @@ function CreateOrganizationView({
   return (
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h1 className="text-label-md text-text-strong font-medium">Create Organization</h1>
-        <p className="text-label-sm text-text-sub">Set up your {productLabel} workspace.</p>
+        <h1 className="text-label-md text-fg-base font-medium">Create Organization</h1>
+        <p className="text-label-sm text-fg-subtle">Set up your {productLabel} workspace.</p>
       </div>
 
       {shouldShowRegionSelector ? (
         <div className="flex items-center gap-2">
-          <span className="text-label-xs text-text-strong font-medium">Region:</span>
+          <span className="text-label-xs text-fg-base font-medium">Region:</span>
           <RegionSelector />
         </div>
       ) : null}
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={nameId} className="text-label-xs text-text-strong font-medium">
+        <label htmlFor={nameId} className="text-label-xs text-fg-base font-medium">
           Name
         </label>
         <Input
@@ -770,7 +764,7 @@ function CreateOrganizationView({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={slugId} className="text-label-xs text-text-strong font-medium">
+        <label htmlFor={slugId} className="text-label-xs text-fg-base font-medium">
           URL friendly identifier
         </label>
         <Input
@@ -867,7 +861,7 @@ function CreateOrganizationWithDomainView({
 
       <div className="flex flex-col gap-7">
         <div className="flex flex-col gap-1">
-          <label htmlFor={nameId} className="text-label-xs text-text-sub">
+          <label htmlFor={nameId} className="text-label-xs text-fg-subtle">
             Organization name
           </label>
           <Input
@@ -887,7 +881,7 @@ function CreateOrganizationWithDomainView({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor={domainId} className="text-label-xs text-text-sub">
+          <label htmlFor={domainId} className="text-label-xs text-fg-subtle">
             Organization domain URL
           </label>
           <Input
@@ -1225,7 +1219,7 @@ export function OrganizationPicker({
   if (!isFirstPageReady || shouldWaitForMorePages || !isFlagContextReady || isAutoCreating) {
     return (
       <div className="flex min-h-[280px] w-full items-center justify-center">
-        <RiLoader4Line className="text-text-sub size-5 animate-spin" />
+        <RiLoader4Line className="text-fg-subtle size-5 animate-spin" />
       </div>
     );
   }
@@ -1308,7 +1302,7 @@ type OtherRegionsNoteProps = {
 /** Says that organizations of other regions are left out while a CLI sign-in waits, and why. */
 function OtherRegionsNote({ count, onShowAll }: OtherRegionsNoteProps) {
   return (
-    <div className="border-stroke-soft text-text-sub text-label-xs mb-4 flex w-full flex-col gap-1 rounded-lg border border-dashed p-3">
+    <div className="border-base text-fg-subtle text-label-xs mb-4 flex w-full flex-col gap-1 rounded-lg border border-dashed p-3">
       <span>
         {count === 1
           ? '1 organization in another region is hidden.'
@@ -1316,7 +1310,7 @@ function OtherRegionsNote({ count, onShowAll }: OtherRegionsNoteProps) {
         Your coding agent’s sign-in was started for this region. To connect one of them, run the setup command again
         with --region.
       </span>
-      <button type="button" onClick={onShowAll} className="text-text-strong w-fit font-medium hover:underline">
+      <button type="button" onClick={onShowAll} className="text-fg-base w-fit font-medium hover:underline">
         Show all organizations
       </button>
     </div>

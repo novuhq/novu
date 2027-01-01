@@ -50,7 +50,7 @@ export const UnsavedChangesAlertDialog = (props: UnsavedChangesAlertDialogProps)
 
           <div className="flex flex-col gap-1">
             <DialogTitle className="text-md font-medium tracking-normal">You might lose your progress</DialogTitle>
-            <DialogDescription className="text-foreground-600">
+            <DialogDescription className="text-fg-subtle">
               {description || 'This form has some unsaved changes. Save progress before you leave.'}
             </DialogDescription>
           </div>

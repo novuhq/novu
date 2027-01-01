@@ -94,14 +94,14 @@ function FrameworkPicker({
             onClick={() => onSelect(framework.id)}
             className={cn(
               'flex size-[100px] shrink-0 flex-col items-center justify-center gap-3 rounded-lg transition-colors',
-              isSelected ? 'bg-[#f4f5f6]' : 'hover:bg-[#f4f5f680]',
+              isSelected ? 'bg-neutral-100' : 'hover:bg-[#f4f4f580]',
               FOCUS_RING
             )}
           >
             <span className="flex size-8 items-center justify-center">
               <FrameworkIcon id={framework.id} />
             </span>
-            <span className="whitespace-nowrap text-sm font-medium leading-5 tracking-[-0.006em] text-[#525866]">
+            <span className="whitespace-nowrap text-sm font-medium leading-5 tracking-[-0.006em] text-fg-subtle">
               {framework.label}
             </span>
           </button>
@@ -138,7 +138,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       )}
     >
       {isCopied ? (
-        <RiCheckLine className="size-4 text-[#99a0ae]" />
+        <RiCheckLine className="size-4 text-fg-muted" />
       ) : (
         <img src={`${ASSETS}/square-two-stack.svg`} alt="" className="block size-4 max-w-none" />
       )}
@@ -148,13 +148,13 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 
 function CodeBlock({ header, copy, children }: { header: ReactNode; copy: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex w-full flex-col overflow-hidden rounded-xl bg-[#0e121be6] shadow-[inset_0_0_0_1px_#18181b,inset_0_0_0_1.5px_#ffffff1a]">
+    <div className="flex w-full flex-col overflow-hidden rounded-xl bg-[#18181be6] shadow-[inset_0_0_0_1px_#18181b,inset_0_0_0_1.5px_#ffffff1a]">
       <div className="flex w-full items-center gap-3 px-4 py-2">
         <div className="min-w-0 flex-1 text-xs font-medium leading-4">{header}</div>
         {copy}
       </div>
       <div className="w-full px-[5px] pb-[5px]">
-        <div className="font-code flex items-start gap-4 overflow-x-auto rounded-lg border border-[#0e121be6] bg-[#0e121be6] p-3 text-xs leading-[1.5]">
+        <div className="font-code flex items-start gap-4 overflow-x-auto rounded-lg border border-[#18181be6] bg-[#18181be6] p-3 text-xs leading-[1.5]">
           {children}
         </div>
       </div>
@@ -178,7 +178,7 @@ function InstallCommand({ framework, identity }: { framework: ManualSetupFramewo
               onClick={() => setPackageManager(option)}
               className={cn(
                 'rounded-sm transition-colors',
-                option === packageManager ? 'text-white' : 'text-[#99a0ae] hover:text-white',
+                option === packageManager ? 'text-white' : 'text-fg-muted hover:text-white',
                 LIGHT_FOCUS_RING
               )}
             >
@@ -189,7 +189,7 @@ function InstallCommand({ framework, identity }: { framework: ManualSetupFramewo
       }
       copy={<CopyButton text={command} label="Copy the install command" />}
     >
-      <span aria-hidden className="shrink-0 text-[#525866]">
+      <span aria-hidden className="shrink-0 text-fg-subtle">
         ❯
       </span>
       <pre className="font-code min-w-0 flex-1 whitespace-pre text-white">{command}</pre>
@@ -210,7 +210,7 @@ function SourceCode({
 
   return (
     <CodeBlock
-      header={<span className="text-[#99a0ae]">{fileName}</span>}
+      header={<span className="text-fg-muted">{fileName}</span>}
       copy={<CopyButton text={code} label={`Copy the code of ${fileName}`} />}
     >
       <span aria-hidden className="shrink-0 whitespace-pre text-right text-[#ffffff4d]">
@@ -262,18 +262,18 @@ function InstallSteps({
         <SourceCode fileName={framework.fileName} code={snippet.code} filledValues={snippet.filledValues} />
         {identity === 'token' ? (
           <>
-            <p className="text-xs leading-4 text-[#525866]">{tokenRoute.note}</p>
+            <p className="text-xs leading-4 text-fg-subtle">{tokenRoute.note}</p>
             <SourceCode fileName={tokenRoute.fileName} code={tokenRouteSnippet()} />
           </>
         ) : null}
         {showProductionTokensNote ? (
-          <p className="text-xs leading-4 text-[#525866]">
+          <p className="text-xs leading-4 text-fg-subtle">
             This works in Development. Before you go live,{' '}
             <a
               href={SUBSCRIBER_TOKENS_DOCS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn('rounded-sm underline underline-offset-2 hover:text-[#0e121b]', FOCUS_RING)}
+              className={cn('rounded-sm underline underline-offset-2 hover:text-fg-base', FOCUS_RING)}
             >
               sign users in with subscriber tokens
             </a>
@@ -298,7 +298,7 @@ function InstallSteps({
             onClick={sendStepProblem.onRetry}
             disabled={sendStepProblem.isRetrying}
             className={cn(
-              'self-start rounded-md border border-[#e1e4ea] px-2.5 py-1.5 text-xs font-medium leading-4 text-[#525866] shadow-[0_1px_2px_0_#0a0d1408] hover:text-[#0e121b] disabled:opacity-60',
+              'self-start rounded-md border border-base px-2.5 py-1.5 text-xs font-medium leading-4 text-fg-subtle shadow-[0_1px_2px_0_#0a0d1408] hover:text-fg-base disabled:opacity-60',
               FOCUS_RING
             )}
             style={STROKE_BUTTON_STYLE}

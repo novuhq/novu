@@ -31,11 +31,11 @@ function CopilotSettingRow({
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-center gap-3 border-t border-stroke-soft px-4 py-3 first:border-t-0">
+    <div className="flex items-center gap-3 border-t border-base px-4 py-3 first:border-t-0">
       <label htmlFor={switchId} className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-label-sm text-text-strong">{title}</span>
-        <span className="text-paragraph-xs text-text-soft">{description}</span>
-        {footnote && <span className="text-paragraph-xs text-text-sub mt-1">{footnote}</span>}
+        <span className="text-label-sm text-fg-base">{title}</span>
+        <span className="text-paragraph-xs text-fg-muted">{description}</span>
+        {footnote && <span className="text-paragraph-xs text-fg-subtle mt-1">{footnote}</span>}
       </label>
       <Switch id={switchId} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
     </div>
@@ -65,13 +65,13 @@ export function CopilotSettingsSection() {
 
   return (
     <div id={COPILOT_SETTINGS_ANCHOR} ref={sectionRef} className="scroll-mt-4">
-      <h1 className="text-label-sm text-text-strong mb-2">Novu Copilot</h1>
-      <div className="flex flex-col rounded-[10px] border border-stroke-white bg-bg-weak p-1">
+      <h1 className="text-label-sm text-fg-base mb-2">Novu Copilot</h1>
+      <div className="flex flex-col rounded-[10px] border border-neutral-0 bg-subtle p-1">
         <div className="flex items-center gap-1.5 px-2 py-1.5 font-code text-code-xs uppercase">
-          <span className="min-w-0 flex-1 truncate text-text-sub">Organization · Novu Copilot</span>
-          <span className="shrink-0 text-text-soft">Cloud</span>
+          <span className="min-w-0 flex-1 truncate text-fg-subtle">Organization · Novu Copilot</span>
+          <span className="shrink-0 text-fg-muted">Cloud</span>
         </div>
-        <div className={cn('flex flex-col overflow-hidden rounded-md bg-bg-white', COPILOT_RAISED_SURFACE_SHADOW)}>
+        <div className={cn('flex flex-col overflow-hidden rounded-md bg-base', COPILOT_RAISED_SURFACE_SHADOW)}>
           <CopilotSettingRow
             switchId={COPILOT_SWITCH_ID}
             title="Novu Copilot"
@@ -101,7 +101,7 @@ export function CopilotSettingsSection() {
         </div>
       </div>
       {!canChange && (
-        <p className="text-paragraph-xs text-text-soft mt-2 pl-1">Only admins and owners can change these.</p>
+        <p className="text-paragraph-xs text-fg-muted mt-2 pl-1">Only admins and owners can change these.</p>
       )}
       {consentDialog}
     </div>

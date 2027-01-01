@@ -31,7 +31,7 @@ function MetaRow({
   isStacked?: boolean;
 }) {
   return (
-    <div className={`flex flex-col items-start py-1 ${isLast ? '' : 'border-stroke-soft border-b'}`}>
+    <div className={`flex flex-col items-start py-1 ${isLast ? '' : 'border-base border-b'}`}>
       <div
         className={
           isStacked
@@ -39,8 +39,8 @@ function MetaRow({
             : 'flex h-6 w-full items-center justify-between overflow-hidden px-1.5'
         }
       >
-        <span className="text-text-soft font-code text-xs font-medium tracking-tight">{label}</span>
-        <div className={`text-text-sub font-code text-xs tracking-tight ${isStacked ? 'w-full' : ''}`}>{children}</div>
+        <span className="text-fg-muted font-code text-xs font-medium tracking-tight">{label}</span>
+        <div className={`text-fg-subtle font-code text-xs tracking-tight ${isStacked ? 'w-full' : ''}`}>{children}</div>
       </div>
     </div>
   );
@@ -71,7 +71,7 @@ export function ConversationOverview({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col">
-        <div className="border-stroke-soft rounded-lg border bg-white p-1">
+        <div className="border-base rounded-lg border bg-white p-1">
           {sourceRequestId && (
             <MetaRow label="API request (source)">
               <span className="font-normal">{sourceRequestId} ↗</span>
@@ -99,7 +99,7 @@ export function ConversationOverview({
             {agentLink ? (
               <Link
                 to={agentLink}
-                className="flex items-center gap-1 font-medium underline decoration-dashed underline-offset-[3px] decoration-[currentColor]/40 transition-colors hover:text-text-strong hover:decoration-[currentColor]/70"
+                className="flex items-center gap-1 font-medium underline decoration-dashed underline-offset-[3px] decoration-[currentColor]/40 transition-colors hover:text-fg-base hover:decoration-[currentColor]/70"
               >
                 <RiRobot2Line className="size-3.5" />
                 {agentName}
@@ -115,7 +115,7 @@ export function ConversationOverview({
           <MetaRow label="Providers">
             <div className="flex items-center gap-1">
               {platforms.map((platform) => (
-                <div key={platform} className="border-stroke-soft rounded border bg-[#fbfbfb] p-0.5">
+                <div key={platform} className="border-base rounded border bg-subtle p-0.5">
                   <img
                     src={`/images/providers/light/square/${getProviderSquareIconFileName(platform)}.svg`}
                     alt={platform}
@@ -123,7 +123,7 @@ export function ConversationOverview({
                   />
                 </div>
               ))}
-              {platforms.length === 0 && <span className="text-text-soft text-xs">-</span>}
+              {platforms.length === 0 && <span className="text-fg-muted text-xs">-</span>}
             </div>
           </MetaRow>
           <MetaRow label="Status" isLast={!hitlOverview}>
@@ -132,11 +132,11 @@ export function ConversationOverview({
           {hitlOverview && (
             <MetaRow label="Human in the loop" isLast isStacked>
               <span className="flex w-full flex-col gap-0.5">
-                <span className="text-text-sub font-medium wrap-break-word">
+                <span className="text-fg-subtle font-medium wrap-break-word">
                   <HiddenTextParts parts={hitlOverview.title} />
                 </span>
                 <span
-                  className={hitlOverview.isPending ? 'text-warning-base font-normal' : 'text-text-soft font-normal'}
+                  className={hitlOverview.isPending ? 'text-warning-base font-normal' : 'text-fg-muted font-normal'}
                 >
                   <HiddenTextParts parts={hitlOverview.detail} />
                 </span>
@@ -146,7 +146,7 @@ export function ConversationOverview({
         </div>
 
         <div className="px-[18px]">
-          <div className="border-stroke-soft h-2 border-l" />
+          <div className="border-base h-2 border-l" />
         </div>
 
         {subscriber && <SubscriberParticipantCard participant={subscriber} />}
@@ -162,16 +162,16 @@ function SubscriberParticipantCard({ participant }: { participant: ConversationP
   const subscriberId = sub?.subscriberId ?? participant.id;
 
   return (
-    <div className="border-stroke-soft rounded-lg border bg-white p-1">
-      <div className="bg-bg-weak flex items-center gap-2 overflow-hidden rounded p-1">
+    <div className="border-base rounded-lg border bg-white p-1">
+      <div className="bg-subtle flex items-center gap-2 overflow-hidden rounded p-1">
         <ParticipantAvatar subscriber={sub} size={32} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           {isSubscriberProfileHidden(sub) ? (
             <HiddenValue icon={false} background={false} className="self-start" />
           ) : (
-            <span className="text-text-strong text-label-xs truncate font-medium">{displayName}</span>
+            <span className="text-fg-base text-label-xs truncate font-medium">{displayName}</span>
           )}
-          <span className="text-text-soft font-code text-label-xs truncate font-medium" title={subscriberId}>
+          <span className="text-fg-muted font-code text-label-xs truncate font-medium" title={subscriberId}>
             {subscriberId}
           </span>
         </div>

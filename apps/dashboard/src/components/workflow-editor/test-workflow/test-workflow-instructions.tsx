@@ -74,11 +74,11 @@ const PLACEHOLDER_API_KEY = 'API_KEY';
 function TriggerStepContent() {
   return (
     <div className="space-y-3">
-      <div className="text-foreground-400 text-xs">
+      <div className="text-fg-muted text-xs">
         A trigger is the starting point of every workflow: an action or event that kicks it off. To initiate this, you
         call the Novu API using workflow_id.
       </div>
-      <div className="text-foreground-400 text-xs">
+      <div className="text-fg-muted text-xs">
         With the trigger, you can pass a custom payload object to the workflow, and use it in the workflow steps.
       </div>
       <InlineToast
@@ -142,7 +142,7 @@ function AIPromptTip({ onCopy, isCopied }: AIPromptTipProps) {
       description="Use this pre-built prompt to get started faster."
       ctaLabel={isCopied ? 'Copied!' : 'Copy AI prompt'}
       onCtaClick={onCopy}
-      ctaClassName="border-neutral-200 bg-white text-foreground-950 h-auto rounded border px-3 py-1.5 hover:bg-neutral-50"
+      ctaClassName="border-neutral-200 bg-white text-fg-base h-auto rounded border px-3 py-1.5 hover:bg-neutral-50"
       className="-mt-4 mb-3"
     />
   );
@@ -250,7 +250,7 @@ export function TestWorkflowInstructions({ isOpen, onClose, workflow, to, payloa
       <SheetContent className="flex w-full max-w-2xl flex-col">
         <SheetHeader className="shrink-0 space-y-initial px-6 py-4">
           <SheetTitle className="text-label-lg">Trigger workflow from your application</SheetTitle>
-          <SheetDescription className="text-paragraph-xs text-text-soft mt-1 block">
+          <SheetDescription className="text-paragraph-xs text-fg-muted mt-1 block">
             It's time to integrate the workflow with your application.{' '}
             <ExternalLink href="https://docs.novu.co/platform/concepts/workflows">Learn more</ExternalLink>
           </SheetDescription>

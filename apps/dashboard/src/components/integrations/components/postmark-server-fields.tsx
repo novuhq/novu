@@ -70,7 +70,7 @@ function ServerStatus({ lookup }: { lookup: Lookup }) {
 
   const { server } = lookup;
   const serverName = server.serverLink ? (
-    <a href={server.serverLink} target="_blank" rel="noopener noreferrer" className="hover:text-text-strong underline">
+    <a href={server.serverLink} target="_blank" rel="noopener noreferrer" className="hover:text-fg-base underline">
       {server.name}
     </a>
   ) : (

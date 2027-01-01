@@ -17,7 +17,7 @@ export function IntegrationSheetHeader({ provider, mode, onBack, step }: Integra
     return (
       <SheetHeader className="borde-neutral-300 space-y-1 border-b p-3">
         <SheetTitle className="text-lg">Connect Integration</SheetTitle>
-        <p className="text-foreground-400 text-xs">
+        <p className="text-fg-muted text-xs">
           Select an integration to connect with your application.{' '}
           <a
             href="https://docs.novu.co/platform/integrations/overview"
@@ -43,14 +43,14 @@ export function IntegrationSheetHeader({ provider, mode, onBack, step }: Integra
               icon={RiArrowLeftSLine}
               variant="ghost"
               size="md"
-              className="text-foreground-950 h-5 p-0.5 leading-none"
+              className="text-fg-base h-5 p-0.5 leading-none"
               onClick={onBack}
             ></CompactButton>
           )}
           <div>
             <ProviderIcon providerId={provider.id} providerDisplayName={provider.displayName} />
           </div>
-          <div className="text-md text-foreground-950 leading-6">{provider.displayName}</div>
+          <div className="text-md text-fg-base leading-6">{provider.displayName}</div>
           <ProviderDeprecatedBadge provider={provider} />
         </div>
       </SheetTitle>

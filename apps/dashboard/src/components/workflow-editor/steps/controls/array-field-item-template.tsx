@@ -9,10 +9,9 @@ export const ArrayFieldItemTemplate = (props: ArrayFieldTemplateItemType) => {
     <div className="relative flex items-center gap-2 *:flex-1">
       {props.children}
       <div
-        className={cn(
-          'bg-background absolute right-0 top-0 z-10 mt-2 flex w-5 -translate-y-1/2 items-center justify-end',
-          { 'right-4 justify-start': isChildObjectType }
-        )}
+        className={cn('bg-base absolute right-0 top-0 z-10 mt-2 flex w-5 -translate-y-1/2 items-center justify-end', {
+          'right-4 justify-start': isChildObjectType,
+        })}
       >
         {props.hasRemove && (
           <RemoveButton

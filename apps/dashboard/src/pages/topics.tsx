@@ -16,7 +16,7 @@ export const TopicsPage = () => {
   return (
     <>
       <PageMeta title="Topics" />
-      <DashboardLayout headerStartItems={<h1 className="text-foreground-950 flex items-center gap-1">Topics</h1>}>
+      <DashboardLayout headerStartItems={<h1 className="text-fg-base flex items-center gap-1">Topics</h1>}>
         <TopicList />
         <AnimatedOutlet />
       </DashboardLayout>

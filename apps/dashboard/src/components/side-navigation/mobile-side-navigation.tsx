@@ -19,7 +19,7 @@ export function MobileSideNavigation() {
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="flex size-8 items-center justify-center rounded-lg text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 md:hidden"
+        className="flex size-8 items-center justify-center rounded-lg text-fg-subtle transition-colors hover:bg-neutral-100 hover:text-neutral-900 md:hidden"
         aria-label="Open navigation"
       >
         <RiMenuLine className="size-5" />

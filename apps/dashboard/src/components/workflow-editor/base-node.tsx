@@ -23,7 +23,7 @@ const nodeBadgeVariants = cva(
         highlighted: 'border-highlighted text-highlighted',
         stable: 'border-stable text-stable',
         verified: 'border-verified text-verified',
-        destructive: 'border-destructive text-destructive',
+        destructive: 'border-error text-fg-error',
         success: 'border-success text-success',
         warning: 'border-warning text-warning',
         alert: 'border-alert text-alert',
@@ -44,9 +44,7 @@ export const NodeIcon = ({ children, variant, className }: NodeIconProps) => {
 
 export const NodeName = ({ children }: { children: ReactNode }) => {
   return (
-    <span className="text-foreground-950 overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium">
-      {children}
-    </span>
+    <span className="text-fg-base overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium">{children}</span>
   );
 };
 
@@ -96,17 +94,17 @@ export const NodeBody = ({
     <HoverCard openDelay={300}>
       <HoverCardTrigger asChild>
         <div className="bg-neutral-alpha-50 hover-trigger pointer-events-auto relative flex items-center rounded-lg px-1 py-2">
-          <span className="text-foreground-400 overflow-hidden text-ellipsis text-nowrap text-sm font-medium">
+          <span className="text-fg-muted overflow-hidden text-ellipsis text-nowrap text-sm font-medium">
             {children}
           </span>
-          <span className="to-background/90 absolute left-0 top-0 h-full w-full rounded-b-[calc(var(--radius)-1px)] bg-linear-to-r from-[rgba(255,255,255,0.00)] from-70% to-95%" />
+          <span className="to-bg-base/90 absolute left-0 top-0 h-full w-full rounded-b-[calc(var(--radius)-1px)] bg-linear-to-r from-[rgba(255,255,255,0.00)] from-70% to-95%" />
         </div>
       </HoverCardTrigger>
       {(isPreviewEnabled || showPreview) && (
         <HoverCardPortal container={document.getElementById('workflow-canvas-container')}>
           {type !== StepTypeEnum.TRIGGER && (
-            <HoverCardContent side="left" className="border-stroke-soft bg-bg-weak w-[450px] p-1" sideOffset={15}>
-              <div className="bg-bg-white flex w-full items-center justify-center rounded-lg border border-[#F2F5F8] p-1">
+            <HoverCardContent side="left" className="border-base bg-subtle w-[450px] p-1" sideOffset={15}>
+              <div className="bg-base flex w-full items-center justify-center rounded-lg border border-neutral-100 p-1">
                 <StepPreview type={type} controlValues={controlValues} />
               </div>
             </HoverCardContent>
@@ -127,13 +125,13 @@ export const NodeError = ({ children }: { children: ReactNode }) => {
           onMouseEnter={() => setIsPopoverOpen(true)}
           onMouseLeave={() => setIsPopoverOpen(false)}
         >
-          <RiErrorWarningFill className="border-destructive fill-destructive bg-foreground-0 rounded-full border p-px" />
+          <RiErrorWarningFill className="border-error fill-fg-error bg-neutral-0 rounded-full border p-px" />
         </span>
       </PopoverTrigger>
       <PopoverPortal>
         <PopoverContent className="flex min-w-min max-w-[200px] rounded-xl p-2" side="right">
           <PopoverArrow />
-          <span className="text-destructive text-xs font-normal">{children}</span>
+          <span className="text-fg-error text-xs font-normal">{children}</span>
         </PopoverContent>
       </PopoverPortal>
     </Popover>
@@ -144,13 +142,13 @@ export const NODE_WIDTH = 300;
 export const NODE_HEIGHT = 86;
 
 const nodeVariants = cva(
-  `relative bg-neutral-alpha-200 transition-colors aria-selected:bg-linear-to-bl aria-selected:from-[#FFB84D] aria-selected:to-[#E300BD] [&>span]:bg-foreground-0 flex w-[300px] flex-col p-px drop-shadow-xs flex [&>span]:flex-1 [&>span]:rounded-[calc(var(--radius)-1px)] [&>span]:p-1 [&>span]:flex [&>span]:flex-col [&>span]:gap-1`,
+  `relative bg-neutral-alpha-200 transition-colors aria-selected:bg-linear-to-bl aria-selected:from-[#FFB84D] aria-selected:to-[#E300BD] [&>span]:bg-neutral-0 flex w-[300px] flex-col p-px drop-shadow-xs flex [&>span]:flex-1 [&>span]:rounded-[calc(var(--radius)-1px)] [&>span]:p-1 [&>span]:flex [&>span]:flex-col [&>span]:gap-1`,
   {
     variants: {
       variant: {
         default:
           'rounded-lg pointer-events-auto [&_span:not(.hover-trigger,.error-trigger,.action-bar-trigger)]:pointer-events-none [&_.action-bar-trigger]:pointer-events-auto',
-        sm: 'text-neutral-400 w-min rounded-lg pointer-events-auto [&_span:not(.hover-trigger,.error-trigger,.action-bar-trigger)]:pointer-events-none [&_.action-bar-trigger]:pointer-events-auto',
+        sm: 'text-fg-muted w-min rounded-lg pointer-events-auto [&_span:not(.hover-trigger,.error-trigger,.action-bar-trigger)]:pointer-events-none [&_.action-bar-trigger]:pointer-events-auto',
       },
     },
     defaultVariants: {
@@ -250,10 +248,10 @@ const DraggedNode = ({
       }}
     >
       <div
-        className="absolute top-2 -left-6 bg-background rounded-4 shadow-md size-4 flex items-center justify-center cursor-grab!"
+        className="absolute top-2 -left-6 bg-base rounded-4 shadow-md size-4 flex items-center justify-center cursor-grab!"
         data-draggable-node-id={nodeId}
       >
-        <RiDraggable className="size-3 text-text-soft" />
+        <RiDraggable className="size-3 text-fg-muted" />
       </div>
       <span>{children}</span>
     </div>,
@@ -395,14 +393,14 @@ export const Node = (props: BaseNodeProps) => {
             onMouseDown={handleMouseDown}
             style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
           >
-            <div className="bg-background rounded-4 shadow-md size-4 flex items-center justify-center cursor-grab border border-neutral-200">
-              <RiDraggable className="size-3 text-text-soft" />
+            <div className="bg-base rounded-4 shadow-md size-4 flex items-center justify-center cursor-grab border border-neutral-200">
+              <RiDraggable className="size-3 text-fg-muted" />
             </div>
           </motion.div>
         )}
         {pill && (
           <div
-            className="border-neutral-alpha-200 text-foreground-600 absolute left-0 top-0 flex -translate-y-full items-center gap-1 rounded-t-lg border border-b-0 bg-neutral-50 px-1.5 py-0.5 text-xs font-medium"
+            className="border-neutral-alpha-200 text-fg-subtle absolute left-0 top-0 flex -translate-y-full items-center gap-1 rounded-t-lg border border-b-0 bg-neutral-50 px-1.5 py-0.5 text-xs font-medium"
             onClick={onPillClick}
           >
             {pill}

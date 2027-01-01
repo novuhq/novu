@@ -16,7 +16,7 @@ export const JOB_STATUS_CONFIG: Record<
   JobStatusEnum,
   {
     variant: StatusBadgeProps['status'];
-    color: string;
+    textClassName: string;
     icon: IconType;
     label: string;
     animationClass?: string;
@@ -24,44 +24,44 @@ export const JOB_STATUS_CONFIG: Record<
 > = {
   [JobStatusEnum.COMPLETED]: {
     variant: 'completed' as const,
-    color: 'success',
+    textClassName: 'text-success',
     icon: RiCheckboxCircleFill,
     label: 'SUCCESS',
   },
   [JobStatusEnum.FAILED]: {
     variant: 'failed' as const,
-    color: 'destructive',
+    textClassName: 'text-fg-error',
     icon: RiErrorWarningFill,
     label: `ERROR`,
   },
   [JobStatusEnum.MERGED]: {
     variant: 'disabled' as const,
-    color: 'success',
+    textClassName: 'text-success',
     icon: RiForbidFill,
     label: 'MERGED',
   },
   [JobStatusEnum.PENDING]: {
     variant: 'pending' as const,
     icon: RiLoader3Line,
-    color: 'neutral-300',
+    textClassName: 'text-fg-disabled',
     label: 'PENDING',
   },
   [JobStatusEnum.CANCELED]: {
     variant: 'disabled' as const,
     icon: RiLoader3Line,
-    color: 'neutral-300',
+    textClassName: 'text-fg-disabled',
     label: 'CANCELED',
   },
   [JobStatusEnum.SKIPPED]: {
     variant: 'disabled' as const,
     icon: RiLoader3Line,
-    color: 'neutral-300',
+    textClassName: 'text-fg-disabled',
     label: 'SKIPPED',
   },
   [JobStatusEnum.RUNNING]: {
     variant: 'pending' as const,
     icon: RiLoader3Line,
-    color: 'warning',
+    textClassName: 'text-warning',
     label: 'RUNNING',
     animationClass: 'animate-spin',
   },
@@ -69,13 +69,13 @@ export const JOB_STATUS_CONFIG: Record<
     variant: 'pending' as const,
     icon: RiLoader4Fill,
     label: 'DELAYED',
-    color: 'warning',
+    textClassName: 'text-warning',
     animationClass: 'animate-spin-slow',
   },
   [JobStatusEnum.QUEUED]: {
     variant: 'pending' as const,
     icon: RiLoader3Line,
-    color: 'warning',
+    textClassName: 'text-warning',
     label: 'QUEUED',
   },
 };

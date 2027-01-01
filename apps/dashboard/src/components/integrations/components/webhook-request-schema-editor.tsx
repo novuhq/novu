@@ -142,8 +142,8 @@ export function WebhookRequestSchemaEditor({
     editorContent = (
       <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-neutral-200 bg-white p-4 text-center">
         <div className="space-y-1">
-          <h3 className="text-text-sub text-label-xs">Schema not added yet</h3>
-          <p className="text-text-soft text-paragraph-xs max-w-md">
+          <h3 className="text-fg-subtle text-label-xs">Schema not added yet</h3>
+          <p className="text-fg-muted text-paragraph-xs max-w-md">
             Add properties manually or generate a schema from a sample JSON request.
           </p>
         </div>
@@ -176,7 +176,7 @@ export function WebhookRequestSchemaEditor({
 
   return (
     <Sheet open={isOpen} onOpenChange={handleOpenChange}>
-      <SheetContent className="bg-bg-weak flex w-[600px] flex-col p-0 sm:max-w-3xl">
+      <SheetContent className="bg-subtle flex w-[600px] flex-col p-0 sm:max-w-3xl">
         <SheetHeader className="space-y-1 px-3 py-4">
           <SheetTitle className="text-label-lg">Request schema</SheetTitle>
           <SheetDescription className="text-paragraph-xs mt-0">
@@ -196,7 +196,7 @@ export function WebhookRequestSchemaEditor({
 
           {editorContent}
 
-          <div className="text-text-soft mt-3 flex items-start gap-1.5 text-xs">
+          <div className="text-fg-muted mt-3 flex items-start gap-1.5 text-xs">
             <RiInformation2Line className="mt-0.5 size-3.5 shrink-0" />
             <p>
               This schema is used only for autocomplete. Schemas from all active webhook integrations are merged, and

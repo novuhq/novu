@@ -55,17 +55,17 @@ function OrganizationItem({
       className="group flex w-full items-center gap-3 rounded-lg border border-neutral-200 bg-white p-4 text-left transition-all hover:border-neutral-300 hover:shadow-sm disabled:opacity-50"
     >
       <Avatar className="h-10 w-10">
-        <AvatarFallback className="bg-primary-base text-static-white text-sm font-medium">
+        <AvatarFallback className="bg-primary-base text-fg-on-color text-sm font-medium">
           {getOrganizationInitials(organization.name)}
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground-950">{organization.name}</p>
+        <p className="truncate text-sm font-medium text-fg-base">{organization.name}</p>
       </div>
       {isSelecting ? (
-        <RiLoader4Line className="size-5 shrink-0 animate-spin text-foreground-600" />
+        <RiLoader4Line className="size-5 shrink-0 animate-spin text-fg-subtle" />
       ) : (
-        <RiArrowRightSLine className="size-5 shrink-0 text-foreground-400 opacity-0 transition-opacity group-hover:opacity-100" />
+        <RiArrowRightSLine className="size-5 shrink-0 text-fg-muted opacity-0 transition-opacity group-hover:opacity-100" />
       )}
     </motion.button>
   );
@@ -108,7 +108,7 @@ function CreateOrganizationForm({ onSuccess }: { onSuccess: () => void }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor={orgNameId} className="mb-1.5 block text-xs font-medium text-foreground-700">
+        <label htmlFor={orgNameId} className="mb-1.5 block text-xs font-medium text-neutral-700">
           Organization name
         </label>
         <Input
@@ -121,7 +121,7 @@ function CreateOrganizationForm({ onSuccess }: { onSuccess: () => void }) {
           className="h-10"
         />
       </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-xs text-fg-error">{error}</p>}
       <Button
         type="submit"
         disabled={isLoading || !orgName.trim()}
@@ -141,8 +141,8 @@ function OrganizationAccessRequired() {
   return (
     <div className="space-y-4 text-center">
       <div className="space-y-1.5">
-        <h2 className="text-lg font-medium text-foreground-950">You are not part of an organization yet</h2>
-        <p className="text-sm text-foreground-600">
+        <h2 className="text-lg font-medium text-fg-base">You are not part of an organization yet</h2>
+        <p className="text-sm text-fg-subtle">
           Only administrators can create organizations on this instance. Ask your administrator to invite you, and the
           invitation will arrive by email.
         </p>
@@ -202,7 +202,7 @@ function OrganizationListContent({
   if (isLoading || isCreationAccessLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <RiLoader4Line className="size-6 animate-spin text-foreground-600" />
+        <RiLoader4Line className="size-6 animate-spin text-fg-subtle" />
       </div>
     );
   }
@@ -237,7 +237,7 @@ function OrganizationListContent({
                   <div className="w-full border-t border-neutral-200" />
                 </div>
                 <div className="relative flex justify-center text-xs">
-                  <span className="bg-white px-2 text-foreground-600">or</span>
+                  <span className="bg-white px-2 text-fg-subtle">or</span>
                 </div>
               </div>
 
