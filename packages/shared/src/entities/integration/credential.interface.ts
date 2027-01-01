@@ -178,4 +178,6 @@ export interface ICredentials {
    * or the region's SES SMTP endpoint. Missing uses `apiKey` and `secretKey` (IAM access key).
    */
   authMethod?: TwilioAuthMethod | SesAuthMethod;
+  /** 8x8: sub-account that owns the messaging channel, part of the request path. */
+  subAccountId?: string;
 }
