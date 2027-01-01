@@ -1,0 +1,20 @@
+{
+  "name": "@novu/dashboard-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "local:up": "node local/stack.mjs up && node local/seed.mjs",
+    "local:down": "node local/stack.mjs down",
+    "test:local": "e2e run --config e2e.local.config.ts --tag community",
+    "test": "e2e run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@e2e-dev/web": "0.17.2",
+    "@types/node": "^24.0.0",
+    "ai": "^7.0.0",
+    "e2e": "0.26.1",
+    "otpauth": "^9.4.0",
+    "typescript": "6.0.3"
+  }
+}

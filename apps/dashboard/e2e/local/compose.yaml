@@ -1,0 +1,30 @@
+services:
+  mongodb:
+    container_name: novu-e2e-mongodb
+  redis:
+    container_name: novu-e2e-redis
+    image: redis:7-alpine
+  api:
+    container_name: novu-e2e-api
+    environment:
+      NOVU_SAFE_OUTBOUND_ALLOW: mailpit
+    ports: !override
+      - 127.0.0.1:14300:14300
+  worker:
+    container_name: novu-e2e-worker
+    environment:
+      NOVU_SAFE_OUTBOUND_ALLOW: mailpit
+  ws:
+    container_name: novu-e2e-ws
+    ports: !override
+      - 127.0.0.1:14302:14302
+  dashboard:
+    container_name: novu-e2e-dashboard
+    ports: !override
+      - 127.0.0.1:14400:4000
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    environment:
+      MP_API_CORS: http://127.0.0.1:14400
+    ports:
+      - 127.0.0.1:18025:8025

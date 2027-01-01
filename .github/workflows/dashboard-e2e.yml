@@ -1,0 +1,63 @@
+name: Dashboard e2e
+
+on:
+  workflow_dispatch:
+    inputs:
+      box:
+        description: Trusted Novu Box name (not a URL)
+        type: string
+        required: true
+      suite:
+        description: Dashboard suite
+        type: choice
+        options: [pr-smoke, full]
+        default: pr-smoke
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-e2e-${{ inputs.box }}
+  cancel-in-progress: false
+
+jobs:
+  browser:
+    if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    environment: dashboard-e2e
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: apps/dashboard/e2e
+    steps:
+      - name: Validate deployment name
+        env:
+          BOX: ${{ inputs.box }}
+        run: '[[ "$BOX" =~ ^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$ ]]'
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apps/dashboard/e2e
+            .nvmrc
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: npm run typecheck
+      - run: npx --no-install e2e-web install chromium --with-deps
+      - name: Run dashboard tests
+        env:
+          NOVU_BOX_URL: https://${{ inputs.box }}.box.novu-staging.co
+          SUITE: ${{ inputs.suite }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          E2E_USER_BOX_USERNAME: agent@novu.co
+          E2E_USER_BOX_PASSWORD: ${{ secrets.BOX_SEED_PASSWORD }}
+        run: npm test -- --tag "$SUITE" --no-cache
+      - name: Summarize results without publishing session data
+        if: always()
+        run: |
+          if [[ -f .e2e/report.json ]]; then
+            jq -r '.run.summary | "Passed: \(.passed) · Failed: \(.failed) · Skipped: \(.skipped) · Interrupted: \(.interrupted)"' .e2e/report.json >> "$GITHUB_STEP_SUMMARY"
+          fi
