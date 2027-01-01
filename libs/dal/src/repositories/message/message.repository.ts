@@ -837,7 +837,6 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
       _environmentId: environmentId,
       _subscriberId: subscriberId,
       ...(channel && { channel }),
-      ...(contextKeys && contextKeys?.length > 0 && { contextKeys: { $in: contextKeys } }),
       _id: {
         $in: ids.map((id) => {
           return new Types.ObjectId(id);
@@ -846,7 +845,7 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     };
 
     return await this.updateMessagesStatus({
-      query,
+      query: this.withContextKeysFilter(query, contextKeys),
       seen,
       read,
       archived,
@@ -883,12 +882,10 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     const isFromRead = from.read !== undefined;
     const isFromArchived = from.archived !== undefined;
 
-    let query: MessageQuery & EnforceEnvId = {
-      _environmentId: environmentId,
-      _subscriberId: subscriberId,
-      channel,
-      ...(contextKeys && contextKeys?.length > 0 && { contextKeys: { $in: contextKeys } }),
-    };
+    let query: MessageQuery & EnforceEnvId = this.withContextKeysFilter(
+      { _environmentId: environmentId, _subscriberId: subscriberId, channel },
+      contextKeys
+    );
 
     if (from.data) {
       query = mergeDataMongoFragment(query, buildDataFilterQuery(from.data));
@@ -1267,12 +1264,10 @@ export class MessageRepository extends BaseRepository<MessageDBModel, MessageEnt
     };
     contextKeys?: string[];
   }): Promise<MessageEntity[]> {
-    let query: MessageQuery & EnforceEnvId = {
-      _environmentId: environmentId,
-      _subscriberId: subscriberId,
-      channel,
-      ...(contextKeys && contextKeys?.length > 0 && { contextKeys: { $in: contextKeys } }),
-    };
+    let query: MessageQuery & EnforceEnvId = this.withContextKeysFilter(
+      { _environmentId: environmentId, _subscriberId: subscriberId, channel },
+      contextKeys
+    );
 
     if (filters.data) {
       query = mergeDataMongoFragment(query, buildDataFilterQuery(filters.data));
