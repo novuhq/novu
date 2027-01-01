@@ -74,7 +74,11 @@ overrides:
   # transitive 11.0.3 resolutions pick up the fix.
   # GHSA-3924-r96c-gp9w (low): proto key bypasses cache-key weighting in the
   # shared matcher cache. Patched in 11.0.10.
-  minimatch@<11.0.10: ^11.0.10
+  # GHSA-p9q2-3w37-w9wr, GHSA-69rp-mmxg-f33g and GHSA-x3pc-7mcg-p4r2 (moderate),
+  # GHSA-49wm-jrhm-7jr8 and GHSA-2mvf-44v5-7m6v (low): CPU and memory denial of
+  # service in pattern compilation and the matcher caches. All patched in 11.0.25.
+  # It also pulls a patched @isaacs/nonrecursive-glob-match (GHSA-69rp-mmxg-f33g).
+  minimatch@<11.0.25: ^11.0.25
   nanoid@>=3.0.0 <3.3.17: ^3.3.17
   nth-check: ^2.1.1
   postcss@<8.5.23: ^8.5.23
@@ -137,9 +141,10 @@ overrides:
   '@nestjs/common@>=10.0.0 <12.0.0': 11.1.27
   # GHSA-m9gg-hp2v-232j (high) / GHSA-f596-whhp-79r4 (low): @grpc/grpc-js
   # getAuthContext may return unauthorized certificates as authorized, and
-  # server leaks handler error messages to clients. Patched in 1.14.5.
+  # server leaks handler error messages to clients. Patched in 1.14.5, and
+  # GHSA-f596-whhp-79r4 fully only in 1.14.6.
   # Transitive via @nestjs/terminus and newrelic.
-  '@grpc/grpc-js@>=1.14.0 <1.14.5': ^1.14.5
+  '@grpc/grpc-js@>=1.14.0 <1.14.6': ^1.14.6
   # GHSA-7mx3-vvmw-hjmv (high): @graphql-tools/utils prototype pollution in
   # `mergeDeep`. Patched in 12.0.1 (patch bump within the 12.0.x line).
   # Transitive via `@nestjs/graphql` in apps/api and apps/webhook.
@@ -387,7 +392,11 @@ overrides:
   # (jest, @nx/jest) pick up the fix. Supersedes the previous `>=10.2.0 <10.5.0` floor
   # since no fix was backported to 9.x–13.x; glob 14 is dual-published
   # (ESM/CJS) so transitive consumers (jest, @nx/jest, @auto-it/npm) work.
-  glob@>=9.0.0 <14.0.6: ^14.0.6
+  # GHSA-ph72-6qx5-m2gq, GHSA-c2rc-mfgr-7g6v and GHSA-hp5p-9wvv-f553 (moderate),
+  # GHSA-w4g8-mp59-hhc3 (low): `ignore` rules can be bypassed. All patched in
+  # 15.0.14; 14.x only gets two of the four. 15.0 removes the stream API, which no
+  # consumer here uses, and `file/**` no longer matches a plain file.
+  glob@>=9.0.0 <15.0.14: ^15.0.14
   # GHSA-* (undici): several DoS / cache-key / request-smuggling / cookie
   # forwarding issues in undici 6.x, 7.x, and 8.x. Previous rollups patched in
   # 6.28.1 / 7.29.1 / 8.10.2. GHSA-xjj6-f33q-929c (high), GHSA-4qv8-2p9j-2685
