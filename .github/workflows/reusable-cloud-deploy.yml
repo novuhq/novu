@@ -147,6 +147,11 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@fa648b43de3d4d023bcb3f89ed6940096949c419 # v2
 
+      - name: Login to the base image registry
+        uses: chainguard-dev/setup-chainctl@bfe7503a12660737d9d66d02d2610a399d804316 # v0.6.0
+        with:
+          identity: ${{ vars.BASE_IMAGE_PULL_IDENTITY }}
+
       - name: Build, tag, and push image to Amazon ECR
         id: build-image
         env:

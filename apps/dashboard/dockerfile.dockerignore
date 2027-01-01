@@ -1,0 +1,4 @@
+# For ./dockerfile only. A stale dist in the context breaks the nx build
+# (it is read as source, without the nx-ignore comments).
+**/node_modules
+**/dist

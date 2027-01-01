@@ -12,6 +12,7 @@
     "prebuild": "rimraf dist",
     "build": "nest build",
     "docker:build": "pnpm --silent --workspace-root pnpm-context -- apps/ws/Dockerfile | docker buildx build --build-arg PACKAGE_PATH=apps/ws - -t novu-ws --load $DOCKER_BUILD_ARGUMENTS",
+    "docker:build:community": "pnpm --silent --workspace-root pnpm-context -- apps/ws/Dockerfile.community | docker buildx build --build-arg PACKAGE_PATH=apps/ws - -t novu-ws --load $DOCKER_BUILD_ARGUMENTS",
     "docker:build:depot": "pnpm --silent --workspace-root pnpm-context -- apps/ws/Dockerfile | depot build --build-arg PACKAGE_PATH=apps/ws - -t novu-ws --load",
     "start": "pnpm start:dev",
     "start:dev": "nest start --watch",

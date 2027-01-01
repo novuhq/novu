@@ -1,0 +1,29 @@
+name: Container scripts tests
+
+on:
+  pull_request:
+    paths:
+      - "apps/api/healthcheck*.mjs"
+      - "apps/worker/healthcheck.mjs"
+      - "apps/ws/healthcheck.mjs"
+      - "apps/dashboard/docker-entrypoint*.mjs"
+      - ".github/workflows/container-scripts-test.yml"
+
+jobs:
+  container-scripts-tests:
+    name: Test the container health probes and the dashboard entrypoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+
+      - name: Run tests
+        run: node --test apps/api/healthcheck.test.mjs apps/dashboard/docker-entrypoint.test.mjs
